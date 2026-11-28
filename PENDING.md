@@ -146,8 +146,10 @@ the usual container. The translator and the runtime depend on none of it.
 Two parts of the runtime take native memory today, each by itself:
 `StateMemory` with `NativeMemory.AllocZeroed` for what units keep between
 calls, and `BufferArena` with `NativeMemory.AlignedAlloc` for each copy of
-the working buffers. They are to take it from one owner, `FortranHeap`, a
-context's as `FortranIO` is, `context.Heap`.
+the working buffers. They are to take it from one owner, the context's
+`FortranHeapContext`, `context.Heap`, which takes its chunks from a
+`FortranHeap` that contexts may share. *Input and output as a whole: what
+is decided* has the rule the two names follow.
 
 - **A block never moves.** Its address is held for as long as the context
   lives, without a `fixed`, and may be handed to native code later. So a
@@ -164,9 +166,10 @@ context's as `FortranIO` is, `context.Heap`.
 - **Nothing is freed before the context is.** What a context holds lives
   as long as it does, so blocks are carved one after another from chunks of
   some tens of kilobytes, and a context takes a few chunks, not a block for
-  every unit. That is an arena's way, a region freed whole; the name of the
-  owner is to be settled with that in mind, beside `BufferArena`.
-- **Where the chunks come from is the heap's to choose**, among three:
+  every unit. That is an arena's way, a region freed whole, and
+  `FortranHeapContext` is that region, beside `BufferArena`.
+- **Where the chunks come from is the shared `FortranHeap`'s to choose**,
+  among three:
   - *Native memory*, as now: given back the moment the context is
     disposed, and kept until the process ends if it never is.
   - *The pinned object heap*, `GC.AllocateArray<byte>(length, pinned:
@@ -189,10 +192,16 @@ context's as `FortranIO` is, `context.Heap`.
     which spares a context its kernels where this spares it its memory.
 - **Which is the default is measured**: a chunk taken and given back, and
   a context made, used and disposed, over each kind. A context serves one
-  caller at a time, so its heap needs no lock; a pool shared between
-  contexts does.
+  caller at a time, so its `FortranHeapContext` needs no lock; the
+  `FortranHeap` it shares with others does.
 - **A host may give the heap**, by the context's options, as it gives a
-  file provider.
+  `FortranIO`.
+- **A block freed by itself is still to be designed.** What a file
+  written in memory holds is large, ends before its heap does, and is the
+  shared heap's and no context's; so is what a later standard's
+  `ALLOCATE` takes. Whether one contract, a region with an address, a
+  length, an owner and whether it may be written, serves these and a
+  file's store alike is settled with them.
 - **No call is on a computation path.** Memory is taken when a library is
   made, on a unit's first call and when a deeper copy of the arena opens,
   so a heap behind an interface costs nothing that can be measured; it is
@@ -392,8 +401,9 @@ rest of the reference sources and for other programs:
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- Unformatted sequential access, and formatted direct access; `BACKSPACE`
-  is translated for formatted sequential access only.
+- Unformatted sequential access, and formatted direct access, which come
+  with the calls of *Input and output as a whole: what is decided*;
+  `BACKSPACE` is translated for formatted sequential access only.
 - The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
 - In formats: `G`, `T`, `TL` and `TR`, `H`, `BN` and `BZ`, `S`, `SP` and
   `SS`, and a scale factor with `F`. The runtime gives a format error for
@@ -456,77 +466,227 @@ mapping have no such limit.
 **A file written in memory is to grow past 2 GB.** The provider that
 keeps files in memory holds each in one array of bytes, so under 2 GB.
 Kept in an array of `long` a file reaches 16 GB, with every record
-starting on an 8-byte boundary; blocks from the context's heap, chained,
+starting on an 8-byte boundary; blocks from the shared heap, chained,
 have no limit at all. To be chosen when a file that size is first wanted,
 since the tests write nothing near it.
 
-## Input and output is to be looked at again as a whole
+## Input and output as a whole: what is decided
 
-Not designed yet: what follows is the ground to start from, and none of it
-is decided. The aim is that a developer controls where each file is and how
-it is reached, and that what they get without asking is the fastest that is
-safe.
+Decided, and not built. The aim is that a developer controls where each
+file is and how it is reached, and that what they get without asking is
+the fastest that is safe. `DESIGN.md` has what exists today, from *An
+input or output statement is calls on the program's `FortranIO`* on; the
+names below are the ones the code is to have, and differ from today's.
 
-**What there is.** Two things are easily taken for one. The *access* is
-FORTRAN's and comes from the `OPEN` statement: direct, which is records of
-one length read and written by number, and is every binary kernel; or
-sequential, which is records in order with `REWIND` and `BACKSPACE`, and in
-the reference sources is text: text kernels, logs, the screen and the
-keyboard. The *store* is where the bytes are: a disk file reached at an
-offset with no buffer, bytes in memory that are only read, a file in memory
-that is written, a stream of the host's, and later a mapped file. Both
-kinds of access are built on one contract, `FortranFile`, which reads and
-writes at an offset and keeps no position, so every store serves both.
+**What changes the emitted calls comes before the toolkit's translation
+is committed.** The code a translation emits calls the runtime by name,
+so a change to those calls changes every translated file. A translation
+is made again by a build and never edited, so a later change is a large
+diff and not a breakage; what is decided here spares that diff. Only
+*What a translation emits*, below, is of that kind. The rest is behind
+calls a translation already makes and may be built after. In two profiles
+of the toolkit's tests the runtime's input and output took about one
+percent of the processor's time, with the files in memory; what it costs
+with files on disk is still to be measured.
 
-**What is untidy.** A name reaches a store in three ways with a fixed order
-between them: the context's one provider, a registered stream, and
-registered bytes. A context has one provider, so kernels in memory and
-output on disk takes a provider written by hand. A buffer has no place to
-go but inside each store. A provider is told a name and a mode and nothing
-else.
+**Two names for each thing: what is shared, and what is a context's.**
+`Fortran<Thing>` is a description, or a service a host sets up once and
+may give to several contexts, safe for several threads.
+`Fortran<Thing>Context` is that thing's state for one context: it changes
+as the program runs, serves one caller at a time and takes no lock.
 
-**Three layers, and what each might do.**
+| Shared, set up by the host | A context's |
+|---|---|
+| `FortranIO`: what a file name is, the providers, the streams and bytes registered under a name | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line |
+| `FortranHeap`: chunks, blocks freed one by one, pooling | `FortranHeapContext`, `context.Heap`: the blocks a context holds for as long as it lives |
 
-- *The translated program* knows a name and what its `OPEN` said: the
-  access, the form, the record length, the status. The translator can add
-  what the FORTRAN never had: which library, which program unit, perhaps
-  which statement. All of it is to be passed without the program's source
-  or its behaviour changing.
-- *The runtime* keeps what is FORTRAN's: units, records, formats,
-  positions. To choose between: it also holds a few general abilities of
-  its own, a buffer among them, written once and light; or it passes every
-  request on and holds none. The first keeps providers small, the second
-  keeps the runtime from having to change.
-- *The provider* decides what a name is. A few plain ones would come with
-  the runtime: disk, memory, bytes to read, a stream. One more would choose
-  among others by rule, and take a function of the host's for the rule,
-  set up the way services are registered with a host. The streams and
-  bytes registered today would become one of the plain ones, in front of
-  the rest, so that a name has one way to a store.
+- **Today's `FortranIO` is the context's one**, and becomes
+  `FortranIOContext`; the name goes to the shared service. A translated
+  class declares its field by the new name and calls it as before.
+- **A unit number is one program's**, so two contexts each have a unit 10
+  and the units are never shared. What is worth sharing is below them: a
+  store is read at an offset, which is safe for several readers, so two
+  contexts that open one kernel can read one copy of it.
+- **Both of a context's are sealed classes with no interface.** A
+  translation calls them for every value, and
+  [`docs/rules/performance.md`](docs/rules/performance.md) keeps a call
+  through an interface off that path. What a host writes is a provider or
+  a store, called once for a file or a record.
+- **A context given neither makes its own** and disposes them with
+  itself. One a host gives is the host's to dispose.
+- **Registering a stream or bytes under a name is the host's act**, so it
+  moves to the shared `FortranIO`, and a name then has one way to a
+  store where it has three today.
+- **The runtime decides nothing by who asked.** It is to serve any
+  program. What it is told of a statement's origin it hands to the host's
+  code and does not read.
 
-**Further ground.**
+**What a translation emits.** Four things, and with them the translation
+is made again once:
 
-- A buffer or a cache is safe only for a file no other unit and no other
-  program has open, so a request would say which it is, or the provider
-  would.
-- A store whose bytes are in memory could hand out a span over them in
-  place of copying a record, as an ability a file may or may not have.
-- `OPEN` in FORTRAN 77 cannot say that a file is only to be read, so the
-  runtime cannot tell a kernel being read from one being written, and the
-  fastest stores need to know. It would come from the host, or from a rule
-  on the name.
-- Whether each read and write carries what the opening did, or only the
-  opening does: a call per record is the path that has to stay short.
+- **A statement says which program unit it is in.** The translator emits
+  one `FortranLibrary` for a library, with its name and version, and one
+  `FortranProgramUnit` for each program unit that has a statement naming a
+  unit or a file, with its library and its name. Both are static and never
+  change; every context shares them. The name is `nameof` of the method,
+  so it is the name a stack trace shows and a search of the translation
+  finds, also where the translator had to write a unit under another name
+  than FORTRAN's. `Unit` alone is the number of an open file here, as the
+  glossary has it, which is why the type has the standard's two words.
+  - *Which calls take it:* `OPEN`, `CLOSE`, `INQUIRE`, `REWIND`,
+    `BACKSPACE`, and the call that begins a `READ` or a `WRITE`, as their
+    first argument.
+  - *Which do not:* the call for an item and the call that ends a
+    statement, since the statement has said it; and a `READ` or `WRITE`
+    on a character variable, which reaches no file.
+  - *No line of the source.* A line in the emitted calls would change
+    every file that opens something whenever the source above it moved,
+    and a debugger has it.
+  - *It stays if it cannot be measured.* The paired benchmark reads a
+    kernel with it and without, beside a control. If the difference
+    shows, a `READ` and a `WRITE` go without, and the statements that
+    name a file keep it.
+  - *The stack is no replacement.* A frame gives the method and never the
+    instance, costs some tens of microseconds, names the caller where a
+    small unit was inlined, and may have no names in a program compiled
+    ahead of time.
+- **One set of calls for the four kinds of transfer.** A statement is
+  formatted or not by whether it has a format, and by record or not by
+  whether it has `REC`, and the translator sees both. `ReadDirect` and
+  `WriteDirect` go, and unformatted sequential and formatted direct
+  access are built with the calls, since the calls make room for them.
 
-**It comes before the toolkit's translation is committed.** The code a
-translation emits calls the runtime's input and output by name, and what
-the translator is to add to an opening, the library and the unit, is in
-those calls, so a design that changes them changes every translation. It
-is the first item of `ROADMAP.md`, *A first release*. The measurements
-that were to come first are made: in two profiles of the toolkit's tests
-the runtime's input and output took about one percent of the processor's
-time, with the files in memory, and what it costs with files on disk is
-still to be measured, as part of this.
+  | Statement | Call that begins it |
+  |---|---|
+  | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)`, as today |
+  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` |
+  | `READ (u)` | `ReadUnformatted(unit, u)` |
+  | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` |
+
+  `WRITE` has the same four.
+- **An unformatted item says in what size its bytes would be swapped:**
+  1 for `CHARACTER`, the size of an element for a number, and half of it
+  for `COMPLEX`, whose two parts are swapped each by itself. It is one
+  constant for an item, and an item is a whole variable or array. With it
+  the runtime can read a file of the other byte order, below, with no
+  further change to what is emitted; without it an array of four 8-byte
+  values and one of eight 4-byte values look alike. Measured with the
+  same benchmark.
+- **The rest keeps its shape.**
+  - `END=` and `ERR=` are tests of the status a statement already gives,
+    each followed by a jump, and come with statement labels.
+  - A format stays a character value passed as bytes, and a `FORMAT`
+    statement becomes a constant passed the same way. Formats once read
+    could later be kept for a program unit, behind its descriptor, with
+    no call changing; that is not designed.
+  - The values of `STATUS`, `ACCESS` and `FORM` stay bytes, since each
+    may be a character variable. `IOSTAT` and `Require` stay as they are.
+  - What *Input and output still to build* lists besides adds an argument
+    or a behaviour and changes no call.
+
+**An unformatted sequential record has its length before and after it.**
+FORTRAN leaves the layout to the compiler. The reference compiler writes
+a 4-byte signed count of the record's bytes, the record, and the count
+again, in the machine's byte order; the compilers in use today write the
+same, so files pass between them. The second count is what `BACKSPACE`
+steps back by. An empty record is two zeros, and the end of a file is
+where it ends.
+
+- **The runtime puts the counts on and takes them off**, between the
+  statement and the store. A store sees bytes at an offset as before, so
+  every store serves sequential files, a host's own among them, and a
+  record is written by one call when its statement ends.
+- **It is checked against files the reference compiler writes** when it
+  is built.
+- **A record of two gigabytes or more** is written by the reference
+  compiler in pieces, a negative count marking one that goes on or one
+  that went before. It is built when a record that size is wanted.
+- **No other width of the count is offered.**
+
+**An unformatted file of the other byte order can be read and written.**
+A file is in the machine's order unless something says otherwise, as in
+FORTRAN, where the standard says nothing of it and each compiler has an
+extension. Three places can say it, the first that speaks deciding:
+
+1. *The provider's answer for a file*, which a host's code gives from
+   anything the request holds: the name, what the `OPEN` said, the
+   program unit. The reference compiler can be told from outside only by
+   unit number.
+2. *`CONVERT=` on the `OPEN`*, the extension the reference compiler and
+   Intel's share, which the translator passes as one more argument given
+   by name.
+3. *A default*, the context's from its options, and where it has none
+   the shared `FortranIO`'s.
+
+All three end as one flag of the unit, set when the file is opened, and
+it holds for every unformatted transfer of the unit, sequential or by
+record, and for the counts around a sequential record. The order is the
+reference compiler's own, what is said from outside before the statement
+and the statement before the default, so that a host can put a program
+right without translating it again. A unit without the flag pays one test
+for an item, which is measured before it stays. The reference compiler's
+environment variable for this is not read: a context's variables are for
+what the program asks for, and the options say it with a type.
+
+**An extension of a compiler is taken where two agree and nothing
+changes.** `CONVERT=` is outside FORTRAN 77. One is taken where the
+reference compiler and another compiler in wide use give it the same
+meaning and it adds to a call without changing one, and then when a
+program at hand needs it and not before.
+
+**What a host's code sees, and what it does not.**
+
+| Level | What the runtime does | What a host's code is called for |
+|---|---|---|
+| A statement that names a file: `OPEN`, `INQUIRE` by file, `CLOSE` that deletes | finds or makes the unit | the provider, with the name, what the statement said and the `FortranProgramUnit` |
+| The call that begins a `READ` or a `WRITE` | finds the unit and the record's place | nothing |
+| An item | copies or converts between a variable and the context's buffer | nothing |
+| The store | reads or writes bytes at an offset | once for a record that is unformatted; once for a block read or a line written that is formatted |
+
+- **Nothing a host writes is called for an item.** An item touches the
+  context's own buffer and no object of the system's, so there is nothing
+  outside the context to hand it to. An item may be when the store is
+  called, the first of an unformatted record or one past the end of a
+  block, and the read is still the open statement's.
+- **A store can ask what statement is open:** its `FortranProgramUnit`,
+  its unit number and its record number, from the `FortranIOContext`. A
+  host's trace then says which routine read which record of which file,
+  and no call for a value carries more.
+- **The provider answers with a store and what is true of it:** whether
+  it may only be read, which FORTRAN 77's `OPEN` cannot say and the
+  fastest stores need to know, and its byte order.
+- **A scratch file has no name**, so what tells two apart is the program
+  unit that opened each. A failed `OPEN` with `IOSTAT` throws nothing and
+  so has no stack, and the program unit is what a host's log has of it.
+- **A program's routines are its own business.** The names a host sees
+  are the translated library's, some of them private to it and changed
+  from one version to the next. They are for a log and for the odd case,
+  and a host that chooses a store by them is tied to that version.
+
+**Whose memory a buffer and a file are.** The buffers of a record and a
+line are small and end with the context, so they are its
+`FortranHeapContext`'s. What a file written in memory holds is large, is
+freed by itself, and outlives a context where two share the store, so it
+is the shared `FortranHeap`'s, which the shared `FortranIO` is given.
+
+**Still to be settled.** None of it changes what a translation emits:
+
+- How the shared `FortranIO` chooses among providers: a few plain ones
+  with the runtime, disk, memory, bytes to read and a stream; one that
+  chooses among others by a function of the host's; and how they are set
+  up where a host registers its services.
+- A stream has one position, so one registered with a `FortranIO` that
+  several contexts share is one context's at a time.
+- Whether the runtime holds a buffer of its own for a disk file. It is
+  safe only for a file no other unit and no other program has open.
+- A store whose bytes are in memory handing out a span over them in place
+  of a copy, as an ability a store may or may not have.
+- How the screen and keyboard are given, *Input and output still to
+  build*.
+- The heap: what a region is, to a file's store and to the heap alike,
+  and the two kinds of block, *A context's native memory comes from one
+  heap*.
+- Settings read from a host's configuration.
 
 ## A setting for each variance from the reference compiler
 
@@ -947,7 +1107,7 @@ this list, for `DESIGN.md` where the answer shaped the code.
   unless the item is the whole record. Kernel reading is made of these, so
   what a buffer of several records, or a mapped file, would save is the
   first thing to measure with the files on disk, as part of *Input and
-  output is to be looked at again as a whole*.
+  output as a whole: what is decided*.
 - **Callbacks from native code.** What the two transitions cost when a C
   program passes one of the library's own exports as a callback, against
   the direct managed call, in a search that calls it per step.

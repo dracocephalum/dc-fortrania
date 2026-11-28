@@ -36,10 +36,12 @@ changes is changed here first, and `PENDING.md` follows.
 What stands between the code as it is and packages on nuget.org. In this
 order, since each changes what the next looks at:
 
-1. **Input and output looked at again as a whole.** It changes the calls
-   a translation makes to the runtime, so it comes before any translation
-   is committed anywhere. `PENDING.md`, *Input and output is to be looked
-   at again as a whole* and *Input and output still to build*.
+1. **Input and output as a whole.** It is decided. What changes the
+   calls a translation makes to the runtime is built before any
+   translation is committed anywhere: which program unit a statement is
+   in, one set of calls for the four kinds of transfer, and the size an
+   unformatted item is swapped in. `PENDING.md`, *Input and output as a
+   whole: what is decided* and *Input and output still to build*.
 2. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,
    the translation's settings above all, with the translator's tunables
@@ -183,6 +185,9 @@ it needs.
   **a context's environment variables.** `PENDING.md`, *A context's
   native memory comes from one heap* and *A context's environment
   variables*.
+- **Input and output a host shares between contexts and chooses stores
+  for**, and **unformatted files of the other byte order.** `PENDING.md`,
+  *Input and output as a whole: what is decided*.
 - **A pool of contexts** for a host that serves many callers.
   `PENDING.md`, *One caller at a time, and a pool of contexts*.
 - **Files mapped into memory.** `PENDING.md`, *Memory-mapped kernels*.
