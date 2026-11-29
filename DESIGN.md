@@ -1115,13 +1115,37 @@ stores gave 1.05 to 1.07. A record read from disk was measured at some
 
 **The type is passed as an argument, and not as the call's type
 argument.** `_io.Open<ProgramUnits.RECS>(unit)` would let the compiler
-refuse a type that is no program unit, and was measured against the two
-other ways a call can be told, in `ProgramUnitPassingBenchmarks`: a type
-costs what an object held in a static field costs, a ratio of 0.98 to
-1.00, and a type argument 1.52 to 1.67 times that, some 3 to 8 ns a
-statement, since a method written once for every type has to look its
-type up. So the call takes a `Type`, and what it is given is looked at
-only when a host asks what it says.
+refuse a type that is no program unit. `ProgramUnitPassingBenchmarks`
+sets the ways a call can be told against an object held in a static
+field:
+
+| The call is given | Ratio | |
+|---|---|---|
+| the type of a class, as an argument | 0.98 to 1.00 | same |
+| the type as its type argument | 1.52 to 1.67 | slower, some 3 to 8 ns a statement |
+| the type as the type argument of a method written into its caller, which passes it on as an argument | 0.98 to 0.99 | same |
+
+- **A method with a type argument is compiled once for every class it
+  may be given**, so that thousands of classes do not make thousands of
+  copies of it. In that one copy the type is not known, and is looked up
+  on each call from what the caller hands over unseen. That the class is
+  sealed, and that the call is to no virtual method, change nothing:
+  both are about which method is called, and the cost is inside it.
+- **A struct for the class would be compiled for each by itself**, with
+  its type a constant in each copy and nothing looked up: one copy of
+  every one of the twelve calls for every program unit, which is the
+  greater cost by far. A struct can also be made, by `default`, where a
+  sealed class with a private constructor cannot.
+- **A method small enough to be written into its caller loses nothing**,
+  since the caller knows the type: the third row. The twelve calls could
+  each have such a method before them and a statement then read
+  `_io.Open<ProgramUnits.RECS>(unit)`, checked by the compiler, at the
+  price of twelve more methods and of the lookup wherever code is not
+  optimized, a build for debugging and a method's first calls.
+
+So the call takes a `Type`, which is the plainest of the ways that cost
+nothing, and what it is given is looked at only when a host asks what it
+says. The third way is kept in mind: `TODO.md` has the entry.
 
 **A class for each program unit was the least of eight ways to hold what
 a unit is.** The first built was an object for each unit that reads or

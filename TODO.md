@@ -110,6 +110,16 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
+- [ ] **Whether a statement names its program unit as a type argument.**
+      A statement passes `typeof(ProgramUnits.UNIT)` today, and the call
+      takes any `Type`. As the type argument of a small method written
+      into its caller, `_io.Open<ProgramUnits.UNIT>(unit)`, it would be
+      checked by the compiler and cost the same once the code is
+      optimized: `DESIGN.md`, *The type is passed as an argument, and not
+      as the call's type argument*, has the measurement and what it
+      would cost besides. Close by: deciding it, before a first release
+      if it is to change what a translation emits without a reader of
+      one noticing.
 - [ ] **A method too large for the just-in-time compiler to optimize
       takes a large frame, whatever the setting for working buffers.**
       Eight methods of the reference sources' test program are past the

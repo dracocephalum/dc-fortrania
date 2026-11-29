@@ -8,9 +8,10 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// each costs the call that takes it: an object the class holds in a
 /// static field; the type of a class that stands for the unit; that type
 /// as the call's type argument; and the same through a method small
-/// enough to be written into its caller, which knows the type. The call stands for one of the
-/// runtime's, which notes what it is given and does a statement's first
-/// work; eight units call it in turn, as a program's units do.
+/// enough to be written into its caller, which knows the type. The call
+/// stands for one of the runtime's, which notes what it is given and does
+/// a statement's first work; eight units call it in turn, as a program's
+/// units do.
 /// </summary>
 [SkipLocalsInit]
 public class ProgramUnitPassingBenchmarks
