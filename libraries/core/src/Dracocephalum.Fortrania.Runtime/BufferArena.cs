@@ -50,8 +50,9 @@ sealed unsafe class BufferArena : IDisposable
 {
     // Buffers hold numbers of every kind; a line of cache is the most any
     // of them, or a vector over them, asks for.
-    private const nuint Alignment = 64;
+    private const int Alignment = 64;
 
+    private readonly FortranHeapContext _heap;
     private readonly BufferPlacement _chosen;
     private readonly int _depthLimit;
     private readonly List<BufferRegion> _regions = [];
@@ -68,8 +69,9 @@ sealed unsafe class BufferArena : IDisposable
     private int _depth;
     private bool _isDisposed;
 
-    internal BufferArena(BufferPlacement chosen, int callbackDepth)
+    internal BufferArena(FortranHeapContext heap, BufferPlacement chosen, int callbackDepth)
     {
+        _heap = heap;
         _chosen = chosen;
 
         // The outermost call opens a copy, and each call through a procedure
@@ -230,7 +232,11 @@ sealed unsafe class BufferArena : IDisposable
         Point();
     }
 
-    /// <summary>Frees the arena's memory. No address into it may be used afterwards.</summary>
+    /// <summary>
+    /// Ends the arena. Its copies are the context's heap's, and are freed
+    /// when the context is disposed. No address into them may be used
+    /// after that.
+    /// </summary>
     public void Dispose()
     {
         if (_isDisposed)
@@ -239,18 +245,6 @@ sealed unsafe class BufferArena : IDisposable
         }
 
         _isDisposed = true;
-        foreach (var copy in _copies)
-        {
-            if (copy != 0)
-            {
-                Free(copy);
-            }
-        }
-
-        foreach (var (copy, _) in _retired)
-        {
-            Free(copy);
-        }
 
         _copies.Clear();
         _retired.Clear();
@@ -259,9 +253,12 @@ sealed unsafe class BufferArena : IDisposable
 
     private static string Name(BufferPlacement place) => place == BufferPlacement.Arena ? "arena" : "stack";
 
-    private static nint Allocate(long bytes) => (nint)NativeMemory.AlignedAlloc((nuint)bytes, Alignment);
+    // A copy is a block of the context's heap by itself: it is large, and
+    // one that was replaced is given back before the context ends. What
+    // it holds is written before it is read, so it need not be zero.
+    private nint Allocate(long bytes) => (nint)_heap.AllocateBlock(bytes, Alignment, zeroed: false, FortranHeapUse.WorkingBuffers);
 
-    private static void Free(nint copy) => NativeMemory.AlignedFree((void*)copy);
+    private void Free(nint copy) => _heap.FreeBlock((byte*)copy);
 
     // A region starts after those of every project that can call into its
     // own, so that a chain from one project into the next goes on where the

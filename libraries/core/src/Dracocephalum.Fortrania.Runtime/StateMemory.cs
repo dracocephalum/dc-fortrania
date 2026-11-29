@@ -4,8 +4,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -18,8 +16,10 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// context is disposed, and it is zero when handed out.
 /// </summary>
 /// <remarks>
-/// It is not freed by the garbage collector. One that is dropped without
-/// being disposed keeps its memory until the process ends.
+/// The memory is the context's <see cref="FortranHeapContext"/>'s, which
+/// counts it with the rest of what the context holds and gives it back.
+/// It is not freed by the garbage collector: one that is dropped without
+/// its context being disposed keeps its memory until the process ends.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
@@ -28,8 +28,22 @@ public
 #endif
 sealed unsafe class StateMemory : IDisposable
 {
-    private readonly List<nint> _blocks = new();
+    // What a block's address is a multiple of, which serves any numeric
+    // type and is what the system's own allocator gives.
+    private const int Alignment = 16;
+
+    private readonly FortranHeapContext _heap;
+    private readonly bool _ownsHeap;
     private bool _isDisposed;
+
+    /// <summary>Initializes a new instance of the <see cref="StateMemory"/> class that takes its memory from a heap of its own.</summary>
+    public StateMemory()
+    {
+        _heap = new FortranHeapContext();
+        _ownsHeap = true;
+    }
+
+    internal StateMemory(FortranHeapContext heap) => _heap = heap;
 
     /// <summary>Gets the number of bytes handed out so far.</summary>
     public long Allocated { get; private set; }
@@ -43,14 +57,17 @@ sealed unsafe class StateMemory : IDisposable
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(size);
 
-        var count = (nuint)Math.Max(size, 1);
-        var block = NativeMemory.AllocZeroed(count);
-        _blocks.Add((nint)block);
-        Allocated += (long)count;
-        return (byte*)block;
+        var block = _heap.Allocate(size, Alignment, FortranHeapUse.SavedState);
+        Allocated += Math.Max(size, 1);
+        return block;
     }
 
-    /// <summary>Frees every block handed out. No address into them may be used afterwards.</summary>
+    /// <summary>
+    /// Ends the handing out of blocks. The blocks are freed with the heap
+    /// they came from: at once where this has a heap of its own, and when
+    /// the context is disposed where it is a context's. No address into
+    /// them may be used after that.
+    /// </summary>
     public void Dispose()
     {
         if (_isDisposed)
@@ -59,11 +76,9 @@ sealed unsafe class StateMemory : IDisposable
         }
 
         _isDisposed = true;
-        foreach (var block in _blocks)
+        if (_ownsHeap)
         {
-            NativeMemory.Free((void*)block);
+            _heap.Dispose();
         }
-
-        _blocks.Clear();
     }
 }
