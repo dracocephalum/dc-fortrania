@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -52,7 +53,9 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     private const int FastUnits = 128;
 
-    private readonly IFileProvider _provider;
+    // What a file name stands for where the host registered nothing under
+    // it here, which other contexts may share.
+    private readonly FortranIO _io;
 
     // The units a program is most likely to use are found without a
     // dictionary; any other number is as good a unit, and only slower.
@@ -60,7 +63,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private readonly Dictionary<int, Unit> _others = new();
 
     // Streams the host has given names. A name here is that stream, and
-    // the provider is not asked.
+    // no provider is asked.
     private readonly Dictionary<string, Stream> _streams = new(StringComparer.Ordinal);
 
     // Bytes the host has given names, to be read and not written.
@@ -73,17 +76,23 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class, for files on disk.</summary>
     public FortranIOContext()
-        : this(new DiskFileProvider())
+        : this(new FortranIO())
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
-    /// <param name="provider">What decides what a file name stands for.</param>
-    public FortranIOContext(IFileProvider provider)
+    /// <param name="io">What decides what a file name stands for, which other contexts may have been given too.</param>
+    public FortranIOContext(FortranIO io)
     {
-        ArgumentNullException.ThrowIfNull(provider);
-        _provider = provider;
+        ArgumentNullException.ThrowIfNull(io);
+        _io = io;
     }
+
+    /// <summary>
+    /// Gets the context this is the input and output of;
+    /// <see langword="null"/> where it was made by itself, with none.
+    /// </summary>
+    public FortranContext? Context { get; internal set; }
 
     /// <summary>
     /// Gets or sets the number of bytes the unit of <c>RECL</c> stands for
@@ -109,9 +118,26 @@ sealed unsafe partial class FortranIOContext : IDisposable
     public FortranProgramUnit? CurrentProgramUnit { get; private set; }
 
     /// <summary>
+    /// Gets the unit number of the statement being carried out, or of the
+    /// last one that was; -1 before any, and for an <c>INQUIRE</c> by file,
+    /// which names none. Like <see cref="CurrentProgramUnit"/> it is for
+    /// whoever the statement reaches, and a statement on a character
+    /// variable leaves it as it is.
+    /// </summary>
+    public int CurrentUnit { get; private set; } = -1;
+
+    /// <summary>
+    /// Gets the number of the record the statement being carried out names
+    /// by <c>REC</c>, or the last one that was; zero for a statement that
+    /// names none. Records are counted from one.
+    /// </summary>
+    public int CurrentRecord { get; private set; }
+
+    /// <summary>
     /// Gives a stream a file name. From then on the name is that stream to
-    /// every statement: it exists, can be opened, and is read and written
-    /// at any record. The stream is left open when its unit is closed.
+    /// every statement of this context: it exists, can be opened, and is
+    /// read and written at any record, and no provider is asked about it.
+    /// The stream is left open when its unit is closed.
     /// </summary>
     /// <param name="name">The name, as the program will give it; case and spelling count.</param>
     /// <param name="stream">A stream that can seek and be read. Nothing else may use it while it is registered.</param>
@@ -129,9 +155,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary>
-    /// Gives bytes held in memory a file name. From then on the name is a
-    /// file of those bytes that exists, can be opened and read at any
-    /// record, and cannot be written. The bytes are not copied, and the
+    /// Gives bytes held in memory a file name. From then on the name is, to
+    /// this context, a file of those bytes that exists, can be opened and
+    /// read at any record, and cannot be written, and no provider is asked
+    /// about it. The bytes are not copied, and the
     /// same ones may be registered with any number of instances and read
     /// by all of them at once.
     /// </summary>
@@ -167,7 +194,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         ReadOnlySpan<byte> form = default,
         int? recl = null)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (unit < 0)
@@ -176,7 +203,15 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         var name = NameOf(file);
-        var wanted = Keyword(status);
+        FortranFileStatus? wanted = Keyword(status) switch
+        {
+            "" or "UNKNOWN" => FortranFileStatus.Unknown,
+            "OLD" => FortranFileStatus.Old,
+            "NEW" => FortranFileStatus.New,
+            "REPLACE" => FortranFileStatus.Replace,
+            "SCRATCH" => FortranFileStatus.Scratch,
+            _ => null,
+        };
         var isDirect = Keyword(access) switch
         {
             "" or "SEQUENTIAL" => false,
@@ -191,7 +226,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             _ => (bool?)null,
         };
 
-        if (isDirect is null || isFormatted is null || wanted is not ("" or "OLD" or "NEW" or "SCRATCH" or "REPLACE" or "UNKNOWN"))
+        if (isDirect is null || isFormatted is null || wanted is null)
         {
             return Fail(BadOption, $"Unit {unit} cannot be opened: STATUS, ACCESS or FORM has a value the language does not know.");
         }
@@ -206,95 +241,122 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(MissingOption, $"Unit {unit} cannot be opened: direct access needs RECL.");
         }
 
-        if (wanted == "SCRATCH" && name.Length > 0)
+        var isScratch = wanted == FortranFileStatus.Scratch;
+        if (isScratch && name.Length > 0)
         {
             return Fail(BadOption, $"Unit {unit} cannot be opened: a scratch file has no name.");
         }
 
         var length = isDirect.Value ? (isFormatted.Value ? recl!.Value : checked(recl!.Value * RecordLengthUnit)) : 0;
 
-        if (Find(unit) is { } connected)
+        // A unit that is connected stays so when the statement names no
+        // file or the same one, and then nothing about the connection may
+        // change. Any other file takes the unit over.
+        var connected = Find(unit);
+        var changes = connected is not null
+            && (wanted is FortranFileStatus.Scratch or FortranFileStatus.New or FortranFileStatus.Replace
+                || (!access.IsEmpty && isDirect.Value != connected.IsDirect)
+                || (!form.IsEmpty && isFormatted.Value != connected.IsFormatted)
+                || (isDirect.Value && recl is not null && length != connected.RecordLength));
+        if (connected is not null && name.Length == 0)
         {
-            // A unit that is connected stays so when the statement names
-            // no file or the same one, and then nothing about the
-            // connection may change. Any other file takes the unit over.
-            if (name.Length == 0 || IdentityOf(name) == connected.Identity)
-            {
-                var changes = wanted is "SCRATCH" or "NEW" or "REPLACE"
-                    || (!access.IsEmpty && isDirect.Value != connected.IsDirect)
-                    || (!form.IsEmpty && isFormatted.Value != connected.IsFormatted)
-                    || (isDirect.Value && recl is not null && length != connected.RecordLength);
-                return changes
-                    ? Fail(BadOption, $"Unit {unit} is connected already, and what OPEN asks would change the connection.")
-                    : 0;
-            }
-
-            Disconnect(connected, delete: connected.IsScratch);
+            return changes ? Fail(BadOption, $"Unit {unit} is connected already, and what OPEN asks would change the connection.") : 0;
         }
 
-        _standard.Remove(unit);
-
-        if (wanted != "SCRATCH" && name.Length == 0)
+        if (!isScratch && name.Length == 0)
         {
             // The reference compiler's name for a file that is given none.
             name = "fort." + unit.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        var request = new FortranFileRequest
+        {
+            IO = this,
+            ProgramUnit = programUnit,
+            Unit = unit,
+            Name = name,
+            Status = wanted.Value,
+            Access = isDirect.Value ? FortranFileAccess.Direct : FortranFileAccess.Sequential,
+            Form = isFormatted.Value ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
+            RecordLength = length,
+        };
+
+        // What the host registered here under the name comes before any
+        // provider. Otherwise the providers are asked once, and the one
+        // that takes the request answers everything about this file.
+        IFortranFileProvider? provider = null;
+        string identity;
         FortranFile opened;
         try
         {
-            if (wanted == "SCRATCH")
+            if (isScratch || !IsRegistered(name))
             {
-                opened = _provider.OpenScratch();
+                provider = _io.Providers.Find(in request);
             }
-            else if (_images.TryGetValue(name, out var image))
+
+            identity = provider is null || isScratch ? name : provider.Identify(in request);
+
+            if (connected is not null)
             {
-                if (wanted == "NEW")
+                if (!connected.IsScratch && identity == connected.Identity && provider == connected.Provider)
+                {
+                    return changes ? Fail(BadOption, $"Unit {unit} is connected already, and what OPEN asks would change the connection.") : 0;
+                }
+
+                Disconnect(connected, delete: connected.IsScratch, programUnit);
+            }
+
+            _standard.Remove(unit);
+
+            if (!isScratch && _images.TryGetValue(name, out var image))
+            {
+                if (wanted == FortranFileStatus.New)
                 {
                     return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
                 }
 
-                if (wanted == "REPLACE")
+                if (wanted == FortranFileStatus.Replace)
                 {
                     return Fail(NotPermitted, $"The file {name} is held in memory for reading and cannot be replaced.");
                 }
 
                 opened = new MemoryFile(image);
             }
-            else if (_streams.TryGetValue(name, out var stream))
+            else if (!isScratch && _streams.TryGetValue(name, out var stream))
             {
-                if (wanted == "NEW")
+                if (wanted == FortranFileStatus.New)
                 {
                     return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
                 }
 
-                if (wanted == "REPLACE")
+                if (wanted == FortranFileStatus.Replace)
                 {
                     stream.SetLength(0);
                 }
 
                 opened = new StreamFile(stream, leaveOpen: true);
             }
+            else if (provider is null)
+            {
+                return Fail(NoSuchFile, isScratch ? "No provider gives a scratch file." : $"No provider takes the file {name}.");
+            }
             else
             {
-                var exists = _provider.Exists(name);
-                if (wanted == "OLD" && !exists)
+                if (wanted is FortranFileStatus.Old or FortranFileStatus.New)
                 {
-                    return Fail(NoSuchFile, $"The file {name} does not exist.");
+                    var exists = provider.Exists(in request);
+                    if (wanted == FortranFileStatus.Old && !exists)
+                    {
+                        return Fail(NoSuchFile, $"The file {name} does not exist.");
+                    }
+
+                    if (wanted == FortranFileStatus.New && exists)
+                    {
+                        return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
+                    }
                 }
 
-                if (wanted == "NEW" && exists)
-                {
-                    return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
-                }
-
-                opened = _provider.Open(name, wanted switch
-                {
-                    "OLD" => FileMode.Open,
-                    "NEW" => FileMode.CreateNew,
-                    "REPLACE" => FileMode.Create,
-                    _ => FileMode.OpenOrCreate,
-                });
+                opened = provider.Open(in request);
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -302,8 +364,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(StatusOf(exception), $"The file {name} could not be opened: {exception.Message}");
         }
 
-        var isScratch = wanted == "SCRATCH";
-        Connect(new Unit(unit, opened, name, isScratch ? string.Empty : IdentityOf(name), isDirect.Value, isFormatted.Value, isScratch, length));
+        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length));
         return 0;
     }
 
@@ -314,7 +375,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <returns>Zero, or what went wrong.</returns>
     public int Close(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> status = default)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         var wanted = Keyword(status);
@@ -336,7 +397,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         try
         {
-            Disconnect(connected, delete: connected.IsScratch || wanted == "DELETE");
+            Disconnect(connected, delete: connected.IsScratch || wanted == "DELETE", programUnit);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -366,7 +427,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int nameLength = 0,
         int* named = null)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit: -1);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         var asked = NameOf(file);
@@ -377,9 +438,17 @@ sealed unsafe partial class FortranIOContext : IDisposable
         {
             if (asked.Length > 0)
             {
-                var identity = IdentityOf(asked);
-                connected = FindByIdentity(identity);
-                exists = connected is not null || IsRegistered(asked) || _provider.Exists(asked);
+                var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Name = asked };
+                if (IsRegistered(asked))
+                {
+                    connected = FindByIdentity(asked, provider: null);
+                    exists = true;
+                }
+                else if (_io.Providers.Find(in request) is { } provider)
+                {
+                    connected = FindByIdentity(provider.Identify(in request), provider);
+                    exists = connected is not null || provider.Exists(in request);
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -415,7 +484,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int nameLength = 0,
         int* named = null)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         Set(exist, unit >= 0);
@@ -443,7 +512,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <returns>Zero, or what went wrong.</returns>
     public int Rewind(FortranProgramUnit programUnit, int unit)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (Find(unit) is not { } connected)
@@ -468,6 +537,27 @@ sealed unsafe partial class FortranIOContext : IDisposable
         connected.Position = 0;
         connected.IsAtEnd = false;
         return 0;
+    }
+
+    /// <summary>
+    /// Has the file of every connected unit hand on what it still holds,
+    /// <see cref="FortranFile.Flush"/>, so that whoever else reads those
+    /// files sees what the program has written so far. It is a host's to
+    /// call, between two calls into the program; FORTRAN 77 has no
+    /// statement for it.
+    /// </summary>
+    public void Flush()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        foreach (var unit in _fast)
+        {
+            unit?.File.Flush();
+        }
+
+        foreach (var unit in _others.Values)
+        {
+            unit.File.Flush();
+        }
     }
 
     /// <summary>Does what FORTRAN does where a statement fails and has no <c>IOSTAT</c>: ends the program, here by throwing.</summary>
@@ -571,15 +661,15 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     private bool IsRegistered(string name) => _streams.ContainsKey(name) || _images.ContainsKey(name);
 
-    private string IdentityOf(string name) => IsRegistered(name) ? name : _provider.Identify(name);
-
     private Unit? Find(int unit) => (uint)unit < FastUnits ? _fast[unit] : _others.GetValueOrDefault(unit);
 
-    private Unit? FindByIdentity(string identity)
+    // The unit a file is connected to: a file is the same one where the
+    // same provider, or what was registered here, calls it the same.
+    private Unit? FindByIdentity(string identity, IFortranFileProvider? provider)
     {
         foreach (var unit in _fast)
         {
-            if (unit is { IsScratch: false } && unit.Identity == identity)
+            if (unit is { IsScratch: false } && unit.Provider == provider && unit.Identity == identity)
             {
                 return unit;
             }
@@ -587,7 +677,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         foreach (var unit in _others.Values)
         {
-            if (!unit.IsScratch && unit.Identity == identity)
+            if (!unit.IsScratch && unit.Provider == provider && unit.Identity == identity)
             {
                 return unit;
             }
@@ -608,7 +698,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
     }
 
-    private void Disconnect(Unit unit, bool delete)
+    private void Disconnect(Unit unit, bool delete, FortranProgramUnit programUnit)
     {
         if ((uint)unit.Number < FastUnits)
         {
@@ -625,10 +715,40 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         unit.File.Dispose();
-        if (delete && !unit.IsScratch && !Unregister(unit.Name))
+        if (!delete || unit.IsScratch)
         {
-            _provider.Delete(unit.Name);
+            return;
         }
+
+        // A file is deleted by whoever opened it, whatever its name would
+        // stand for by now.
+        if (unit.Provider is null)
+        {
+            Unregister(unit.Name);
+            return;
+        }
+
+        var request = new FortranFileRequest
+        {
+            IO = this,
+            ProgramUnit = programUnit,
+            Unit = unit.Number,
+            Name = unit.Name,
+            Access = unit.IsDirect ? FortranFileAccess.Direct : FortranFileAccess.Sequential,
+            Form = unit.IsFormatted ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
+            RecordLength = unit.RecordLength,
+        };
+        unit.Provider.Delete(in request);
+    }
+
+    // Notes what a statement that names a unit or a file is, for whoever
+    // it reaches. Three stores, which no read was measured to be slower by.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void SetCurrent(FortranProgramUnit programUnit, int unit, int record = 0)
+    {
+        CurrentProgramUnit = programUnit;
+        CurrentUnit = unit;
+        CurrentRecord = record;
     }
 
     private int Fail(int status, string message)
@@ -638,11 +758,15 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     // One connection of a unit to a file.
-    private sealed class Unit(int number, FortranFile file, string name, string identity, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
+    private sealed class Unit(int number, FortranFile file, IFortranFileProvider? provider, string name, string identity, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
     {
         public int Number { get; } = number;
 
         public FortranFile File { get; } = file;
+
+        // Who opened the file; none where it is a stream or bytes the
+        // host registered here.
+        public IFortranFileProvider? Provider { get; } = provider;
 
         public string Name { get; } = name;
 

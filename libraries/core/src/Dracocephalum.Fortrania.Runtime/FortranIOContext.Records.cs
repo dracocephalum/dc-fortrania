@@ -41,7 +41,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="record">The number of the record, counted from one.</param>
     public void ReadUnformatted(FortranProgramUnit programUnit, int unit, int record)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit, record);
         Begin(unit, record);
         _isLoaded = false;
     }
@@ -52,7 +52,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="record">The number of the record, counted from one.</param>
     public void WriteUnformatted(FortranProgramUnit programUnit, int unit, int record)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit, record);
         Begin(unit, record);
         if (_status != 0)
         {

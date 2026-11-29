@@ -898,7 +898,8 @@ default, a library that stands in for a native one under that one's own
 function names, keeps one for itself.
 
 **What a host decides for a program is one object.** `FortranContextOptions`
-holds it: where files come from, whether the console is the program's, its
+holds it: where files come from, the context's name and what else tells
+it from another, whether the console is the program's, its
 command line, whether it may run commands, its clock, what `RECL` counts,
 how a line ends, where working buffers are kept and how deep calls
 through an argument may go, `BufferPlacement` and `CallbackDepth`. Left as made it gives nothing but files on disk, and
@@ -1255,23 +1256,120 @@ as they are, in the machine's order. What the unit of `RECL` is the
 language leaves to the compiler: bytes here by default, as in the reference
 compiler, and a property of `FortranIOContext` for the compilers that count words.
 
-**A file name goes to a provider, and a stream can be given a name.** By
-default a name is a path on disk, opened through the operating system's own
-handle and read and written a record at a time with no buffer in between; a
-file that may only be read is opened for reading. A seekable stream
-registered under a name is that file from then on to every statement, and
-is left open when its unit is closed. A stream has one position, so it
-serves one instance. Bytes held in memory can be registered too, as a file
-to read and not to write: every read says where it reads, nothing is kept
-between reads, and so one copy of a large file in memory can be registered with
-any number of instances and read by all of them at once. The provider can
-be replaced altogether, and `MemoryFileProvider` is one that keeps every
-file in memory: a program that writes files and reads them back finds each
-as it left it, nothing reaches the disk, and each instance given its own
-has files no other instance sees. A file there is one array of bytes, so
-it holds less than two gigabytes. Two names are one file when the provider says so, which for the
-disk is the full path, compared without regard to case where the file
-system has none.
+**A file name goes to the first provider that takes it, and a stream can be
+given a name.** What a name stands for is asked in two places, the
+context's own first.
+
+- **What a host registered with the context.** A seekable stream
+  registered under a name is that file from then on to every statement of
+  that context, and is left open when its unit is closed. A stream has one
+  position, so it serves one context. Bytes held in memory can be
+  registered too, as a file to read and not to write: every read says
+  where it reads, nothing is kept between reads, and so one copy of a
+  large file in memory can be registered with any number of contexts and
+  read by all of them at once.
+- **The providers of the context's `FortranIO`**, in their order. The
+  first whose `CanProvide` takes the request answers everything about
+  that file: whether it exists, under what name it is the same file as
+  another, opening it and deleting it.
+
+`FortranIO` is the shared half of a program's input and output, as
+`FortranIOContext` is one context's. A host makes one and may give it to
+several contexts, which then find the same files under the same names; a
+context given none makes its own. What it holds and how a request finds
+its way:
+
+- **Left as made it has one provider, `DiskFileProvider`:** a name is a
+  path on disk, opened through the operating system's own handle and read
+  and written a record at a time with no buffer in between; a file that
+  may only be read is opened for reading.
+- **`MemoryFileProvider` keeps every file in memory:** a program that
+  writes files and reads them back finds each as it left it, and nothing
+  reaches the disk. Contexts given one `FortranIO` that holds it share
+  its files, and a context given a `FortranIO` of its own has files no
+  other sees. A file there is one array of bytes, so it holds less than
+  two gigabytes.
+- **Both take every request**, so either stands last, and a host's own
+  provider goes before it and says in `CanProvide` which requests are its
+  own. That is the platform's shape for one of several being chosen, as a
+  JSON converter's `CanConvert` is, and with it the other members are
+  called only on the provider that took the request and never ask again
+  whether the file is theirs.
+- **A file is routed once.** A unit keeps the provider that opened its
+  file, and a `CLOSE` that deletes goes to that one, whatever the
+  providers are by then.
+- **Two names are one file when one provider says so**, which for the
+  disk is the full path, compared without regard to case where the file
+  system has none. Names of two providers are never compared.
+- **Where no provider takes a request** an `OPEN` fails with status 2, as
+  for a file that is not there, and an `INQUIRE` says the file does not
+  exist.
+- **The providers may be changed while contexts run**, from any thread:
+  a change puts a whole new list in place of the old, and a statement
+  that is asking reads the one it began with. A provider is then asked
+  by several contexts at once. `DiskFileProvider` keeps nothing.
+  `MemoryFileProvider` guards which files there are and not what one
+  holds, so contexts on different threads may read one file together and
+  none may write it meanwhile; `TODO.md` has that entry.
+
+**A provider is handed one request, by reference.** `FortranFileRequest`
+says which file and who asks:
+
+| It says | From |
+|---|---|
+| the context's input and output, and through it the context | the context the statement runs for |
+| the program unit | the statement's call |
+| the unit number | the statement; none for an `INQUIRE` by file |
+| the file's name | the statement, without trailing blanks; empty for a scratch file |
+| status, access, form and the bytes in a record | what an `OPEN` said |
+| how characters are held in bytes | one value today |
+| which of the units a program starts with it is for | none today |
+
+- **It is a value passed by reference**, so an `OPEN` allocates nothing
+  for it, and a provider that passes a changed one on to another changes
+  it with a `with` expression.
+- **The runtime reads none of it back** and decides nothing by it.
+- **The status is FORTRAN's own**, with a scratch file among its values,
+  so a provider has one way to open and no second one for a file with no
+  name.
+- **Two members say one thing each today.** Later standards let an `OPEN`
+  name an encoding, and the screen and keyboard are to be asked for as
+  files are, `PENDING.md`, *Input and output as a whole: what is
+  decided*. Both are in the request now so that a provider written now
+  is asked the same way then.
+
+**A context has a name, and what else its host gives it.** A program unit
+is the same for every context, so which program is running is the
+context's to say. `FortranContextOptions` takes a `Name` and `Properties`,
+objects of the host's own under names of its choosing; the context takes
+a copy of both when it is made and gives them back to be read and not
+changed. The runtime reads neither. A provider reaches them through the
+request.
+
+**What a provider gives is one opening's own.** A `FortranFile` is bytes
+read and written at a position, and a provider gives a new one for each
+`OPEN`, also where the bytes behind two are the same, so that a file can
+keep what its request said. It is called once for a record that is
+unformatted and once for a block read or a line written that is
+formatted, and never for an item. Two members go beyond bytes at a
+position:
+
+- **`Flush` hands on what a file still holds**, and does nothing in a
+  file that holds nothing back, which is every one the runtime has but a
+  stream's. `FortranIOContext.Flush()` calls it for every connected
+  unit; it is a host's to call between two calls into a program, since
+  FORTRAN 77 has no statement for it.
+- **`CanSeek` says whether positions mean anything to the file.** Every
+  file the runtime has can seek, and the runtime does not read it yet. It
+  is for the screen and keyboard when they become files.
+
+**A statement notes its unit and its record beside its program unit.**
+`FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
+that wants to know which record of which unit a read is for; the runtime
+reads neither. That is two more stores for every statement that names a
+unit or a file. `ProgramUnitBenchmarks` does the two once more beside a
+read of a record of 1024 bytes from a file in memory, and three runs gave
+1.01, 1.01 and 1.02, each within what the pairs of one run differ by.
 
 **A format is followed as the items come.** A format is a character value,
 most often a constant and sometimes put together when the program runs, so

@@ -50,7 +50,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="unit">The unit number; 6 where the statement has an asterisk.</param>
     public void WriteList(FortranProgramUnit programUnit, int unit)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         if (BeginWrite(unit))
         {
             _isList = true;
@@ -64,7 +64,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="unit">The unit number; 5 where the statement has an asterisk.</param>
     public void ReadList(FortranProgramUnit programUnit, int unit)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         if (BeginRead(unit))
         {
             _isList = true;
