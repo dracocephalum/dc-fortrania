@@ -60,16 +60,18 @@ sealed partial class FortranContext : IDisposable
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class.</summary>
     /// <param name="io">What decides what a file name stands for, which other contexts may be given too.</param>
     public FortranContext(FortranIO io)
+        : this(io, heap: null, BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth)
     {
-        IO = new FortranIOContext(io) { Context = this };
-        StateMemory = new StateMemory();
-        Arena = new BufferArena(BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth);
     }
 
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
     /// <param name="options">What the program is given.</param>
     public FortranContext(FortranContextOptions options)
-        : this((options ?? throw new ArgumentNullException(nameof(options))).IO ?? new FortranIO())
+        : this(
+            (options ?? throw new ArgumentNullException(nameof(options))).IO ?? new FortranIO(),
+            options.Heap,
+            options.BufferPlacement,
+            options.CallbackDepth)
     {
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
@@ -93,8 +95,15 @@ sealed partial class FortranContext : IDisposable
         CommandLine = options.CommandLine;
         AllowsCommands = options.AllowsCommands;
         Clock = options.Clock ?? TimeProvider.System;
-        ArgumentOutOfRangeException.ThrowIfNegative(options.CallbackDepth, nameof(options));
-        Arena = new BufferArena(options.BufferPlacement, options.CallbackDepth);
+    }
+
+    private FortranContext(FortranIO io, FortranHeap? heap, BufferPlacement buffers, int callbackDepth)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(callbackDepth);
+        IO = new FortranIOContext(io) { Context = this };
+        Heap = new FortranHeapContext(heap);
+        StateMemory = new StateMemory(Heap);
+        Arena = new BufferArena(Heap, buffers, callbackDepth);
     }
 
     /// <summary>
@@ -114,6 +123,13 @@ sealed partial class FortranContext : IDisposable
 
     /// <summary>Gets the program's input and output: its units, files, screen and keyboard.</summary>
     public FortranIOContext IO { get; }
+
+    /// <summary>
+    /// Gets the memory the context holds: what <see cref="StateMemory"/>
+    /// and <see cref="Arena"/> hand out is taken from it, and it says how
+    /// much that is and of what.
+    /// </summary>
+    public FortranHeapContext Heap { get; }
 
     /// <summary>Gets the memory the program's libraries keep their variables in between calls.</summary>
     public StateMemory StateMemory { get; }
@@ -298,6 +314,7 @@ sealed partial class FortranContext : IDisposable
         IO.Dispose();
         StateMemory.Dispose();
         Arena.Dispose();
+        Heap.Dispose();
         Array.Clear(_libraries);
     }
 

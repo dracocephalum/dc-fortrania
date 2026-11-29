@@ -897,9 +897,52 @@ and leave to run commands that nobody granted. The one thing that needs a
 default, a library that stands in for a native one under that one's own
 function names, keeps one for itself.
 
+**A context's memory comes from one heap.** Two parts of the runtime hold
+memory that never moves: `StateMemory`, what program units keep between
+calls, and `BufferArena`, the copies of the working buffers. Both take it
+from the context's `FortranHeapContext`, `context.Heap`, which takes it
+from a `FortranHeap` that contexts may share. The names follow the rule
+of input and output: the plain one is shared and safe for several
+threads, and the one that ends in `Context` is one context's, serves one
+caller at a time and takes no lock.
+
+- **What stays as long as the context does is carved from chunks.** A
+  program unit's state is taken once and never given back, so the pieces
+  are cut one after another from chunks of 64 KB, each zero, and a
+  context of a thousand units takes a few chunks from the heap where it
+  took a thousand blocks. A piece larger than a quarter of a chunk is a
+  block of its own. What is left at the end of a chunk is left.
+- **What is large, or given back early, is a block of the heap's by
+  itself.** A copy of the arena is both: it is replaced when a library
+  that needs more is made, and the old one freed when the call that may
+  be using it has returned.
+- **A block never moves**, so an address into it is good until it is
+  freed with nothing held to keep it in place.
+- **It is counted by what it is for.** `GetBytes` says what is handed out
+  as saved state and as working buffers, and `ReservedBytes` what is
+  taken from the heap, chunks whole. `StateMemory.Allocated` and
+  `BufferArena.Bytes` say what they said.
+- **A `FortranHeap` is where the memory comes from**, and has two calls,
+  one to take a block and one to give it back. `FortranHeap.Native` is
+  the system's own, and what a context is given unless its options give
+  another. One deriving from it gives memory that never moves, which is
+  all that is asked of it.
+- **Disposing the context gives everything back at once**, chunks and
+  blocks. Dropped without that, a context keeps its native memory until
+  the process ends, as before.
+
+`HeapBenchmarks` takes the state of 256 program units, 16 to 2048 bytes
+each, writes a byte of each and gives it all back, which is a context's
+whole life as far as its memory goes. Carved from chunks it took 0.23 to
+0.27 of the time a block of the system's for each unit took, three runs.
+None of it is on a computation path. A unit's state is aligned to 16
+bytes as the system's blocks were, and now lies beside its neighbours'
+where it lay wherever the system put it; what that does to a program's
+speed was not measured.
+
 **What a host decides for a program is one object.** `FortranContextOptions`
-holds it: where files come from, the context's name and what else tells
-it from another, whether the console is the program's, its
+holds it: where files and memory come from, the context's name and what
+else tells it from another, whether the console is the program's, its
 command line, whether it may run commands, its clock, what `RECL` counts,
 how a line ends, where working buffers are kept and how deep calls
 through an argument may go, `BufferPlacement` and `CallbackDepth`. Left as made it gives nothing but files on disk, and

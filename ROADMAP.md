@@ -40,7 +40,8 @@ order, since each changes what the next looks at:
    calls a translation makes to the runtime is built, so a translation
    made now need not be made again for what is left. What a host is
    handed and may share is built too, the screen and keyboard as files
-   among it. Left: the heap, the two kinds of transfer not built, a file
+   among it, and so is the heap a context's memory comes from. Left:
+   the two kinds of transfer not built, files loaded and mapped, a file
    of the other byte order, and a look at what is safe on several
    threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
    what is decided* and *Input and output still to build*.
@@ -183,7 +184,7 @@ it needs.
 
 **What the runtime offers.**
 
-- **One heap for a context's memory**, native, pinned or pooled, and
+- **Pinned and pooled memory for a context's heap**, and
   **a context's environment variables.** `PENDING.md`, *A context's
   native memory comes from one heap* and *A context's environment
   variables*.

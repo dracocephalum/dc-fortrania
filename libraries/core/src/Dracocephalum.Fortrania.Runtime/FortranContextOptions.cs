@@ -44,6 +44,13 @@ sealed class FortranContextOptions
     public FortranIO? IO { get; set; }
 
     /// <summary>
+    /// Gets or sets where the context's memory comes from, which may be
+    /// given to several contexts; native memory when left
+    /// <see langword="null"/>.
+    /// </summary>
+    public FortranHeap? Heap { get; set; }
+
+    /// <summary>
     /// Gets or sets a name for the context, by which a host's code tells
     /// one running program from another: a provider is handed the context
     /// with every request for a file.

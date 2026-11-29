@@ -143,42 +143,20 @@ the usual container. The translator and the runtime depend on none of it.
 
 ## A context's native memory comes from one heap
 
-Two parts of the runtime take native memory today, each by itself:
-`StateMemory` with `NativeMemory.AllocZeroed` for what units keep between
-calls, and `BufferArena` with `NativeMemory.AlignedAlloc` for each copy of
-the working buffers. They are to take it from one owner, the context's
-`FortranHeapContext`, `context.Heap`, which takes its chunks from a
-`FortranHeap` that contexts may share. *Input and output as a whole: what
-is decided* has the rule the two names follow.
+The heap is built for native memory, `DESIGN.md`, *A context's memory
+comes from one heap*: `FortranHeapContext`, which `StateMemory` and
+`BufferArena` take their memory from, and the shared `FortranHeap` behind
+it. Left of what was decided:
 
-- **A block never moves.** Its address is held for as long as the context
-  lives, without a `fixed`, and may be handed to native code later. So a
-  block is native memory, or an array of the pinned object heap, which the
-  collector never moves; never an ordinary array, which it may.
-- **What a call asks for:** a size, an alignment, and whether the block is
-  to be zero, which saved state needs and working buffers do not. Nothing
-  is ever made larger: FORTRAN 77 allocates nothing as it runs, and every
-  size is known when a library is made or a procedure first called.
-- **What a block is for is counted:** saved state, working buffers, and
-  later the buffers of input and output, so that a context says in one
-  place how much it holds and of what, where `StateMemory.Allocated` and
-  `BufferArena.Bytes` each say their own today.
-- **Nothing is freed before the context is.** What a context holds lives
-  as long as it does, so blocks are carved one after another from chunks of
-  some tens of kilobytes, and a context takes a few chunks, not a block for
-  every unit. That is an arena's way, a region freed whole, and
-  `FortranHeapContext` is that region, beside `BufferArena`.
-- **Where the chunks come from is the shared `FortranHeap`'s to choose**,
-  among three:
-  - *Native memory*, as now: given back the moment the context is
-    disposed, and kept until the process ends if it never is.
+- **Two more places for a heap to take memory from**, each a class
+  derived from `FortranHeap`:
   - *The pinned object heap*, `GC.AllocateArray<byte>(length, pinned:
     true)`: managed, so a context that is never disposed is collected with
     its memory, and counted with the rest of the managed heap. It comes
     back only when the collector next collects generation 2, aligns its
     data to 8 bytes, so a larger alignment is had by offsetting into it,
-    and is zero unless `AllocateUninitializedArray` takes it. The chunk is
-    held by the context as long as an address into it may be used.
+    and is zero unless `AllocateUninitializedArray` takes it. The heap
+    holds the array for as long as an address into it may be used.
   - *A pool of pinned chunks*, shared between contexts in a few sizes as
     `ArrayPool` buckets arrays: a context disposed gives its chunks back
     and the next takes them, so that contexts made and dropped per request,
@@ -190,32 +168,31 @@ is decided* has the rule the two names follow.
     project's arena, so the sizes are chosen from what translations hold.
     It belongs to the hosting package, with the pool of contexts above,
     which spares a context its kernels where this spares it its memory.
-- **Which is the default is measured**: a chunk taken and given back, and
-  a context made, used and disposed, over each kind. A context serves one
-  caller at a time, so its `FortranHeapContext` needs no lock; the
-  `FortranHeap` it shares with others does.
-- **A host may give the heap**, by the context's options, as it gives a
-  `FortranIO`.
-- **A block freed by itself is still to be designed.** What a file
-  written in memory holds is large, ends before its heap does, and is the
-  shared heap's and no context's; so is what a later standard's
-  `ALLOCATE` takes. Whether one contract, a region with an address, a
-  length, an owner and whether it may be written, serves these and a
-  file's store alike is settled with them.
-- **No call is on a computation path.** Memory is taken when a library is
-  made, on a unit's first call and when a deeper copy of the arena opens,
-  so a heap behind an interface costs nothing that can be measured; it is
-  measured all the same, as `docs/rules/performance.md` asks. A profile of
-  the toolkit's quick test families puts taking and freeing native memory
-  under 1% of their time, each family a context of its own.
+- **Which is the default is measured** when there is more than one: a
+  chunk taken and given back, and a context made, used and disposed, over
+  each kind.
+- **The buffers of input and output** are managed arrays of the context's
+  still, a record's, a line's and what is read ahead for a unit. They are
+  to be the heap's, and counted as a third use, when a store hands out
+  its bytes in place of a copy and there is something to gain by it.
+- **A block made longer where it is**, and what a file written in memory
+  holds as such a block. That memory is large, ends before its heap does,
+  and is the shared heap's and no context's; so is what a later
+  standard's `ALLOCATE` takes. It comes with the files loaded and mapped
+  into memory, *A file read from memory, loaded or mapped*, since all
+  three want one contract: a region with an address, a length, an owner
+  and whether it may be written. Such a file is then native memory, and
+  what it holds has to be guarded against two contexts on two threads,
+  which `TODO.md` has.
+- **What a program's speed makes of state that lies together.** A unit's
+  state is carved beside its neighbours' where each was a block of the
+  system's wherever that put it. It is to be measured on the reference
+  sources' tests when they next run against a package with it.
 
-`StateMemory` and `BufferArena` keep their own members, so the code a
-translation emits need not change, and this may come after the toolkit's
-translation is committed. An earlier library for translated C, outside
-this repository, had a heap of this kind and more besides: the allocators
-of COM, a block made larger, a call when one is freed. What is above is the
-part of it a FORTRAN 77 program needs, its pinned and pooled blocks among
-it.
+An earlier library for translated C, outside this repository, had a heap
+of this kind and more besides: the allocators of COM, a block made
+larger, a call when one is freed. What is built is the part of it a
+FORTRAN 77 program needs.
 
 ## A context's environment variables
 
@@ -502,8 +479,7 @@ Decided, and built in part. The aim is that a developer controls where each
 file is and how it is reached, and that what they get without asking is
 the fastest that is safe. `DESIGN.md` has what exists today, from *An
 input or output statement is calls on the program's `FortranIOContext`*
-on. Of the names below, `FortranIO` and `FortranIOContext` are in the
-code, and the heap's two are the names it is to have.
+on. All four of the names below are in the code.
 
 **What changed the emitted calls came first, and is built.** The code a
 translation emits calls the runtime by name, so a change to those calls
@@ -525,7 +501,7 @@ as the program runs, serves one caller at a time and takes no lock.
 | Shared, set up by the host | A context's |
 |---|---|
 | `FortranIO`: what a file name is, the providers | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line, the streams and bytes registered under a name |
-| `FortranHeap`: chunks, blocks freed one by one, pooling | `FortranHeapContext`, `context.Heap`: the blocks a context holds for as long as it lives |
+| `FortranHeap`: where memory comes from, a block at a time | `FortranHeapContext`, `context.Heap`: what a context holds, carved from chunks or a block by itself, and counted |
 
 - **`FortranIOContext` is built, by a rename**: it is what the runtime
   called `FortranIO`, and a translated class declares its field by the
@@ -699,11 +675,9 @@ emits:
 
 - A store whose bytes are in memory handing out a span over them in place
   of a copy, as an ability a store may or may not have.
-- The heap: what a region is, to a file's store and to the heap alike,
-  and the two kinds of block, *A context's native memory comes from one
-  heap*. A file written in memory is to be one of its blocks, made
-  longer where it is; what such a file holds is then guarded against two
-  contexts on two threads, which it is not today.
+- What a region is, to a file's store and to the heap alike, and a file
+  written in memory as a block of the heap: *A context's native memory
+  comes from one heap*.
 - Settings read from a host's configuration, and how providers are set up
   where a host registers its services.
 
