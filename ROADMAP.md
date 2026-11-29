@@ -39,9 +39,10 @@ order, since each changes what the next looks at:
 1. **Input and output as a whole.** It is decided, and what changed the
    calls a translation makes to the runtime is built, so a translation
    made now need not be made again for what is left. What a host is
-   handed and may share is built too. Left: the screen and keyboard as
-   files, the heap, the two kinds of transfer not built, and a file of
-   the other byte order. `PENDING.md`, *Input and output as a whole:
+   handed and may share is built too, the screen and keyboard as files
+   among it. Left: the heap, the two kinds of transfer not built, a file
+   of the other byte order, and a look at what is safe on several
+   threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
    what is decided* and *Input and output still to build*.
 2. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,

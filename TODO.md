@@ -110,6 +110,17 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
+- [ ] **What of input and output is safe on several threads is to be gone
+      through as a whole**, once the rest of it is built. A `FortranIO`
+      and its providers may now serve several contexts at once, each on
+      a thread of its own, and each piece was made safe or marked as it
+      was built: the list of providers, the names a `MemoryFileProvider`
+      holds, a buffered disk file that must not be open twice, a
+      console's file that several contexts write to. Close by: one pass
+      over every type a context can share, saying for each what may be
+      done at once and what may not, with a test for each promise and
+      the promise in its `<remarks>`; the entry below is one of its
+      findings already.
 - [ ] **What a file kept in memory holds is not guarded against two
       threads.** `MemoryFileProvider` may now be given to several
       contexts through one `FortranIO`, and guards which files there

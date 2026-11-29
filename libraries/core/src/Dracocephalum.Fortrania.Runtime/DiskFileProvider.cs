@@ -14,7 +14,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <see cref="BufferSize"/>, a file is read and written through the
 /// operating system's own handle, a record at a time with nothing in
 /// between, and may be open in other units and other programs at once. It
-/// takes every request it is asked about, so it stands last among the
+/// takes every request for a file it is asked about, and none for the
+/// screen or keyboard, so it stands last among the
 /// providers of a <see cref="FortranIO"/>, and keeps nothing, so one may
 /// serve any number of contexts on any threads.
 /// </summary>
@@ -62,7 +63,7 @@ sealed class DiskFileProvider : IFortranFileProvider
     }
 
     /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => true;
+    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
     /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request) => File.Exists(request.Name);

@@ -51,7 +51,7 @@ sealed unsafe partial class FortranIOContext
     public void WriteList(FortranProgramUnit programUnit, int unit)
     {
         SetCurrent(programUnit, unit);
-        if (BeginWrite(unit))
+        if (BeginWrite(programUnit, unit))
         {
             _isList = true;
             _wroteItem = false;
@@ -65,7 +65,7 @@ sealed unsafe partial class FortranIOContext
     public void ReadList(FortranProgramUnit programUnit, int unit)
     {
         SetCurrent(programUnit, unit);
-        if (BeginRead(unit))
+        if (BeginRead(programUnit, unit))
         {
             _isList = true;
             _listEnded = false;

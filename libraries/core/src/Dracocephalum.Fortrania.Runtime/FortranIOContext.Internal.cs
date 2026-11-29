@@ -116,6 +116,11 @@ sealed unsafe partial class FortranIOContext
             return Fail(OptionConflict, $"Unit {unit} is opened for unformatted sequential access, which cannot be backspaced yet.");
         }
 
+        if (!connected.CanSeek)
+        {
+            return Fail(OptionConflict, $"Unit {unit} is connected to a file that takes bytes only in the order they come, and cannot be backspaced.");
+        }
+
         if (connected.IsAtEnd)
         {
             connected.IsAtEnd = false;
@@ -181,8 +186,6 @@ sealed unsafe partial class FortranIOContext
         _status = 0;
         _transfer = transfer;
         _isList = false;
-        _screen = null;
-        _keyboard = null;
         _current = null;
         _internal = text;
         _internalLength = Math.Max(length, 0);

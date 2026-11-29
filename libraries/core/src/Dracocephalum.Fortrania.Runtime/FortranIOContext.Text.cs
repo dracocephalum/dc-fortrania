@@ -44,11 +44,6 @@ sealed unsafe partial class FortranIOContext
     // What kind of statement is in progress.
     private Transfer _transfer;
 
-    // The screen or keyboard, where the statement's unit is one of the
-    // units a program starts with.
-    private TextWriter? _screen;
-    private TextReader? _keyboard;
-
     // The record being put together for writing.
     private byte[] _line = new byte[256];
     private int _lineLength;
@@ -92,17 +87,19 @@ sealed unsafe partial class FortranIOContext
     }
 
     /// <summary>
-    /// Gets or sets where unit 6 writes while no file is opened on it. By
-    /// default it is <see langword="null"/> and what is written is dropped:
-    /// an instance is one of perhaps many in a program, and the console is
-    /// the program's.
+    /// Gets or sets where unit 6 writes while no file is opened on it. It
+    /// is this context's own, and comes before any provider. By default it
+    /// is <see langword="null"/>: the providers are then asked for the
+    /// screen when the unit is first used, and where none gives one, what
+    /// is written is dropped. An instance is one of perhaps many in a
+    /// program, and the console is the program's.
     /// </summary>
     public TextWriter? Output { get; set; }
 
-    /// <summary>Gets or sets where unit 0 writes while no file is opened on it; by default <see langword="null"/>, and what is written is dropped.</summary>
+    /// <summary>Gets or sets where unit 0 writes while no file is opened on it; by default <see langword="null"/>, and then as <see cref="Output"/> is.</summary>
     public TextWriter? Error { get; set; }
 
-    /// <summary>Gets or sets where unit 5 reads while no file is opened on it; by default <see langword="null"/>, and a read finds the end of the file.</summary>
+    /// <summary>Gets or sets where unit 5 reads while no file is opened on it; by default <see langword="null"/>: the providers are then asked for the keyboard, and where none gives one, a read finds the end of the file.</summary>
     public TextReader? Input { get; set; }
 
     /// <summary>
@@ -123,7 +120,7 @@ sealed unsafe partial class FortranIOContext
     public void WriteFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
         SetCurrent(programUnit, unit);
-        if (BeginWrite(unit))
+        if (BeginWrite(programUnit, unit))
         {
             BeginFormat(format);
         }
@@ -136,7 +133,7 @@ sealed unsafe partial class FortranIOContext
     public void ReadFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
         SetCurrent(programUnit, unit);
-        if (BeginRead(unit))
+        if (BeginRead(programUnit, unit))
         {
             BeginFormat(format);
             if (_status == 0)
@@ -146,23 +143,18 @@ sealed unsafe partial class FortranIOContext
         }
     }
 
-    private bool BeginWrite(int unit)
+    private bool BeginWrite(FortranProgramUnit programUnit, int unit)
     {
-        BeginText(unit, Transfer.TextWrite);
+        BeginText(programUnit, unit, Transfer.TextWrite);
         if (_status != 0)
         {
             return false;
         }
 
-        if (_current is null)
+        if (_current!.Standard == FortranStandardUnit.Input)
         {
-            if (unit == 5)
-            {
-                _status = Fail(OptionConflict, "Unit 5 is the keyboard and cannot be written.");
-                return false;
-            }
-
-            _screen = (unit == 0 ? Error : Output) ?? TextWriter.Null;
+            _status = Fail(OptionConflict, "Unit 5 is the keyboard and cannot be written.");
+            return false;
         }
         else if (!_current.File.CanWrite)
         {
@@ -176,23 +168,18 @@ sealed unsafe partial class FortranIOContext
         return true;
     }
 
-    private bool BeginRead(int unit)
+    private bool BeginRead(FortranProgramUnit programUnit, int unit)
     {
-        BeginText(unit, Transfer.TextRead);
+        BeginText(programUnit, unit, Transfer.TextRead);
         if (_status != 0)
         {
             return false;
         }
 
-        if (_current is null)
+        if (_current!.Standard is FortranStandardUnit.Output or FortranStandardUnit.Error)
         {
-            if (unit != 5)
-            {
-                _status = Fail(OptionConflict, $"Unit {unit} is the screen and cannot be read.");
-                return false;
-            }
-
-            _keyboard = Input ?? TextReader.Null;
+            _status = Fail(OptionConflict, $"Unit {unit} is the screen and cannot be read.");
+            return false;
         }
 
         return true;
@@ -521,7 +508,7 @@ sealed unsafe partial class FortranIOContext
         }
     }
 
-    private void BeginText(int unit, Transfer transfer)
+    private void BeginText(FortranProgramUnit programUnit, int unit, Transfer transfer)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
@@ -529,8 +516,6 @@ sealed unsafe partial class FortranIOContext
         _transfer = transfer;
         _isList = false;
         _internal = null;
-        _screen = null;
-        _keyboard = null;
         _current = Find(unit);
 
         if (_current is null)
@@ -538,6 +523,10 @@ sealed unsafe partial class FortranIOContext
             if (!_standard.Contains(unit))
             {
                 _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+            }
+            else
+            {
+                _current = FindStandard(programUnit, unit);
             }
         }
         else if (_current.IsDirect || !_current.IsFormatted)
@@ -721,23 +710,8 @@ sealed unsafe partial class FortranIOContext
             return;
         }
 
-        if (_keyboard is not null)
-        {
-            var line = _keyboard.ReadLine();
-            if (line is null)
-            {
-                _status = Fail(EndOfFile, "The keyboard's input has ended.");
-                return;
-            }
-
-            _input = Encoding.UTF8.GetBytes(line);
-            _inputStart = 0;
-            _inputLength = _input.Length;
-            return;
-        }
-
         var unit = _current!;
-        if (unit.IsAtEnd)
+        if (unit.CanSeek && unit.IsAtEnd)
         {
             _status = Fail(PastEndOfFile, $"Unit {unit.Number} was read again after its end was reached.");
             return;
@@ -745,8 +719,15 @@ sealed unsafe partial class FortranIOContext
 
         try
         {
-            // What a program has just written is the end of its file.
-            if (unit.HasWritten || !ReadLine(unit))
+            if (!unit.CanSeek)
+            {
+                // A keyboard that has ended may be asked again, and is.
+                if (!ReadLineInSequence(unit))
+                {
+                    _status = Fail(EndOfFile, unit.Standard == FortranStandardUnit.Input ? "The keyboard's input has ended." : $"Unit {unit.Number} has no more records.");
+                }
+            }
+            else if (unit.HasWritten || !ReadLine(unit))
             {
                 unit.IsAtEnd = true;
                 _status = Fail(EndOfFile, $"Unit {unit.Number} has no more records.");
@@ -791,26 +772,20 @@ sealed unsafe partial class FortranIOContext
 
         try
         {
-            if (_screen is not null)
+            var unit = _current!;
+            if (endsLine)
             {
-                _screen.Write(Encoding.UTF8.GetString(_line, 0, _lineLength));
-                if (endsLine)
-                {
-                    _screen.Write(_newLine);
-                }
+                Reserve(_lineLength + _newLineBytes.Length);
+                _newLineBytes.CopyTo(_line, _lineLength);
+                _lineLength += _newLineBytes.Length;
             }
-            else
-            {
-                var unit = _current!;
-                if (endsLine)
-                {
-                    Reserve(_lineLength + _newLineBytes.Length);
-                    _newLineBytes.CopyTo(_line, _lineLength);
-                    _lineLength += _newLineBytes.Length;
-                }
 
-                unit.File.Write(unit.Position, _line.AsSpan(0, _lineLength));
-                unit.Position += _lineLength;
+            unit.File.Write(unit.Position, _line.AsSpan(0, _lineLength));
+            unit.Position += _lineLength;
+            if (unit.CanSeek)
+            {
+                // What was written is the end of the file from here on,
+                // and what was read ahead of it is the file's no longer.
                 unit.HasWritten = true;
                 unit.IsAtEnd = false;
                 unit.BufferCount = 0;
@@ -917,6 +892,150 @@ sealed unsafe partial class FortranIOContext
             unit.BufferEndsFile = read < buffer.Length - kept;
             unit.BufferCount = kept + read;
         }
+    }
+
+    // Finds the next line of a file that cannot seek, and asks the file
+    // for more only when it holds no whole line, so that nothing is taken
+    // from a keyboard before the program wants it. False at the end.
+    private bool ReadLineInSequence(Unit unit)
+    {
+        unit.Buffer ??= new byte[4096];
+        while (true)
+        {
+            var pending = unit.Buffer.AsSpan(unit.BufferTaken, unit.BufferCount - unit.BufferTaken);
+            if (unit.SkipsLineFeed && pending.Length > 0)
+            {
+                unit.SkipsLineFeed = false;
+                if (pending[0] == '\n')
+                {
+                    unit.BufferTaken++;
+                    unit.Position++;
+                    continue;
+                }
+            }
+
+            var end = pending.IndexOfAny((byte)'\r', (byte)'\n');
+            if (end >= 0)
+            {
+                // A line feed after a carriage return belongs to the same
+                // ending. One that has not come yet is not waited for,
+                // which at a keyboard would be the next line: it is
+                // skipped when it comes.
+                var ending = 1;
+                if (pending[end] == '\r')
+                {
+                    if (end + 1 < pending.Length)
+                    {
+                        ending = pending[end + 1] == '\n' ? 2 : 1;
+                    }
+                    else
+                    {
+                        unit.SkipsLineFeed = true;
+                    }
+                }
+
+                SetInput(unit.Buffer, unit.BufferTaken, end);
+                unit.BufferTaken += end + ending;
+                unit.Position += end + ending;
+                return true;
+            }
+
+            // No whole line is held: what there is of one is moved to the
+            // front, into a larger buffer if it fills this one, and more is
+            // read behind it.
+            var kept = pending.Length;
+            var buffer = kept == unit.Buffer.Length ? new byte[unit.Buffer.Length * 2] : unit.Buffer;
+            pending.CopyTo(buffer);
+            unit.Buffer = buffer;
+            unit.BufferTaken = 0;
+            unit.BufferCount = kept;
+
+            var read = unit.File.Read(unit.Position + kept, buffer.AsSpan(kept));
+            if (read == 0)
+            {
+                // The last line may have no ending at all.
+                if (kept == 0)
+                {
+                    return false;
+                }
+
+                SetInput(buffer, 0, kept);
+                unit.Position += kept;
+                unit.BufferCount = 0;
+                return true;
+            }
+
+            unit.BufferCount = kept + read;
+        }
+    }
+
+    // What a unit a program starts with is while no file is opened on it.
+    // It is made when the unit is first used and kept; a host that sets
+    // the context's own writer or reader afterwards has it made again.
+    private Unit? FindStandard(FortranProgramUnit programUnit, int unit)
+    {
+        var which = unit switch
+        {
+            5 => FortranStandardUnit.Input,
+            6 => FortranStandardUnit.Output,
+            _ => FortranStandardUnit.Error,
+        };
+        object source = which switch
+        {
+            FortranStandardUnit.Input => Input,
+            FortranStandardUnit.Output => Output,
+            _ => (object?)Error,
+        } ?? _io;
+
+        var index = (int)which - 1;
+        return _standardUnits[index] is { } made && ReferenceEquals(_standardSources[index], source)
+            ? made
+            : MakeStandard(programUnit, unit, which, source);
+    }
+
+    // The context's own writer or reader first, then the providers, asked
+    // once; where none gives one, a file that drops what is written and
+    // is at its end when read.
+    private Unit? MakeStandard(FortranProgramUnit programUnit, int unit, FortranStandardUnit which, object source)
+    {
+        var index = (int)which - 1;
+        ReleaseStandard(index);
+
+        FortranFile file;
+        IFortranFileProvider? provider = null;
+        try
+        {
+            switch (source)
+            {
+                case TextWriter writer:
+                    file = new TextWriterFile(writer);
+                    break;
+                case TextReader reader:
+                    file = new TextReaderFile(reader);
+                    break;
+                default:
+                    var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Unit = unit, StandardUnit = which };
+                    provider = _io.Providers.Find(in request);
+                    file = provider?.Open(in request) ?? FortranFile.Null;
+                    break;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            _status = Fail(StatusOf(exception), $"Unit {unit} could not be given its screen or keyboard: {exception.Message}");
+            return null;
+        }
+
+        var name = which switch
+        {
+            FortranStandardUnit.Input => "stdin",
+            FortranStandardUnit.Output => "stdout",
+            _ => "stderr",
+        };
+        var made = new Unit(unit, file, provider, name, string.Empty, isDirect: false, isFormatted: true, isScratch: false, recordLength: 0) { Standard = which };
+        _standardUnits[index] = made;
+        _standardSources[index] = source;
+        return made;
     }
 
     private void SetInput(byte[] bytes, int start, int length)
