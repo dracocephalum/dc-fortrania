@@ -6,35 +6,48 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public unsafe class FortranProgramUnitTests
 {
     [Fact]
-    public void Constructor_WhenGivenALibraryAndAName_ShouldKeepBoth()
+    public void Value_WhenItIsOfAClassNestedAsTheTranslatorNestsIt_ShouldSayItsNameAndItsLibrary()
     {
         // Act
-        var unit = new FortranProgramUnit(typeof(FortranProgramUnitTests), "TOP");
+        FortranProgramUnit unit = TestLibrary.ProgramUnits.OPENER.Value;
 
         // Assert
-        unit.Name.ShouldBe("TOP");
-        unit.Library.Type.ShouldBe(typeof(FortranProgramUnitTests));
-        unit.Library.Name.ShouldBe(nameof(FortranProgramUnitTests));
-        unit.ToString().ShouldBe("FortranProgramUnitTests.TOP");
+        unit.Name.ShouldBe("OPENER");
+        unit.Library.Type.ShouldBe(typeof(TestLibrary));
+        unit.Library.Name.ShouldBe(nameof(TestLibrary));
+        unit.ToString().ShouldBe("TestLibrary.OPENER");
     }
 
     [Fact]
-    public void Constructor_WhenTwoUnitsAreOfOneLibrary_ShouldGiveThemTheSameLibrary()
+    public void Library_WhenTwoUnitsAreOfOneLibrary_ShouldBeTheSameObject()
     {
         // Act
-        var first = new FortranProgramUnit(typeof(FortranProgramUnitTests), "FIRST");
-        var second = new FortranProgramUnit(typeof(FortranProgramUnitTests), "SECOND");
-        var other = new FortranProgramUnit(typeof(ProgramUnits), "THIRD");
+        var first = TestLibrary.ProgramUnits.OPENER.Value.Library;
+        var second = TestLibrary.ProgramUnits.WRITER.Value.Library;
 
         // Assert
-        second.Library.ShouldBeSameAs(first.Library);
-        other.Library.ShouldNotBeSameAs(first.Library);
-        FortranLibrary.Get(typeof(FortranProgramUnitTests)).ShouldBeSameAs(first.Library);
+        second.ShouldBeSameAs(first);
+        FortranLibrary.Get(typeof(TestLibrary)).ShouldBeSameAs(first);
     }
 
     [Fact]
-    public void Constructor_WhenTheNameIsEmpty_ShouldThrow() =>
-        Should.Throw<ArgumentException>(() => new FortranProgramUnit(typeof(FortranProgramUnitTests), string.Empty));
+    public void Library_WhenTheClassIsNotNestedAsAProgramUnitsIs_ShouldThrow() =>
+        Should.Throw<InvalidOperationException>(() => new TestLibrary.Stray().Library);
+
+    [Fact]
+    public void ProgramUnits_WhenALibraryHasClassesForThem_ShouldListThemByName()
+    {
+        // Act
+        var units = FortranLibrary.Get(typeof(TestLibrary)).ProgramUnits;
+
+        // Assert
+        units.Select(unit => unit.Name).ShouldBe(["CALLER", "OPENER", "WRITER"]);
+        units[1].ShouldBeSameAs(TestLibrary.ProgramUnits.OPENER.Value);
+    }
+
+    [Fact]
+    public void ProgramUnits_WhenAClassIsNoTranslatedLibrary_ShouldBeEmpty() =>
+        FortranLibrary.Get(typeof(FortranProgramUnitTests)).ProgramUnits.ShouldBeEmpty();
 
     [Fact]
     public void CurrentProgramUnit_BeforeAnyStatement_ShouldBeNothing()
@@ -51,20 +64,18 @@ public unsafe class FortranProgramUnitTests
     {
         // Arrange
         using var io = new FortranIOContext(new MemoryFileProvider());
-        var opener = new FortranProgramUnit(typeof(FortranProgramUnitTests), "OPENER");
-        var writer = new FortranProgramUnit(typeof(FortranProgramUnitTests), "WRITER");
         var value = 7;
 
         // Act
-        io.Open(opener, 11, file: "records"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
+        io.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "records"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         var afterOpen = io.CurrentProgramUnit;
-        io.WriteUnformatted(writer, 11, 1);
+        io.WriteUnformatted(TestLibrary.ProgramUnits.WRITER.Value, 11, 1);
         io.Put(&value, 4, 4);
         io.EndWrite().ShouldBe(0);
 
         // Assert
-        afterOpen.ShouldBeSameAs(opener);
-        io.CurrentProgramUnit.ShouldBeSameAs(writer);
+        afterOpen.ShouldBeSameAs(TestLibrary.ProgramUnits.OPENER.Value);
+        io.CurrentProgramUnit.ShouldBeSameAs(TestLibrary.ProgramUnits.WRITER.Value);
     }
 
     [Fact]

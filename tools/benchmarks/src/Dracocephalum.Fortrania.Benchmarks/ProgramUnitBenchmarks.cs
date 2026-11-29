@@ -26,7 +26,7 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     private const int RecordLength = 1024;
     private const int Records = 8;
 
-    private static readonly FortranProgramUnit Reader = new(typeof(ProgramUnitBenchmarks), nameof(ReadRecord));
+    private static readonly FortranProgramUnit Reader = ProgramUnits.READER.Value;
 
     private readonly Note _note = new();
     private FortranIOContext? _io;
@@ -105,6 +105,21 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         }
 
         return sum;
+    }
+
+    /// <summary>Holds the classes of program units, as a translated library's does.</summary>
+    public static class ProgramUnits
+    {
+        /// <summary>The program unit the reads say they are in.</summary>
+        public sealed class READER : FortranProgramUnit
+        {
+            /// <summary>The one instance.</summary>
+            public static readonly READER Value = new();
+
+            private READER()
+            {
+            }
+        }
     }
 
     // Stands for the runtime's own object, which a statement's call stores

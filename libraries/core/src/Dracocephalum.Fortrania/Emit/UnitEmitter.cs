@@ -137,9 +137,9 @@ internal sealed partial class UnitEmitter
         var trailing = new StatementBuilder();
         WriteComments(trailing, WithoutTrailingBlanks(_table.Unit.TrailingComments));
 
-        // What the unit is to the runtime comes first, where a statement
-        // of it says so; then its block of kept variables and its loader,
-        // the forwarders its methods needed, and the methods.
+        // The class of the unit comes first; then its block of
+        // kept variables and its loader, the forwarders its methods needed,
+        // and the methods.
         var file = new TreeFile(
             UnitName,
             _sourceFile,

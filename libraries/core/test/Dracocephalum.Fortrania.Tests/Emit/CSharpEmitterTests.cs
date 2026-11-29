@@ -45,6 +45,12 @@ public class CSharpEmitterTests
 
             public unsafe partial class Library
             {
+                public static partial class ProgramUnits
+                {
+                    /// <summary>The program unit VSCL.</summary>
+                    public sealed class VSCL : FortranProgramUnit { public static readonly VSCL Value = new(); private VSCL() { } }
+                }
+
                 public void VSCL(double* s, double* v1, double* vout)
                 {
                     const int size = 3;

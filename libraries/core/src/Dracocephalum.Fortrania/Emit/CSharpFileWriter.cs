@@ -58,8 +58,8 @@ internal static class CSharpFileWriter
     {
         switch (member)
         {
-            case TreeField { SharedValue: { } value } field:
-                text.Line($"private static readonly {field.Type} {field.Name} = {CSharpExpressionWriter.Write(value)};");
+            case TreeSingletonClass single:
+                Write(text, single);
                 break;
 
             case TreeField field:
@@ -73,6 +73,16 @@ internal static class CSharpFileWriter
             default:
                 throw new ArgumentOutOfRangeException(nameof(member));
         }
+    }
+
+    // The class that holds them is written in parts, one with each, so
+    // that a class stands in the file of what it is about.
+    private static void Write(CodeWriter text, TreeSingletonClass single)
+    {
+        text.Open($"public static partial class {single.Container}");
+        text.Line($"/// <summary>{single.Summary}</summary>");
+        text.Line($"public sealed class {single.Name} : {single.BaseClass} {{ public static readonly {single.Name} {single.Instance} = new(); private {single.Name}() {{ }} }}");
+        text.Close();
     }
 
     private static void Write(CodeWriter text, TreeMethod method)
