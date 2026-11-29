@@ -23,8 +23,9 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <para>
 /// A name is the file's whole identity, as it is spelled: case counts, and
 /// a path is not resolved. A file is one array of bytes, so it holds less
-/// than two gigabytes. It takes every request it is asked about, a scratch
-/// file's among them, so a provider after it is never asked.
+/// than two gigabytes. It takes every request for a file it is asked
+/// about, a scratch file's among them, so a provider after it is asked
+/// only for the screen and keyboard, which it does not give.
 /// </para>
 /// <para>
 /// Which files there are may be asked and changed from several threads at
@@ -88,7 +89,7 @@ sealed class MemoryFileProvider : IFortranFileProvider
     }
 
     /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => true;
+    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
     /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request)

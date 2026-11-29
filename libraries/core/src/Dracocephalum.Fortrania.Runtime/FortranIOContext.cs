@@ -76,6 +76,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // The units a program starts with: standard error, input and output.
     private readonly HashSet<int> _standard = new() { 0, 5, 6 };
 
+    // What each of the three is while no file is opened on it, made when
+    // the unit is first used, and what it was made from: the writer or
+    // reader the host set here, or the providers. They lie in the order of
+    // FortranStandardUnit, without its None.
+    private readonly Unit?[] _standardUnits = new Unit?[3];
+    private readonly object?[] _standardSources = new object?[3];
+
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class, for files on disk.</summary>
@@ -325,7 +332,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                 Disconnect(connected, delete: connected.IsScratch, programUnit);
             }
 
-            _standard.Remove(unit);
+            RemoveStandard(unit);
 
             if (isRegistered && _images.TryGetValue(name, out var image))
             {
@@ -376,6 +383,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
                 }
 
                 opened = provider.Open(in request);
+                if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
+                {
+                    opened.Dispose();
+                    return Fail(OptionConflict, $"The file {name} takes bytes only in the order they come, and cannot be opened for direct access or unformatted.");
+                }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -403,7 +415,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(BadOption, $"Unit {unit} cannot be closed: STATUS has a value the language does not know.");
         }
 
-        _standard.Remove(unit);
+        RemoveStandard(unit);
         if (Find(unit) is not { } connected)
         {
             return 0;
@@ -544,6 +556,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(BadOption, $"Unit {unit} is opened for direct access and cannot be rewound.");
         }
 
+        if (!connected.CanSeek)
+        {
+            // A file that takes bytes in the order they come has no start
+            // to go back to, and is left where it is.
+            return 0;
+        }
+
         try
         {
             Settle(connected);
@@ -559,7 +578,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary>
-    /// Has the file of every connected unit hand on what it still holds,
+    /// Has the file of every connected unit, and of the screen, hand on what it still holds,
     /// <see cref="FortranFile.Flush"/>, so that whoever else reads those
     /// files sees what the program has written so far. It is a host's to
     /// call, between two calls into the program; FORTRAN 77 has no
@@ -576,6 +595,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
         foreach (var unit in _others.Values)
         {
             unit.File.Flush();
+        }
+
+        foreach (var unit in _standardUnits)
+        {
+            unit?.File.Flush();
         }
     }
 
@@ -611,6 +635,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         Array.Clear(_fast);
         _others.Clear();
+        for (var index = 0; index < _standardUnits.Length; index++)
+        {
+            ReleaseStandard(index);
+        }
     }
 
     // Closes a unit's file when the instance is disposed, where nothing
@@ -776,6 +804,26 @@ sealed unsafe partial class FortranIOContext : IDisposable
         unit.Provider.Delete(in request);
     }
 
+    // Ends a unit's being the screen or keyboard: an OPEN or a CLOSE on it
+    // does, for good.
+    private void RemoveStandard(int unit)
+    {
+        if (_standard.Remove(unit))
+        {
+            ReleaseStandard(unit switch { 5 => 0, 6 => 1, _ => 2 });
+        }
+    }
+
+    // Disposes what a unit was given for a screen or keyboard, which gives
+    // back what a provider's file holds and leaves a host's writer or
+    // reader as it is.
+    private void ReleaseStandard(int index)
+    {
+        _standardUnits[index]?.File.Dispose();
+        _standardUnits[index] = null;
+        _standardSources[index] = null;
+    }
+
     // Notes what a statement that names a unit or a file is, for whoever
     // it reaches. Three stores, which no read was measured to be slower by.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -798,6 +846,14 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public int Number { get; } = number;
 
         public FortranFile File { get; } = file;
+
+        // Whether the file can be read and written at any position. One
+        // that cannot is text in the order it comes: a screen, a keyboard.
+        public bool CanSeek { get; } = file.CanSeek;
+
+        // Which of the units a program starts with this is, where no file
+        // was opened on it.
+        public FortranStandardUnit Standard { get; init; }
 
         // Who opened the file; none where it is a stream or bytes the
         // host registered here.
@@ -836,5 +892,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public int BufferCount { get; set; }
 
         public bool BufferEndsFile { get; set; }
+
+        // For a file that cannot seek: how many of the bytes read ahead
+        // the lines already given took, and whether a line feed that comes
+        // next belongs to the ending of the line before.
+        public int BufferTaken { get; set; }
+
+        public bool SkipsLineFeed { get; set; }
     }
 }

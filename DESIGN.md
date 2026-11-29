@@ -1323,7 +1323,7 @@ says which file and who asks:
 | the file's name | the statement, without trailing blanks; empty for a scratch file |
 | status, access, form and the bytes in a record | what an `OPEN` said |
 | how characters are held in bytes | one value today |
-| which of the units a program starts with it is for | none today |
+| which of the units a program starts with it is for | the unit, for the screen and keyboard; none for a file |
 
 - **It is a value passed by reference**, so an `OPEN` allocates nothing
   for it, and a provider that passes a changed one on to another changes
@@ -1332,11 +1332,9 @@ says which file and who asks:
 - **The status is FORTRAN's own**, with a scratch file among its values,
   so a provider has one way to open and no second one for a file with no
   name.
-- **Two members say one thing each today.** Later standards let an `OPEN`
-  name an encoding, and the screen and keyboard are to be asked for as
-  files are, `PENDING.md`, *Input and output as a whole: what is
-  decided*. Both are in the request now so that a provider written now
-  is asked the same way then.
+- **One member says one thing today.** Later standards let an `OPEN`
+  name an encoding. It is in the request now so that a provider written
+  now is asked the same way then.
 
 **A context has a name, and what else its host gives it.** A program unit
 is the same for every context, so which program is running is the
@@ -1359,9 +1357,9 @@ position:
   stream's. `FortranIOContext.Flush()` calls it for every connected
   unit; it is a host's to call between two calls into a program, since
   FORTRAN 77 has no statement for it.
-- **`CanSeek` says whether positions mean anything to the file.** Every
-  file the runtime has can seek, and the runtime does not read it yet. It
-  is for the screen and keyboard when they become files.
+- **`CanSeek` says whether positions mean anything to the file.** A file
+  that cannot seek takes bytes in the order they come: *The screen and
+  the keyboard are files that cannot seek*, below.
 
 **A provider is extended by wrapping it**, since those of the runtime are
 sealed. Two classes hand everything on to what they wrap, and a host
@@ -1475,13 +1473,78 @@ when it is whole, blanks after what was written, and one that does not fit
 is not written at all.
 
 **The screen and the keyboard are units 6, 0 and 5 until a file is opened
-on them.** An asterisk for the unit is 6 to write and 5 to read. They go to
-whatever writers and reader the host sets, and nowhere until it sets them:
-what is written is dropped and a read finds the end of the file. An
-instance is one of perhaps many in a program, on as many threads, and the
-console belongs to the program and not to any of them; `UseConsole` hands
-it to the one instance that is to have it. Here alone text is decoded,
-since a writer takes characters and has an encoding of its own.
+on them, and are asked for as any file is.** An asterisk for the unit is
+6 to write and 5 to read. What each is, is asked when the unit is first
+used, in the two places a file name is asked in:
+
+- **The context's own first**: the writers and the reader a host set on
+  it, `Output`, `Error` and `Input`. `UseConsole` sets the three to the
+  process's console.
+- **Then the providers**, with a request that has no name and says which
+  of the three it is for. `ConsoleFileProvider` takes those requests and
+  gives the process's console; the providers for files take none of them.
+- **Where nothing gives one**, what is written is dropped and a read
+  finds the end of the file, `FortranFile.Null`. That is what a context
+  gets without asking: it is one of perhaps many in a process, on as
+  many threads, and the console belongs to the process and not to any of
+  them.
+
+A provider is asked once for each, and its file kept until the context
+is disposed, or a `CLOSE` or an `OPEN` on the unit ends its being the
+screen. A host that sets the context's own writer afterwards has it take
+over, and gives the unit back to the providers by unsetting it. So a host
+can send one context's screen to a log by a provider with a condition,
+wrap it, or see which program unit wrote to it first; which unit writes
+each line a file asks the context, `CurrentProgramUnit`.
+
+**The screen and the keyboard are files that cannot seek.** A
+`FortranFile` says so with `CanSeek`, and the same holds for any file a
+provider gives that takes bytes only in the order they come, a pipe say:
+
+- **It is for text in sequence.** An `OPEN` for direct access is refused,
+  a `REWIND` leaves it as it is, and a `BACKSPACE` is refused.
+- **It is never cut off.** A file that can seek ends after the last
+  record written, which the runtime sees to; this one is never asked.
+- **A read gives what has come**, and nothing only at the end, where a
+  file that can seek gives fewer bytes than asked only at its end.
+- **Nothing is read ahead of the line a statement wants.** The runtime
+  asks the file again only when it holds no whole line, and a keyboard's
+  file gives a line at a read, so a prompt written after a `READ` cannot
+  come late. A carriage return at the end of what has come ends its
+  line there; the line feed that may follow is not waited for, which at
+  a keyboard would be the next line, and is skipped when it comes.
+- **A keyboard that has ended may be asked again**, and is, where a file
+  read again after its end is an error.
+
+`TextWriterFile` and `TextReaderFile` are such files over a writer and a
+reader of text, and are what the context's own three and the console's
+provider are made of. Here alone bytes become characters, since a writer
+takes characters and has an encoding of its own:
+
+- **A character whose bytes come in two calls is written when the second
+  has come**, by a decoder that keeps what a call left unfinished.
+- **The program's bytes are taken for UTF-8**, of which ASCII is a part,
+  unless the file is told another encoding: a program written for
+  Latin-1 otherwise shows a mark for every byte past 127.
+  `ConsoleFileProvider.Encoding` says it for the console.
+- **A line of ASCII is widened and not decoded.** `ConsoleLineBenchmarks`
+  sets a line of 40 characters written to the screen, a writer that
+  counts and keeps nothing behind it, against the same line written to a
+  file in memory, three runs each:
+
+  | The screen is reached | Ratio to the file |
+  |---|---|
+  | as before it was a file: a string made of the line, and written | 1.38 to 1.40 |
+  | as a file, every line through the decoder | 1.55 to 1.58 |
+  | as a file, a line of ASCII widened | 1.23 |
+
+  The first allocates a string for every line and the other two nothing.
+  A line with a byte past 127 in it, and every line in an encoding that
+  is neither UTF-8, ASCII nor Latin-1, goes through the decoder.
+
+One thing is as it was and differs from the reference compiler: after a
+`CLOSE` of unit 6, a `WRITE` to it fails as to a unit that is not
+connected, where the reference compiler opens a file named for the unit.
 
 **List-directed output is laid out as the reference compiler lays it out.**
 The language leaves the layout to the compiler, and a program written

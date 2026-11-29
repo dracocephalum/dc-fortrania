@@ -423,38 +423,19 @@ rest of the reference sources and for other programs:
   `SS`, and a scale factor with `F`. The runtime gives a format error for
   each.
 
-**The screen and keyboard are to be files, asked for as any file is.**
-Units 6, 0 and 5 are the one place where a statement reaches nothing a
-provider gave: they write to and read from what a context's `Output`,
-`Error` and `Input` say, which take text and not bytes, so nothing a host
-writes can choose, wrap or see who wrote there. Decided, and not built:
+**The screen and keyboard are files**, built, `DESIGN.md`, *The screen and
+the keyboard are units 6, 0 and 5 until a file is opened on them, and are
+asked for as any file is*. Left of it:
 
-- **Each of the three is a request**, made when the unit is first used,
-  with no name and saying which of the three it is;
-  `FortranFileRequest.StandardUnit` is there for it.
-- **What answers is a file that cannot seek**, `FortranFile.CanSeek`: it
-  takes bytes in the order they come, a line at each call, and the
-  position it is given means nothing to it. The same shape serves a pipe
-  and any stream that cannot seek.
-- **A context starts with none**, as a process started by another may be
-  given no console. Left alone, a request for one of the three is
-  answered by a file that drops what is written and is at its end when
-  read; the process's own console is a provider a host adds.
-- **The three properties stay**, as the context's own that is asked
-  before any provider, as a stream registered under a name is.
-- **What the runtime has to change.** A read that gives fewer bytes than
-  asked is the end of a file today, and at a keyboard only a read of
-  none is. Nothing may be read ahead of the statement that wants it, or
-  a prompt comes late. A sequential file is cut off after the last
-  record written, which such a file is not to be asked. And bytes become
-  characters across calls, by a decoder that keeps what one call left
-  unfinished, in an encoding the console's provider is told: what is
-  written there today is taken for UTF-8, and a byte past 127 of a
-  program in another encoding shows as a mark for a character that is
-  none.
-- **Before it is built**, what a `CLOSE` of unit 6 followed by a `WRITE`
-  does is fixed by a test, and a line written is measured against
-  today's.
+- **A `WRITE` to unit 6 after it was closed** fails here, and opens a file
+  named for the unit under the reference compiler. To be made the same
+  when a program is met that does it, under *A setting for each variance
+  from the reference compiler* if it is to stay a choice.
+- **The first column of a line written to a printer** was once an
+  instruction to it, a blank for a new line, `1` for a new page. The
+  reference compiler writes the character as it is, and so does this
+  runtime; a file put around the screen's could carry it out for a host
+  that wants it.
 
 A further way wanted is to turn what the toolkit writes to its error
 output into an exception, which interrupts where the original only
@@ -710,13 +691,12 @@ is the shared `FortranHeap`'s, which the shared `FortranIO` is given.
 **What of this is built** is in `DESIGN.md` from *A file name goes to the
 first provider that takes it, and a stream can be given a name* on: the
 shared `FortranIO` and its providers, the request, a context's name, one
-opening's own file, wrapping, conditions, a buffer for a disk file, and
-the unit and record a statement notes.
+opening's own file, wrapping, conditions, a buffer for a disk file, the
+screen and keyboard as files, and the unit and record a statement notes.
 
 **Still to be built or settled.** None of it changes what a translation
 emits:
 
-- The screen and keyboard as files: *Input and output still to build*.
 - A store whose bytes are in memory handing out a span over them in place
   of a copy, as an ability a store may or may not have.
 - The heap: what a region is, to a file's store and to the heap alike,

@@ -25,6 +25,15 @@ public
 #endif
 abstract class FortranFile : IDisposable
 {
+    /// <summary>
+    /// Gets a file that drops what is written to it and is at its end when
+    /// read, as <see cref="System.IO.Stream.Null"/> is among streams. It is
+    /// what the screen and keyboard are where nothing gives them, and what
+    /// a provider gives for output nobody wants. It keeps nothing, so the
+    /// one there is serves everyone.
+    /// </summary>
+    public static FortranFile Null { get; } = new NullFile();
+
     /// <summary>Gets the number of bytes in the file.</summary>
     public abstract long Length { get; }
 
@@ -38,9 +47,14 @@ abstract class FortranFile : IDisposable
     /// and is given positions that mean nothing to it.
     /// </summary>
     /// <remarks>
-    /// The runtime does not read it yet, and treats every file as one that
-    /// can. It is here so that a file written today says what it is when
-    /// the screen and keyboard become files.
+    /// A file that cannot is for text in sequence and nothing else: an
+    /// <c>OPEN</c> for direct access is refused. It is read a line at a
+    /// time: a read may give fewer bytes than asked while more are to
+    /// come, and gives none only at the end; the runtime asks again only
+    /// when it holds no whole line, so that nothing is taken before the
+    /// program wants it. It is never cut off after what was written, a
+    /// <c>REWIND</c> leaves it as it is, and a <c>BACKSPACE</c> is refused.
+    /// The runtime asks for this once, when the file is opened.
     /// </remarks>
     public virtual bool CanSeek => true;
 
@@ -49,7 +63,8 @@ abstract class FortranFile : IDisposable
     /// <param name="buffer">Where the bytes go.</param>
     /// <returns>
     /// The number of bytes read: fewer than asked for only where the file
-    /// ends first, and zero at its end or past it.
+    /// ends first, and zero at its end or past it. A file that cannot
+    /// seek, <see cref="CanSeek"/>, may give fewer while more are to come.
     /// </returns>
     public abstract int Read(long offset, Span<byte> buffer);
 
@@ -81,4 +96,27 @@ abstract class FortranFile : IDisposable
     /// <summary>Releases what the file holds.</summary>
     /// <param name="disposing">Whether it is called from <see cref="Dispose()"/>.</param>
     protected abstract void Dispose(bool disposing);
+
+    private sealed class NullFile : FortranFile
+    {
+        public override long Length => 0;
+
+        public override bool CanWrite => true;
+
+        public override bool CanSeek => false;
+
+        public override int Read(long offset, Span<byte> buffer) => 0;
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer)
+        {
+        }
+
+        public override void Truncate(long length)
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+        }
+    }
 }
