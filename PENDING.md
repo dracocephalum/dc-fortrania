@@ -475,8 +475,9 @@ since the tests write nothing near it.
 Decided, and not built. The aim is that a developer controls where each
 file is and how it is reached, and that what they get without asking is
 the fastest that is safe. `DESIGN.md` has what exists today, from *An
-input or output statement is calls on the program's `FortranIO`* on; the
-names below are the ones the code is to have, and differ from today's.
+input or output statement is calls on the program's `FortranIOContext`*
+on. Of the names below, `FortranIOContext` is in the code and the rest
+are the ones it is to have.
 
 **What changes the emitted calls comes before the toolkit's translation
 is committed.** The code a translation emits calls the runtime by name,
@@ -500,9 +501,10 @@ as the program runs, serves one caller at a time and takes no lock.
 | `FortranIO`: what a file name is, the providers, the streams and bytes registered under a name | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line |
 | `FortranHeap`: chunks, blocks freed one by one, pooling | `FortranHeapContext`, `context.Heap`: the blocks a context holds for as long as it lives |
 
-- **Today's `FortranIO` is the context's one**, and becomes
-  `FortranIOContext`; the name goes to the shared service. A translated
-  class declares its field by the new name and calls it as before.
+- **`FortranIOContext` is built, by a rename**: it is what the runtime
+  called `FortranIO`, and a translated class declares its field by the
+  new name and calls it as before. The shared service that takes the old
+  name is not built.
 - **A unit number is one program's**, so two contexts each have a unit 10
   and the units are never shared. What is worth sharing is below them: a
   store is read at an offset, which is safe for several readers, so two

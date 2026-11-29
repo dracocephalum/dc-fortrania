@@ -59,7 +59,7 @@ sealed partial class FortranContext : IDisposable
     /// <param name="provider">What decides what a file name stands for.</param>
     public FortranContext(IFileProvider provider)
     {
-        IO = new FortranIO(provider);
+        IO = new FortranIOContext(provider);
         StateMemory = new StateMemory();
         Arena = new BufferArena(BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth);
     }
@@ -94,7 +94,7 @@ sealed partial class FortranContext : IDisposable
     }
 
     /// <summary>Gets the program's input and output: its units, files, screen and keyboard.</summary>
-    public FortranIO IO { get; }
+    public FortranIOContext IO { get; }
 
     /// <summary>Gets the memory the program's libraries keep their variables in between calls.</summary>
     public StateMemory StateMemory { get; }

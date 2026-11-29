@@ -22,7 +22,7 @@ internal
 #else
 public
 #endif
-sealed unsafe partial class FortranIO
+sealed unsafe partial class FortranIOContext
 {
     private const int EndOfFile = -1;
     private const int FormatError = 5006;

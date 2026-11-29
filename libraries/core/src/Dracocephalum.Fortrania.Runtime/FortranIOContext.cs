@@ -34,7 +34,7 @@ internal
 #else
 public
 #endif
-sealed unsafe partial class FortranIO : IDisposable
+sealed unsafe partial class FortranIOContext : IDisposable
 {
     // The operating system's numbers, which are the same wherever .NET runs
     // for these three.
@@ -71,15 +71,15 @@ sealed unsafe partial class FortranIO : IDisposable
 
     private bool _isDisposed;
 
-    /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class, for files on disk.</summary>
-    public FortranIO()
+    /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class, for files on disk.</summary>
+    public FortranIOContext()
         : this(new DiskFileProvider())
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
     /// <param name="provider">What decides what a file name stands for.</param>
-    public FortranIO(IFileProvider provider)
+    public FortranIOContext(IFileProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
         _provider = provider;
