@@ -19,5 +19,6 @@ public class ProgramUnitPassingBenchmarksTests
         expected.ShouldBe(BenchmarkConfig.Repeats / 2);
         asType.PassAType().ShouldBe(expected);
         asTypeArgument.PassATypeArgument().ShouldBe(expected);
+        new ProgramUnitPassingBenchmarks().PassATypeArgumentWrittenInLine().ShouldBe(expected);
     }
 }

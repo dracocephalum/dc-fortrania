@@ -4,10 +4,11 @@ using BenchmarkDotNet.Attributes;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// Three ways a statement can say which program unit it is in, by what
+/// Four ways a statement can say which program unit it is in, by what
 /// each costs the call that takes it: an object the class holds in a
-/// static field, the type of a class that stands for the unit, and that
-/// type as the call's type argument. The call stands for one of the
+/// static field; the type of a class that stands for the unit; that type
+/// as the call's type argument; and the same through a method small
+/// enough to be written into its caller, which knows the type. The call stands for one of the
 /// runtime's, which notes what it is given and does a statement's first
 /// work; eight units call it in turn, as a program's units do.
 /// </summary>
@@ -87,6 +88,25 @@ public class ProgramUnitPassingBenchmarks
         return statements.Count;
     }
 
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int PassATypeArgumentWrittenInLine()
+    {
+        var statements = _statements;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats / 8; repeat++)
+        {
+            statements.BeginInLine<Marker1>(11, repeat);
+            statements.BeginInLine<Marker2>(11, repeat);
+            statements.BeginInLine<Marker3>(11, repeat);
+            statements.BeginInLine<Marker4>(11, repeat);
+            statements.BeginInLine<Marker5>(11, repeat);
+            statements.BeginInLine<Marker6>(11, repeat);
+            statements.BeginInLine<Marker7>(11, repeat);
+            statements.BeginInLine<Marker8>(11, repeat);
+        }
+
+        return statements.Count;
+    }
+
     // Stands for the runtime's object of a context's input and output: it
     // is sealed, its calls are not written in line, and each notes who
     // called and what the statement named.
@@ -119,6 +139,12 @@ public class ProgramUnitPassingBenchmarks
             _programUnit = typeof(TProgramUnit);
             Note(unit, record);
         }
+
+        // Written into its caller, which knows the type, so that the type
+        // is a constant there and nothing is looked up.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void BeginInLine<TProgramUnit>(int unit, int record)
+            where TProgramUnit : IMarker => BeginFor(typeof(TProgramUnit), unit, record);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Note(int unit, int record)
