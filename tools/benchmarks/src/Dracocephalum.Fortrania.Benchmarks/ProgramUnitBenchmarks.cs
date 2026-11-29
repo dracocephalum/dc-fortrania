@@ -44,8 +44,8 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         for (var record = 1; record <= Records; record++)
         {
             new Span<byte>(_record, RecordLength).Fill((byte)record);
-            _io.WriteDirect(Reader, Unit, record);
-            _io.Put(_record, RecordLength);
+            _io.WriteUnformatted(Reader, Unit, record);
+            _io.Put(_record, RecordLength, 8);
             _io.Require(_io.EndWrite());
         }
     }
@@ -67,8 +67,8 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         var sum = 0;
         for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
         {
-            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
-            io.Get(_record, RecordLength);
+            io.ReadUnformatted(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength, 8);
             sum += io.EndRead() + _record[0];
         }
 
@@ -83,8 +83,8 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
         {
             _note.ProgramUnit = Reader;
-            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
-            io.Get(_record, RecordLength);
+            io.ReadUnformatted(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength, 8);
             sum += io.EndRead() + _record[0];
         }
 
@@ -99,8 +99,8 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
         {
             _note.Take(Reader, repeat);
-            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
-            io.Get(_record, RecordLength);
+            io.ReadUnformatted(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength, 8);
             sum += io.EndRead() + _record[0];
         }
 

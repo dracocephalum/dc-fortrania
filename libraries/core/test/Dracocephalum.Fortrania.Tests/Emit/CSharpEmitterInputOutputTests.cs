@@ -78,18 +78,18 @@ public class CSharpEmitterInputOutputTests
         // Assert
         file.ShouldContain(
             """
-                    _io.WriteDirect(_programUnit_RECS, unit, 4);
+                    _io.WriteUnformatted(_programUnit_RECS, unit, record: 4);
                     for (i = 4; i >= 1; i -= 1)
                     {
-                        _io.Put(&ia[i - 1], 4);
+                        _io.Put(&ia[i - 1], 4, 4);
                     }
-                    _io.Put(Arg(&_d1, d[0] + d[1]), 8);
+                    _io.Put(Arg(&_d1, d[0] + d[1]), 8, 8);
                     _io.Require(_io.EndWrite());
 
-                    _io.ReadDirect(_programUnit_RECS, unit, 2);
-                    _io.Get(word, 8);
-                    _io.Get(vals, 16);
-                    _io.Get(&@out[4], 4);
+                    _io.ReadUnformatted(_programUnit_RECS, unit, record: 2);
+                    _io.Get(word, 8, 1);
+                    _io.Get(vals, 16, 8);
+                    _io.Get(&@out[4], 4, 4);
                     ios = _io.EndRead();
             """.ReplaceLineEndings("\n"),
             Case.Sensitive);
@@ -198,8 +198,8 @@ public class CSharpEmitterInputOutputTests
         var file = TranslatedProgram.Translate(Source)[0];
 
         // Assert
-        file.ShouldContain("_io.Put(table, 16 * (*n - 0 + 1));");
-        file.ShouldContain("_io.Put(names, names_len * *m);");
+        file.ShouldContain("_io.Put(table, 16 * (*n - 0 + 1), 8);");
+        file.ShouldContain("_io.Put(names, names_len * *m, 1);");
     }
 
     [Theory]

@@ -159,14 +159,14 @@ public unsafe class FortranIOContextTests
             // Assert
             status.ShouldBe(0);
             byte* four = stackalloc byte[4];
-            io.ReadDirect(Caller, 11, 2);
-            io.Get(four, 4);
+            io.ReadUnformatted(Caller, 11, 2);
+            io.Get(four, 4, 4);
             io.EndRead().ShouldBe(0);
             four[0].ShouldBe((byte)2);
 
             // The reference compiler's number for this was not measured.
-            io.WriteDirect(Caller, 11, 1);
-            io.Put(four, 4);
+            io.WriteUnformatted(Caller, 11, 1);
+            io.Put(four, 4, 4);
             io.EndWrite().ShouldBe(13);
             io.Close(Caller, 11).ShouldBe(0);
         }
@@ -300,7 +300,7 @@ public unsafe class FortranIOContextTests
     }
 
     [Fact]
-    public void WriteDirect_WhenRecordsAreWrittenOutOfOrder_ShouldReadEachBackAndFindZerosBetween()
+    public void WriteUnformatted_WhenRecordsAreWrittenOutOfOrder_ShouldReadEachBackAndFindZerosBetween()
     {
         // Arrange
         using var stream = new MemoryStream();
@@ -311,32 +311,32 @@ public unsafe class FortranIOContextTests
         int number = 7;
 
         // Act
-        io.WriteDirect(Caller, 11, 3);
-        io.Put(&value, 8);
-        io.Put(&number, 4);
+        io.WriteUnformatted(Caller, 11, 3);
+        io.Put(&value, 8, 8);
+        io.Put(&number, 4, 4);
         io.EndWrite().ShouldBe(0);
 
         // Assert
         stream.Length.ShouldBe(48);
         double readValue = 0;
         int readNumber = 0, rest = -1;
-        io.ReadDirect(Caller, 11, 3);
-        io.Get(&readValue, 8);
-        io.Get(&readNumber, 4);
-        io.Get(&rest, 4);
+        io.ReadUnformatted(Caller, 11, 3);
+        io.Get(&readValue, 8, 8);
+        io.Get(&readNumber, 4, 4);
+        io.Get(&rest, 4, 4);
         io.EndRead().ShouldBe(0);
         (readValue, readNumber, rest).ShouldBe((2.5, 7, 0));
 
         long* hole = stackalloc long[2];
         hole[0] = hole[1] = -1;
-        io.ReadDirect(Caller, 11, 2);
-        io.Get(hole, 16);
+        io.ReadUnformatted(Caller, 11, 2);
+        io.Get(hole, 16, 8);
         io.EndRead().ShouldBe(0);
         (hole[0], hole[1]).ShouldBe((0L, 0L));
     }
 
     [Fact]
-    public void ReadDirect_WhenTheStatementCannotBeDone_ShouldGiveTheStatusAndLeaveTheItemsAlone()
+    public void ReadUnformatted_WhenTheStatementCannotBeDone_ShouldGiveTheStatusAndLeaveTheItemsAlone()
     {
         // Arrange
         using var stream = new MemoryStream(new byte[32]);
@@ -360,7 +360,7 @@ public unsafe class FortranIOContextTests
     }
 
     [Fact]
-    public void WriteDirect_WhenTheItemsDoNotFitTheRecord_ShouldWriteNothing()
+    public void WriteUnformatted_WhenTheItemsDoNotFitTheRecord_ShouldWriteNothing()
     {
         // Arrange
         using var stream = new MemoryStream();
@@ -370,8 +370,8 @@ public unsafe class FortranIOContextTests
         long* items = stackalloc long[2];
 
         // Act
-        io.WriteDirect(Caller, 11, 1);
-        io.Put(items, 16);
+        io.WriteUnformatted(Caller, 11, 1);
+        io.Put(items, 16, 8);
         var status = io.EndWrite();
 
         // Assert
@@ -380,7 +380,7 @@ public unsafe class FortranIOContextTests
     }
 
     [Fact]
-    public void ReadDirect_WhenTheFileEndsInsideTheLastRecord_ShouldReadWhatIsThereFollowedByZeros()
+    public void ReadUnformatted_WhenTheFileEndsInsideTheLastRecord_ShouldReadWhatIsThereFollowedByZeros()
     {
         // Arrange
         using var stream = new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -391,8 +391,8 @@ public unsafe class FortranIOContextTests
         new Span<byte>(record, 8).Fill(0xff);
 
         // Act
-        io.ReadDirect(Caller, 11, 2);
-        io.Get(record, 8);
+        io.ReadUnformatted(Caller, 11, 2);
+        io.Get(record, 8, 8);
         var status = io.EndRead();
 
         // Assert
@@ -411,8 +411,8 @@ public unsafe class FortranIOContextTests
         long* items = stackalloc long[2];
 
         // Act
-        io.WriteDirect(Caller, 11, 2);
-        io.Put(items, 16);
+        io.WriteUnformatted(Caller, 11, 2);
+        io.Put(items, 16, 8);
         var status = io.EndWrite();
 
         // Assert
@@ -459,8 +459,8 @@ public unsafe class FortranIOContextTests
         Read(io, 11, 2, record, 4).ShouldBe(0);
         new ReadOnlySpan<byte>(record, 4).ToArray().ShouldBe([5, 6, 7, 8]);
         Read(io, 11, 3, record, 4).ShouldBe(5002);
-        io.WriteDirect(Caller, 11, 1);
-        io.Put(record, 4);
+        io.WriteUnformatted(Caller, 11, 1);
+        io.Put(record, 4, 4);
         io.EndWrite().ShouldBe(13);
         io.Close(Caller, 11).ShouldBe(0);
         bytes.ShouldBe([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -544,8 +544,8 @@ public unsafe class FortranIOContextTests
 
     private static int Read(FortranIOContext io, int unit, int record, void* address, int bytes)
     {
-        io.ReadDirect(Caller, unit, record);
-        io.Get(address, bytes);
+        io.ReadUnformatted(Caller, unit, record);
+        io.Get(address, bytes, 1);
         return io.EndRead();
     }
 
