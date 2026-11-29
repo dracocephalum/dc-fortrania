@@ -1233,6 +1233,11 @@ a .NET program, which the C# back end alone does not.
 - **Emit intermediate language directly.** A second emitter and real work,
   wanted mainly for `GO TO`: a branch there can go anywhere, where C# cannot
   jump into a block. It also needs a just-in-time compiler.
+  - *It is to be a target of the command as well,* named where `csharp`
+    is today, `fortrania translate il`, and then writes an assembly with
+    no C# compiler in between and needs nothing at run time. The word is
+    open: `il` is what the platform's own tools and documents say, `msil`
+    its older name, and `cil` the standard's.
 - **Build expression trees.** `System.Linq.Expressions` has an interpreter,
   so this is the one that can run FORTRAN where no code can be generated,
   slowly. Its jumps can enter a block too.
