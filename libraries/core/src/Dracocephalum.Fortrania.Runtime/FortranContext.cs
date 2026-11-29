@@ -4,6 +4,8 @@
 #nullable enable
 
 using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -51,15 +53,15 @@ sealed partial class FortranContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class, for files on disk.</summary>
     public FortranContext()
-        : this(new DiskFileProvider())
+        : this(new FortranIO())
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class.</summary>
-    /// <param name="provider">What decides what a file name stands for.</param>
-    public FortranContext(IFileProvider provider)
+    /// <param name="io">What decides what a file name stands for, which other contexts may be given too.</param>
+    public FortranContext(FortranIO io)
     {
-        IO = new FortranIOContext(provider);
+        IO = new FortranIOContext(io) { Context = this };
         StateMemory = new StateMemory();
         Arena = new BufferArena(BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth);
     }
@@ -67,8 +69,10 @@ sealed partial class FortranContext : IDisposable
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
     /// <param name="options">What the program is given.</param>
     public FortranContext(FortranContextOptions options)
-        : this((options ?? throw new ArgumentNullException(nameof(options))).FileProvider ?? new DiskFileProvider())
+        : this((options ?? throw new ArgumentNullException(nameof(options))).IO ?? new FortranIO())
     {
+        Name = options.Name ?? string.Empty;
+        Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
         OSPlatform = options.OSPlatform;
         if (options.NewLine is { } ending)
@@ -92,6 +96,21 @@ sealed partial class FortranContext : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(options.CallbackDepth, nameof(options));
         Arena = new BufferArena(options.BufferPlacement, options.CallbackDepth);
     }
+
+    /// <summary>
+    /// Gets the name the host gave the context, by which its code tells one
+    /// running program from another; empty where it gave none. The runtime
+    /// reads it nowhere.
+    /// </summary>
+    public string Name { get; } = string.Empty;
+
+    /// <summary>
+    /// Gets what else the host gave the context to be told apart by, each
+    /// under a name. They are the host's own and the runtime reads none of
+    /// them. Which there are is settled when the context is made; an
+    /// object among them is the host's still, and may change.
+    /// </summary>
+    public IReadOnlyDictionary<string, object?> Properties { get; } = FrozenDictionary<string, object?>.Empty;
 
     /// <summary>Gets the program's input and output: its units, files, screen and keyboard.</summary>
     public FortranIOContext IO { get; }

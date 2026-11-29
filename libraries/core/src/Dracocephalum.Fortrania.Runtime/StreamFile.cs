@@ -70,6 +70,9 @@ sealed class StreamFile : FortranFile
     public override void Truncate(long length) => _stream.SetLength(length);
 
     /// <inheritdoc/>
+    public override void Flush() => _stream.Flush();
+
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (disposing && !_leavesOpen)

@@ -1,4 +1,5 @@
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.FileRequests;
 using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
@@ -10,13 +11,13 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        using (var written = provider.Open("a.dat", FileMode.CreateNew))
+        using (var written = provider.Open(Request("a.dat", FortranFileStatus.New)))
         {
             written.Write(0, [1, 2, 3]);
         }
 
         // Act
-        using var file = provider.Open("a.dat", FileMode.Open);
+        using var file = provider.Open(Request("a.dat", FortranFileStatus.Old));
         var buffer = new byte[8];
         var read = file.Read(0, buffer);
 
@@ -34,8 +35,8 @@ public class MemoryFileProviderTests
         var provider = new MemoryFileProvider();
 
         // Act & Assert
-        Should.Throw<FileNotFoundException>(() => provider.Open("a.dat", FileMode.Open));
-        provider.Exists("a.dat").ShouldBeFalse();
+        Should.Throw<FileNotFoundException>(() => provider.Open(Request("a.dat", FortranFileStatus.Old)));
+        provider.Exists(Request("a.dat")).ShouldBeFalse();
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public class MemoryFileProviderTests
         provider.Add("a.dat", [1]);
 
         // Act & Assert
-        Should.Throw<IOException>(() => provider.Open("a.dat", FileMode.CreateNew));
+        Should.Throw<IOException>(() => provider.Open(Request("a.dat", FortranFileStatus.New)));
     }
 
     [Fact]
@@ -55,10 +56,10 @@ public class MemoryFileProviderTests
         // Arrange
         var provider = new MemoryFileProvider();
         provider.Add("a.dat", [1, 2, 3]);
-        using var held = provider.Open("a.dat", FileMode.Open);
+        using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
         // Act
-        using var replaced = provider.Open("a.dat", FileMode.Create);
+        using var replaced = provider.Open(Request("a.dat", FortranFileStatus.Replace));
         replaced.Write(0, [9]);
 
         // Assert
@@ -73,7 +74,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        using var file = provider.Open("a.dat", FileMode.OpenOrCreate);
+        using var file = provider.Open(Request("a.dat"));
         file.Write(0, [7, 7, 7, 7]);
         file.Truncate(1);
 
@@ -90,7 +91,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        using var file = provider.Open("a.dat", FileMode.OpenOrCreate);
+        using var file = provider.Open(Request("a.dat"));
         var record = new byte[100];
 
         // Act
@@ -114,25 +115,25 @@ public class MemoryFileProviderTests
         // Arrange
         var provider = new MemoryFileProvider();
         provider.Add("a.dat", [4]);
-        using var held = provider.Open("a.dat", FileMode.Open);
+        using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
         // Act
-        provider.Delete("a.dat");
+        provider.Delete(Request("a.dat"));
 
         // Assert
-        provider.Exists("a.dat").ShouldBeFalse();
+        provider.Exists(Request("a.dat")).ShouldBeFalse();
         provider.Count.ShouldBe(0);
         held.Length.ShouldBe(1);
     }
 
     [Fact]
-    public void OpenScratch_WhenCalled_ShouldGiveAFileWithNoName()
+    public void Open_WhenTheFileIsScratch_ShouldGiveAFileWithNoName()
     {
         // Arrange
         var provider = new MemoryFileProvider();
 
         // Act
-        using var scratch = provider.OpenScratch();
+        using var scratch = provider.Open(Request(string.Empty, FortranFileStatus.Scratch));
         scratch.Write(0, [1]);
 
         // Assert
@@ -141,11 +142,29 @@ public class MemoryFileProviderTests
     }
 
     [Fact]
+    public void Open_WhenManyThreadsMakeFilesAtOnce_ShouldKeepEveryOne()
+    {
+        // Arrange
+        var provider = new MemoryFileProvider();
+
+        // Act
+        Parallel.For(0, 500, index =>
+        {
+            using var file = provider.Open(Request($"file-{index}", FortranFileStatus.New));
+            file.Write(0, [(byte)index]);
+        });
+
+        // Assert
+        provider.Count.ShouldBe(500);
+        provider.Exists(Request("file-499")).ShouldBeTrue();
+    }
+
+    [Fact]
     public void Open_WhenAProgramWritesAFileAndReadsItBack_ShouldNeverTouchADisk()
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        using var io = new FortranIOContext(provider);
+        using var io = new FortranIOContext(new FortranIO(provider));
         var name = "only-in-memory.txt"u8;
 
         // Act
@@ -158,7 +177,7 @@ public class MemoryFileProviderTests
         // Assert
         again.ShouldBe(17);
         old.ShouldBe(0);
-        provider.Exists("only-in-memory.txt").ShouldBeFalse();
+        provider.Exists(Request("only-in-memory.txt")).ShouldBeFalse();
         File.Exists("only-in-memory.txt").ShouldBeFalse();
     }
 }

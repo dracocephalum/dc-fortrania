@@ -7,11 +7,13 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// What it costs a <c>READ</c> of a record that the statement says which
-/// program unit it is in. The runtime takes the program unit with every
-/// such statement and notes it, so there is no read without that to
-/// measure against; what is measured is the same work done once more,
-/// first as a store and then as a call that stores. A read that is no
-/// slower for doing it twice is no slower for doing it once.
+/// program unit it is in, and that the runtime notes it with the
+/// statement's unit and record. The runtime does both for every such
+/// statement, so there is no read without them to measure against; what
+/// is measured is the same work done once more: the program unit as a
+/// store and then as a call that stores, and the unit and the record as
+/// two stores. A read that is no slower for doing it twice is no slower
+/// for doing it once.
 /// </summary>
 /// <remarks>
 /// The record is one of a binary kernel's, 1024 bytes read whole from a
@@ -35,11 +37,14 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     /// <summary>Gets the program unit the last read of a candidate noted once more.</summary>
     public FortranProgramUnit? Noted => _note.ProgramUnit;
 
+    /// <summary>Gets the record the last read of a candidate noted once more.</summary>
+    public int NotedRecord => _note.Record;
+
     [GlobalSetup]
     public void Open()
     {
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
-        _io = new FortranIOContext(new MemoryFileProvider());
+        _io = new FortranIOContext(new FortranIO(new MemoryFileProvider()));
         _io.Require(_io.Open(Reader, Unit, file: "kernel"u8, access: "DIRECT"u8, recl: RecordLength));
         for (var record = 1; record <= Records; record++)
         {
@@ -107,6 +112,24 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         return sum;
     }
 
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordAndStoreUnitAndRecordOnceMore()
+    {
+        var io = _io!;
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            var record = 1 + (repeat & (Records - 1));
+            _note.Unit = Unit;
+            _note.Record = record;
+            io.ReadUnformatted(Reader, Unit, record);
+            io.Get(_record, RecordLength, 8);
+            sum += io.EndRead() + _record[0];
+        }
+
+        return sum;
+    }
+
     /// <summary>Holds the classes of program units, as a translated library's does.</summary>
     public static class ProgramUnits
     {
@@ -123,12 +146,16 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     }
 
     // Stands for the runtime's own object, which a statement's call stores
-    // the program unit in.
+    // the program unit, the unit and the record in.
     private sealed class Note
     {
         public FortranProgramUnit? ProgramUnit { get; set; }
 
         public int Last { get; private set; }
+
+        public int Unit { get; set; }
+
+        public int Record { get; set; }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void Take(FortranProgramUnit programUnit, int value)

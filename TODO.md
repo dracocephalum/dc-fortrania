@@ -110,6 +110,19 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
+- [ ] **What a file kept in memory holds is not guarded against two
+      threads.** `MemoryFileProvider` may now be given to several
+      contexts through one `FortranIO`, and guards which files there
+      are. What one file holds is an array that a write may replace with
+      a longer one, and nothing stands between a context that writes it
+      and another that reads it on another thread: the reader gets what
+      was there before, or an exception, and never memory that is not the
+      file's. Close by: deciding it when such a file becomes a block of
+      the heap, `PENDING.md`, *Input and output as a whole: what is
+      decided*, where memory that is not managed makes the same race
+      unsafe; a lock on the whole of a read was left out unmeasured: a
+      read of a record from memory takes 60 to 160 ns, so what a lock
+      adds to it is to be measured first.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which

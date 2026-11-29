@@ -122,7 +122,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="format">The format, parentheses included.</param>
     public void WriteFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         if (BeginWrite(unit))
         {
             BeginFormat(format);
@@ -135,7 +135,7 @@ sealed unsafe partial class FortranIOContext
     /// <param name="format">The format, parentheses included.</param>
     public void ReadFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         if (BeginRead(unit))
         {
             BeginFormat(format);

@@ -98,7 +98,7 @@ sealed unsafe partial class FortranIOContext
     /// <returns>Zero, or what went wrong.</returns>
     public int Backspace(FortranProgramUnit programUnit, int unit)
     {
-        CurrentProgramUnit = programUnit;
+        SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (Find(unit) is not { } connected)

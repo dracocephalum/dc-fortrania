@@ -36,8 +36,26 @@ sealed class FortranContextOptions
         AllowsCommands = true,
     };
 
-    /// <summary>Gets or sets what decides what a file name stands for; paths on disk when left <see langword="null"/>.</summary>
-    public IFileProvider? FileProvider { get; set; }
+    /// <summary>
+    /// Gets or sets what decides what a file name stands for, which may be
+    /// given to several contexts; left <see langword="null"/>, the context
+    /// makes its own, for paths on disk.
+    /// </summary>
+    public FortranIO? IO { get; set; }
+
+    /// <summary>
+    /// Gets or sets a name for the context, by which a host's code tells
+    /// one running program from another: a provider is handed the context
+    /// with every request for a file.
+    /// </summary>
+    public string? Name { get; set; }
+
+    /// <summary>
+    /// Gets what else a host gives the context to be told apart by, each
+    /// under a name of the host's choosing. The context takes a copy when
+    /// it is made, so what is changed here afterwards changes no context.
+    /// </summary>
+    public IDictionary<string, object?> Properties { get; } = new Dictionary<string, object?>(StringComparer.Ordinal);
 
     /// <summary>Gets or sets a value indicating whether units 6, 0 and 5 are the console's output, error output and input.</summary>
     public bool UsesConsole { get; set; }

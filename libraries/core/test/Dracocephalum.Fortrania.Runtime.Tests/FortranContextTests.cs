@@ -189,6 +189,47 @@ public class FortranContextTests
     }
 
     [Fact]
+    public void Constructor_WhenTheOptionsNameTheContext_ShouldKeepTheNameAndACopyOfWhatElseTheyGive()
+    {
+        // Arrange
+        var tenant = new object();
+        var options = new FortranContextOptions { Name = "left", Properties = { ["tenant"] = tenant } };
+
+        // Act
+        using var context = new FortranContext(options);
+        options.Properties["later"] = 1;
+        options.Name = "right";
+
+        // Assert
+        context.Name.ShouldBe("left");
+        context.Properties.Count.ShouldBe(1);
+        context.Properties["tenant"].ShouldBeSameAs(tenant);
+    }
+
+    [Fact]
+    public void Constructor_WhenTheOptionsNameNothing_ShouldLeaveTheContextWithoutANameOrProperties()
+    {
+        // Act
+        using var context = new FortranContext();
+
+        // Assert
+        context.Name.ShouldBeEmpty();
+        context.Properties.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void IO_WhenItIsAContexts_ShouldSayWhichContextItIsOf()
+    {
+        // Act
+        using var context = new FortranContext();
+        using var alone = new FortranIOContext();
+
+        // Assert
+        context.IO.Context.ShouldBeSameAs(context);
+        alone.Context.ShouldBeNull();
+    }
+
+    [Fact]
     public void Constructor_WhenTheOptionsAreLeftAsMade_ShouldGiveTheProgramNothingButFilesOnDisk()
     {
         // Act

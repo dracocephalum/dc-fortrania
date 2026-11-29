@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -19,22 +20,42 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// allows.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A name is the file's whole identity, as it is spelled: case counts, and
 /// a path is not resolved. A file is one array of bytes, so it holds less
-/// than two gigabytes. Like the instance it belongs to, a provider serves
-/// one caller at a time.
+/// than two gigabytes. It takes every request it is asked about, a scratch
+/// file's among them, so a provider after it is never asked.
+/// </para>
+/// <para>
+/// Which files there are may be asked and changed from several threads at
+/// once, so one provider may serve several contexts. What one file holds
+/// is not guarded: contexts on different threads may read the same file
+/// together, and none of them may write it meanwhile.
+/// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-sealed class MemoryFileProvider : IFileProvider
+sealed class MemoryFileProvider : IFortranFileProvider
 {
+    private readonly Lock _naming = new();
+
+    // Read and changed under the lock.
     private readonly Dictionary<string, Contents> _files = new(StringComparer.Ordinal);
 
     /// <summary>Gets the number of files there are.</summary>
-    public int Count => _files.Count;
+    public int Count
+    {
+        get
+        {
+            lock (_naming)
+            {
+                return _files.Count;
+            }
+        }
+    }
 
     /// <summary>Puts a file there, in place of any of the same name.</summary>
     /// <param name="name">The name, as the program will give it.</param>
@@ -44,7 +65,10 @@ sealed class MemoryFileProvider : IFileProvider
         ArgumentException.ThrowIfNullOrEmpty(name);
         var contents = new Contents();
         contents.Write(0, bytes);
-        _files[name] = contents;
+        lock (_naming)
+        {
+            _files[name] = contents;
+        }
     }
 
     /// <summary>Gives what a file holds now.</summary>
@@ -53,54 +77,75 @@ sealed class MemoryFileProvider : IFileProvider
     /// <returns>Whether there is such a file.</returns>
     public bool TryGetContents(string name, out ReadOnlyMemory<byte> bytes)
     {
-        if (_files.TryGetValue(name, out var contents))
+        Contents? contents;
+        lock (_naming)
         {
-            bytes = contents.ToMemory();
-            return true;
+            _files.TryGetValue(name, out contents);
         }
 
-        bytes = default;
-        return false;
+        bytes = contents?.ToMemory() ?? default;
+        return contents is not null;
     }
 
     /// <inheritdoc/>
-    public bool Exists(string name) => _files.ContainsKey(name);
+    public bool CanProvide(in FortranFileRequest request) => true;
 
     /// <inheritdoc/>
-    public string Identify(string name) => name;
-
-    /// <inheritdoc/>
-    public FortranFile Open(string name, FileMode mode)
+    public bool Exists(in FortranFileRequest request)
     {
-        var exists = _files.TryGetValue(name, out var contents);
-        switch (mode)
+        lock (_naming)
         {
-            case FileMode.Open or FileMode.Truncate when !exists:
-                throw new FileNotFoundException($"There is no file {name} in memory.", name);
-            case FileMode.CreateNew when exists:
-                throw new IOException($"The file {name} is in memory already.");
+            return _files.ContainsKey(request.Name);
         }
-
-        if (contents is null)
-        {
-            contents = new Contents();
-            _files[name] = contents;
-        }
-        else if (mode is FileMode.Create or FileMode.Truncate)
-        {
-            // The same file made empty, as on a disk, so that a unit still
-            // connected to it sees what is written from here on.
-            contents.Truncate(0);
-        }
-
-        return new OpenFile(contents);
     }
 
     /// <inheritdoc/>
-    public FortranFile OpenScratch() => new OpenFile(new Contents());
+    public string Identify(in FortranFileRequest request) => request.Name;
 
     /// <inheritdoc/>
-    public void Delete(string name) => _files.Remove(name);
+    public FortranFile Open(in FortranFileRequest request)
+    {
+        if (request.Status == FortranFileStatus.Scratch)
+        {
+            return new OpenFile(new Contents());
+        }
+
+        var name = request.Name;
+        lock (_naming)
+        {
+            var exists = _files.TryGetValue(name, out var contents);
+            switch (request.Status)
+            {
+                case FortranFileStatus.Old when !exists:
+                    throw new FileNotFoundException($"There is no file {name} in memory.", name);
+                case FortranFileStatus.New when exists:
+                    throw new IOException($"The file {name} is in memory already.");
+            }
+
+            if (contents is null)
+            {
+                contents = new Contents();
+                _files[name] = contents;
+            }
+            else if (request.Status == FortranFileStatus.Replace)
+            {
+                // The same file made empty, as on a disk, so that a unit still
+                // connected to it sees what is written from here on.
+                contents.Truncate(0);
+            }
+
+            return new OpenFile(contents);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Delete(in FortranFileRequest request)
+    {
+        lock (_naming)
+        {
+            _files.Remove(request.Name);
+        }
+    }
 
     // What a file holds. It outlives every unit connected to it, and goes
     // when its name is deleted and the last of them is closed.

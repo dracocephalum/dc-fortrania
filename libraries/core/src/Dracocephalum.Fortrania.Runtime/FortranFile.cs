@@ -11,6 +11,13 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// What is behind a unit: bytes that can be read and written at any
 /// position. It keeps no position of its own, so every transfer says where.
 /// </summary>
+/// <remarks>
+/// It is one opening's own. A provider gives a new one for each
+/// <c>OPEN</c>, also where the bytes behind two of them are the same, so
+/// that a file can keep what its request said and always knows who is
+/// asking. It is called once for a record that is unformatted, and once for
+/// a block read or a line written that is formatted; never for an item.
+/// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
@@ -23,6 +30,19 @@ abstract class FortranFile : IDisposable
 
     /// <summary>Gets a value indicating whether the file can be written.</summary>
     public abstract bool CanWrite { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the file can be read and written at
+    /// any position, which every file can unless it says otherwise. One that
+    /// cannot takes bytes in the order they come, a console or a pipe say,
+    /// and is given positions that mean nothing to it.
+    /// </summary>
+    /// <remarks>
+    /// The runtime does not read it yet, and treats every file as one that
+    /// can. It is here so that a file written today says what it is when
+    /// the screen and keyboard become files.
+    /// </remarks>
+    public virtual bool CanSeek => true;
 
     /// <summary>Reads bytes from a position.</summary>
     /// <param name="offset">The position of the first byte, counted from zero.</param>
@@ -41,6 +61,15 @@ abstract class FortranFile : IDisposable
     /// <summary>Makes the file end at a position, dropping what lies after it.</summary>
     /// <param name="length">The number of bytes the file is to have.</param>
     public abstract void Truncate(long length);
+
+    /// <summary>
+    /// Hands on what the file was given to write and still holds, so that
+    /// whoever else reads the file sees it. A file that holds nothing back,
+    /// which is most, does nothing.
+    /// </summary>
+    public virtual void Flush()
+    {
+    }
 
     /// <summary>Releases what the file holds.</summary>
     public void Dispose()

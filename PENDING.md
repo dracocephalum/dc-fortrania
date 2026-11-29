@@ -423,18 +423,47 @@ rest of the reference sources and for other programs:
   `SS`, and a scale factor with `F`. The runtime gives a format error for
   each.
 
-**How the screen and keyboard are given to an instance** is to be looked at
-again with the managed layer. An instance starts with none, as a process
-started by another may be given no console. The ways wanted are the ones a
-started process has: none, the program's own console, or writers and a
-reader of the host's. A further one is to turn what the toolkit writes to
-its error output into an exception, which interrupts where the original
-only informed, and so depends on how the code being run uses that output.
+**The screen and keyboard are to be files, asked for as any file is.**
+Units 6, 0 and 5 are the one place where a statement reaches nothing a
+provider gave: they write to and read from what a context's `Output`,
+`Error` and `Input` say, which take text and not bytes, so nothing a host
+writes can choose, wrap or see who wrote there. Decided, and not built:
+
+- **Each of the three is a request**, made when the unit is first used,
+  with no name and saying which of the three it is;
+  `FortranFileRequest.StandardUnit` is there for it.
+- **What answers is a file that cannot seek**, `FortranFile.CanSeek`: it
+  takes bytes in the order they come, a line at each call, and the
+  position it is given means nothing to it. The same shape serves a pipe
+  and any stream that cannot seek.
+- **A context starts with none**, as a process started by another may be
+  given no console. Left alone, a request for one of the three is
+  answered by a file that drops what is written and is at its end when
+  read; the process's own console is a provider a host adds.
+- **The three properties stay**, as the context's own that is asked
+  before any provider, as a stream registered under a name is.
+- **What the runtime has to change.** A read that gives fewer bytes than
+  asked is the end of a file today, and at a keyboard only a read of
+  none is. Nothing may be read ahead of the statement that wants it, or
+  a prompt comes late. A sequential file is cut off after the last
+  record written, which such a file is not to be asked. And bytes become
+  characters across calls, by a decoder that keeps what one call left
+  unfinished, in an encoding the console's provider is told: what is
+  written there today is taken for UTF-8, and a byte past 127 of a
+  program in another encoding shows as a mark for a character that is
+  none.
+- **Before it is built**, what a `CLOSE` of unit 6 followed by a `WRITE`
+  does is fixed by a test, and a line written is measured against
+  today's.
+
+A further way wanted is to turn what the toolkit writes to its error
+output into an exception, which interrupts where the original only
+informed, and so depends on how the code being run uses that output.
 
 A program translated to run on its own has the console, as the FORTRAN
 did; a library leaves the screen and keyboard unset, and the managed
 layer decides what it shows of what the program writes there, its error
-messages above all. Three things about files are decided and not built:
+messages above all. Five things about files are decided and not built:
 
 - A program's contexts are to be configurable from the host's settings, the
   usual application settings among them. `FortranContextOptions` is what
@@ -453,6 +482,21 @@ messages above all. Three things about files are decided and not built:
   when it is next opened; a buffer has yet to show it
   is worth what it complicates, which is a file open in two units or two
   programs at once.
+- A buffer for a disk file is a provider's choice and not the runtime's.
+  `DiskFileProvider` is to take a size for one, and then opens a file as
+  a buffered stream in place of the bare handle; left at none it is as
+  today, which stays what a program gets without asking. Which files get
+  one is then a matter of which provider a request goes to. It suits a
+  file written in sequence, a log say, and a file with one must not be
+  open twice, since each opening has a buffer of its own. Measured when
+  it is built: many short records written in sequence, with and without.
+- A provider is extended by wrapping it, since those of the runtime are
+  sealed. Two classes hand everything on to what they wrap,
+  `DelegatingFortranFileProvider` and `DelegatingFortranFile`, and a
+  host overrides what it wants done before or after: an `OPEN` logged, a
+  name changed, the bytes of every record counted. A provider can also
+  be added with a condition, a function of the request, for the common
+  case of one that is to answer for some files only.
 
 **A file read from memory, loaded or mapped.** The runtime reads every
 file through `FortranFile`, which has a length and reads and writes at an
@@ -486,12 +530,12 @@ since the tests write nothing near it.
 
 ## Input and output as a whole: what is decided
 
-Decided, and not built. The aim is that a developer controls where each
+Decided, and built in part. The aim is that a developer controls where each
 file is and how it is reached, and that what they get without asking is
 the fastest that is safe. `DESIGN.md` has what exists today, from *An
 input or output statement is calls on the program's `FortranIOContext`*
-on. Of the names below, `FortranIOContext` is in the code and the rest
-are the ones it is to have.
+on. Of the names below, `FortranIO` and `FortranIOContext` are in the
+code, and the heap's two are the names it is to have.
 
 **What changed the emitted calls came first, and is built.** The code a
 translation emits calls the runtime by name, so a change to those calls
@@ -512,13 +556,14 @@ as the program runs, serves one caller at a time and takes no lock.
 
 | Shared, set up by the host | A context's |
 |---|---|
-| `FortranIO`: what a file name is, the providers, the streams and bytes registered under a name | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line |
+| `FortranIO`: what a file name is, the providers | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line, the streams and bytes registered under a name |
 | `FortranHeap`: chunks, blocks freed one by one, pooling | `FortranHeapContext`, `context.Heap`: the blocks a context holds for as long as it lives |
 
 - **`FortranIOContext` is built, by a rename**: it is what the runtime
   called `FortranIO`, and a translated class declares its field by the
   new name and calls it as before. The shared service that takes the old
-  name is not built.
+  name is built too: `DESIGN.md`, *A file name goes to the first
+  provider that takes it, and a stream can be given a name*.
 - **A unit number is one program's**, so two contexts each have a unit 10
   and the units are never shared. What is worth sharing is below them: a
   store is read at an offset, which is safe for several readers, so two
@@ -530,9 +575,11 @@ as the program runs, serves one caller at a time and takes no lock.
   a store, called once for a file or a record.
 - **A context given neither makes its own** and disposes them with
   itself. One a host gives is the host's to dispose.
-- **Registering a stream or bytes under a name is the host's act**, so it
-  moves to the shared `FortranIO`, and a name then has one way to a
-  store where it has three today.
+- **A stream or bytes registered under a name stay the context's**, and
+  are asked before any provider. A stream has one position and so is
+  one context's, and what a host gives one program it need not give
+  all. The screen and keyboard are to follow the same rule: the
+  context's own first, then the shared providers.
 - **The runtime decides nothing by who asked.** It is to serve any
   program. What it is told of a statement's origin it hands to the host's
   code and does not read.
@@ -641,14 +688,14 @@ program at hand needs it and not before.
   statement said of it. It is a value passed by reference, so an `OPEN`
   allocates nothing for it. The program unit is the same for every
   context, so which program is running is the context's to say, and a
-  context is to have a name, and what else a host gives it to be told
-  apart by, in its options.
+  context has a name, and what else a host gives it to be told apart
+  by, from its options.
 - **A `READ` and a `WRITE` hand over nothing.** The store is called with
   bytes and an offset, and learns more in one of two ways: it keeps what
   the request said when it was made, or it asks what statement is open.
-- **A store can ask what statement is open:** its program unit, which is
-  built, `FortranIOContext.CurrentProgramUnit`, and its unit number and
-  its record number, which are not. A host's trace then says which
+- **A store can ask what statement is open:** its program unit, its unit
+  number and its record number, `CurrentProgramUnit`, `CurrentUnit` and
+  `CurrentRecord` of `FortranIOContext`. A host's trace then says which
   routine read which record of which file, and no call for a value
   carries more.
 - **What a provider gives is one opening's own.** Bytes that two contexts
@@ -657,7 +704,8 @@ program at hand needs it and not before.
   provider's business.
 - **The provider answers with a store and what is true of it:** whether
   it may only be read, which FORTRAN 77's `OPEN` cannot say and the
-  fastest stores need to know, and its byte order.
+  fastest stores need to know, and its byte order. The byte order is
+  not built, and comes with the files of the other order.
 - **A scratch file has no name**, so what tells two apart is the program
   unit that opened each. A failed `OPEN` with `IOSTAT` throws nothing and
   so has no stack, and the program unit is what a host's log has of it.
@@ -672,24 +720,35 @@ line are small and end with the context, so they are its
 freed by itself, and outlives a context where two share the store, so it
 is the shared `FortranHeap`'s, which the shared `FortranIO` is given.
 
-**Still to be settled.** None of it changes what a translation emits:
+**What of this is built** is in `DESIGN.md` from *A file name goes to the
+first provider that takes it, and a stream can be given a name* on: the
+shared `FortranIO` and its providers, the request, a context's name, one
+opening's own file, and the unit and record a statement notes.
 
-- How the shared `FortranIO` chooses among providers: a few plain ones
-  with the runtime, disk, memory, bytes to read and a stream; one that
-  chooses among others by a function of the host's; and how they are set
-  up where a host registers its services.
-- A stream has one position, so one registered with a `FortranIO` that
-  several contexts share is one context's at a time.
-- Whether the runtime holds a buffer of its own for a disk file. It is
-  safe only for a file no other unit and no other program has open.
+**Still to be built or settled.** None of it changes what a translation
+emits:
+
+- Wrapping a provider or a file, a provider added with a condition, a
+  buffer for a disk file, and the screen and keyboard as files: *Input
+  and output still to build*.
 - A store whose bytes are in memory handing out a span over them in place
   of a copy, as an ability a store may or may not have.
-- How the screen and keyboard are given, *Input and output still to
-  build*.
 - The heap: what a region is, to a file's store and to the heap alike,
   and the two kinds of block, *A context's native memory comes from one
-  heap*.
-- Settings read from a host's configuration.
+  heap*. A file written in memory is to be one of its blocks, made
+  longer where it is; what such a file holds is then guarded against two
+  contexts on two threads, which it is not today.
+- Settings read from a host's configuration, and how providers are set up
+  where a host registers its services.
+
+**What later standards add fits what is there**, and none of it is
+planned. An encoding named on `OPEN` is a conversion in the context,
+between characters and the bytes of a line, and a member of the request,
+which has one already. A file reached as a stream of bytes is what a
+`FortranFile` is. A `FLUSH` statement calls the `Flush` a file has. A
+unit number the runtime chooses is negative, which the table of units
+does not take yet. The larger work is the translator's: a second kind of
+character changes how every character value is written.
 
 ## A setting for each variance from the reference compiler
 
