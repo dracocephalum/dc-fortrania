@@ -10,8 +10,9 @@ using Microsoft.Win32.SafeHandles;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// Takes a name for a path on disk. A file is read and written through the
-/// operating system's own handle, a record at a time with no buffer in
+/// Takes a name for a path on disk. Unless it is given a buffer,
+/// <see cref="BufferSize"/>, a file is read and written through the
+/// operating system's own handle, a record at a time with nothing in
 /// between, and may be open in other units and other programs at once. It
 /// takes every request it is asked about, so it stands last among the
 /// providers of a <see cref="FortranIO"/>, and keeps nothing, so one may
@@ -28,6 +29,37 @@ sealed class DiskFileProvider : IFortranFileProvider
     // file system does not tell them apart, which is the rule on Windows
     // and macOS and the exception elsewhere.
     private static readonly bool IgnoresCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
+
+    private readonly int _bufferSize;
+
+    /// <summary>
+    /// Gets the bytes of the buffer each file is given; zero, which it is
+    /// unless set, for none. With a buffer a file is opened as a buffered
+    /// stream: several short records then cost one call to the system
+    /// between them, which suits a file written in sequence, a log say.
+    /// </summary>
+    /// <remarks>
+    /// What is written reaches the file when the buffer fills, when the
+    /// unit is closed, and at <see cref="FortranIOContext.Flush"/>, so
+    /// until then no other program sees it and a program that stops
+    /// without closing loses it. Each opening has a buffer of its own, so
+    /// a file must not be open twice while one of the two writes it.
+    /// Which files get one is a matter of where a provider with a buffer
+    /// stands among the others, and of the condition it was added with.
+    /// </remarks>
+    public int BufferSize
+    {
+        get
+        {
+            return _bufferSize;
+        }
+
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            _bufferSize = value;
+        }
+    }
 
     /// <inheritdoc/>
     public bool CanProvide(in FortranFileRequest request) => true;
@@ -48,9 +80,7 @@ sealed class DiskFileProvider : IFortranFileProvider
         if (request.Status == FortranFileStatus.Scratch)
         {
             var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-            return new DiskFile(
-                File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose),
-                canWrite: true);
+            return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
         }
 
         var mode = request.Status switch
@@ -63,17 +93,24 @@ sealed class DiskFileProvider : IFortranFileProvider
 
         try
         {
-            return new DiskFile(File.OpenHandle(request.Name, mode, FileAccess.ReadWrite, FileShare.ReadWrite), canWrite: true);
+            return OpenFile(request.Name, mode, FileAccess.ReadWrite, FileShare.ReadWrite, FileOptions.None);
         }
         catch (UnauthorizedAccessException) when (mode == FileMode.Open)
         {
             // A file that may only be read is still a file to read from.
-            return new DiskFile(File.OpenHandle(request.Name, mode, FileAccess.Read, FileShare.ReadWrite), canWrite: false);
+            return OpenFile(request.Name, mode, FileAccess.Read, FileShare.ReadWrite, FileOptions.None);
         }
     }
 
     /// <inheritdoc/>
     public void Delete(in FortranFileRequest request) => File.Delete(request.Name);
+
+    // The bare handle where there is no buffer, and a buffered stream over
+    // it where there is one.
+    private FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options) =>
+        _bufferSize == 0
+            ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read)
+            : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options));
 
     private sealed class DiskFile(SafeFileHandle handle, bool canWrite) : FortranFile
     {

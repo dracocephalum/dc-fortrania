@@ -1363,6 +1363,65 @@ position:
   file the runtime has can seek, and the runtime does not read it yet. It
   is for the screen and keyboard when they become files.
 
+**A provider is extended by wrapping it**, since those of the runtime are
+sealed. Two classes hand everything on to what they wrap, and a host
+derives from one and overrides what it wants done before or after:
+
+- **`DelegatingFortranFileProvider` wraps a provider**: an `OPEN` logged,
+  a name changed, some requests refused.
+- **`DelegatingFortranFile` wraps a file**, which a wrapping provider puts
+  around what the other opened: the bytes of every record counted, or
+  checked. It adds a call for a record or a block, never for an item.
+- **A wrapped provider and the bare one are two to the runtime**, which
+  takes two names for one file only where the same provider opened both.
+  `Providers.Replace` puts one in the other's place in one step.
+
+**A provider or a registered name can be given a condition**, a function
+of the request, for the common case of one that is to answer for some
+files only: the files of one library, of one context, with one ending.
+
+- **A provider added with one** is asked only about the requests the
+  condition takes. What the collection then holds is a provider around
+  it, which is how the condition is kept without a second list.
+- **A stream or bytes registered with one** are that file only to those
+  requests, and to any other the name is as if nothing were registered.
+- **Who opens a file is often not who the host has in mind:** in the
+  reference sources a few routines open nearly every file for all the
+  others. A condition on the library or on the context tells more than
+  one on the program unit.
+
+**A disk file may be given a buffer, and is given none unless asked.**
+`DiskFileProvider.BufferSize` opens each file as a buffered stream in
+place of the bare handle. The runtime keeps no buffer of its own, since
+one is safe only for a file nothing else has open, which a host knows
+and the runtime does not; which files get one is a matter of where such
+a provider stands and of its condition. `DiskBufferBenchmarks`, on real
+files, three runs each:
+
+| | Ratio to no buffer | A call without, with |
+|---|---|---|
+| a line of 40 characters written in sequence | 0.13 | 4 to 11 µs, 0.5 to 1.3 µs |
+| a record of 1024 bytes read by number, the file within the buffer | 0.03 | 6 to 8 µs, 0.2 to 0.25 µs |
+
+- **The lines are the least a buffer gives**, since the benchmark hands
+  the buffer on once for every 64 of them. **The records are the most**,
+  eight of them in a buffer that holds them all; a file larger than its
+  buffer, read here and there, fills the buffer again at each read.
+- **What it costs is what a buffer is.** What is written reaches the file
+  when the buffer fills, when the unit is closed and at
+  `FortranIOContext.Flush()`: until then no other program sees it, and a
+  program that stops without closing loses it. Each opening has a buffer
+  of its own, so a file must not be open twice while one of the two
+  writes it. What is read is as the file was when the buffer was filled.
+- **A stream is moved only where it does not stand already.** A buffered
+  stream writes out what it holds whenever it is moved, to where it
+  stands as well, so `StreamFile` asks where the stream is before it
+  moves it; with a move for every record the lines above were no faster
+  with a buffer than without, 1.02 to 1.05. It no longer asks a stream
+  for its length before reading either, which for a file is a call to
+  the system: a stream at its end reads nothing. With that call the
+  records above were at 0.84.
+
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime

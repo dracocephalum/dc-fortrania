@@ -463,7 +463,7 @@ informed, and so depends on how the code being run uses that output.
 A program translated to run on its own has the console, as the FORTRAN
 did; a library leaves the screen and keyboard unset, and the managed
 layer decides what it shows of what the program writes there, its error
-messages above all. Five things about files are decided and not built:
+messages above all. Three things about files are decided and not built:
 
 - A program's contexts are to be configurable from the host's settings, the
   usual application settings among them. `FortranContextOptions` is what
@@ -479,24 +479,11 @@ messages above all. Five things about files are decided and not built:
   handle many kernel files, found a record's read at some 15 µs and its
   write at 20 µs, on a slowed machine, and both small beside what opening
   files cost there, where a scanner looks at each file that was written
-  when it is next opened; a buffer has yet to show it
-  is worth what it complicates, which is a file open in two units or two
-  programs at once.
-- A buffer for a disk file is a provider's choice and not the runtime's.
-  `DiskFileProvider` is to take a size for one, and then opens a file as
-  a buffered stream in place of the bare handle; left at none it is as
-  today, which stays what a program gets without asking. Which files get
-  one is then a matter of which provider a request goes to. It suits a
-  file written in sequence, a log say, and a file with one must not be
-  open twice, since each opening has a buffer of its own. Measured when
-  it is built: many short records written in sequence, with and without.
-- A provider is extended by wrapping it, since those of the runtime are
-  sealed. Two classes hand everything on to what they wrap,
-  `DelegatingFortranFileProvider` and `DelegatingFortranFile`, and a
-  host overrides what it wants done before or after: an `OPEN` logged, a
-  name changed, the bytes of every record counted. A provider can also
-  be added with a condition, a function of the request, for the common
-  case of one that is to answer for some files only.
+  when it is next opened. A buffer has since been built as a provider's
+  setting and measured, `DESIGN.md`, *A disk file may be given a buffer,
+  and is given none unless asked*: a record read from disk costs several
+  microseconds and one from a buffer a quarter of one, which is what the
+  two ways below of having a file in memory are for.
 
 **A file read from memory, loaded or mapped.** The runtime reads every
 file through `FortranFile`, which has a length and reads and writes at an
@@ -723,14 +710,13 @@ is the shared `FortranHeap`'s, which the shared `FortranIO` is given.
 **What of this is built** is in `DESIGN.md` from *A file name goes to the
 first provider that takes it, and a stream can be given a name* on: the
 shared `FortranIO` and its providers, the request, a context's name, one
-opening's own file, and the unit and record a statement notes.
+opening's own file, wrapping, conditions, a buffer for a disk file, and
+the unit and record a statement notes.
 
 **Still to be built or settled.** None of it changes what a translation
 emits:
 
-- Wrapping a provider or a file, a provider added with a condition, a
-  buffer for a disk file, and the screen and keyboard as files: *Input
-  and output still to build*.
+- The screen and keyboard as files: *Input and output still to build*.
 - A store whose bytes are in memory handing out a span over them in place
   of a copy, as an ability a store may or may not have.
 - The heap: what a region is, to a file's store and to the heap alike,
