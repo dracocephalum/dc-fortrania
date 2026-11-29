@@ -33,7 +33,7 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     private byte* _record;
 
     /// <summary>Gets the class of the program unit the last read of a candidate noted once more.</summary>
-    public Type? Noted => _note.ProgramUnit;
+    public Type? Noted => _note.ProgramUnitType;
 
     [GlobalSetup]
     public void Open()
@@ -82,7 +82,7 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         var sum = 0;
         for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
         {
-            _note.ProgramUnit = Reader;
+            _note.ProgramUnitType = Reader;
             io.ReadUnformatted(Reader, Unit, 1 + (repeat & (Records - 1)));
             io.Get(_record, RecordLength, 8);
             sum += io.EndRead() + _record[0];
@@ -123,14 +123,14 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     // the program unit in.
     private sealed class Note
     {
-        public Type? ProgramUnit { get; set; }
+        public Type? ProgramUnitType { get; set; }
 
         public int Last { get; private set; }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void Take(Type programUnit, int value)
+        public void Take(Type programUnitType, int value)
         {
-            ProgramUnit = programUnit;
+            ProgramUnitType = programUnitType;
             Last = value;
         }
     }

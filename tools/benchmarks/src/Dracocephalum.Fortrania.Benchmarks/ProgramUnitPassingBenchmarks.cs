@@ -127,9 +127,9 @@ public class ProgramUnitPassingBenchmarks
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void BeginFor(Type programUnit, int unit, int record)
+        public void BeginFor(Type programUnitType, int unit, int record)
         {
-            _programUnit = programUnit;
+            _programUnit = programUnitType;
             Note(unit, record);
         }
 

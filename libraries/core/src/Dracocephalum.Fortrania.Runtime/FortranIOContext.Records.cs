@@ -36,23 +36,23 @@ sealed unsafe partial class FortranIOContext
     private byte[] _record = [];
 
     /// <summary>Begins an unformatted <c>READ</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
-    /// <param name="programUnit">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void ReadUnformatted(Type programUnit, int unit, int record)
+    public void ReadUnformatted(Type programUnitType, int unit, int record)
     {
-        _programUnit = programUnit;
+        _programUnitType = programUnitType;
         Begin(unit, record);
         _isLoaded = false;
     }
 
     /// <summary>Begins an unformatted <c>WRITE</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
-    /// <param name="programUnit">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void WriteUnformatted(Type programUnit, int unit, int record)
+    public void WriteUnformatted(Type programUnitType, int unit, int record)
     {
-        _programUnit = programUnit;
+        _programUnitType = programUnitType;
         Begin(unit, record);
         if (_status != 0)
         {
