@@ -110,6 +110,24 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
+- [ ] **How a program unit is described is measured again for a library
+      of thousands of units.** Each is a static field of the class, taken
+      for the 69 units of the reference sources' main library that read
+      or write, where no way of holding one differs from another.
+      `DESIGN.md`, *The field is given its value with the class, and not
+      when a unit is first used*, has what three ways cost at 3000 units:
+      the fields 13.7 MB of the process's memory at once, whatever is
+      used, and a nested class each some 230 bytes for a unit that is.
+      Close by: counting the units that name a unit or a file in the
+      first library of that size to be translated, a numerical library
+      say, measuring again as it was measured, and taking the nested
+      class where they are many. The same is owed if a program unit
+      comes to be described whether or not it reads or writes. How it
+      was measured: a script wrote a program of so many units in each
+      form; each form was built by itself, beside one with none; and each
+      was run in a process of its own several times, for the time and
+      the memory of first use, the size of the file, and what a
+      statement costs once compiled.
 - [ ] **A method too large for the just-in-time compiler to optimize
       takes a large frame, whatever the setting for working buffers.**
       Eight methods of the reference sources' test program are past the
