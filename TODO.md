@@ -117,7 +117,12 @@ undecided adds it here rather than mentioning it once in a conversation.
       checked by the compiler and cost the same once the code is
       optimized: `DESIGN.md`, *The type is passed as an argument, and not
       as the call's type argument*, has the measurement and what it
-      would cost besides. Close by: deciding it, before a first release
+      would cost besides. A second way to the same check is an instance
+      of the unit's class, made by the class itself and held in a static
+      field of it, which the statement passes: the table there has it as
+      a nested class each, holding the object, some 0.1 ms and 230 bytes
+      for a unit when first used, and no method that grows with the
+      number of units. Close by: deciding it, before a first release
       if it is to change what a translation emits without a reader of
       one noticing.
 - [ ] **A method too large for the just-in-time compiler to optimize
