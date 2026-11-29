@@ -254,6 +254,20 @@ do*, has what is built. Left to do:
 - **More first words than `translate`.** The command's shape leaves room
   for them; none is planned. Fetching the sources, once thought of as a
   word of its own, is part of translating, by `--fetch`.
+- **A word can have other names.** A word typed short is found today
+  only where what was typed is its start, so `cs` is `csharp`, and `vb`
+  would not be `visualbasic`. Each word is to carry the other names it is
+  known by, and one of them typed whole stands for the word:
+  - *Whole only.* A name of this kind is never shortened and takes no
+    part where a start is looked for, so it makes no start ambiguous that
+    was not.
+  - *Looked for first*, before a start is, and after the word itself.
+  - *The help names them* beside the word they stand for.
+  - *For a person at a prompt*, as a start is: a script, a build file and
+    a document write the word.
+  - *Built with the second target*, since `csharp` has no other name to
+    carry. Wanted so far: `msil` and `cil` for `il`, and `vb` for
+    `visualbasic`.
 
 ## What a translation's settings do not do yet
 
@@ -1233,6 +1247,22 @@ a .NET program, which the C# back end alone does not.
 - **Emit intermediate language directly.** A second emitter and real work,
   wanted mainly for `GO TO`: a branch there can go anywhere, where C# cannot
   jump into a block. It also needs a just-in-time compiler.
+  - *It is to be a target of the command as well,* named where `csharp`
+    is today, `fortrania translate il`. What it writes is intermediate
+    language as text, a file for each program unit as the C# target
+    writes one, and a project of the SDK for such files,
+    `Microsoft.NET.Sdk.IL`, which has the platform's assembler build
+    them. So a translation is still source that a build compiles, a
+    comment of the FORTRAN can still pass through, and translating as a
+    step of a build works as it does. It needs no C# compiler and nothing
+    at run time.
+  - *What that project needs is to be found out first:* the SDK is a
+    package that a project names with its version, it fetches an
+    assembler for the system it builds on, and how far its makers
+    support its use outside their own repositories is not known here.
+  - *The word is `il`*, which is what the platform's own tools and
+    documents say. `msil`, its older name, and `cil`, the standard's,
+    stand for it where typed whole: *What the command does not do yet*.
 - **Build expression trees.** `System.Linq.Expressions` has an interpreter,
   so this is the one that can run FORTRAN where no code can be generated,
   slowly. Its jumps can enter a block too.
