@@ -1,4 +1,5 @@
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
@@ -148,11 +149,11 @@ public class MemoryFileProviderTests
         var name = "only-in-memory.txt"u8;
 
         // Act
-        io.Open(11, file: name, status: "NEW"u8).ShouldBe(0);
-        io.Close(11).ShouldBe(0);
-        var again = io.Open(11, file: name, status: "NEW"u8);
-        var old = io.Open(12, file: name, status: "OLD"u8);
-        io.Close(12, status: "DELETE"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
+        var again = io.Open(Caller, 11, file: name, status: "NEW"u8);
+        var old = io.Open(Caller, 12, file: name, status: "OLD"u8);
+        io.Close(Caller, 12, status: "DELETE"u8).ShouldBe(0);
 
         // Assert
         again.ShouldBe(17);

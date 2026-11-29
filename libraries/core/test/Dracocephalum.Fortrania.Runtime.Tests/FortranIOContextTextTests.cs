@@ -1,5 +1,6 @@
 using System.Text;
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
@@ -17,7 +18,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var io = new FortranIOContext();
         io.Register("text", Encoding.ASCII.GetBytes("one\ntwo\r\nthree\rfour\r\r\nsix"));
-        io.Open(11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
         var lines = new List<string>();
@@ -41,7 +42,7 @@ public unsafe class FortranIOContextTextTests
         var text = new string('x', length) + "\r\n" + "next" + "\n";
         using var io = new FortranIOContext();
         io.Register("text", Encoding.ASCII.GetBytes(text));
-        io.Open(11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
         var first = ReadLine(io, 11, length + 10);
@@ -60,7 +61,7 @@ public unsafe class FortranIOContextTextTests
         var text = new string('x', 4095) + "\r\nnext\n";
         using var io = new FortranIOContext();
         io.Register("text", Encoding.ASCII.GetBytes(text));
-        io.Open(11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act & Assert
         ReadLine(io, 11, 5000).ShouldBe(new string('x', 4095));
@@ -74,12 +75,12 @@ public unsafe class FortranIOContextTextTests
         using var stream = new MemoryStream();
         using var io = new FortranIOContext { NewLine = "\n" };
         io.Register("text", stream);
-        io.Open(11, file: "text"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
         // Act
         WriteLine(io, 11, "(A)", "one");
         WriteLine(io, 11, "(A,/,A)", "two", "three");
-        io.Close(11).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
 
         // Assert
         Encoding.ASCII.GetString(stream.ToArray()).ShouldBe("one\ntwo\nthree\n");
@@ -92,12 +93,12 @@ public unsafe class FortranIOContextTextTests
         using var stream = new MemoryStream(Encoding.ASCII.GetBytes("one\ntwo\nthree\n"));
         using var io = new FortranIOContext { NewLine = "\n" };
         io.Register("text", stream);
-        io.Open(11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
         ReadLine(io, 11, 8).ShouldBe("one");
 
         // Act
         WriteLine(io, 11, "(A)", "2");
-        io.Close(11).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
 
         // Assert
         Encoding.ASCII.GetString(stream.ToArray()).ShouldBe("one\n2\n");
@@ -177,9 +178,9 @@ public unsafe class FortranIOContextTextTests
         io.Register("log", stream);
 
         // Act
-        io.Open(6, file: "log"u8).ShouldBe(0);
+        io.Open(Caller, 6, file: "log"u8).ShouldBe(0);
         WriteLine(io, 6, "(A)", "to the file");
-        io.Close(6).ShouldBe(0);
+        io.Close(Caller, 6).ShouldBe(0);
 
         // Assert
         output.ToString().ShouldBeEmpty();
@@ -200,12 +201,12 @@ public unsafe class FortranIOContextTextTests
         int status;
         if (reads)
         {
-            io.ReadFormatted(unit, "(A)"u8);
+            io.ReadFormatted(Caller, unit, "(A)"u8);
             status = io.EndRead();
         }
         else
         {
-            io.WriteFormatted(unit, "(A)"u8);
+            io.WriteFormatted(Caller, unit, "(A)"u8);
             status = io.EndWrite();
         }
 
@@ -219,10 +220,10 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var io = new FortranIOContext();
         io.Register("text", new byte[4]);
-        io.Open(11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
-        io.WriteFormatted(11, "(A)"u8);
+        io.WriteFormatted(Caller, 11, "(A)"u8);
         var status = io.EndWrite();
 
         // Assert
@@ -237,7 +238,7 @@ public unsafe class FortranIOContextTextTests
         using var io = new FortranIOContext { Output = output, NewLine = "\n" };
 
         // Act
-        io.WriteFormatted(6, "(A)"u8);
+        io.WriteFormatted(Caller, 6, "(A)"u8);
         io.Write(0x44434241);
         var status = io.EndWrite();
 
@@ -256,7 +257,7 @@ public unsafe class FortranIOContextTextTests
         using var io = new FortranIOContext { Output = TextWriter.Null };
 
         // Act
-        io.WriteFormatted(6, Encoding.ASCII.GetBytes(format));
+        io.WriteFormatted(Caller, 6, Encoding.ASCII.GetBytes(format));
         io.Write(1);
         var status = io.EndWrite();
 
@@ -279,7 +280,7 @@ public unsafe class FortranIOContextTextTests
         using var io = new FortranIOContext { Output = output, NewLine = "\n" };
 
         // Act
-        io.WriteFormatted(6, Encoding.ASCII.GetBytes(format));
+        io.WriteFormatted(Caller, 6, Encoding.ASCII.GetBytes(format));
         io.Write(value);
         io.EndWrite().ShouldBe(0);
 
@@ -295,12 +296,12 @@ public unsafe class FortranIOContextTextTests
         using var stream = new MemoryStream();
         using var io = new FortranIOContext { Output = output, NewLine = "\n" };
         io.Register("text", stream);
-        io.Open(11, file: "text"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
         // Act
         WriteLine(io, 11, "(A)", "häuser ☉");
         WriteLine(io, 6, "(A)", "häuser ☉");
-        io.Close(11).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
 
         // Assert
         Encoding.UTF8.GetString(stream.ToArray()).ShouldBe("häuser ☉\n");
@@ -324,7 +325,7 @@ public unsafe class FortranIOContextTextTests
         var text = new byte[length];
         fixed (byte* first = text)
         {
-            io.ReadFormatted(unit, "(A)"u8);
+            io.ReadFormatted(Caller, unit, "(A)"u8);
             io.Read(first, length);
         }
 
@@ -340,7 +341,7 @@ public unsafe class FortranIOContextTextTests
 
     private static void WriteLine(FortranIOContext io, int unit, string format, params string[] items)
     {
-        io.WriteFormatted(unit, Encoding.ASCII.GetBytes(format));
+        io.WriteFormatted(Caller, unit, Encoding.ASCII.GetBytes(format));
         foreach (var item in items)
         {
             var bytes = Encoding.UTF8.GetBytes(item);

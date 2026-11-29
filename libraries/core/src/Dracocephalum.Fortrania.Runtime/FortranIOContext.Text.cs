@@ -117,10 +117,12 @@ sealed unsafe partial class FortranIOContext
     }
 
     /// <summary>Begins a formatted <c>WRITE</c> or a <c>PRINT</c>.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number; 6 where the statement has an asterisk.</param>
     /// <param name="format">The format, parentheses included.</param>
-    public void WriteFormatted(int unit, ReadOnlySpan<byte> format)
+    public void WriteFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
+        CurrentProgramUnit = programUnit;
         if (BeginWrite(unit))
         {
             BeginFormat(format);
@@ -128,10 +130,12 @@ sealed unsafe partial class FortranIOContext
     }
 
     /// <summary>Begins a formatted <c>READ</c>, which reads the first record.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number; 5 where the statement has an asterisk.</param>
     /// <param name="format">The format, parentheses included.</param>
-    public void ReadFormatted(int unit, ReadOnlySpan<byte> format)
+    public void ReadFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format)
     {
+        CurrentProgramUnit = programUnit;
         if (BeginRead(unit))
         {
             BeginFormat(format);

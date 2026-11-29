@@ -1,4 +1,5 @@
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
@@ -15,7 +16,7 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
 
         // Act
-        var status = io.Open(11, file: Name(), status: "OLD"u8);
+        var status = io.Open(Caller, 11, file: Name(), status: "OLD"u8);
 
         // Assert
         status.ShouldBe(2);
@@ -28,16 +29,16 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var io = new FortranIOContext();
         var name = Name();
-        io.Open(11, file: name, status: "NEW"u8).ShouldBe(0);
-        io.Close(11).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
 
         // Act
-        var status = io.Open(11, file: name, status: "NEW"u8);
+        var status = io.Open(Caller, 11, file: name, status: "NEW"u8);
 
         // Assert
         status.ShouldBe(17);
-        io.Open(11, file: name, status: "OLD"u8).ShouldBe(0);
-        io.Close(11, status: "DELETE"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "OLD"u8).ShouldBe(0);
+        io.Close(Caller, 11, status: "DELETE"u8).ShouldBe(0);
     }
 
     [Theory]
@@ -52,7 +53,7 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
 
         // Act & Assert
-        io.Open(11, Name(), Bytes(status), Bytes(access), Bytes(form), recl).ShouldBe(expected);
+        io.Open(Caller, 11, Name(), Bytes(status), Bytes(access), Bytes(form), recl).ShouldBe(expected);
     }
 
     [Fact]
@@ -62,7 +63,7 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
 
         // Act & Assert
-        io.Open(-1, file: Name()).ShouldBe(5002);
+        io.Open(Caller, -1, file: Name()).ShouldBe(5002);
     }
 
     [Fact]
@@ -73,14 +74,14 @@ public unsafe class FortranIOContextTests
         var name = Name();
 
         // Act
-        var status = io.Open(11, file: [.. name, (byte)' ', (byte)' '], status: "new "u8, access: "direct  "u8, recl: 16);
+        var status = io.Open(Caller, 11, file: [.. name, (byte)' ', (byte)' '], status: "new "u8, access: "direct  "u8, recl: 16);
 
         // Assert
         status.ShouldBe(0);
         int opened;
-        io.InquireFile(name, opened: &opened).ShouldBe(0);
+        io.InquireFile(Caller, name, opened: &opened).ShouldBe(0);
         opened.ShouldBe(1);
-        io.Close(11, status: "delete"u8).ShouldBe(0);
+        io.Close(Caller, 11, status: "delete"u8).ShouldBe(0);
     }
 
     [Fact]
@@ -90,19 +91,19 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
         var first = Name();
         var second = Name();
-        io.Open(11, file: first, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: first, status: "NEW"u8).ShouldBe(0);
 
         // Act
-        var status = io.Open(11, file: second, status: "NEW"u8);
+        var status = io.Open(Caller, 11, file: second, status: "NEW"u8);
 
         // Assert
         status.ShouldBe(0);
         int opened;
-        io.InquireFile(first, opened: &opened);
+        io.InquireFile(Caller, first, opened: &opened);
         opened.ShouldBe(0);
-        io.Close(11, status: "DELETE"u8);
-        io.Open(11, file: first, status: "OLD"u8).ShouldBe(0);
-        io.Close(11, status: "DELETE"u8);
+        io.Close(Caller, 11, status: "DELETE"u8);
+        io.Open(Caller, 11, file: first, status: "OLD"u8).ShouldBe(0);
+        io.Close(Caller, 11, status: "DELETE"u8);
     }
 
     [Fact]
@@ -111,14 +112,14 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var io = new FortranIOContext();
         var name = Name();
-        io.Open(11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 32).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 32).ShouldBe(0);
 
         // Act & Assert
-        io.Open(11, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: 32).ShouldBe(0);
-        io.Open(11).ShouldBe(0);
-        io.Open(11, file: name, access: "DIRECT"u8, recl: 16).ShouldBe(5002);
-        io.Open(11, status: "SCRATCH"u8).ShouldBe(5002);
-        io.Close(11, status: "DELETE"u8);
+        io.Open(Caller, 11, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: 32).ShouldBe(0);
+        io.Open(Caller, 11).ShouldBe(0);
+        io.Open(Caller, 11, file: name, access: "DIRECT"u8, recl: 16).ShouldBe(5002);
+        io.Open(Caller, 11, status: "SCRATCH"u8).ShouldBe(5002);
+        io.Close(Caller, 11, status: "DELETE"u8);
     }
 
     [Fact]
@@ -128,17 +129,17 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
 
         // Act
-        var status = io.Open(14, status: "SCRATCH"u8, access: "DIRECT"u8, recl: 8);
+        var status = io.Open(Caller, 14, status: "SCRATCH"u8, access: "DIRECT"u8, recl: 8);
 
         // Assert
         status.ShouldBe(0);
         int opened, named;
-        io.InquireUnit(14, opened: &opened, named: &named).ShouldBe(0);
+        io.InquireUnit(Caller, 14, opened: &opened, named: &named).ShouldBe(0);
         opened.ShouldBe(1);
         named.ShouldBe(0);
-        io.Close(14, status: "KEEP"u8).ShouldBe(5002);
-        io.Close(14).ShouldBe(0);
-        io.Open(15, file: Name(), status: "SCRATCH"u8).ShouldBe(5002);
+        io.Close(Caller, 14, status: "KEEP"u8).ShouldBe(5002);
+        io.Close(Caller, 14).ShouldBe(0);
+        io.Open(Caller, 15, file: Name(), status: "SCRATCH"u8).ShouldBe(5002);
     }
 
     [Fact]
@@ -153,21 +154,21 @@ public unsafe class FortranIOContextTests
         try
         {
             // Act
-            var status = io.Open(11, file: System.Text.Encoding.UTF8.GetBytes(path), status: "OLD"u8, access: "DIRECT"u8, recl: 4);
+            var status = io.Open(Caller, 11, file: System.Text.Encoding.UTF8.GetBytes(path), status: "OLD"u8, access: "DIRECT"u8, recl: 4);
 
             // Assert
             status.ShouldBe(0);
             byte* four = stackalloc byte[4];
-            io.ReadDirect(11, 2);
+            io.ReadDirect(Caller, 11, 2);
             io.Get(four, 4);
             io.EndRead().ShouldBe(0);
             four[0].ShouldBe((byte)2);
 
             // The reference compiler's number for this was not measured.
-            io.WriteDirect(11, 1);
+            io.WriteDirect(Caller, 11, 1);
             io.Put(four, 4);
             io.EndWrite().ShouldBe(13);
-            io.Close(11).ShouldBe(0);
+            io.Close(Caller, 11).ShouldBe(0);
         }
         finally
         {
@@ -183,8 +184,8 @@ public unsafe class FortranIOContextTests
         using var io = new FortranIOContext();
 
         // Act & Assert
-        io.Close(19).ShouldBe(0);
-        io.Close(19, status: "WRONG"u8).ShouldBe(5002);
+        io.Close(Caller, 19).ShouldBe(0);
+        io.Close(Caller, 19, status: "WRONG"u8).ShouldBe(5002);
     }
 
     [Fact]
@@ -193,15 +194,15 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var io = new FortranIOContext();
         var name = Name();
-        io.Open(11, file: name, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
 
         // Act
-        var status = io.Close(11, status: "DELETE"u8);
+        var status = io.Close(Caller, 11, status: "DELETE"u8);
 
         // Assert
         status.ShouldBe(0);
         int exist = 1;
-        io.InquireFile(name, exist: &exist).ShouldBe(0);
+        io.InquireFile(Caller, name, exist: &exist).ShouldBe(0);
         exist.ShouldBe(0);
     }
 
@@ -211,18 +212,18 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var io = new FortranIOContext();
         var name = Name();
-        io.Open(211, file: name, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 211, file: name, status: "NEW"u8).ShouldBe(0);
         int exist, opened, number, named;
         byte* found = stackalloc byte[200];
 
         // Act
-        var status = io.InquireFile(name, &exist, &opened, &number, found, 200, &named);
+        var status = io.InquireFile(Caller, name, &exist, &opened, &number, found, 200, &named);
 
         // Assert
         status.ShouldBe(0);
         (exist, opened, number, named).ShouldBe((1, 1, 211, 1));
         new ReadOnlySpan<byte>(found, 200).TrimEnd((byte)' ').SequenceEqual(name).ShouldBeTrue();
-        io.Close(211, status: "DELETE"u8);
+        io.Close(Caller, 211, status: "DELETE"u8);
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public unsafe class FortranIOContextTests
         byte* found = stackalloc byte[200];
 
         // Act
-        var status = io.InquireFile(name, &exist, &opened, &number, found, 200, &named);
+        var status = io.InquireFile(Caller, name, &exist, &opened, &number, found, 200, &named);
 
         // Assert
         status.ShouldBe(0);
@@ -253,7 +254,7 @@ public unsafe class FortranIOContextTests
         found[0] = (byte)'x';
 
         // Act
-        var status = io.InquireUnit(21, &exist, &opened, &number, found, 4, &named);
+        var status = io.InquireUnit(Caller, 21, &exist, &opened, &number, found, 4, &named);
 
         // Assert
         status.ShouldBe(0);
@@ -275,7 +276,7 @@ public unsafe class FortranIOContextTests
         int exist, opened;
 
         // Act
-        io.InquireUnit(unit, exist: &exist, opened: &opened).ShouldBe(0);
+        io.InquireUnit(Caller, unit, exist: &exist, opened: &opened).ShouldBe(0);
 
         // Assert
         (exist, opened).ShouldBe((exists, isOpened));
@@ -287,15 +288,15 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var io = new FortranIOContext();
         var name = Name();
-        io.Open(11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
-        io.Open(12, file: Name(), status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        io.Open(Caller, 12, file: Name(), status: "NEW"u8).ShouldBe(0);
 
         // Act & Assert
-        io.Rewind(11).ShouldBe(5002);
-        io.Rewind(12).ShouldBe(0);
-        io.Rewind(19).ShouldBe(0);
-        io.Close(11, status: "DELETE"u8);
-        io.Close(12, status: "DELETE"u8);
+        io.Rewind(Caller, 11).ShouldBe(5002);
+        io.Rewind(Caller, 12).ShouldBe(0);
+        io.Rewind(Caller, 19).ShouldBe(0);
+        io.Close(Caller, 11, status: "DELETE"u8);
+        io.Close(Caller, 12, status: "DELETE"u8);
     }
 
     [Fact]
@@ -305,12 +306,12 @@ public unsafe class FortranIOContextTests
         using var stream = new MemoryStream();
         using var io = new FortranIOContext();
         io.Register("memory", stream);
-        io.Open(11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
+        io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
         double value = 2.5;
         int number = 7;
 
         // Act
-        io.WriteDirect(11, 3);
+        io.WriteDirect(Caller, 11, 3);
         io.Put(&value, 8);
         io.Put(&number, 4);
         io.EndWrite().ShouldBe(0);
@@ -319,7 +320,7 @@ public unsafe class FortranIOContextTests
         stream.Length.ShouldBe(48);
         double readValue = 0;
         int readNumber = 0, rest = -1;
-        io.ReadDirect(11, 3);
+        io.ReadDirect(Caller, 11, 3);
         io.Get(&readValue, 8);
         io.Get(&readNumber, 4);
         io.Get(&rest, 4);
@@ -328,7 +329,7 @@ public unsafe class FortranIOContextTests
 
         long* hole = stackalloc long[2];
         hole[0] = hole[1] = -1;
-        io.ReadDirect(11, 2);
+        io.ReadDirect(Caller, 11, 2);
         io.Get(hole, 16);
         io.EndRead().ShouldBe(0);
         (hole[0], hole[1]).ShouldBe((0L, 0L));
@@ -341,8 +342,8 @@ public unsafe class FortranIOContextTests
         using var stream = new MemoryStream(new byte[32]);
         using var io = new FortranIOContext();
         io.Register("memory", stream);
-        io.Open(11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
-        io.Open(12, file: Name(), status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
+        io.Open(Caller, 12, file: Name(), status: "NEW"u8).ShouldBe(0);
         long* items = stackalloc long[3];
         items[0] = 99;
 
@@ -355,7 +356,7 @@ public unsafe class FortranIOContextTests
         items[0].ShouldBe(99);
         Read(io, 11, 2, items, 16).ShouldBe(0);
         items[0].ShouldBe(0);
-        io.Close(12, status: "DELETE"u8);
+        io.Close(Caller, 12, status: "DELETE"u8);
     }
 
     [Fact]
@@ -365,11 +366,11 @@ public unsafe class FortranIOContextTests
         using var stream = new MemoryStream();
         using var io = new FortranIOContext();
         io.Register("memory", stream);
-        io.Open(11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         long* items = stackalloc long[2];
 
         // Act
-        io.WriteDirect(11, 1);
+        io.WriteDirect(Caller, 11, 1);
         io.Put(items, 16);
         var status = io.EndWrite();
 
@@ -385,12 +386,12 @@ public unsafe class FortranIOContextTests
         using var stream = new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
         using var io = new FortranIOContext();
         io.Register("memory", stream);
-        io.Open(11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         byte* record = stackalloc byte[8];
         new Span<byte>(record, 8).Fill(0xff);
 
         // Act
-        io.ReadDirect(11, 2);
+        io.ReadDirect(Caller, 11, 2);
         io.Get(record, 8);
         var status = io.EndRead();
 
@@ -406,11 +407,11 @@ public unsafe class FortranIOContextTests
         using var stream = new MemoryStream();
         using var io = new FortranIOContext { RecordLengthUnit = 4 };
         io.Register("memory", stream);
-        io.Open(11, file: "memory"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
+        io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         long* items = stackalloc long[2];
 
         // Act
-        io.WriteDirect(11, 2);
+        io.WriteDirect(Caller, 11, 2);
         io.Put(items, 16);
         var status = io.EndWrite();
 
@@ -429,11 +430,11 @@ public unsafe class FortranIOContextTests
         int exist, opened;
 
         // Act & Assert
-        io.InquireFile("kernel.bsp"u8, exist: &exist, opened: &opened).ShouldBe(0);
+        io.InquireFile(Caller, "kernel.bsp"u8, exist: &exist, opened: &opened).ShouldBe(0);
         (exist, opened).ShouldBe((1, 0));
-        io.Open(11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
-        io.Open(11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
-        io.Close(11).ShouldBe(0);
+        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
+        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
         stream.CanRead.ShouldBeTrue();
         io.Unregister("kernel.bsp").ShouldBeTrue();
         io.Unregister("kernel.bsp").ShouldBeFalse();
@@ -450,18 +451,18 @@ public unsafe class FortranIOContextTests
         byte* record = stackalloc byte[4];
 
         // Act & Assert
-        io.InquireFile("kernel.bsp"u8, exist: &exist).ShouldBe(0);
+        io.InquireFile(Caller, "kernel.bsp"u8, exist: &exist).ShouldBe(0);
         exist.ShouldBe(1);
-        io.Open(11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
-        io.Open(11, file: "kernel.bsp"u8, status: "REPLACE"u8).ShouldBe(13);
-        io.Open(11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
+        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
+        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "REPLACE"u8).ShouldBe(13);
+        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         Read(io, 11, 2, record, 4).ShouldBe(0);
         new ReadOnlySpan<byte>(record, 4).ToArray().ShouldBe([5, 6, 7, 8]);
         Read(io, 11, 3, record, 4).ShouldBe(5002);
-        io.WriteDirect(11, 1);
+        io.WriteDirect(Caller, 11, 1);
         io.Put(record, 4);
         io.EndWrite().ShouldBe(13);
-        io.Close(11).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
         bytes.ShouldBe([1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
@@ -482,7 +483,7 @@ public unsafe class FortranIOContextTests
         {
             using var io = new FortranIOContext();
             io.Register("shared", bytes);
-            io.Open(11, file: "shared"u8, status: "OLD"u8, access: "DIRECT"u8, recl: sizeof(int)).ShouldBe(0);
+            io.Open(Caller, 11, file: "shared"u8, status: "OLD"u8, access: "DIRECT"u8, recl: sizeof(int)).ShouldBe(0);
             for (var record = 1; record <= Records; record++)
             {
                 int value;
@@ -513,7 +514,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var io = new FortranIOContext();
-        var status = io.Open(11, file: Name(), status: "OLD"u8);
+        var status = io.Open(Caller, 11, file: Name(), status: "OLD"u8);
 
         // Act
         var exception = Should.Throw<FortranIOException>(() => io.Require(status));
@@ -530,20 +531,20 @@ public unsafe class FortranIOContextTests
         // Arrange
         var io = new FortranIOContext();
         var name = Name();
-        io.Open(11, file: name, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
 
         // Act
         io.Dispose();
         io.Dispose();
 
         // Assert
-        Should.Throw<ObjectDisposedException>(() => io.Open(12));
+        Should.Throw<ObjectDisposedException>(() => io.Open(Caller, 12));
         File.Delete(System.Text.Encoding.UTF8.GetString(name));
     }
 
     private static int Read(FortranIOContext io, int unit, int record, void* address, int bytes)
     {
-        io.ReadDirect(unit, record);
+        io.ReadDirect(Caller, unit, record);
         io.Get(address, bytes);
         return io.EndRead();
     }

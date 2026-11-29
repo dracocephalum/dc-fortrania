@@ -93,10 +93,12 @@ sealed unsafe partial class FortranIOContext
     /// end of the file, it moves back before that end, and the next read
     /// finds it again.
     /// </summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <returns>Zero, or what went wrong.</returns>
-    public int Backspace(int unit)
+    public int Backspace(FortranProgramUnit programUnit, int unit)
     {
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (Find(unit) is not { } connected)

@@ -89,26 +89,26 @@ public class CSharpEmitterFormattedTests
         // Assert
         file.ShouldContain(
             """
-                    _io.WriteFormatted(*unit, "(A,I4)"u8);
+                    _io.WriteFormatted(_programUnit_SHOW, *unit, "(A,I4)"u8);
                     _io.Write(Concat(_s1, 5).Add(tag, 4).Add(AddrOf(":"u8), 1).End(&_i1), _i1);
                     _io.Write(*n + 1);
                     ios = _io.EndWrite();
-                    _io.WriteFormatted(6, new(f, f_len));
+                    _io.WriteFormatted(_programUnit_SHOW, 6, new(f, f_len));
                     _io.Write(*x);
                     _io.Write(*flag != 0);
                     _io.Write(table, 3);
                     _io.Write(words, words_len, 2);
                     _io.Require(_io.EndWrite());
-                    _io.WriteFormatted(6, "(A)"u8);
+                    _io.WriteFormatted(_programUnit_SHOW, 6, "(A)"u8);
                     _io.Write(name, name_len);
                     _io.Require(_io.EndWrite());
-                    _io.ReadFormatted(*unit, "(A,I4,F8.2,L2)"u8);
+                    _io.ReadFormatted(_programUnit_SHOW, *unit, "(A,I4,F8.2,L2)"u8);
                     _io.Read(name + 1, 2);
                     _io.Read(n);
                     _io.Read(x);
                     _io.ReadLogical(flag);
                     _io.Require(_io.EndRead());
-                    _io.ReadFormatted(5, "(3I4,2A)"u8);
+                    _io.ReadFormatted(_programUnit_SHOW, 5, "(3I4,2A)"u8);
                     _io.Read(table, 3);
                     _io.Read(words, words_len, 2);
                     _io.Require(_io.EndRead());
