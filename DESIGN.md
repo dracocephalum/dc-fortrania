@@ -1027,7 +1027,7 @@ Inside the emitted class a method of the class is found before anything a
 very name that would be written, the runtime's method is written with the
 full name of its class.
 
-**An input or output statement is calls on the program's `FortranIO`.**
+**An input or output statement is calls on the program's `FortranIOContext`.**
 The translated code knows a file as FORTRAN does, by a name when it opens
 it and by a unit number afterwards; what is behind a unit is the runtime's
 alone. `OPEN`, `CLOSE`, `INQUIRE` and `REWIND` are one call each, with the
@@ -1060,7 +1060,7 @@ buffer, zeros where they do not fill it, and writes the record when the
 statement ends, so a statement that fails writes nothing. Bytes are copied
 as they are, in the machine's order. What the unit of `RECL` is the
 language leaves to the compiler: bytes here by default, as in the reference
-compiler, and a property of `FortranIO` for the compilers that count words.
+compiler, and a property of `FortranIOContext` for the compilers that count words.
 
 **A file name goes to a provider, and a stream can be given a name.** By
 default a name is a path on disk, opened through the operating system's own

@@ -93,7 +93,7 @@ public sealed class CSharpEmitter
         file.Open($"public unsafe partial class {name} : IFortranLibrary<{name}>");
         file.Line("private readonly FortranContext _context;");
         file.Line("private readonly StateMemory _stateMemory;");
-        file.Line("private readonly FortranIO _io;");
+        file.Line("private readonly FortranIOContext _io;");
         if (region is not null)
         {
             file.Line($"private readonly BufferRegion {WorkingBuffersPass.RegionField};");

@@ -207,7 +207,7 @@ public class CSharpEmitterTests
             {
                 private readonly FortranContext _context;
                 private readonly StateMemory _stateMemory;
-                private readonly FortranIO _io;
+                private readonly FortranIOContext _io;
 
             """.ReplaceLineEndings("\n"),
             Case.Sensitive);

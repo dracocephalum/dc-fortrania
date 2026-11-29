@@ -23,7 +23,7 @@ internal
 #else
 public
 #endif
-sealed unsafe partial class FortranIO
+sealed unsafe partial class FortranIOContext
 {
     private const byte Tab = 9;
 

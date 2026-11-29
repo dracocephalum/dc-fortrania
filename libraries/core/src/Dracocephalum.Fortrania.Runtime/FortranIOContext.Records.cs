@@ -20,7 +20,7 @@ internal
 #else
 public
 #endif
-sealed unsafe partial class FortranIO
+sealed unsafe partial class FortranIOContext
 {
     // The statement in progress: its unit, where its record begins in the
     // file, how far into the record the items have come, and what has gone

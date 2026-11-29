@@ -21,7 +21,7 @@ internal
 #else
 public
 #endif
-sealed unsafe partial class FortranIO
+sealed unsafe partial class FortranIOContext
 {
     private const int EndOfRecord = -2;
     private const int NotConnected = 5005;
