@@ -31,6 +31,20 @@ public class CSharpEmitterInputOutputTests
                 return [results, System.Text.Encoding.ASCII.GetString(word, 8), values[0], values[1]];
             }
 
+            public static int[] Sequence()
+            {
+                using var library = new Standalone();
+                var name = System.Text.Encoding.UTF8.GetBytes(NewName());
+                var results = new int[16];
+                fixed (byte* file = name)
+                fixed (int* first = results)
+                {
+                    library.SEQS(file, name.Length, first);
+                }
+
+                return results;
+            }
+
             public static int Fails()
             {
                 using var library = new Standalone();
@@ -63,6 +77,32 @@ public class CSharpEmitterInputOutputTests
         results[1].ShouldBe("ABCDEFGH");
         results[2].ShouldBe(1.5);
         results[3].ShouldBe(-0.75);
+    }
+
+    [Fact]
+    public void Run_WhenRecordsAreWrittenAndReadInSequence_ShouldGiveEachStatementTheReferenceCompilersStatus()
+    {
+        // Act
+        var results = Program.Value.Run<int[]>("Sequence");
+
+        // Assert
+        results.ShouldBe([0, 0, 42, 1, 5016, 5016, 7, -1, 5008, 0, 0, 7, -1, 0, 99, -1]);
+    }
+
+    [Fact]
+    public void Emit_WhenAStatementTransfersTheNextRecord_ShouldBeginItWithNoRecordNumber()
+    {
+        // Act
+        var file = TranslatedProgram.Translate(RecordSample.Source)[1];
+
+        // Assert
+        file.ShouldContain("_io.WriteUnformatted(ProgramUnits.SEQS.Value, 13);", Case.Sensitive);
+        file.ShouldContain(
+            """
+                    _io.ReadUnformatted(ProgramUnits.SEQS.Value, 13);
+                    _io.Require(_io.EndRead());
+            """.ReplaceLineEndings("\n"),
+            Case.Sensitive);
     }
 
     [Fact]
@@ -212,7 +252,6 @@ public class CSharpEmitterInputOutputTests
     }
 
     [Theory]
-    [InlineData("      SUBROUTINE S ( X )|      READ ( 9 ) X|      END", "Line 2: unformatted input or output without a record number cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( X )|      ENDFILE ( 9 )|      END", "Line 2: ENDFILE cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( X )|      OPEN ( 9, BLANK='ZERO' )|      END", "Line 2: OPEN with BLANK cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( X )|      INTEGER N|      INQUIRE ( 9, RECL=N )|      END", "Line 3: INQUIRE with RECL cannot be translated yet.")]

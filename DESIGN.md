@@ -1253,10 +1253,11 @@ both in the statement. So there are two names, `ReadFormatted` and
 `ReadUnformatted`, and `WriteFormatted` and `WriteUnformatted` beside
 them, and the record is an argument given by name:
 `ReadUnformatted(unit, u, record: n)`. A statement without `REC` is then
-the same call without that argument, and no third and fourth name. Two of
-the four are built, formatted without a record and unformatted with one,
-which is all the reference sources use; `PENDING.md`, *Input and output
-as a whole: what is decided*, has the other two.
+the same call without that argument, and no third and fourth name. Three
+of the four are built: formatted without a record and unformatted with
+one, which is all the reference sources use, and unformatted without one.
+`PENDING.md`, *Input and output as a whole: what is decided*, has the
+fourth.
 
 **An unformatted item says in what size its bytes would be turned
 round.** The call for an item gives an address and a count of bytes, by
@@ -1298,6 +1299,62 @@ statement ends, so a statement that fails writes nothing. Bytes are copied
 as they are, in the machine's order. What the unit of `RECL` is the
 language leaves to the compiler: bytes here by default, as in the reference
 compiler, and a property of `FortranIOContext` for the compilers that count words.
+
+**A record in sequence has its length before it and after it.** A unit
+opened unformatted and not for direct access holds records of any length,
+one after another, and FORTRAN leaves how they are told apart to the
+compiler. The reference compiler writes a signed count of 4 bytes, the
+record, and the count again, in the machine's byte order, and the
+compilers in use beside it write the same, so that is what the runtime
+writes and reads. An empty record is two zeros, and the file ends where it
+ends.
+
+- **The runtime puts the counts on and takes them off**, between the
+  statement and the file. A file sees bytes at an offset as for any other
+  access, so every file serves records in sequence, a host's own among
+  them.
+- **Writing puts the items together in the context's buffer**, which
+  grows with them, the count before and after, and all of it goes to the
+  file by one call when the statement ends. The record is then the last
+  of the file, as with text: what the file held after it is cut off when
+  the unit is next rewound, backspaced or closed, and a read before that
+  finds the end.
+- **Reading takes the count first**, and the unit is after the record
+  from then on, whatever the items take. The record is fetched when the
+  first item asks, once, and an item that is the whole record is read
+  straight to where it goes. What the items leave is passed over, so a
+  statement with no item skips a record, and an item past the record's
+  end fails the statement with the next record still next.
+- **`BACKSPACE` steps back by the count after the record**, which is what
+  that count is for. Read forwards it is passed over unread, as the
+  reference compiler passes it.
+- **A file that is not laid out so is refused** with the reference
+  compiler's numbers: 5009 where the file ends inside a count, 5017 where
+  it ends inside a record.
+
+The bytes written and the status of each statement are checked against
+the reference compiler's for the same program, a file of its writing
+among the tests. [`VARIANCES.md`](VARIANCES.md) has the two places it is
+not followed.
+
+`SequentialRecordBenchmarks` sets a record of 64 bytes in sequence
+against the same record by number, each two items, in a file in memory,
+three runs:
+
+| A run of 64 records | In sequence, over by number | By number again, over by number |
+|---|---|---|
+| read | 1.30, 1.29, 1.36 | 1.00, 1.00, 1.00 |
+| written | 0.85, 0.88, 0.88 | |
+
+A read in sequence calls the file twice, for the count and for the
+record, where one by number calls it once, and that is the third it is
+slower by, some 45 ns. A write is faster, since a record by number is
+cleared to its length first. A record by number goes through the same
+calls for its items as before, changed in two places: where a record ends
+is read from the context and no longer from the unit, and what `Put` does
+for an item that does not fit is a method apart. What that did to it was
+not measured, the benchmark tool having no way to set one build against
+another.
 
 **A file name goes to the first provider that takes it, and a stream can be
 given a name.** What a name stands for is asked in two places, the

@@ -5,16 +5,25 @@
 
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <content>
-/// Unformatted transfer by record number. A <c>READ</c> or <c>WRITE</c> is
-/// three kinds of call: one that names the unit and the record, one for
-/// each item of the list, and one that ends the statement and gives its
-/// status. After the first failure the rest of the statement does nothing.
-/// Items are copied as the bytes they are, in the machine's own order.
+/// Unformatted transfer, by record number or of the next record in
+/// sequence. A <c>READ</c> or <c>WRITE</c> is three kinds of call: one that
+/// names the unit, and the record where it goes by number, one for each
+/// item of the list, and one that ends the statement and gives its status.
+/// After the first failure the rest of the statement does nothing. Items
+/// are copied as the bytes they are, in the machine's own order.
 /// </content>
+/// <remarks>
+/// A record in sequence has its length before it and after it, each a
+/// count of 4 bytes in the machine's order, which is how the reference
+/// compiler and the compilers in use beside it lay such a file out. The
+/// counts are put on and taken off here, so a file sees bytes at an offset
+/// as it does for any other access.
+/// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
@@ -22,12 +31,22 @@ public
 #endif
 sealed unsafe partial class FortranIOContext
 {
-    // The statement in progress: its unit, where its record begins in the
-    // file, how far into the record the items have come, and what has gone
-    // wrong so far.
+    // The reference compiler library's numbers for a file in sequence that
+    // is not laid out as one: the count of a record cut short, and a
+    // record shorter than its count.
+    private const int BadRecordCount = 5009;
+    private const int CorruptFile = 5017;
+
+    // The bytes of the count before and after a record in sequence.
+    private const int CountBytes = sizeof(int);
+
+    // The statement in progress: its unit, where its record's items begin
+    // in the file, how far into the record's buffer the items have come and
+    // where in it they end, and what has gone wrong so far.
     private Unit? _current;
     private long _recordStart;
     private int _recordPosition;
+    private int _recordLimit;
     private int _status;
     private bool _isLoaded;
 
@@ -44,6 +63,72 @@ sealed unsafe partial class FortranIOContext
         SetCurrent(programUnit, unit, record);
         Begin(unit, record);
         _isLoaded = false;
+    }
+
+    /// <summary>Begins an unformatted <c>READ</c> of the next record of a unit opened for sequential access.</summary>
+    /// <remarks>
+    /// The items take the record's bytes from its start, and what they
+    /// leave is passed over, so a statement with no item skips a record. An
+    /// item past the record's end fails the statement, and the unit is
+    /// after the record all the same.
+    /// </remarks>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="unit">The unit number.</param>
+    public void ReadUnformatted(FortranProgramUnit programUnit, int unit)
+    {
+        SetCurrent(programUnit, unit);
+        BeginSequential(unit);
+        _isLoaded = false;
+        _recordLimit = 0;
+        if (_status != 0)
+        {
+            return;
+        }
+
+        var connected = _current!;
+        if (connected.IsAtEnd)
+        {
+            _status = Fail(PastEndOfFile, $"Unit {unit} was read again after its end was reached.");
+            return;
+        }
+
+        try
+        {
+            // What was written last is the end of the file, whatever the
+            // file still holds after it.
+            Span<byte> count = stackalloc byte[CountBytes];
+            var read = connected.HasWritten ? 0 : connected.File.Read(connected.Position, count);
+            if (read == 0)
+            {
+                connected.IsAtEnd = true;
+                _status = Fail(EndOfFile, $"Unit {unit} has no more records.");
+                return;
+            }
+
+            var length = read == CountBytes ? MemoryMarshal.Read<int>(count) : 0;
+            if (read < CountBytes)
+            {
+                _status = Fail(BadRecordCount, $"Unit {unit} ends inside the count of a record: the file is not one written unformatted in sequence.");
+                return;
+            }
+
+            if (length < 0)
+            {
+                _status = Fail(BadRecordCount, $"Unit {unit} has a record with a negative count, which is a record of two gigabytes or more written in pieces, or no such file; neither can be read.");
+                return;
+            }
+
+            // The unit is after the record from here on, whatever the
+            // items take of it. The count after the record is passed over
+            // unread, as the reference compiler passes it.
+            _recordStart = connected.Position + CountBytes;
+            _recordLimit = length;
+            connected.Position = _recordStart + length + CountBytes;
+        }
+        catch (IOException exception)
+        {
+            _status = Fail(SystemFailure, $"Unit {unit} could not be read: {exception.Message}");
+        }
     }
 
     /// <summary>Begins an unformatted <c>WRITE</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
@@ -69,6 +154,36 @@ sealed unsafe partial class FortranIOContext
         Array.Clear(_record, 0, _current.RecordLength);
     }
 
+    /// <summary>Begins an unformatted <c>WRITE</c> of the next record of a unit opened for sequential access.</summary>
+    /// <remarks>
+    /// The record is as long as its items together, and goes to the file
+    /// by one call when the statement ends. It becomes the last of the
+    /// file: what the file held after it is gone.
+    /// </remarks>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="unit">The unit number.</param>
+    public void WriteUnformatted(FortranProgramUnit programUnit, int unit)
+    {
+        SetCurrent(programUnit, unit);
+        BeginSequential(unit);
+        if (_status != 0)
+        {
+            return;
+        }
+
+        if (!_current!.File.CanWrite)
+        {
+            _status = Fail(NotPermitted, $"Unit {unit} is connected to a file that cannot be written.");
+            return;
+        }
+
+        // The buffer holds the record as the file is to: the count, the
+        // items, the count again. The items begin after the first count
+        // and leave room for the second.
+        _recordPosition = CountBytes;
+        _recordLimit = _record.Length - CountBytes;
+    }
+
     /// <summary>Reads the next item of the list.</summary>
     /// <param name="address">Where the item is: a variable, or the first element of an array.</param>
     /// <param name="bytes">The bytes it takes, all elements together.</param>
@@ -87,9 +202,9 @@ sealed unsafe partial class FortranIOContext
         }
 
         var unit = _current!;
-        if (bytes > unit.RecordLength - _recordPosition)
+        if (bytes > _recordLimit - _recordPosition)
         {
-            _status = Fail(ShortRecord, $"Unit {unit.Number} was read past the end of a record of {unit.RecordLength} bytes.");
+            _status = Fail(ShortRecord, $"Unit {unit.Number} was read past the end of a record of {_recordLimit} bytes.");
             return;
         }
 
@@ -99,19 +214,36 @@ sealed unsafe partial class FortranIOContext
             if (!_isLoaded)
             {
                 // An item that is the whole record is read straight to
-                // where it goes.
-                var whole = bytes == unit.RecordLength;
-                var target = whole ? item : _record.AsSpan(0, unit.RecordLength);
-                var read = unit.File.Read(_recordStart, target);
-                if (read == 0)
+                // where it goes. Nothing has been taken yet, so the record
+                // is as long as its limit.
+                var length = _recordLimit;
+                var whole = bytes == length;
+                if (!whole && _record.Length < length)
                 {
-                    _status = Fail(BadOption, $"Unit {unit.Number} has no record at the number asked for.");
-                    return;
+                    _record = new byte[length];
                 }
 
-                // A last record that the file ends in the middle of counts
-                // as followed by zeros.
-                target[read..].Clear();
+                var target = whole ? item : _record.AsSpan(0, length);
+                var read = unit.File.Read(_recordStart, target);
+                if (read < length)
+                {
+                    if (_transfer == Transfer.UnformattedSequential)
+                    {
+                        _status = Fail(CorruptFile, $"Unit {unit.Number} ends inside a record of {length} bytes: the file is cut short, or is not one written unformatted in sequence.");
+                        return;
+                    }
+
+                    if (read == 0)
+                    {
+                        _status = Fail(BadOption, $"Unit {unit.Number} has no record at the number asked for.");
+                        return;
+                    }
+
+                    // A last record of direct access that the file ends in
+                    // the middle of counts as followed by zeros.
+                    target[read..].Clear();
+                }
+
                 _isLoaded = true;
                 if (whole)
                 {
@@ -146,10 +278,8 @@ sealed unsafe partial class FortranIOContext
             return;
         }
 
-        var unit = _current!;
-        if (bytes > unit.RecordLength - _recordPosition)
+        if (bytes > _recordLimit - _recordPosition && !TryExtendRecord(bytes))
         {
-            _status = Fail(RecordOverrun, $"Unit {unit.Number} was written past the end of a record of {unit.RecordLength} bytes.");
             return;
         }
 
@@ -161,7 +291,7 @@ sealed unsafe partial class FortranIOContext
     /// <returns>Zero, or what went wrong.</returns>
     public int EndRead()
     {
-        if (_transfer != Transfer.Direct)
+        if (_transfer is not (Transfer.UnformattedDirect or Transfer.UnformattedSequential))
         {
             return EndText();
         }
@@ -175,7 +305,8 @@ sealed unsafe partial class FortranIOContext
     /// <returns>Zero, or what went wrong.</returns>
     public int EndWrite()
     {
-        if (_transfer != Transfer.Direct)
+        var transfer = _transfer;
+        if (transfer is not (Transfer.UnformattedDirect or Transfer.UnformattedSequential))
         {
             return EndText();
         }
@@ -190,7 +321,25 @@ sealed unsafe partial class FortranIOContext
 
         try
         {
-            unit!.File.Write(_recordStart, _record.AsSpan(0, unit.RecordLength));
+            if (transfer == Transfer.UnformattedDirect)
+            {
+                unit!.File.Write(_recordStart, _record.AsSpan(0, unit.RecordLength));
+            }
+            else
+            {
+                // The count goes before the items and after them, and the
+                // three to the file by one call.
+                var length = _recordPosition - CountBytes;
+                var whole = _recordPosition + CountBytes;
+                MemoryMarshal.Write(_record, in length);
+                MemoryMarshal.Write(_record.AsSpan(_recordPosition), in length);
+                unit!.File.Write(unit.Position, _record.AsSpan(0, whole));
+                unit.Position += whole;
+
+                // What was written is the end of the file from here on.
+                unit.HasWritten = true;
+                unit.IsAtEnd = false;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -205,8 +354,9 @@ sealed unsafe partial class FortranIOContext
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         _status = 0;
-        _transfer = Transfer.Direct;
+        _transfer = Transfer.UnformattedDirect;
         _recordPosition = 0;
+        _recordLimit = 0;
         _current = Find(unit);
 
         if (_current is null)
@@ -224,10 +374,58 @@ sealed unsafe partial class FortranIOContext
         else
         {
             _recordStart = (long)(record - 1) * _current.RecordLength;
+            _recordLimit = _current.RecordLength;
             if (_record.Length < _current.RecordLength)
             {
                 _record = new byte[_current.RecordLength];
             }
         }
+    }
+
+    private void BeginSequential(int unit)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+        _status = 0;
+        _transfer = Transfer.UnformattedSequential;
+        _recordPosition = 0;
+        _current = Find(unit);
+
+        if (_current is null)
+        {
+            _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+        }
+        else if (_current.IsDirect || _current.IsFormatted)
+        {
+            _status = Fail(OptionConflict, $"Unit {unit} is not opened for unformatted sequential access.");
+        }
+    }
+
+    // Called when an item does not fit what is left of the record being
+    // written. A record of direct access has its length and the statement
+    // fails; one in sequence is as long as its items, and its buffer is
+    // made longer. Kept out of Put, which is called for every item.
+    private bool TryExtendRecord(int bytes)
+    {
+        var unit = _current!;
+        if (_transfer != Transfer.UnformattedSequential)
+        {
+            _status = Fail(RecordOverrun, $"Unit {unit.Number} was written past the end of a record of {unit.RecordLength} bytes.");
+            return false;
+        }
+
+        // The count is a signed number of 4 bytes, and the buffer one
+        // array.
+        var needed = (long)_recordPosition + bytes + CountBytes;
+        if (needed > Array.MaxLength)
+        {
+            _status = Fail(RecordOverrun, $"Unit {unit.Number} was written a record of two gigabytes or more, which is not written yet.");
+            return false;
+        }
+
+        var length = (int)Math.Min(Array.MaxLength, Math.Max(needed, Math.Max(256, 2L * _record.Length)));
+        Array.Resize(ref _record, length);
+        _recordLimit = length - CountBytes;
+        return true;
     }
 }

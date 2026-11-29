@@ -1,8 +1,8 @@
 namespace Dracocephalum.Fortrania.Tests.Emit;
 
 /// <summary>
-/// Program units that connect files and transfer unformatted records by
-/// number. The results the tests expect of them are those the reference
+/// Program units that connect files and transfer unformatted records, by
+/// number and in sequence. The results the tests expect of them are those the reference
 /// compiler gives for the same text.
 /// </summary>
 internal static class RecordSample
@@ -79,6 +79,58 @@ internal static class RecordSample
               IF ( OP ) OUT ( 23 ) = 1
               REWIND ( UNIT, IOSTAT=IOS )
               OUT ( 24 ) = IOS
+              END
+
+              SUBROUTINE SEQS ( NAME, OUT )
+              CHARACTER*(*) NAME
+              INTEGER OUT ( * ), IOS, I, J
+              DOUBLE PRECISION D ( 3 ), E ( 3 )
+              CHARACTER*5 C
+
+              OPEN ( 13, FILE=NAME, FORM='UNFORMATTED', STATUS='NEW' )
+              D ( 1 ) = 1.5D0
+              D ( 2 ) = -2.25D0
+              D ( 3 ) = 3.0D0
+              WRITE ( 13 ) 42, D, 'HELLO'
+              WRITE ( 13 )
+              WRITE ( 13, IOSTAT=IOS ) 7
+              OUT ( 1 ) = IOS
+
+              REWIND ( 13 )
+              READ ( 13, IOSTAT=IOS ) I, E, C
+              OUT ( 2 ) = IOS
+              OUT ( 3 ) = I
+              OUT ( 4 ) = 0
+              IF ( E ( 2 ) .EQ. D ( 2 ) .AND. C .EQ. 'HELLO' ) OUT ( 4 ) = 1
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 5 ) = IOS
+              READ ( 13, IOSTAT=IOS ) I, J
+              OUT ( 6 ) = IOS
+              OUT ( 7 ) = I
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 8 ) = IOS
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 9 ) = IOS
+              BACKSPACE ( 13, IOSTAT=IOS )
+              OUT ( 10 ) = IOS
+              BACKSPACE ( 13 )
+              READ ( 13, IOSTAT=IOS ) J
+              OUT ( 11 ) = IOS
+              OUT ( 12 ) = J
+
+              REWIND ( 13 )
+              READ ( 13 )
+              WRITE ( 13 ) 99
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 13 ) = IOS
+              BACKSPACE ( 13 )
+              BACKSPACE ( 13 )
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 14 ) = IOS
+              OUT ( 15 ) = I
+              READ ( 13, IOSTAT=IOS ) I
+              OUT ( 16 ) = IOS
+              CLOSE ( 13, STATUS='DELETE' )
               END
 
               SUBROUTINE FAILS ( NAME )

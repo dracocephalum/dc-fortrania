@@ -60,7 +60,8 @@ sealed unsafe partial class FortranIOContext
     private enum Transfer
     {
         None,
-        Direct,
+        UnformattedDirect,
+        UnformattedSequential,
         TextRead,
         TextWrite,
     }
