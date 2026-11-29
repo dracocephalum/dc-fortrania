@@ -18,42 +18,29 @@ internal sealed partial class UnitEmitter
 {
     private const string IO = "_io";
 
-    // Whether a statement of the unit named a unit or a file, and the unit
-    // so has to say what it is.
-    private bool _namesProgramUnit;
-
-    private string ProgramUnitField => "_programUnit_" + MemberStem;
+    /// <summary>The class, nested in a library's, that holds the classes that stand for its program units; the runtime looks for it by this name.</summary>
+    internal const string ProgramUnitsClass = "ProgramUnits";
 
     private static TreeExpression.Call OnIO(string method, params IEnumerable<TreeExpression> arguments) => new($"{IO}.{method}", [.. arguments]);
 
     // A call for a statement that names a unit or a file: what the unit is
     // goes first, so that whoever the statement reaches can tell where it
     // came from.
-    private TreeExpression.Call OnIOFromHere(string method, params IEnumerable<TreeExpression> arguments)
-    {
-        _namesProgramUnit = true;
-        return OnIO(method, [new TreeExpression.Local(ProgramUnitField), .. arguments]);
-    }
+    private TreeExpression.Call OnIOFromHere(string method, params IEnumerable<TreeExpression> arguments) =>
+        OnIO(method, [new TreeExpression.TypeOf($"{ProgramUnitsClass}.{_options.Convention.ProcedureName(UnitName)}"), .. arguments]);
 
-    // What the unit is, once for the class and every instance of it: its
-    // library, and the name of the method its own heading became, which a
-    // stack trace shows.
-    private IEnumerable<TreeMember> ProgramUnitMembers()
-    {
-        if (!_namesProgramUnit)
-        {
-            return [];
-        }
+    // The class that stands for the unit: empty, never made, and named as
+    // the method the unit's own heading became. A unit written for several
+    // platforms has one, written with the methods that choose between its
+    // variants, and none in a variant's own file.
+    private IEnumerable<TreeMember> ProgramUnitMembers() =>
+        _variant is null ? [MarkerOf(UnitName, _options.Convention)] : [];
 
-        var method = _variant?.GetMethodName(UnitName) ?? _options.Convention.ProcedureName(UnitName);
-        return
-        [
-            new TreeField("FortranProgramUnit", ProgramUnitField)
-            {
-                SharedValue = new TreeExpression.New("FortranProgramUnit", [new TreeExpression.TypeOf(_options.ClassName), new TreeExpression.NameOf(method)]),
-            },
-        ];
-    }
+    /// <summary>Gives the class that stands for a program unit, as a member of the file it is written in.</summary>
+    /// <param name="unit">The unit's FORTRAN name.</param>
+    /// <param name="convention">What the unit's method is named, which the class is named as.</param>
+    internal static TreeMarkerClass MarkerOf(string unit, EmitConvention convention) =>
+        new(ProgramUnitsClass, convention.ProcedureName(unit), "IFortranProgramUnit", $"Stands for the program unit {unit}.");
 
     private void WriteInputOutput(Statement statement)
     {

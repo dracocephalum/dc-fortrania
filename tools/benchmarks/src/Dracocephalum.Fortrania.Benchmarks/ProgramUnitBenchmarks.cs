@@ -26,14 +26,14 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     private const int RecordLength = 1024;
     private const int Records = 8;
 
-    private static readonly FortranProgramUnit Reader = new(typeof(ProgramUnitBenchmarks), nameof(ReadRecord));
+    private static readonly Type Reader = typeof(ProgramUnits.READER);
 
     private readonly Note _note = new();
     private FortranIOContext? _io;
     private byte* _record;
 
-    /// <summary>Gets the program unit the last read of a candidate noted once more.</summary>
-    public FortranProgramUnit? Noted => _note.ProgramUnit;
+    /// <summary>Gets the class of the program unit the last read of a candidate noted once more.</summary>
+    public Type? Noted => _note.ProgramUnit;
 
     [GlobalSetup]
     public void Open()
@@ -107,16 +107,28 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         return sum;
     }
 
+    /// <summary>Holds the classes that stand for program units, as a translated library's does.</summary>
+    public static class ProgramUnits
+    {
+        /// <summary>Stands for the program unit the reads say they are in.</summary>
+        public sealed class READER : IFortranProgramUnit
+        {
+            private READER()
+            {
+            }
+        }
+    }
+
     // Stands for the runtime's own object, which a statement's call stores
     // the program unit in.
     private sealed class Note
     {
-        public FortranProgramUnit? ProgramUnit { get; set; }
+        public Type? ProgramUnit { get; set; }
 
         public int Last { get; private set; }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void Take(FortranProgramUnit programUnit, int value)
+        public void Take(Type programUnit, int value)
         {
             ProgramUnit = programUnit;
             Last = value;

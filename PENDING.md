@@ -646,10 +646,11 @@ program at hand needs it and not before.
 - **A `READ` and a `WRITE` hand over nothing.** The store is called with
   bytes and an offset, and learns more in one of two ways: it keeps what
   the request said when it was made, or it asks what statement is open.
-- **A store can ask what statement is open:** its `FortranProgramUnit`,
-  which is built, and its unit number and its record number, from the
-  `FortranIOContext`. A host's trace then says which routine read which
-  record of which file, and no call for a value carries more.
+- **A store can ask what statement is open:** its program unit, which is
+  built, `FortranIOContext.CurrentProgramUnit`, and its unit number and
+  its record number, which are not. A host's trace then says which
+  routine read which record of which file, and no call for a value
+  carries more.
 - **What a provider gives is one opening's own.** Bytes that two contexts
   share are behind two of these, each of which knows its context, so that
   who is asking always has an answer and what is shared stays the

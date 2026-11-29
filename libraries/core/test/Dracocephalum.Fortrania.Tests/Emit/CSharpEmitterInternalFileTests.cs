@@ -75,7 +75,7 @@ public class CSharpEmitterInternalFileTests
         file.ShouldContain("_io.ReadFormatted(lines, lines_len, *m, \"(I4)\"u8);");
         file.ShouldContain("_io.ReadList(lines + 1 * lines_len, lines_len, 1);");
         file.ShouldContain("_io.WriteFormatted(box, 10, 3, \"(I4)\"u8);");
-        file.ShouldContain("_io.Require(_io.Backspace(_programUnit_SHOW, *n));");
+        file.ShouldContain("_io.Require(_io.Backspace(typeof(ProgramUnits.SHOW), *n));");
         file.ShouldContain("*n = Ishft(*n, -*m);");
     }
 }

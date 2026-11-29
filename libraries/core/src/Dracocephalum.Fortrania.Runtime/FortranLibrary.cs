@@ -5,6 +5,8 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Reflection;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -27,6 +29,8 @@ sealed class FortranLibrary
 {
     private static readonly ConcurrentDictionary<Type, FortranLibrary> Known = new();
 
+    private IReadOnlyList<FortranProgramUnit>? _programUnits;
+
     private FortranLibrary(Type type) => Type = type;
 
     /// <summary>Gets the class the translator emitted for the library.</summary>
@@ -34,6 +38,13 @@ sealed class FortranLibrary
 
     /// <summary>Gets the library's name, which is its class's.</summary>
     public string Name => Type.Name;
+
+    /// <summary>
+    /// Gets the library's program units, by name. They are read from the
+    /// classes nested in the library's the first time this is asked for,
+    /// and a class that is no translated library has none.
+    /// </summary>
+    public IReadOnlyList<FortranProgramUnit> ProgramUnits => _programUnits ??= ReadProgramUnits();
 
     /// <summary>Gives the one description of a library there is in the process.</summary>
     /// <param name="type">The class the translator emitted for the library.</param>
@@ -46,4 +57,25 @@ sealed class FortranLibrary
 
     /// <inheritdoc/>
     public override string ToString() => Name;
+
+    private FortranProgramUnit[] ReadProgramUnits()
+    {
+        const BindingFlags Nested = BindingFlags.Public | BindingFlags.NonPublic;
+        if (Type.GetNestedType(FortranProgramUnit.ContainerName, Nested) is not { } container)
+        {
+            return [];
+        }
+
+        var units = new List<FortranProgramUnit>();
+        foreach (var type in container.GetNestedTypes(Nested))
+        {
+            if (typeof(IFortranProgramUnit).IsAssignableFrom(type))
+            {
+                units.Add(FortranProgramUnit.Get(type));
+            }
+        }
+
+        units.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        return [.. units];
+    }
 }

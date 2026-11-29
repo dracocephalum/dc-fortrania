@@ -33,7 +33,10 @@ internal static class VariantDispatch
         Func<string, bool> takesProcedures)
     {
         var field = PlatformVariant.GetChoiceField(baseFile.UnitName);
-        var members = new List<TreeMember>();
+
+        // The class that stands for the unit is written here, once for all
+        // its variants.
+        var members = new List<TreeMember> { UnitEmitter.MarkerOf(baseFile.UnitName, convention) };
         var methods = new List<EmittedMethod>();
         foreach (var procedure in procedures)
         {
