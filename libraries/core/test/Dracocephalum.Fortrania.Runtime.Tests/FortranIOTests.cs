@@ -270,6 +270,76 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
+    public void Providers_WhenOneIsAddedWithACondition_ShouldAskItOnlyAboutTheRequestsTheConditionTakes()
+    {
+        // Arrange
+        var logs = new RecordingFileProvider();
+        var rest = new RecordingFileProvider();
+        var shared = new FortranIO(rest);
+        shared.Providers.Insert(0, logs, (in FortranFileRequest request) => request.Name.EndsWith(".log", StringComparison.Ordinal));
+        using var io = new FortranIOContext(shared);
+
+        // Act
+        io.Open(Caller, 11, file: "run.log"u8, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 12, file: "data"u8, status: "NEW"u8).ShouldBe(0);
+        var removed = shared.Providers.Remove(logs);
+
+        // Assert
+        logs.Opened?.Name.ShouldBe("run.log");
+        logs.Asked.ShouldBe(1);
+        rest.Opened?.Name.ShouldBe("data");
+        removed.ShouldBeTrue();
+        shared.Providers.ShouldHaveSingleItem().ShouldBeSameAs(rest);
+    }
+
+    [Fact]
+    public void Providers_WhenOneIsReplaced_ShouldKeepItsPlaceAndSayWhetherItWasThere()
+    {
+        // Arrange
+        var first = new RecordingFileProvider();
+        var second = new RecordingFileProvider();
+        var other = new RecordingFileProvider();
+        var sut = new FortranIO(first, second).Providers;
+
+        // Act
+        var replaced = sut.Replace(second, other);
+        var replacedAgain = sut.Replace(second, other);
+
+        // Assert
+        replaced.ShouldBeTrue();
+        replacedAgain.ShouldBeFalse();
+        sut.ToArray().ShouldBe([first, other]);
+    }
+
+    [Fact]
+    public void Register_WhenGivenACondition_ShouldBeTheFileOnlyToTheRequestsItTakes()
+    {
+        // Arrange
+        var provider = new RecordingFileProvider();
+        using var io = new FortranIOContext(new FortranIO(provider));
+        io.Register(
+            "kernel",
+            new byte[8],
+            (in FortranFileRequest request) => request.ProgramUnit == TestLibrary.ProgramUnits.OPENER.Value);
+        int toOpener;
+        int toWriter;
+
+        // Act
+        io.InquireFile(TestLibrary.ProgramUnits.OPENER.Value, "kernel"u8, exist: &toOpener).ShouldBe(0);
+        io.InquireFile(TestLibrary.ProgramUnits.WRITER.Value, "kernel"u8, exist: &toWriter).ShouldBe(0);
+        var asNewByOpener = io.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "kernel"u8, status: "NEW"u8);
+        var asNewByWriter = io.Open(TestLibrary.ProgramUnits.WRITER.Value, 12, file: "kernel"u8, status: "NEW"u8);
+
+        // Assert: to the one it is the bytes, which are there already; to
+        // the other the name is free, and goes to the provider.
+        toOpener.ShouldBe(1);
+        toWriter.ShouldBe(0);
+        asNewByOpener.ShouldBe(17);
+        asNewByWriter.ShouldBe(0);
+        provider.Opened?.Name.ShouldBe("kernel");
+    }
+
+    [Fact]
     public void Providers_WhenAddedToFromManyThreads_ShouldKeepEveryOne()
     {
         // Arrange

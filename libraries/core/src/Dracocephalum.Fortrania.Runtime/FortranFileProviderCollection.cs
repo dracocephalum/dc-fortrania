@@ -42,36 +42,75 @@ sealed class FortranFileProviderCollection : IReadOnlyList<IFortranFileProvider>
 
     /// <summary>Adds a provider after all the others, to be asked last.</summary>
     /// <param name="provider">The provider.</param>
-    public void Add(IFortranFileProvider provider) => Insert(int.MaxValue, provider);
+    /// <param name="condition">
+    /// Which requests the provider is to be asked about; all of them when
+    /// left <see langword="null"/>. With one, what the collection holds
+    /// and gives back at that place is a provider around this one.
+    /// </param>
+    public void Add(IFortranFileProvider provider, FortranFileRequestPredicate? condition = null) =>
+        Insert(int.MaxValue, provider, condition);
 
     /// <summary>Adds a provider at a place among the others.</summary>
     /// <param name="index">The place it takes, counted from zero, which is asked first; the number of providers or more puts it last.</param>
     /// <param name="provider">The provider.</param>
-    public void Insert(int index, IFortranFileProvider provider)
+    /// <param name="condition">
+    /// Which requests the provider is to be asked about; all of them when
+    /// left <see langword="null"/>. With one, what the collection holds
+    /// and gives back at that place is a provider around this one.
+    /// </param>
+    public void Insert(int index, IFortranFileProvider provider, FortranFileRequestPredicate? condition = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentNullException.ThrowIfNull(provider);
+        var added = condition is null ? provider : new Conditional(provider, condition);
         lock (_changing)
         {
             var before = _providers;
             var place = Math.Min(index, before.Length);
             var after = new IFortranFileProvider[before.Length + 1];
             before.AsSpan(0, place).CopyTo(after);
-            after[place] = provider;
+            after[place] = added;
             before.AsSpan(place).CopyTo(after.AsSpan(place + 1));
             _providers = after;
         }
     }
 
+    /// <summary>
+    /// Puts a provider in the place of another, in one step, so that no
+    /// statement finds neither: a provider that wraps the one it replaces,
+    /// above all.
+    /// </summary>
+    /// <param name="provider">The provider to take out, as it was added.</param>
+    /// <param name="replacement">The provider to put in its place.</param>
+    /// <returns>Whether <paramref name="provider"/> was there.</returns>
+    public bool Replace(IFortranFileProvider provider, IFortranFileProvider replacement)
+    {
+        ArgumentNullException.ThrowIfNull(replacement);
+        lock (_changing)
+        {
+            var before = _providers;
+            var place = IndexOf(before, provider);
+            if (place < 0)
+            {
+                return false;
+            }
+
+            var after = (IFortranFileProvider[])before.Clone();
+            after[place] = replacement;
+            _providers = after;
+            return true;
+        }
+    }
+
     /// <summary>Takes a provider out. A unit whose file it opened stays connected, and is still closed and deleted through it.</summary>
-    /// <param name="provider">The provider.</param>
+    /// <param name="provider">The provider, as it was added.</param>
     /// <returns>Whether it was there.</returns>
     public bool Remove(IFortranFileProvider provider)
     {
         lock (_changing)
         {
             var before = _providers;
-            var place = Array.IndexOf(before, provider);
+            var place = IndexOf(before, provider);
             if (place < 0)
             {
                 return false;
@@ -103,5 +142,27 @@ sealed class FortranFileProviderCollection : IReadOnlyList<IFortranFileProvider>
         }
 
         return null;
+    }
+
+    // Where a provider is: itself, or the one put around it for the
+    // condition it was added with.
+    private static int IndexOf(IFortranFileProvider[] providers, IFortranFileProvider provider)
+    {
+        for (var index = 0; index < providers.Length; index++)
+        {
+            if (providers[index] == provider || (providers[index] is Conditional conditional && conditional.Inner == provider))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    // A provider that is asked only about the requests a condition takes.
+    private sealed class Conditional(IFortranFileProvider inner, FortranFileRequestPredicate condition)
+        : DelegatingFortranFileProvider(inner)
+    {
+        public override bool CanProvide(in FortranFileRequest request) => condition(in request) && Inner.CanProvide(in request);
     }
 }

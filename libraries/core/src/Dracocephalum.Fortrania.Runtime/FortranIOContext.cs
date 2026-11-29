@@ -69,6 +69,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // Bytes the host has given names, to be read and not written.
     private readonly Dictionary<string, ReadOnlyMemory<byte>> _images = new(StringComparer.Ordinal);
 
+    // Which requests a registered name answers, where its host gave it a
+    // condition; a name without one here answers all.
+    private readonly Dictionary<string, FortranFileRequestPredicate> _conditions = new(StringComparer.Ordinal);
+
     // The units a program starts with: standard error, input and output.
     private readonly HashSet<int> _standard = new() { 0, 5, 6 };
 
@@ -141,7 +145,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// </summary>
     /// <param name="name">The name, as the program will give it; case and spelling count.</param>
     /// <param name="stream">A stream that can seek and be read. Nothing else may use it while it is registered.</param>
-    public void Register(string name, Stream stream)
+    /// <param name="condition">
+    /// Which requests the name is that stream to, by the program unit that
+    /// asks say; all of them when left <see langword="null"/>. A request
+    /// it does not take goes to the providers as if nothing were
+    /// registered.
+    /// </param>
+    public void Register(string name, Stream stream, FortranFileRequestPredicate? condition = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentNullException.ThrowIfNull(stream);
@@ -152,6 +162,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         _images.Remove(name);
         _streams[name] = stream;
+        SetCondition(name, condition);
     }
 
     /// <summary>
@@ -164,17 +175,24 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// </summary>
     /// <param name="name">The name, as the program will give it; case and spelling count.</param>
     /// <param name="bytes">The file's contents, which must not change while they are registered.</param>
-    public void Register(string name, ReadOnlyMemory<byte> bytes)
+    /// <param name="condition">
+    /// Which requests the name is those bytes to, by the program unit that
+    /// asks say; all of them when left <see langword="null"/>. A request
+    /// it does not take goes to the providers as if nothing were
+    /// registered.
+    /// </param>
+    public void Register(string name, ReadOnlyMemory<byte> bytes, FortranFileRequestPredicate? condition = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         _streams.Remove(name);
         _images[name] = bytes;
+        SetCondition(name, condition);
     }
 
     /// <summary>Takes a name back from a stream or from bytes. A unit connected to them stays connected.</summary>
     /// <param name="name">The name they were registered under.</param>
     /// <returns>Whether the name was registered.</returns>
-    public bool Unregister(string name) => _streams.Remove(name) | _images.Remove(name);
+    public bool Unregister(string name) => _conditions.Remove(name) | _streams.Remove(name) | _images.Remove(name);
 
     /// <summary><c>OPEN</c>: connects a unit to a file. A specifier that is left out is passed as empty.</summary>
     /// <param name="programUnit">The program unit the statement is in.</param>
@@ -289,7 +307,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         FortranFile opened;
         try
         {
-            if (isScratch || !IsRegistered(name))
+            var isRegistered = !isScratch && IsRegistered(in request);
+            if (!isRegistered)
             {
                 provider = _io.Providers.Find(in request);
             }
@@ -308,7 +327,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
             _standard.Remove(unit);
 
-            if (!isScratch && _images.TryGetValue(name, out var image))
+            if (isRegistered && _images.TryGetValue(name, out var image))
             {
                 if (wanted == FortranFileStatus.New)
                 {
@@ -322,7 +341,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
                 opened = new MemoryFile(image);
             }
-            else if (!isScratch && _streams.TryGetValue(name, out var stream))
+            else if (isRegistered && _streams.TryGetValue(name, out var stream))
             {
                 if (wanted == FortranFileStatus.New)
                 {
@@ -439,7 +458,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             if (asked.Length > 0)
             {
                 var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Name = asked };
-                if (IsRegistered(asked))
+                if (IsRegistered(in request))
                 {
                     connected = FindByIdentity(asked, provider: null);
                     exists = true;
@@ -659,7 +678,23 @@ sealed unsafe partial class FortranIOContext : IDisposable
         _ => SystemFailure,
     };
 
-    private bool IsRegistered(string name) => _streams.ContainsKey(name) || _images.ContainsKey(name);
+    // Whether the host registered a stream or bytes here under the name a
+    // request has, for requests such as this one.
+    private bool IsRegistered(in FortranFileRequest request) =>
+        (_streams.ContainsKey(request.Name) || _images.ContainsKey(request.Name))
+        && (!_conditions.TryGetValue(request.Name, out var condition) || condition(in request));
+
+    private void SetCondition(string name, FortranFileRequestPredicate? condition)
+    {
+        if (condition is null)
+        {
+            _conditions.Remove(name);
+        }
+        else
+        {
+            _conditions[name] = condition;
+        }
+    }
 
     private Unit? Find(int unit) => (uint)unit < FastUnits ? _fast[unit] : _others.GetValueOrDefault(unit);
 

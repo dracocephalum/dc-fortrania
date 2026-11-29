@@ -48,12 +48,10 @@ sealed class StreamFile : FortranFile
     /// <inheritdoc/>
     public override int Read(long offset, Span<byte> buffer)
     {
-        if (offset >= _stream.Length)
-        {
-            return 0;
-        }
-
-        _stream.Position = offset;
+        // A stream that stands at its end or past it reads nothing, so its
+        // length is not asked first: a stream over a file would ask the
+        // system for it at every record.
+        Seek(offset);
         return _stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
     }
 
@@ -62,12 +60,24 @@ sealed class StreamFile : FortranFile
     {
         // Setting a position past the end and writing there fills what
         // lies between with zeros, as a file on disk does.
-        _stream.Position = offset;
+        Seek(offset);
         _stream.Write(buffer);
     }
 
     /// <inheritdoc/>
     public override void Truncate(long length) => _stream.SetLength(length);
+
+    // Moves the stream only where it is not there already. A buffered
+    // stream writes out what it holds whenever it is moved, to where it
+    // stands as well, so a move for every record of a file written in
+    // sequence would leave its buffer nothing to do.
+    private void Seek(long offset)
+    {
+        if (_stream.Position != offset)
+        {
+            _stream.Position = offset;
+        }
+    }
 
     /// <inheritdoc/>
     public override void Flush() => _stream.Flush();
