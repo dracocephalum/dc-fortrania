@@ -35,22 +35,22 @@ sealed unsafe partial class FortranIOContext
     // record met.
     private byte[] _record = [];
 
-    /// <summary>Begins a <c>READ</c> of one record of a unit opened for unformatted direct access.</summary>
+    /// <summary>Begins an unformatted <c>READ</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
     /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void ReadDirect(FortranProgramUnit programUnit, int unit, int record)
+    public void ReadUnformatted(FortranProgramUnit programUnit, int unit, int record)
     {
         CurrentProgramUnit = programUnit;
         Begin(unit, record);
         _isLoaded = false;
     }
 
-    /// <summary>Begins a <c>WRITE</c> of one record of a unit opened for unformatted direct access.</summary>
+    /// <summary>Begins an unformatted <c>WRITE</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
     /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void WriteDirect(FortranProgramUnit programUnit, int unit, int record)
+    public void WriteUnformatted(FortranProgramUnit programUnit, int unit, int record)
     {
         CurrentProgramUnit = programUnit;
         Begin(unit, record);
@@ -72,7 +72,14 @@ sealed unsafe partial class FortranIOContext
     /// <summary>Reads the next item of the list.</summary>
     /// <param name="address">Where the item is: a variable, or the first element of an array.</param>
     /// <param name="bytes">The bytes it takes, all elements together.</param>
-    public void Get(void* address, int bytes)
+    /// <param name="swapSize">
+    /// The bytes of each part of the item that a byte order turns round as
+    /// one: 1 for text, which it leaves alone, and the size of an element
+    /// for numbers. It is not read yet, since every file is taken to be in
+    /// the machine's byte order; it is passed so that a file in the other
+    /// can be served without a translation being made again.
+    /// </param>
+    public void Get(void* address, int bytes, int swapSize)
     {
         if (_status != 0)
         {
@@ -125,7 +132,14 @@ sealed unsafe partial class FortranIOContext
     /// <summary>Writes the next item of the list.</summary>
     /// <param name="address">Where the item is: a variable, or the first element of an array.</param>
     /// <param name="bytes">The bytes it takes, all elements together.</param>
-    public void Put(void* address, int bytes)
+    /// <param name="swapSize">
+    /// The bytes of each part of the item that a byte order turns round as
+    /// one: 1 for text, which it leaves alone, and the size of an element
+    /// for numbers. It is not read yet, since every file is taken to be in
+    /// the machine's byte order; it is passed so that a file in the other
+    /// can be served without a translation being made again.
+    /// </param>
+    public void Put(void* address, int bytes, int swapSize)
     {
         if (_status != 0)
         {

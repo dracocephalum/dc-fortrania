@@ -58,8 +58,8 @@ public unsafe class FortranProgramUnitTests
         // Act
         io.Open(opener, 11, file: "records"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         var afterOpen = io.CurrentProgramUnit;
-        io.WriteDirect(writer, 11, 1);
-        io.Put(&value, 4);
+        io.WriteUnformatted(writer, 11, 1);
+        io.Put(&value, 4, 4);
         io.EndWrite().ShouldBe(0);
 
         // Assert

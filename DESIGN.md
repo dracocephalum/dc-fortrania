@@ -1138,6 +1138,48 @@ purpose and it is written down.** [`VARIANCES.md`](VARIANCES.md) lists every
 such place, with what the reference compiler does, what the runtime does
 and why; a new one is added there in the change that makes it.
 
+**The call that begins a transfer is named for whether it has a format,
+and takes its record by name.** A `READ` or a `WRITE` has a format or
+none, and names its record by `REC` or does not, and the translator sees
+both in the statement. So there are two names, `ReadFormatted` and
+`ReadUnformatted`, and `WriteFormatted` and `WriteUnformatted` beside
+them, and the record is an argument given by name:
+`ReadUnformatted(unit, u, record: n)`. A statement without `REC` is then
+the same call without that argument, and no third and fourth name. Two of
+the four are built, formatted without a record and unformatted with one,
+which is all the reference sources use; `PENDING.md`, *Input and output
+as a whole: what is decided*, has the other two.
+
+**An unformatted item says in what size its bytes would be turned
+round.** The call for an item gives an address and a count of bytes, by
+which an array of four 8-byte values and one of eight 4-byte values are
+alike. A file written on a machine of the other byte order is read by
+turning each value round, so the call says a third thing, which the
+translator knows from the item's type: 1 for `CHARACTER`, which is left
+as it is, and the size of an element for a number. The runtime does not
+read it yet, and takes every file to be in the machine's order. It is
+passed now so that such a file can be served later without a translation
+being made again: `PENDING.md` has where a file's byte order is to be
+said.
+
+**What that costs was measured between two builds of the runtime**, the
+one before and the one with it, each with a small program of its own in
+one process, in pairs as the benchmarks are, and with the build before
+set against a second copy of itself for what a pair shows of nothing:
+
+| A statement that reads, from a file in memory | With it, over before | Before, over before |
+|---|---|---|
+| a record whole, 1024 bytes | 0.95, 0.98, 1.03 | 0.89, 0.99, 1.02 |
+| a record as eight items of 8 bytes | 1.07, 1.11, 1.13 | 0.98, 1.04, 1.05 |
+
+A record read whole is no slower. One taken apart into eight items is
+some 5% slower than the copies differ by, which over eight items and a
+statement of 150 to 400 ns is about a nanosecond an item. That is paid
+for a file being served without a translation made again, and is small
+beside a record read from disk, measured at some 15 µs. The two programs
+and what paired them were written for this and are kept nowhere; the
+benchmark tool has no way yet to set one build against another.
+
 **A record read by number is one read from the file.** Direct access
 divides a file into records of the length `OPEN` gives, and a statement
 names its record. Reading fetches the record once, into a buffer the

@@ -215,7 +215,10 @@ internal sealed partial class UnitEmitter
             throw Unsupported("unformatted input or output without a record number");
         }
 
-        _body.Add(new TreeStatement.Evaluate(OnIOFromHere(isRead ? "ReadDirect" : "WriteDirect", unit, StoredNode(Value(record), DataType.Integer))));
+        // The record goes by name, so that the same call without it is
+        // the next record of a file read in order.
+        var number = new TreeExpression.NamedArgument("record", StoredNode(Value(record), DataType.Integer));
+        _body.Add(new TreeStatement.Evaluate(OnIOFromHere(isRead ? "ReadUnformatted" : "WriteUnformatted", unit, number)));
         WriteItems(items, isRead ? "Get" : "Put");
         Finish(OnIO(isRead ? "EndRead" : "EndWrite"), controls);
     }
@@ -322,7 +325,7 @@ internal sealed partial class UnitEmitter
             {
                 // A whole array is all its elements, in the order they lie.
                 case IOItem.Value { Expression: Expression.Name name } when _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true } array:
-                    _body.Add(new TreeStatement.Evaluate(OnIO(method, new TreeExpression.Local(Local(array)), WholeSize(array))));
+                    _body.Add(new TreeStatement.Evaluate(OnIO(method, new TreeExpression.Local(Local(array)), WholeSize(array), SwapSize(array.Type!.Type))));
                     break;
 
                 case IOItem.Value value:
@@ -330,7 +333,7 @@ internal sealed partial class UnitEmitter
                     var type = _typer.TypeOf(value.Expression, _line, null);
                     var (address, length) = ArgumentNode(value.Expression, null);
                     var bytes = length ?? new TreeExpression.Integer(type.GetStorageSize());
-                    _body.Add(new TreeStatement.Evaluate(OnIO(method, address, bytes)));
+                    _body.Add(new TreeStatement.Evaluate(OnIO(method, address, bytes, SwapSize(type))));
                     break;
 
                 case IOItem.ImpliedDo loop:
@@ -342,6 +345,13 @@ internal sealed partial class UnitEmitter
             }
         }
     }
+
+    // The bytes of an unformatted item that a byte order turns round as
+    // one: text is left as it is, and a number is turned round whole. The
+    // runtime is told with every item, so that it can serve a file in the
+    // other byte order without the item saying more.
+    private static TreeExpression.Integer SwapSize(DataType type) =>
+        new(type == DataType.Character ? 1 : type.GetStorageSize());
 
     // The bytes a whole array takes, or the elements it has, which for a
     // dummy argument may be known only when the program runs.

@@ -493,13 +493,13 @@ input or output statement is calls on the program's `FortranIOContext`*
 on. Of the names below, `FortranIOContext` is in the code and the rest
 are the ones it is to have.
 
-**What changes the emitted calls comes before the toolkit's translation
-is committed.** The code a translation emits calls the runtime by name,
-so a change to those calls changes every translated file. A translation
-is made again by a build and never edited, so a later change is a large
-diff and not a breakage; what is decided here spares that diff. Only
-*What a translation emits*, below, is of that kind. The rest is behind
-calls a translation already makes and may be built after. In two profiles
+**What changed the emitted calls came first, and is built.** The code a
+translation emits calls the runtime by name, so a change to those calls
+changes every translated file. A translation is made again by a build
+and never edited, so a later change is a large diff and not a breakage,
+and what was built first spares that diff: *What a translation emits is
+as it is to stay*, below. The rest is behind calls a translation already
+makes. In two profiles
 of the toolkit's tests the runtime's input and output took about one
 percent of the processor's time, with the files in memory; what it costs
 with files on disk is still to be measured.
@@ -537,33 +537,29 @@ as the program runs, serves one caller at a time and takes no lock.
   program. What it is told of a statement's origin it hands to the host's
   code and does not read.
 
-**What a translation emits.** Three things are left, and with them the
-translation is made again once. A fourth is built, that a statement says
-which program unit it is in: `DESIGN.md`, *A statement that names a unit
-or a file says which program unit it is in*.
+**What a translation emits is as it is to stay.** What changed the calls
+a translation makes is built, and `DESIGN.md` has each: *A statement that
+names a unit or a file says which program unit it is in*, *The call that
+begins a transfer is named for whether it has a format, and takes its
+record by name*, and *An unformatted item says in what size its bytes
+would be turned round*. What is left adds to those calls and changes
+none:
 
-- **One set of calls for the four kinds of transfer.** A statement is
-  formatted or not by whether it has a format, and by record or not by
-  whether it has `REC`, and the translator sees both. `ReadDirect` and
-  `WriteDirect` go, and unformatted sequential and formatted direct
-  access are built with the calls, since the calls make room for them.
+- **Two of the four kinds of transfer are not built.** The translator
+  refuses them as before, and each is a further form of a call that is
+  there:
 
-  | Statement | Call that begins it |
-  |---|---|
-  | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)`, as today |
-  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` |
-  | `READ (u)` | `ReadUnformatted(unit, u)` |
-  | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` |
+  | Statement | Call that begins it | |
+  |---|---|---|
+  | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)` | built |
+  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` | to build |
+  | `READ (u)` | `ReadUnformatted(unit, u)` | to build |
+  | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` | built |
 
   `WRITE` has the same four.
-- **An unformatted item says in what size its bytes would be swapped:**
-  1 for `CHARACTER`, the size of an element for a number, and half of it
-  for `COMPLEX`, whose two parts are swapped each by itself. It is one
-  constant for an item, and an item is a whole variable or array. With it
-  the runtime can read a file of the other byte order, below, with no
-  further change to what is emitted; without it an array of four 8-byte
-  values and one of eight 4-byte values look alike. Measured with the
-  same benchmark.
+- **`COMPLEX` gives half its size** as the size its bytes are turned
+  round in, since its two parts are turned round each by itself. It is
+  said when `COMPLEX` is translated.
 - **The rest keeps its shape.**
   - `END=` and `ERR=` are tests of the status a statement already gives,
     each followed by a jump, and come with statement labels.
