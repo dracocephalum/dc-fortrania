@@ -1102,11 +1102,29 @@ between the three by no more than runs of one of them differed among
 themselves, whether or not the runtime compiles in tiers. The fields cost
 some 75 ms together, once, when the class is first used; a nested class
 some 0.1 ms, and the type with an argument up to three times that, for
-each unit when it is first used. The reference sources' main library has
-69 such units, which at that rate is about 2 ms, so the plain field is
-taken. It is to be looked at again if a program unit comes to be
-described whether or not it reads or writes, which would make them
-thousands.
+each unit when it is first used.
+
+Memory was measured the same way, each of the three in a program of its
+own beside one with none:
+
+| For 3000 units | The file | The managed heap | The process's own memory |
+|---|--:|--:|--:|
+| a static field each | 49 bytes a unit | 40 bytes a unit, all at once | 13.7 MB, all at once |
+| a nested class each | 89 | 48, for a unit used | 230 bytes, for a unit used |
+| a type with an argument each | 126 to 146 | 80, for a unit used | 270 to 310 bytes, for a unit used |
+
+The fields' 13.7 MB is what compiling one method that gives 3000 fields
+their values takes, and is not given back; it is the same whether one
+unit is used or all. So at thousands the plain field is the worst of the
+three in memory, and the nested class the best.
+
+At 69 units, which is what the reference sources' main library has, none
+of it shows: the three differ by a few kilobytes of file and by nothing
+in the process's memory that a run does not also differ by from the next,
+and the fields take about 2 ms at the rate above. So the plain field is
+taken, as the simplest. A program unit that came to be described whether
+or not it reads or writes would make them thousands, and the nested class
+is then the form to take.
 
 **The status values are the reference compiler's.** The sources test only
 whether a status is zero, negative or positive, but they print the number
