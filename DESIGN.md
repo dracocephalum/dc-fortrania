@@ -1040,21 +1040,21 @@ which throws for anything but zero: FORTRAN ends the program there, and a
 library must not.
 
 **A statement that names a unit or a file says which program unit it is
-in.** For every program unit the translator emits a class that stands for
-it, and the statement's call passes the class's type first: `OPEN`,
-`CLOSE`, `INQUIRE`, `REWIND`, `BACKSPACE`, and the call that begins a
-`READ` or a `WRITE`.
+in.** For every program unit the translator emits a class, which holds
+the one instance there is of it, and the statement's call passes that
+instance first: `OPEN`, `CLOSE`, `INQUIRE`, `REWIND`, `BACKSPACE`, and
+the call that begins a `READ` or a `WRITE`.
 
     public static partial class ProgramUnits
     {
-        public sealed class RECS : IFortranProgramUnit { private RECS() { } }
+        public sealed class RECS : FortranProgramUnit { public static readonly RECS Value = new(); private RECS() { } }
     }
     ...
-    ios = _io.Open(typeof(ProgramUnits.RECS), unit, file: new(name, name_len));
+    ios = _io.Open(ProgramUnits.RECS.Value, unit, file: new(name, name_len));
 
-The runtime notes the type and reads it nowhere, since it is to serve any
-program. It is for whoever the statement reaches outside the runtime, a
-host's file or its log:
+The runtime notes it, `FortranIOContext.CurrentProgramUnit`, and reads it
+nowhere, since it is to serve any program. It is for whoever the
+statement reaches outside the runtime, a host's file or its log:
 
 - **An `OPEN` that fails with `IOSTAT` throws nothing**, so there is no
   stack to say where it was.
@@ -1065,33 +1065,34 @@ host's file or its log:
 
 What the class is, and what was left out:
 
-- **It is empty, and no instance is ever made of it.** The program makes
-  nothing for it and gives nothing a value: the type is there when the
-  class is first named, and costs nothing until then.
-  `FortranIOContext.CurrentProgramUnit` reads what the type says, its
-  name and its library, into a `FortranProgramUnit` when a host first
-  asks, and a program whose host never asks makes none.
-- **Every program unit has one**, whether or not it reads or writes, and
-  they are public, nested in the library's class under `ProgramUnits`. A
-  host names a program unit by its type, `typeof(Library.ProgramUnits.RECS)`,
-  which the compiler checks and which stops compiling when a later
-  version of a library has no such unit, where a name in a string would
-  go on comparing unequal. Were only the units that read or write to have
-  one, a `WRITE` added to a unit would add a public type, and one taken
-  out would take a type away, which is a break to whoever named it.
+- **The instance is the description.** It is a `FortranProgramUnit`, and
+  says its name and its library of itself, so nothing is looked up to
+  learn what a statement passed, and the compiler refuses anything that
+  is no program unit. What more comes to be said of a unit is a member
+  of the class, and no call changes for it.
+- **It is made when its class is first used**, by the class, and never
+  again: a unit no statement of which is reached makes none, and no
+  method gives all of a library's their values at once.
+- **Every program unit has a class**, whether or not it reads or writes,
+  and they are public, nested in the library's class under
+  `ProgramUnits`. A host names a program unit by it,
+  `Library.ProgramUnits.RECS.Value`, which the compiler checks and which
+  stops compiling when a later version of a library has no such unit,
+  where a name in a string would go on comparing unequal. Were only the
+  units that read or write to have one, a `WRITE` added to a unit would
+  add a public type, and one taken out would take a type away, which is a
+  break to whoever named it.
 - **It is named as the method the unit's own heading became**, so it is
   what a stack trace shows, also where a translation's settings name
   methods otherwise than FORTRAN does. It cannot be nested in the
   library's class directly, where the method has that name. A unit with
   `ENTRY` statements has one, and so has a unit written for several
   platforms, in the file of the methods that choose between its variants.
-- **It is marked by an interface, `IFortranProgramUnit`**, which has no
-  members. `FortranLibrary.ProgramUnits` lists a library's by looking at
-  what is nested in it, so nothing is searched, and code of a host's can
-  ask for a type that is a program unit and no other.
-- **It says nothing of which program is running.** The type is the same
-  for every context; the context is known to the runtime already, since
-  the call is made on the context's own `FortranIOContext`.
+- **`FortranLibrary.ProgramUnits` lists a library's**, by looking at what
+  is nested in its class, so nothing is searched.
+- **It says nothing of which program is running.** The instance is the
+  same for every context; the context is known to the runtime already,
+  since the call is made on the context's own `FortranIOContext`.
 - **No call for an item and none that ends a statement carries it**, and
   no statement on a character variable, which reaches no file.
 - **No line of the source.** A line in the emitted calls would change
@@ -1109,22 +1110,25 @@ reads a kernel's record of 1024 bytes whole from a file in memory, the
 shortest path a read has, 60 to 160 ns on the machine it was run on. The
 runtime has no read without the program unit to set against it, so the
 same work is done once more: the store alone gave a ratio of 1.00 to
-1.03, within what the pairs disagree by, and a whole further call that
-stores gave 1.05 to 1.07. A record read from disk was measured at some
-15 µs.
+1.04, and a whole further call that stores 1.05 to 1.07. A record read
+from disk was measured at some 15 µs.
 
-**The type is passed as an argument, and not as the call's type
-argument.** `_io.Open<ProgramUnits.RECS>(unit)` would let the compiler
-refuse a type that is no program unit. `ProgramUnitPassingBenchmarks`
-sets the ways a call can be told against an object held in a static
-field:
+**How a call is told was measured five ways**, in
+`ProgramUnitPassingBenchmarks`, each against an object held in a static
+field of the calling class, which is the least a call can be given:
 
 | The call is given | Ratio | |
 |---|---|---|
-| the type of a class, as an argument | 0.98 to 1.00 | same |
+| the instance a class of the unit's own holds | 1.06 to 1.09 | slower, under a nanosecond a statement |
+| the type of such a class, as an argument | 0.98 to 1.00 | same |
 | the type as its type argument | 1.52 to 1.67 | slower, some 3 to 8 ns a statement |
 | the type as the type argument of a method written into its caller, which passes it on as an argument | 0.98 to 0.99 | same |
 
+- **The instance is read from another class's field on each call**, in
+  code compiled once and without tiers, as the benchmarks' is: the
+  class may not have been used yet when the caller is compiled. Compiled
+  in tiers, which is the default, the field of a class already used is a
+  constant; that was not measured.
 - **A method with a type argument is compiled once for every class it
   may be given**, so that thousands of classes do not make thousands of
   copies of it. In that one copy the type is not known, and is looked up
@@ -1134,36 +1138,30 @@ field:
 - **A struct for the class would be compiled for each by itself**, with
   its type a constant in each copy and nothing looked up: one copy of
   every one of the twelve calls for every program unit, which is the
-  greater cost by far. A struct can also be made, by `default`, where a
-  sealed class with a private constructor cannot.
+  greater cost by far.
 - **A method small enough to be written into its caller loses nothing**,
-  since the caller knows the type: the third row. The twelve calls could
-  each have such a method before them and a statement then read
-  `_io.Open<ProgramUnits.RECS>(unit)`, checked by the compiler, at the
-  price of twelve more methods and of the lookup wherever code is not
-  optimized, a build for debugging and a method's first calls.
+  since the caller knows the type: the last row. It costs twelve more
+  methods, and the lookup wherever code is not optimized, a build for
+  debugging and a method's first calls.
 
-So the call takes a `Type`, which is the plainest of the ways that cost
-nothing, and what it is given is looked at only when a host asks what it
-says. The third way is kept in mind: `TODO.md` has the entry.
-
-**A class for each program unit was the least of eight ways to hold what
-a unit is.** The first built was an object for each unit that reads or
-writes, in a static field of the library's class. Each way was measured
-in a program of 3000 units written out by a script, built by itself
-beside one with none, and run in a process of its own several times; the
-figures are what a way adds, the least of five or seven runs on a machine
-that is not steady:
+**A class that holds its own instance was taken from nine ways to hold
+what a unit is.** The first built was an object for each unit that reads
+or writes, in a static field of the library's class. Each way was
+measured in a program of 3000 units written out by a script, built by
+itself beside one with none, and run in a process of its own several
+times; the figures are what a way adds, the least of five or seven runs
+on a machine that is not steady:
 
 | For 3000 units | The file, a unit | The managed heap | The process's own memory | First use of all |
 |---|--:|--:|--:|--:|
-| an object each, in a static field | 49 bytes | 150 KB, at once | 13.7 MB, at once | some 75 ms, at once |
-| a nested class each, holding the object | 89 | 145 KB | 0.7 MB | 380 ms |
-| a type with a type argument each, holding it | 126 to 146 | 240 KB | 0.9 MB | up to 1 s |
+| an object each, in a static field of the library's class | 49 bytes | 150 KB, at once | 13.7 MB, at once | some 75 ms, at once |
+| a nested class each, holding such an object | 89 | 145 KB | 0.7 MB | 380 ms |
+| a class each, holding its own instance | 91 | 120 KB | 0.4 MB | 950 ms |
+| a type with a type argument each, holding an object | 126 to 146 | 240 KB | 0.9 MB | up to 1 s |
 | one array, from the names each by `nameof` | 33 | 120 KB, at once | 6 to 10 MB, at once | not measured |
 | one array, from the names as one run of bytes | 16 | 216 KB, at once | 0.8 MB, at once | 100 ms |
 | an empty static class each, by its type | 27 | none | 0.2 MB | 20 ms |
-| a sealed class with the interface, by its type | 53 | none | 0.2 MB | 140 ms |
+| a sealed class with an interface, by its type | 53 | none | 0.2 MB | 140 ms |
 | the same, as the call's type argument | 53 | 95 KB | 0.4 MB | 180 ms |
 
 - **What gives thousands of fields their values is one method**, and
@@ -1172,20 +1170,25 @@ that is not steady:
   is the same method made shorter.
 - **A struct in place of the object changes none of it:** the objects are
   the 150 KB, and the method is the megabytes.
-- **A class that is only named makes nothing**, so it has no such method,
-  nothing on the heap, and the least memory at any number of units.
-- **The interface costs 26 bytes a unit of file** over an empty static
-  class, which cannot have one, and is taken for what it lets a host
-  write.
+- **A class that makes its own instance has a method of its own**, small,
+  and run when the class is first used: no megabytes, 40 bytes of heap
+  for a unit that is used, and 0.2 to 0.3 ms for its first use on this
+  machine, which is the most any way costs there.
+- **A class that is only named makes nothing**, and is the least in every
+  column. It is passed as a type, which the compiler does not tell from
+  any other type, and what it says is read by looking the type up.
 - **What a statement costs differed between the ways by less than runs
   of one of them differed**, in that program; the benchmark above is what
-  tells the two that were left apart.
+  tells them apart.
 
-At the 141 units of the reference sources that read or write, no way
-differed from another by anything that showed. The class is taken for
-libraries of thousands of units, where the first way's cost would have
-come to matter, and because a class for every unit is worth having in
-itself.
+The class that holds its own instance is taken for what the instance is:
+a value of the runtime's own type, checked where it is passed, that says
+what it is with nothing looked up and can come to say more. It is paid
+for at a unit's first use, once, and by under a nanosecond a statement
+where code is compiled without tiers. At the 141 units of the reference
+sources that read or write, no way differed from another by anything that
+showed. `TODO.md` has the entry for looking at the first use again where
+a library has thousands of them.
 
 **The status values are the reference compiler's.** The sources test only
 whether a status is zero, negative or positive, but they print the number

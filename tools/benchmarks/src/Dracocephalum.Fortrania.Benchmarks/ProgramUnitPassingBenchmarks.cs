@@ -4,11 +4,12 @@ using BenchmarkDotNet.Attributes;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// Four ways a statement can say which program unit it is in, by what
+/// Five ways a statement can say which program unit it is in, by what
 /// each costs the call that takes it: an object the class holds in a
-/// static field; the type of a class that stands for the unit; that type
-/// as the call's type argument; and the same through a method small
-/// enough to be written into its caller, which knows the type. The call
+/// static field; the one instance of a class of the unit's own, which
+/// that class holds; the type of such a class; that type as the call's
+/// type argument; and the same through a method small enough to be
+/// written into its caller, which knows the type. The call
 /// stands for one of the runtime's, which notes what it is given and does
 /// a statement's first work; eight units call it in turn, as a program's
 /// units do.
@@ -90,6 +91,25 @@ public class ProgramUnitPassingBenchmarks
     }
 
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int PassAnInstanceOfItsClass()
+    {
+        var statements = _statements;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats / 8; repeat++)
+        {
+            statements.Begin(Instance1.Value, 11, repeat);
+            statements.Begin(Instance2.Value, 11, repeat);
+            statements.Begin(Instance3.Value, 11, repeat);
+            statements.Begin(Instance4.Value, 11, repeat);
+            statements.Begin(Instance5.Value, 11, repeat);
+            statements.Begin(Instance6.Value, 11, repeat);
+            statements.Begin(Instance7.Value, 11, repeat);
+            statements.Begin(Instance8.Value, 11, repeat);
+        }
+
+        return statements.Count;
+    }
+
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int PassATypeArgumentWrittenInLine()
     {
         var statements = _statements;
@@ -153,6 +173,78 @@ public class ProgramUnitPassingBenchmarks
             _unit = unit;
             _record = record;
             Count += (_unit ^ _record) & 1;
+        }
+    }
+
+    private sealed class Instance1
+    {
+        public static readonly Instance1 Value = new();
+
+        private Instance1()
+        {
+        }
+    }
+
+    private sealed class Instance2
+    {
+        public static readonly Instance2 Value = new();
+
+        private Instance2()
+        {
+        }
+    }
+
+    private sealed class Instance3
+    {
+        public static readonly Instance3 Value = new();
+
+        private Instance3()
+        {
+        }
+    }
+
+    private sealed class Instance4
+    {
+        public static readonly Instance4 Value = new();
+
+        private Instance4()
+        {
+        }
+    }
+
+    private sealed class Instance5
+    {
+        public static readonly Instance5 Value = new();
+
+        private Instance5()
+        {
+        }
+    }
+
+    private sealed class Instance6
+    {
+        public static readonly Instance6 Value = new();
+
+        private Instance6()
+        {
+        }
+    }
+
+    private sealed class Instance7
+    {
+        public static readonly Instance7 Value = new();
+
+        private Instance7()
+        {
+        }
+    }
+
+    private sealed class Instance8
+    {
+        public static readonly Instance8 Value = new();
+
+        private Instance8()
+        {
         }
     }
 

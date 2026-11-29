@@ -78,7 +78,7 @@ public class CSharpEmitterInputOutputTests
         // Assert
         file.ShouldContain(
             """
-                    _io.WriteUnformatted(typeof(ProgramUnits.RECS), unit, record: 4);
+                    _io.WriteUnformatted(ProgramUnits.RECS.Value, unit, record: 4);
                     for (i = 4; i >= 1; i -= 1)
                     {
                         _io.Put(&ia[i - 1], 4, 4);
@@ -86,7 +86,7 @@ public class CSharpEmitterInputOutputTests
                     _io.Put(Arg(&_d1, d[0] + d[1]), 8, 8);
                     _io.Require(_io.EndWrite());
 
-                    _io.ReadUnformatted(typeof(ProgramUnits.RECS), unit, record: 2);
+                    _io.ReadUnformatted(ProgramUnits.RECS.Value, unit, record: 2);
                     _io.Get(word, 8, 1);
                     _io.Get(vals, 16, 8);
                     _io.Get(&@out[4], 4, 4);
@@ -102,28 +102,31 @@ public class CSharpEmitterInputOutputTests
         var file = TranslatedProgram.Translate(RecordSample.Source)[0];
 
         // Assert
-        file.ShouldContain("ios = _io.Open(typeof(ProgramUnits.RECS), unit, file: new(name, name_len), status: \"NEW\"u8, access: \"DIRECT\"u8, recl: reclen);");
-        file.ShouldContain("ios = _io.Close(typeof(ProgramUnits.RECS), unit, status: \"DELETE\"u8);");
-        file.ShouldContain("_io.Require(_io.InquireUnit(typeof(ProgramUnits.RECS), unit, opened: &op, number: &n, named: &nmd, name: found, nameLength: 255));");
-        file.ShouldContain("ios = _io.InquireFile(typeof(ProgramUnits.RECS), new(name, name_len), exist: &ex, opened: &op, number: &n);");
-        file.ShouldContain("ios = _io.Rewind(typeof(ProgramUnits.RECS), unit);");
+        file.ShouldContain("ios = _io.Open(ProgramUnits.RECS.Value, unit, file: new(name, name_len), status: \"NEW\"u8, access: \"DIRECT\"u8, recl: reclen);");
+        file.ShouldContain("ios = _io.Close(ProgramUnits.RECS.Value, unit, status: \"DELETE\"u8);");
+        file.ShouldContain("_io.Require(_io.InquireUnit(ProgramUnits.RECS.Value, unit, opened: &op, number: &n, named: &nmd, name: found, nameLength: 255));");
+        file.ShouldContain("ios = _io.InquireFile(ProgramUnits.RECS.Value, new(name, name_len), exist: &ex, opened: &op, number: &n);");
+        file.ShouldContain("ios = _io.Rewind(ProgramUnits.RECS.Value, unit);");
     }
 
     [Fact]
-    public void Emit_WhenAUnitIsWritten_ShouldWriteTheClassThatStandsForItNestedWithTheOthers()
+    public void Emit_WhenAUnitIsWritten_ShouldWriteItsClassNestedWithTheOthers()
     {
         // Act
         var file = TranslatedProgram.Translate(RecordSample.Source)[0];
 
         // Assert
         file.ShouldContain("    public static partial class ProgramUnits");
-        file.ShouldContain("        /// <summary>Stands for the program unit RECS.</summary>");
-        file.ShouldContain("        public sealed class RECS : IFortranProgramUnit { private RECS() { } }");
+        file.ShouldContain("        /// <summary>The program unit RECS.</summary>");
+        file.ShouldContain("        public sealed class RECS : FortranProgramUnit { public static readonly RECS Value = new(); private RECS() { } }");
     }
 
     [Fact]
-    public void ProgramUnitsClass_ShouldBeTheNameTheRuntimeLooksFor() =>
+    public void ProgramUnitsClass_ShouldBeTheNameTheRuntimeLooksFor()
+    {
         UnitEmitter.ProgramUnitsClass.ShouldBe(Dracocephalum.Fortrania.Runtime.FortranProgramUnit.ContainerName);
+        UnitEmitter.ProgramUnitInstance.ShouldBe(Dracocephalum.Fortrania.Runtime.FortranProgramUnit.InstanceName);
+    }
 
     [Fact]
     public void Emit_WhenAStatementOfAnEntryNamesAUnit_ShouldSayTheProgramUnitTheEntryIsOf()
@@ -183,7 +186,7 @@ public class CSharpEmitterInputOutputTests
 
         // Assert
         file.ShouldContain("_io.WriteFormatted(line, line_len, 1, \"(I4)\"u8);");
-        file.ShouldNotContain("typeof(");
+        file.ShouldNotContain("ProgramUnits.SHOW.Value");
     }
 
     [Fact]

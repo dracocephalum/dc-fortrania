@@ -9,22 +9,28 @@ internal sealed class TestLibrary
 {
     public static class ProgramUnits
     {
-        public sealed class WRITER : IFortranProgramUnit
+        public sealed class WRITER : FortranProgramUnit
         {
+            public static readonly WRITER Value = new();
+
             private WRITER()
             {
             }
         }
 
-        public sealed class CALLER : IFortranProgramUnit
+        public sealed class CALLER : FortranProgramUnit
         {
+            public static readonly CALLER Value = new();
+
             private CALLER()
             {
             }
         }
 
-        public sealed class OPENER : IFortranProgramUnit
+        public sealed class OPENER : FortranProgramUnit
         {
+            public static readonly OPENER Value = new();
+
             private OPENER()
             {
             }
@@ -34,5 +40,10 @@ internal sealed class TestLibrary
         public sealed class Other
         {
         }
+    }
+
+    // A class of a program unit's kind that is nested where none is.
+    public sealed class Stray : FortranProgramUnit
+    {
     }
 }

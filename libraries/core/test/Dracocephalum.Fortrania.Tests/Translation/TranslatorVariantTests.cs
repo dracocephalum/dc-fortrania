@@ -95,9 +95,9 @@ public sealed class TranslatorVariantTests : IDisposable
         dispatch.ShouldContain("if (_variant_PLAT == 1)");
         dispatch.ShouldContain("_PLAT_windows(n);");
         dispatch.ShouldContain("_PLAT_base(n);");
-        dispatch.ShouldContain("public sealed class PLAT : IFortranProgramUnit");
-        Text("PLAT.windows.g.cs").ShouldNotContain("IFortranProgramUnit");
-        Text("PLAT.base.g.cs").ShouldNotContain("IFortranProgramUnit");
+        dispatch.ShouldContain("public sealed class PLAT : FortranProgramUnit");
+        Text("PLAT.windows.g.cs").ShouldNotContain("sealed class PLAT");
+        Text("PLAT.base.g.cs").ShouldNotContain("sealed class PLAT");
         Text("PLAT.windows.g.cs").ShouldContain("// Translated from FORTRAN 77 by Fortrania: PLAT, its variant for windows, from plat.f.");
         Text("PLAT.windows.g.cs").ShouldContain("private void _PLAT_windows(int* n)");
         Text("PLAT.base.g.cs").ShouldContain("private void _PLAT_base(int* n)");

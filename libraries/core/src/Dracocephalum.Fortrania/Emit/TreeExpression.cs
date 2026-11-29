@@ -121,9 +121,6 @@ internal abstract record TreeExpression
     /// <summary>An object of a type of the runtime's or the framework's made, which is how an exception to be thrown comes to be.</summary>
     internal sealed record New(string Type, IReadOnlyList<TreeExpression> Arguments) : TreeExpression;
 
-    /// <summary>A type of the target language as a value, which is how the class that stands for a program unit is handed to the runtime.</summary>
-    internal sealed record TypeOf(string Type) : TreeExpression;
-
     /// <summary>An argument of a call given by the name of the parameter it is for.</summary>
     internal sealed record NamedArgument(string Name, TreeExpression Value) : TreeExpression;
 

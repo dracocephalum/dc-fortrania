@@ -110,21 +110,24 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
-- [ ] **Whether a statement names its program unit as a type argument.**
-      A statement passes `typeof(ProgramUnits.UNIT)` today, and the call
-      takes any `Type`. As the type argument of a small method written
-      into its caller, `_io.Open<ProgramUnits.UNIT>(unit)`, it would be
-      checked by the compiler and cost the same once the code is
-      optimized: `DESIGN.md`, *The type is passed as an argument, and not
-      as the call's type argument*, has the measurement and what it
-      would cost besides. A second way to the same check is an instance
-      of the unit's class, made by the class itself and held in a static
-      field of it, which the statement passes: the table there has it as
-      a nested class each, holding the object, some 0.1 ms and 230 bytes
-      for a unit when first used, and no method that grows with the
-      number of units. Close by: deciding it, before a first release
-      if it is to change what a translation emits without a reader of
-      one noticing.
+- [ ] **What a program unit's first use costs is looked at again for a
+      library of thousands of units.** A program unit's class makes its
+      one instance when a statement of the unit is first reached, which
+      took 0.2 to 0.3 ms a unit where it was measured, and 40 bytes of
+      heap. For the 141 units of the reference sources that read or
+      write that is nothing that shows. `DESIGN.md`, *A class that holds
+      its own instance was taken from nine ways to hold what a unit is*,
+      has the ways it was taken from, of which an empty class passed by
+      its type costs nothing at first use, and the type as the type
+      argument of a method written into its caller is then checked by
+      the compiler as the instance is. Close by: counting the units that
+      name a unit or a file in the first such library to be translated,
+      a numerical library say, measuring a run of it, and changing what
+      is passed if the first uses show. How it was measured: a script
+      wrote a program of so many units in each form; each form was built
+      by itself, beside one with none; and each was run in a process of
+      its own several times, for the time and the memory of first use,
+      the size of the file, and what a statement costs once compiled.
 - [ ] **A method too large for the just-in-time compiler to optimize
       takes a large frame, whatever the setting for working buffers.**
       Eight methods of the reference sources' test program are past the

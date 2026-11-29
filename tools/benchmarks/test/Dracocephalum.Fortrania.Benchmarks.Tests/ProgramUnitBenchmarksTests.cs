@@ -22,6 +22,6 @@ public class ProgramUnitBenchmarksTests
         read.ShouldBe(8 * (1 + 2 + 3 + 4 + 5 + 6 + 7 + 8));
         stored.ShouldBe(read);
         passed.ShouldBe(read);
-        storedBy.ShouldBe(typeof(ProgramUnitBenchmarks.ProgramUnits.READER));
+        storedBy.ShouldBeSameAs(ProgramUnitBenchmarks.ProgramUnits.READER.Value);
     }
 }

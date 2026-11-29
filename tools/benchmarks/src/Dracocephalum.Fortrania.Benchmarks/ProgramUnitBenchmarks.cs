@@ -26,14 +26,14 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     private const int RecordLength = 1024;
     private const int Records = 8;
 
-    private static readonly Type Reader = typeof(ProgramUnits.READER);
+    private static readonly FortranProgramUnit Reader = ProgramUnits.READER.Value;
 
     private readonly Note _note = new();
     private FortranIOContext? _io;
     private byte* _record;
 
-    /// <summary>Gets the class of the program unit the last read of a candidate noted once more.</summary>
-    public Type? Noted => _note.ProgramUnitType;
+    /// <summary>Gets the program unit the last read of a candidate noted once more.</summary>
+    public FortranProgramUnit? Noted => _note.ProgramUnit;
 
     [GlobalSetup]
     public void Open()
@@ -82,7 +82,7 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         var sum = 0;
         for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
         {
-            _note.ProgramUnitType = Reader;
+            _note.ProgramUnit = Reader;
             io.ReadUnformatted(Reader, Unit, 1 + (repeat & (Records - 1)));
             io.Get(_record, RecordLength, 8);
             sum += io.EndRead() + _record[0];
@@ -107,12 +107,15 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
         return sum;
     }
 
-    /// <summary>Holds the classes that stand for program units, as a translated library's does.</summary>
+    /// <summary>Holds the classes of program units, as a translated library's does.</summary>
     public static class ProgramUnits
     {
-        /// <summary>Stands for the program unit the reads say they are in.</summary>
-        public sealed class READER : IFortranProgramUnit
+        /// <summary>The program unit the reads say they are in.</summary>
+        public sealed class READER : FortranProgramUnit
         {
+            /// <summary>The one instance.</summary>
+            public static readonly READER Value = new();
+
             private READER()
             {
             }
@@ -123,14 +126,14 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     // the program unit in.
     private sealed class Note
     {
-        public Type? ProgramUnitType { get; set; }
+        public FortranProgramUnit? ProgramUnit { get; set; }
 
         public int Last { get; private set; }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public void Take(Type programUnitType, int value)
+        public void Take(FortranProgramUnit programUnit, int value)
         {
-            ProgramUnitType = programUnitType;
+            ProgramUnit = programUnit;
             Last = value;
         }
     }

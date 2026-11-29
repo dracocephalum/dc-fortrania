@@ -58,8 +58,8 @@ internal static class CSharpFileWriter
     {
         switch (member)
         {
-            case TreeMarkerClass marker:
-                Write(text, marker);
+            case TreeSingletonClass single:
+                Write(text, single);
                 break;
 
             case TreeField field:
@@ -75,13 +75,13 @@ internal static class CSharpFileWriter
         }
     }
 
-    // The class that holds the markers is written in parts, one with each
-    // marker, so that a marker stands in the file of what it stands for.
-    private static void Write(CodeWriter text, TreeMarkerClass marker)
+    // The class that holds them is written in parts, one with each, so
+    // that a class stands in the file of what it is about.
+    private static void Write(CodeWriter text, TreeSingletonClass single)
     {
-        text.Open($"public static partial class {marker.Container}");
-        text.Line($"/// <summary>{marker.Summary}</summary>");
-        text.Line($"public sealed class {marker.Name} : {marker.Interface} {{ private {marker.Name}() {{ }} }}");
+        text.Open($"public static partial class {single.Container}");
+        text.Line($"/// <summary>{single.Summary}</summary>");
+        text.Line($"public sealed class {single.Name} : {single.BaseClass} {{ public static readonly {single.Name} {single.Instance} = new(); private {single.Name}() {{ }} }}");
         text.Close();
     }
 

@@ -6,5 +6,5 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// </summary>
 internal static class ProgramUnits
 {
-    public static readonly Type Caller = typeof(TestLibrary.ProgramUnits.CALLER);
+    public static readonly FortranProgramUnit Caller = TestLibrary.ProgramUnits.CALLER.Value;
 }

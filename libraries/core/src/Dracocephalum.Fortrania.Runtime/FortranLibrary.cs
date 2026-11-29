@@ -42,7 +42,8 @@ sealed class FortranLibrary
     /// <summary>
     /// Gets the library's program units, by name. They are read from the
     /// classes nested in the library's the first time this is asked for,
-    /// and a class that is no translated library has none.
+    /// which makes the instance of each that no statement has made yet; a
+    /// class that is no translated library has none.
     /// </summary>
     public IReadOnlyList<FortranProgramUnit> ProgramUnits => _programUnits ??= ReadProgramUnits();
 
@@ -69,9 +70,10 @@ sealed class FortranLibrary
         var units = new List<FortranProgramUnit>();
         foreach (var type in container.GetNestedTypes(Nested))
         {
-            if (typeof(IFortranProgramUnit).IsAssignableFrom(type))
+            if (type.IsSubclassOf(typeof(FortranProgramUnit))
+                && type.GetField(FortranProgramUnit.InstanceName, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is FortranProgramUnit unit)
             {
-                units.Add(FortranProgramUnit.Get(type));
+                units.Add(unit);
             }
         }
 

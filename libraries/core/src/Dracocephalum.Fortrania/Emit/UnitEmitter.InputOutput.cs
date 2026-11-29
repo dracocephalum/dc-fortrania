@@ -18,8 +18,11 @@ internal sealed partial class UnitEmitter
 {
     private const string IO = "_io";
 
-    /// <summary>The class, nested in a library's, that holds the classes that stand for its program units; the runtime looks for it by this name.</summary>
+    /// <summary>The class, nested in a library's, that holds the classes of its program units; the runtime looks for it by this name.</summary>
     internal const string ProgramUnitsClass = "ProgramUnits";
+
+    /// <summary>The field of a program unit's class that holds its one instance; the runtime looks for it by this name.</summary>
+    internal const string ProgramUnitInstance = "Value";
 
     private static TreeExpression.Call OnIO(string method, params IEnumerable<TreeExpression> arguments) => new($"{IO}.{method}", [.. arguments]);
 
@@ -27,20 +30,21 @@ internal sealed partial class UnitEmitter
     // goes first, so that whoever the statement reaches can tell where it
     // came from.
     private TreeExpression.Call OnIOFromHere(string method, params IEnumerable<TreeExpression> arguments) =>
-        OnIO(method, [new TreeExpression.TypeOf($"{ProgramUnitsClass}.{_options.Convention.ProcedureName(UnitName)}"), .. arguments]);
+        OnIO(method, [new TreeExpression.Local($"{ProgramUnitsClass}.{_options.Convention.ProcedureName(UnitName)}.{ProgramUnitInstance}"), .. arguments]);
 
-    // The class that stands for the unit: empty, never made, and named as
-    // the method the unit's own heading became. A unit written for several
-    // platforms has one, written with the methods that choose between its
-    // variants, and none in a variant's own file.
+    // The class of the unit: named as the method the unit's own heading
+    // became, and holding the one instance of itself, which is made when a
+    // statement first passes it. A unit written for several platforms has
+    // one, written with the methods that choose between its variants, and
+    // none in a variant's own file.
     private IEnumerable<TreeMember> ProgramUnitMembers() =>
-        _variant is null ? [MarkerOf(UnitName, _options.Convention)] : [];
+        _variant is null ? [ProgramUnitClassOf(UnitName, _options.Convention)] : [];
 
-    /// <summary>Gives the class that stands for a program unit, as a member of the file it is written in.</summary>
+    /// <summary>Gives the class of a program unit, as a member of the file it is written in.</summary>
     /// <param name="unit">The unit's FORTRAN name.</param>
     /// <param name="convention">What the unit's method is named, which the class is named as.</param>
-    internal static TreeMarkerClass MarkerOf(string unit, EmitConvention convention) =>
-        new(ProgramUnitsClass, convention.ProcedureName(unit), "IFortranProgramUnit", $"Stands for the program unit {unit}.");
+    internal static TreeSingletonClass ProgramUnitClassOf(string unit, EmitConvention convention) =>
+        new(ProgramUnitsClass, convention.ProcedureName(unit), "FortranProgramUnit", ProgramUnitInstance, $"The program unit {unit}.");
 
     private void WriteInputOutput(Statement statement)
     {

@@ -69,10 +69,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // The units a program starts with: standard error, input and output.
     private readonly HashSet<int> _standard = new() { 0, 5, 6 };
 
-    // The class that stands for the program unit of the last statement that
-    // named a unit or a file.
-    private Type? _programUnitType;
-
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class, for files on disk.</summary>
@@ -108,11 +104,9 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <remarks>
     /// It is for whoever a statement reaches outside the runtime, a file
     /// say, to learn where the request came from. The runtime itself reads
-    /// it nowhere and decides nothing by it. A statement gives only the
-    /// class that stands for its program unit, and what that says is read
-    /// here, when it is asked for.
+    /// it nowhere and decides nothing by it.
     /// </remarks>
-    public FortranProgramUnit? CurrentProgramUnit => _programUnitType is null ? null : FortranProgramUnit.Get(_programUnitType);
+    public FortranProgramUnit? CurrentProgramUnit { get; private set; }
 
     /// <summary>
     /// Gives a stream a file name. From then on the name is that stream to
@@ -156,7 +150,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     public bool Unregister(string name) => _streams.Remove(name) | _images.Remove(name);
 
     /// <summary><c>OPEN</c>: connects a unit to a file. A specifier that is left out is passed as empty.</summary>
-    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="file">The file's name; trailing blanks do not count.</param>
     /// <param name="status"><c>OLD</c>, <c>NEW</c>, <c>SCRATCH</c>, <c>REPLACE</c> or <c>UNKNOWN</c>, the default.</param>
@@ -165,7 +159,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="recl">The length of a record, which direct access has to give.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int Open(
-        Type programUnitType,
+        FortranProgramUnit programUnit,
         int unit,
         ReadOnlySpan<byte> file = default,
         ReadOnlySpan<byte> status = default,
@@ -173,7 +167,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         ReadOnlySpan<byte> form = default,
         int? recl = null)
     {
-        _programUnitType = programUnitType;
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (unit < 0)
@@ -314,13 +308,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary><c>CLOSE</c>: ends a unit's connection. A unit that is not connected is closed already.</summary>
-    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="status"><c>KEEP</c> or <c>DELETE</c>; by default a scratch file is deleted and any other kept.</param>
     /// <returns>Zero, or what went wrong.</returns>
-    public int Close(Type programUnitType, int unit, ReadOnlySpan<byte> status = default)
+    public int Close(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> status = default)
     {
-        _programUnitType = programUnitType;
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         var wanted = Keyword(status);
@@ -353,7 +347,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary><c>INQUIRE</c> by file. An answer that is not asked for is passed as <see langword="null"/>.</summary>
-    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="file">The file's name; trailing blanks do not count.</param>
     /// <param name="exist">Is set to whether the file exists, as a logical value.</param>
     /// <param name="opened">Is set to whether the file is connected to a unit, as a logical value.</param>
@@ -363,7 +357,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="named">Is set to true, as a logical value: a file inquired about by name has one.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int InquireFile(
-        Type programUnitType,
+        FortranProgramUnit programUnit,
         ReadOnlySpan<byte> file,
         int* exist = null,
         int* opened = null,
@@ -372,7 +366,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int nameLength = 0,
         int* named = null)
     {
-        _programUnitType = programUnitType;
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         var asked = NameOf(file);
@@ -402,7 +396,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary><c>INQUIRE</c> by unit. An answer that is not asked for is passed as <see langword="null"/>.</summary>
-    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="exist">Is set to whether there is such a unit, as a logical value: any number that is not negative is one.</param>
     /// <param name="opened">Is set to whether the unit is connected, as a logical value.</param>
@@ -412,7 +406,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="named">Is set to whether that file has a name, as a logical value.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int InquireUnit(
-        Type programUnitType,
+        FortranProgramUnit programUnit,
         int unit,
         int* exist = null,
         int* opened = null,
@@ -421,7 +415,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int nameLength = 0,
         int* named = null)
     {
-        _programUnitType = programUnitType;
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         Set(exist, unit >= 0);
@@ -444,12 +438,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary><c>REWIND</c>: moves a unit opened for sequential access back to its start. A unit that is not connected is left so.</summary>
-    /// <param name="programUnitType">The class that stands for the program unit the statement is in.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <returns>Zero, or what went wrong.</returns>
-    public int Rewind(Type programUnitType, int unit)
+    public int Rewind(FortranProgramUnit programUnit, int unit)
     {
-        _programUnitType = programUnitType;
+        CurrentProgramUnit = programUnit;
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
         if (Find(unit) is not { } connected)

@@ -4,21 +4,23 @@
 #nullable enable
 
 using System;
-using System.Collections.Concurrent;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
 /// What a program unit of a translated library is, apart from any program
-/// that runs it: its library and its name. It is read from the class the
-/// translator emits to stand for the unit, the first time it is asked for,
-/// so a program that never asks makes none.
+/// that runs it: its library and its name. The translator emits a class
+/// of this kind for every program unit, nested in the library's class
+/// under <c>ProgramUnits</c> and named as the method the unit became. The
+/// class holds the one instance there is of it, which a statement that
+/// names a unit or a file passes, so that whoever the statement reaches
+/// can tell where it came from.
 /// </summary>
 /// <remarks>
 /// <para>
-/// It never changes and may be read from any thread. There is one for a
-/// program unit in a process, shared by every context, so two of them are
-/// the same program unit exactly when they are the same object, and it
+/// It never changes and may be read from any thread. The one instance is
+/// made when its class is first used and shared by every context, so two
+/// are the same program unit exactly when they are the same object, and it
 /// says nothing of which program is running: that is the context's to say.
 /// </para>
 /// <para>
@@ -30,51 +32,35 @@ internal
 #else
 public
 #endif
-sealed class FortranProgramUnit
+abstract class FortranProgramUnit
 {
     /// <summary>The name of the class, nested in a library's, that holds the classes of its program units.</summary>
     public const string ContainerName = "ProgramUnits";
 
-    private static readonly ConcurrentDictionary<Type, FortranProgramUnit> Known = new();
+    /// <summary>The name of the field of a program unit's class that holds its one instance.</summary>
+    public const string InstanceName = "Value";
 
-    private FortranProgramUnit(Type type, FortranLibrary library)
+    private FortranLibrary? _library;
+
+    /// <summary>Initializes a new instance of the <see cref="FortranProgramUnit"/> class, which a program unit's own class does once.</summary>
+    protected FortranProgramUnit()
     {
-        Type = type;
-        Library = library;
     }
-
-    /// <summary>Gets the class that stands for the program unit.</summary>
-    public Type Type { get; }
 
     /// <summary>Gets the library the program unit is of.</summary>
-    public FortranLibrary Library { get; }
+    /// <exception cref="InvalidOperationException">The class is not nested as the translator nests a program unit's.</exception>
+    public FortranLibrary Library => _library ??= ReadLibrary();
 
     /// <summary>Gets the name of the method the program unit became, as a stack trace shows it: its FORTRAN name, unless the translation's settings name methods otherwise.</summary>
-    public string Name => Type.Name;
-
-    /// <summary>Gives what a program unit is, from the class that stands for it.</summary>
-    /// <param name="type">The class the translator emitted for the program unit, which a statement of it passes.</param>
-    /// <returns>The same object each time it is asked for the same class.</returns>
-    /// <exception cref="ArgumentException"><paramref name="type"/> is not such a class.</exception>
-    public static FortranProgramUnit Get(Type type)
-    {
-        ArgumentNullException.ThrowIfNull(type);
-        return Known.TryGetValue(type, out var known) ? known : Known.GetOrAdd(type, Read(type));
-    }
+    public string Name => GetType().Name;
 
     /// <inheritdoc/>
     public override string ToString() => $"{Library.Name}.{Name}";
 
     // A program unit's class is nested in the one that holds them all, and
     // that one in the library's.
-    private static FortranProgramUnit Read(Type type)
-    {
-        if (!typeof(IFortranProgramUnit).IsAssignableFrom(type)
-            || type.DeclaringType is not { Name: ContainerName, DeclaringType: { } library })
-        {
-            throw new ArgumentException($"{type} does not stand for a program unit of a translated library.", nameof(type));
-        }
-
-        return new FortranProgramUnit(type, FortranLibrary.Get(library));
-    }
+    private FortranLibrary ReadLibrary() =>
+        GetType().DeclaringType is { Name: ContainerName, DeclaringType: { } library }
+            ? FortranLibrary.Get(library)
+            : throw new InvalidOperationException($"{GetType()} is not nested in a library's {ContainerName} as a program unit's class is.");
 }

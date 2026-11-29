@@ -47,8 +47,8 @@ public class CSharpEmitterTests
             {
                 public static partial class ProgramUnits
                 {
-                    /// <summary>Stands for the program unit VSCL.</summary>
-                    public sealed class VSCL : IFortranProgramUnit { private VSCL() { } }
+                    /// <summary>The program unit VSCL.</summary>
+                    public sealed class VSCL : FortranProgramUnit { public static readonly VSCL Value = new(); private VSCL() { } }
                 }
 
                 public void VSCL(double* s, double* v1, double* vout)
