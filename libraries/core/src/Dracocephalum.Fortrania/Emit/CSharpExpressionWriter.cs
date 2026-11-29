@@ -67,6 +67,10 @@ internal static class CSharpExpressionWriter
                 return $"{WriteAt(member.Target, Level.Primary)}.{member.Method}({string.Join(", ", member.Arguments.Select(Write))})";
             case TreeExpression.New made:
                 return $"new {made.Type}({string.Join(", ", made.Arguments.Select(Write))})";
+            case TreeExpression.TypeOf type:
+                return $"typeof({type.Type})";
+            case TreeExpression.NameOf name:
+                return $"nameof({name.Member})";
             case TreeExpression.NamedArgument named:
                 return $"{named.Name}: {Write(named.Value)}";
             case TreeExpression.Bytes bytes:

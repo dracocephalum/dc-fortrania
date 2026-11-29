@@ -85,20 +85,20 @@ public class CSharpEmitterListDirectedTests
         // Assert
         file.ShouldContain(
             """
-                    _io.WriteList(*unit);
+                    _io.WriteList(_programUnit_SHOW, *unit);
                     _io.Write(name, name_len);
                     _io.Write(*n + 1);
                     _io.Write(*x);
                     ios = _io.EndWrite();
-                    _io.WriteList(6);
+                    _io.WriteList(_programUnit_SHOW, 6);
                     _io.Write(table, 3);
                     _io.Require(_io.EndWrite());
-                    _io.ReadList(*unit);
+                    _io.ReadList(_programUnit_SHOW, *unit);
                     _io.Read(name, name_len);
                     _io.Read(n);
                     _io.Read(x);
                     _io.Require(_io.EndRead());
-                    _io.ReadList(5);
+                    _io.ReadList(_programUnit_SHOW, 5);
                     _io.Read(table, 3);
                     _io.Require(_io.EndRead());
             """.ReplaceLineEndings("\n"),

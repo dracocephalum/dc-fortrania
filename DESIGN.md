@@ -1039,6 +1039,75 @@ where `IOSTAT` says, and where the statement has none it goes to `Require`,
 which throws for anything but zero: FORTRAN ends the program there, and a
 library must not.
 
+**A statement that names a unit or a file says which program unit it is
+in.** For each program unit that has such a statement the translator
+emits one `FortranProgramUnit`, in a static field of the class, and the
+statement's call passes it first: `OPEN`, `CLOSE`, `INQUIRE`, `REWIND`,
+`BACKSPACE`, and the call that begins a `READ` or a `WRITE`. The runtime
+notes it, `FortranIOContext.CurrentProgramUnit`, and reads it nowhere,
+since it is to serve any program. It is for whoever the statement reaches
+outside the runtime, a host's file or its log:
+
+- **An `OPEN` that fails with `IOSTAT` throws nothing**, so there is no
+  stack to say where it was.
+- **A scratch file has no name**, and what tells two apart is who opened
+  each.
+- **Who reads a file is often not who opened it**, so the call that
+  begins a transfer says it again.
+
+What it is made of, and what was left out:
+
+- **The class and a name.** The field is
+  `new FortranProgramUnit(typeof(Library), nameof(UNIT))`. The name is
+  that of the method the unit's own heading became, so it is what a stack
+  trace shows and what a search of the translation finds, also where a
+  translation's settings name methods otherwise than FORTRAN does. A unit
+  written for several platforms has one for each variant, named for the
+  variant's method.
+- **The library is found by the class**, one `FortranLibrary` for a class
+  in a process. A program unit's field so needs no other field of the
+  class to have its value first, which the files of a class written in
+  parts do not promise each other.
+- **It says nothing of which program is running.** It is the same object
+  for every context; the context is known to the runtime already, since
+  the call is made on the context's own `FortranIOContext`.
+- **No call for an item and none that ends a statement carries it**, and
+  no statement on a character variable, which reaches no file.
+- **No line of the source.** A line in the emitted calls would change
+  every file that opens something whenever the source above it moved,
+  and a debugger has it.
+- **Not the stack.** A frame gives the method and never the instance,
+  costs some tens of microseconds, names the caller where a small unit
+  was inlined, and may have no names in a program compiled ahead of time.
+- **Not the platform's own description of a method.** A unit with `ENTRY`
+  statements is several methods, the description cannot hold what is
+  FORTRAN's, and it lets its holder call the method. A host that wants it
+  finds it from the library's class and the name.
+
+**It costs a read nothing that can be measured.** `ProgramUnitBenchmarks`
+reads a kernel's record of 1024 bytes whole from a file in memory, the
+shortest path a read has, 60 to 160 ns on the machine it was run on. The
+runtime has no read without the program unit to set against it, so the
+same work is done once more: the store alone gave a ratio of 1.00 to
+1.01, within what the pairs disagree by, and a whole further call that
+stores gave 1.05 to 1.06. A record read from disk was measured at some
+15 µs.
+
+**The field is given its value with the class, and not when a unit is
+first used.** Three ways were tried in a program of 3000 units, written
+for the purpose and kept nowhere: a static field for each; a nested
+class for each, holding one, which is made when first touched; and a type
+with one type argument for each. What a statement costs differed
+between the three by no more than runs of one of them differed among
+themselves, whether or not the runtime compiles in tiers. The fields cost
+some 75 ms together, once, when the class is first used; a nested class
+some 0.1 ms, and the type with an argument up to three times that, for
+each unit when it is first used. The reference sources' main library has
+69 such units, which at that rate is about 2 ms, so the plain field is
+taken. It is to be looked at again if a program unit comes to be
+described whether or not it reads or writes, which would make them
+thousands.
+
 **The status values are the reference compiler's.** The sources test only
 whether a status is zero, negative or positive, but they print the number
 in their messages, so the runtime gives the number the reference compiler

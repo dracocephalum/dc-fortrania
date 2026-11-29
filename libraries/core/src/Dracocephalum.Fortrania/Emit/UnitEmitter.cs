@@ -137,8 +137,9 @@ internal sealed partial class UnitEmitter
         var trailing = new StatementBuilder();
         WriteComments(trailing, WithoutTrailingBlanks(_table.Unit.TrailingComments));
 
-        // The unit's block of kept variables and its loader come first,
-        // then the forwarders its methods needed, then the methods.
+        // What the unit is to the runtime comes first, where a statement
+        // of it says so; then its block of kept variables and its loader,
+        // the forwarders its methods needed, and the methods.
         var file = new TreeFile(
             UnitName,
             _sourceFile,
@@ -147,7 +148,7 @@ internal sealed partial class UnitEmitter
             RuntimeClass,
             _usesAlias ? _options.RuntimeAlias : null,
             suppressed,
-            [.. StateMembers(), .. _forwarderMethods, .. methods],
+            [.. ProgramUnitMembers(), .. StateMembers(), .. _forwarderMethods, .. methods],
             trailing.Statements)
         {
             Variant = _variant?.Description,

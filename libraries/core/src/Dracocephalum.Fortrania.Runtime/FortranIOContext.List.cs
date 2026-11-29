@@ -46,9 +46,11 @@ sealed unsafe partial class FortranIOContext
     private bool _listEnded;
 
     /// <summary>Begins a list-directed <c>WRITE</c> or <c>PRINT</c>.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number; 6 where the statement has an asterisk.</param>
-    public void WriteList(int unit)
+    public void WriteList(FortranProgramUnit programUnit, int unit)
     {
+        CurrentProgramUnit = programUnit;
         if (BeginWrite(unit))
         {
             _isList = true;
@@ -58,9 +60,11 @@ sealed unsafe partial class FortranIOContext
     }
 
     /// <summary>Begins a list-directed <c>READ</c>, which reads the first record.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number; 5 where the statement has an asterisk.</param>
-    public void ReadList(int unit)
+    public void ReadList(FortranProgramUnit programUnit, int unit)
     {
+        CurrentProgramUnit = programUnit;
         if (BeginRead(unit))
         {
             _isList = true;

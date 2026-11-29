@@ -36,19 +36,23 @@ sealed unsafe partial class FortranIOContext
     private byte[] _record = [];
 
     /// <summary>Begins a <c>READ</c> of one record of a unit opened for unformatted direct access.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void ReadDirect(int unit, int record)
+    public void ReadDirect(FortranProgramUnit programUnit, int unit, int record)
     {
+        CurrentProgramUnit = programUnit;
         Begin(unit, record);
         _isLoaded = false;
     }
 
     /// <summary>Begins a <c>WRITE</c> of one record of a unit opened for unformatted direct access.</summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="unit">The unit number.</param>
     /// <param name="record">The number of the record, counted from one.</param>
-    public void WriteDirect(int unit, int record)
+    public void WriteDirect(FortranProgramUnit programUnit, int unit, int record)
     {
+        CurrentProgramUnit = programUnit;
         Begin(unit, record);
         if (_status != 0)
         {

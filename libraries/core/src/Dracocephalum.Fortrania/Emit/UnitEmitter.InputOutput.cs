@@ -11,12 +11,49 @@ namespace Dracocephalum.Fortrania.Emit;
 /// one for each item of its list, and one that ends it and gives the
 /// status. The status goes where <c>IOSTAT</c> says; where the statement
 /// has none, a failure ends the program, which here is an exception.
+/// A statement that names a unit or a file says first which program unit
+/// it is in; one on a character variable reaches no file and does not.
 /// </content>
 internal sealed partial class UnitEmitter
 {
     private const string IO = "_io";
 
+    // Whether a statement of the unit named a unit or a file, and the unit
+    // so has to say what it is.
+    private bool _namesProgramUnit;
+
+    private string ProgramUnitField => "_programUnit_" + MemberStem;
+
     private static TreeExpression.Call OnIO(string method, params IEnumerable<TreeExpression> arguments) => new($"{IO}.{method}", [.. arguments]);
+
+    // A call for a statement that names a unit or a file: what the unit is
+    // goes first, so that whoever the statement reaches can tell where it
+    // came from.
+    private TreeExpression.Call OnIOFromHere(string method, params IEnumerable<TreeExpression> arguments)
+    {
+        _namesProgramUnit = true;
+        return OnIO(method, [new TreeExpression.Local(ProgramUnitField), .. arguments]);
+    }
+
+    // What the unit is, once for the class and every instance of it: its
+    // library, and the name of the method its own heading became, which a
+    // stack trace shows.
+    private IEnumerable<TreeMember> ProgramUnitMembers()
+    {
+        if (!_namesProgramUnit)
+        {
+            return [];
+        }
+
+        var method = _variant?.GetMethodName(UnitName) ?? _options.Convention.ProcedureName(UnitName);
+        return
+        [
+            new TreeField("FortranProgramUnit", ProgramUnitField)
+            {
+                SharedValue = new TreeExpression.New("FortranProgramUnit", [new TreeExpression.TypeOf(_options.ClassName), new TreeExpression.NameOf(method)]),
+            },
+        ];
+    }
 
     private void WriteInputOutput(Statement statement)
     {
@@ -28,7 +65,7 @@ internal sealed partial class UnitEmitter
 
             case Statement.Close close:
                 var closing = Controls("CLOSE", close.Controls, "UNIT", "STATUS", "IOSTAT");
-                Finish(OnIO("Close", [Unit(closing), .. Specifier(closing, "STATUS", "status")]), closing);
+                Finish(OnIOFromHere("Close", [Unit(closing), .. Specifier(closing, "STATUS", "status")]), closing);
                 break;
 
             case Statement.Inquire inquire:
@@ -37,7 +74,7 @@ internal sealed partial class UnitEmitter
 
             case Statement.Rewind rewind:
                 var rewinding = Controls("REWIND", rewind.Controls, "UNIT", "IOSTAT");
-                Finish(OnIO("Rewind", Unit(rewinding)), rewinding);
+                Finish(OnIOFromHere("Rewind", Unit(rewinding)), rewinding);
                 break;
 
             case Statement.Read read:
@@ -55,7 +92,7 @@ internal sealed partial class UnitEmitter
 
             case Statement.Backspace backspace:
                 var backing = Controls("BACKSPACE", backspace.Controls, "UNIT", "IOSTAT");
-                Finish(OnIO("Backspace", Unit(backing)), backing);
+                Finish(OnIOFromHere("Backspace", Unit(backing)), backing);
                 break;
 
             default:
@@ -100,7 +137,7 @@ internal sealed partial class UnitEmitter
             arguments.Add(new TreeExpression.NamedArgument("recl", StoredNode(Value(length), DataType.Integer)));
         }
 
-        Finish(OnIO("Open", arguments), controls);
+        Finish(OnIOFromHere("Open", arguments), controls);
     }
 
     private void WriteInquire(Dictionary<string, Expression?> controls)
@@ -128,7 +165,7 @@ internal sealed partial class UnitEmitter
             arguments.Add(new TreeExpression.NamedArgument("nameLength", length!));
         }
 
-        Finish(OnIO(byFile ? "InquireFile" : "InquireUnit", arguments), controls);
+        Finish(OnIOFromHere(byFile ? "InquireFile" : "InquireUnit", arguments), controls);
     }
 
     // A specifier whose value is text, as a named argument; nothing where
@@ -178,7 +215,7 @@ internal sealed partial class UnitEmitter
             throw Unsupported("unformatted input or output without a record number");
         }
 
-        _body.Add(new TreeStatement.Evaluate(OnIO(isRead ? "ReadDirect" : "WriteDirect", unit, StoredNode(Value(record), DataType.Integer))));
+        _body.Add(new TreeStatement.Evaluate(OnIOFromHere(isRead ? "ReadDirect" : "WriteDirect", unit, StoredNode(Value(record), DataType.Integer))));
         WriteItems(items, isRead ? "Get" : "Put");
         Finish(OnIO(isRead ? "EndRead" : "EndWrite"), controls);
     }
@@ -220,10 +257,11 @@ internal sealed partial class UnitEmitter
     private void WriteText(TreeExpression[] unit, Expression? format, IReadOnlyList<IOItem> items, bool isRead, Dictionary<string, Expression?> controls)
     {
         // An asterisk for the format is list-directed: the items' own types
-        // say how each is written or read.
-        _body.Add(new TreeStatement.Evaluate(format is null
-            ? OnIO(isRead ? "ReadList" : "WriteList", unit)
-            : OnIO(isRead ? "ReadFormatted" : "WriteFormatted", [.. unit, Bytes(format)])));
+        // say how each is written or read. A unit given by its number is
+        // one value; a character variable, which is no file, is three.
+        var method = (isRead ? "Read" : "Write") + (format is null ? "List" : "Formatted");
+        TreeExpression[] arguments = format is null ? unit : [.. unit, Bytes(format)];
+        _body.Add(new TreeStatement.Evaluate(unit.Length == 1 ? OnIOFromHere(method, arguments) : OnIO(method, arguments)));
         WriteTextItems(items, isRead);
         Finish(OnIO(isRead ? "EndRead" : "EndWrite"), controls);
     }

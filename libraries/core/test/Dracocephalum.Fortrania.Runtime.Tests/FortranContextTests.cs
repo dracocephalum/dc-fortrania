@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
@@ -270,7 +271,7 @@ public class FortranContextTests
 
         // Assert
         Should.Throw<ObjectDisposedException>(() => context.StateMemory.Allocate(16));
-        Should.Throw<ObjectDisposedException>(() => context.IO.Open(11));
+        Should.Throw<ObjectDisposedException>(() => context.IO.Open(Caller, 11));
         Should.Throw<ObjectDisposedException>(() => context.Get<SecondLibrary>());
         Should.Throw<ObjectDisposedException>(() => context.Handle);
     }

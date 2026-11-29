@@ -1,0 +1,125 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using BenchmarkDotNet.Attributes;
+using Dracocephalum.Fortrania.Runtime;
+
+namespace Dracocephalum.Fortrania.Benchmarks;
+
+/// <summary>
+/// What it costs a <c>READ</c> of a record that the statement says which
+/// program unit it is in. The runtime takes the program unit with every
+/// such statement and notes it, so there is no read without that to
+/// measure against; what is measured is the same work done once more,
+/// first as a store and then as a call that stores. A read that is no
+/// slower for doing it twice is no slower for doing it once.
+/// </summary>
+/// <remarks>
+/// The record is one of a binary kernel's, 1024 bytes read whole from a
+/// file in memory, which is the shortest path a read has: nothing is
+/// copied twice and no system call is made, so what is added shows as
+/// large as it can.
+/// </remarks>
+[SkipLocalsInit]
+public unsafe class ProgramUnitBenchmarks : IDisposable
+{
+    private const int Unit = 11;
+    private const int RecordLength = 1024;
+    private const int Records = 8;
+
+    private static readonly FortranProgramUnit Reader = new(typeof(ProgramUnitBenchmarks), nameof(ReadRecord));
+
+    private readonly Note _note = new();
+    private FortranIOContext? _io;
+    private byte* _record;
+
+    /// <summary>Gets the program unit the last read of a candidate noted once more.</summary>
+    public FortranProgramUnit? Noted => _note.ProgramUnit;
+
+    [GlobalSetup]
+    public void Open()
+    {
+        _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
+        _io = new FortranIOContext(new MemoryFileProvider());
+        _io.Require(_io.Open(Reader, Unit, file: "kernel"u8, access: "DIRECT"u8, recl: RecordLength));
+        for (var record = 1; record <= Records; record++)
+        {
+            new Span<byte>(_record, RecordLength).Fill((byte)record);
+            _io.WriteDirect(Reader, Unit, record);
+            _io.Put(_record, RecordLength);
+            _io.Require(_io.EndWrite());
+        }
+    }
+
+    [GlobalCleanup]
+    public void Dispose()
+    {
+        _io?.Dispose();
+        _io = null;
+        NativeMemory.AlignedFree(_record);
+        _record = null;
+        GC.SuppressFinalize(this);
+    }
+
+    [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecord()
+    {
+        var io = _io!;
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength);
+            sum += io.EndRead() + _record[0];
+        }
+
+        return sum;
+    }
+
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordAndStoreOnceMore()
+    {
+        var io = _io!;
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            _note.ProgramUnit = Reader;
+            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength);
+            sum += io.EndRead() + _record[0];
+        }
+
+        return sum;
+    }
+
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordAndPassOnceMore()
+    {
+        var io = _io!;
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            _note.Take(Reader, repeat);
+            io.ReadDirect(Reader, Unit, 1 + (repeat & (Records - 1)));
+            io.Get(_record, RecordLength);
+            sum += io.EndRead() + _record[0];
+        }
+
+        return sum;
+    }
+
+    // Stands for the runtime's own object, which a statement's call stores
+    // the program unit in.
+    private sealed class Note
+    {
+        public FortranProgramUnit? ProgramUnit { get; set; }
+
+        public int Last { get; private set; }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Take(FortranProgramUnit programUnit, int value)
+        {
+            ProgramUnit = programUnit;
+            Last = value;
+        }
+    }
+}

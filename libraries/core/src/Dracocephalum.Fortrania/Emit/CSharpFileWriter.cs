@@ -58,6 +58,10 @@ internal static class CSharpFileWriter
     {
         switch (member)
         {
+            case TreeField { SharedValue: { } value } field:
+                text.Line($"private static readonly {field.Type} {field.Name} = {CSharpExpressionWriter.Write(value)};");
+                break;
+
             case TreeField field:
                 text.Line($"private {field.Type} {field.Name};");
                 break;

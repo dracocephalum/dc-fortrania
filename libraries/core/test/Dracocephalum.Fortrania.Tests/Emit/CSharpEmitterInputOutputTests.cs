@@ -78,7 +78,7 @@ public class CSharpEmitterInputOutputTests
         // Assert
         file.ShouldContain(
             """
-                    _io.WriteDirect(unit, 4);
+                    _io.WriteDirect(_programUnit_RECS, unit, 4);
                     for (i = 4; i >= 1; i -= 1)
                     {
                         _io.Put(&ia[i - 1], 4);
@@ -86,7 +86,7 @@ public class CSharpEmitterInputOutputTests
                     _io.Put(Arg(&_d1, d[0] + d[1]), 8);
                     _io.Require(_io.EndWrite());
 
-                    _io.ReadDirect(unit, 2);
+                    _io.ReadDirect(_programUnit_RECS, unit, 2);
                     _io.Get(word, 8);
                     _io.Get(vals, 16);
                     _io.Get(&@out[4], 4);
@@ -102,11 +102,82 @@ public class CSharpEmitterInputOutputTests
         var file = TranslatedProgram.Translate(RecordSample.Source)[0];
 
         // Assert
-        file.ShouldContain("ios = _io.Open(unit, file: new(name, name_len), status: \"NEW\"u8, access: \"DIRECT\"u8, recl: reclen);");
-        file.ShouldContain("ios = _io.Close(unit, status: \"DELETE\"u8);");
-        file.ShouldContain("_io.Require(_io.InquireUnit(unit, opened: &op, number: &n, named: &nmd, name: found, nameLength: 255));");
-        file.ShouldContain("ios = _io.InquireFile(new(name, name_len), exist: &ex, opened: &op, number: &n);");
-        file.ShouldContain("ios = _io.Rewind(unit);");
+        file.ShouldContain("ios = _io.Open(_programUnit_RECS, unit, file: new(name, name_len), status: \"NEW\"u8, access: \"DIRECT\"u8, recl: reclen);");
+        file.ShouldContain("ios = _io.Close(_programUnit_RECS, unit, status: \"DELETE\"u8);");
+        file.ShouldContain("_io.Require(_io.InquireUnit(_programUnit_RECS, unit, opened: &op, number: &n, named: &nmd, name: found, nameLength: 255));");
+        file.ShouldContain("ios = _io.InquireFile(_programUnit_RECS, new(name, name_len), exist: &ex, opened: &op, number: &n);");
+        file.ShouldContain("ios = _io.Rewind(_programUnit_RECS, unit);");
+    }
+
+    [Fact]
+    public void Emit_WhenAStatementNamesAUnitOrAFile_ShouldSayOnceForTheClassWhichProgramUnitItIsIn()
+    {
+        // Act
+        var file = TranslatedProgram.Translate(RecordSample.Source)[0];
+
+        // Assert
+        file.ShouldContain($"private static readonly FortranProgramUnit _programUnit_RECS = new FortranProgramUnit(typeof({TranslatedProgram.ClassName}), nameof(RECS));");
+    }
+
+    [Fact]
+    public void Emit_WhenAStatementOfAnEntryNamesAUnit_ShouldSayTheProgramUnitTheEntryIsOf()
+    {
+        // Arrange
+        const string Source =
+            """
+                  SUBROUTINE TOP ( N )
+                  INTEGER N
+                  N = 1
+                  RETURN
+                  ENTRY SIDE ( N )
+                  REWIND ( N )
+                  END
+                  SUBROUTINE OTHER ( N )
+                  INTEGER N
+                  REWIND ( N )
+                  END
+            """;
+        const string Origins =
+            """
+                public static string[] Origins()
+                {
+                    using var context = new FortranContext();
+                    var library = new Library(context);
+                    var unit = 11;
+                    library.SIDE(&unit);
+                    var first = context.IO.CurrentProgramUnit!;
+                    library.OTHER(&unit);
+                    var second = context.IO.CurrentProgramUnit!;
+                    return [first.ToString(), second.ToString(), first.Library.Type.Name, (first.Library == second.Library).ToString()];
+                }
+            """;
+
+        // Act
+        var origins = TranslatedProgram.Compile(Source, Origins).Run<string[]>("Origins");
+
+        // Assert
+        origins.ShouldBe(["Library.TOP", "Library.OTHER", "Library", "True"]);
+    }
+
+    [Fact]
+    public void Emit_WhenAUnitTransfersOnlyToCharacterVariables_ShouldNotSayWhichProgramUnitItIs()
+    {
+        // Arrange
+        const string Source =
+            """
+                  SUBROUTINE SHOW ( N, LINE )
+                  INTEGER N
+                  CHARACTER*(*) LINE
+                  WRITE ( LINE, '(I4)' ) N
+                  END
+            """;
+
+        // Act
+        var file = TranslatedProgram.Translate(Source)[0];
+
+        // Assert
+        file.ShouldContain("_io.WriteFormatted(line, line_len, 1, \"(I4)\"u8);");
+        file.ShouldNotContain("FortranProgramUnit");
     }
 
     [Fact]

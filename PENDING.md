@@ -537,35 +537,11 @@ as the program runs, serves one caller at a time and takes no lock.
   program. What it is told of a statement's origin it hands to the host's
   code and does not read.
 
-**What a translation emits.** Four things, and with them the translation
-is made again once:
+**What a translation emits.** Three things are left, and with them the
+translation is made again once. A fourth is built, that a statement says
+which program unit it is in: `DESIGN.md`, *A statement that names a unit
+or a file says which program unit it is in*.
 
-- **A statement says which program unit it is in.** The translator emits
-  one `FortranLibrary` for a library, with its name and version, and one
-  `FortranProgramUnit` for each program unit that has a statement naming a
-  unit or a file, with its library and its name. Both are static and never
-  change; every context shares them. The name is `nameof` of the method,
-  so it is the name a stack trace shows and a search of the translation
-  finds, also where the translator had to write a unit under another name
-  than FORTRAN's. `Unit` alone is the number of an open file here, as the
-  glossary has it, which is why the type has the standard's two words.
-  - *Which calls take it:* `OPEN`, `CLOSE`, `INQUIRE`, `REWIND`,
-    `BACKSPACE`, and the call that begins a `READ` or a `WRITE`, as their
-    first argument.
-  - *Which do not:* the call for an item and the call that ends a
-    statement, since the statement has said it; and a `READ` or `WRITE`
-    on a character variable, which reaches no file.
-  - *No line of the source.* A line in the emitted calls would change
-    every file that opens something whenever the source above it moved,
-    and a debugger has it.
-  - *It stays if it cannot be measured.* The paired benchmark reads a
-    kernel with it and without, beside a control. If the difference
-    shows, a `READ` and a `WRITE` go without, and the statements that
-    name a file keep it.
-  - *The stack is no replacement.* A frame gives the method and never the
-    instance, costs some tens of microseconds, names the caller where a
-    small unit was inlined, and may have no names in a program compiled
-    ahead of time.
 - **One set of calls for the four kinds of transfer.** A statement is
   formatted or not by whether it has a format, and by record or not by
   whether it has `REC`, and the translator sees both. `ReadDirect` and
@@ -664,10 +640,24 @@ program at hand needs it and not before.
   outside the context to hand it to. An item may be when the store is
   called, the first of an unformatted record or one past the end of a
   block, and the read is still the open statement's.
+- **A statement that names a file hands the provider one request:** the
+  context that asks, the program unit, the file's name and what the
+  statement said of it. It is a value passed by reference, so an `OPEN`
+  allocates nothing for it. The program unit is the same for every
+  context, so which program is running is the context's to say, and a
+  context is to have a name, and what else a host gives it to be told
+  apart by, in its options.
+- **A `READ` and a `WRITE` hand over nothing.** The store is called with
+  bytes and an offset, and learns more in one of two ways: it keeps what
+  the request said when it was made, or it asks what statement is open.
 - **A store can ask what statement is open:** its `FortranProgramUnit`,
-  its unit number and its record number, from the `FortranIOContext`. A
-  host's trace then says which routine read which record of which file,
-  and no call for a value carries more.
+  which is built, and its unit number and its record number, from the
+  `FortranIOContext`. A host's trace then says which routine read which
+  record of which file, and no call for a value carries more.
+- **What a provider gives is one opening's own.** Bytes that two contexts
+  share are behind two of these, each of which knows its context, so that
+  who is asking always has an answer and what is shared stays the
+  provider's business.
 - **The provider answers with a store and what is true of it:** whether
   it may only be read, which FORTRAN 77's `OPEN` cannot say and the
   fastest stores need to know, and its byte order.

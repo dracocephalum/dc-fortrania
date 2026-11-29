@@ -38,9 +38,9 @@ order, since each changes what the next looks at:
 
 1. **Input and output as a whole.** It is decided. What changes the
    calls a translation makes to the runtime is built before any
-   translation is committed anywhere: which program unit a statement is
-   in, one set of calls for the four kinds of transfer, and the size an
-   unformatted item is swapped in. `PENDING.md`, *Input and output as a
+   translation is committed anywhere: one set of calls for the four
+   kinds of transfer, and the size an unformatted item is swapped in.
+   That a statement says which program unit it is in is built. `PENDING.md`, *Input and output as a
    whole: what is decided* and *Input and output still to build*.
 2. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,
