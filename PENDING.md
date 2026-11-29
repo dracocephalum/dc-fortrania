@@ -1234,10 +1234,20 @@ a .NET program, which the C# back end alone does not.
   wanted mainly for `GO TO`: a branch there can go anywhere, where C# cannot
   jump into a block. It also needs a just-in-time compiler.
   - *It is to be a target of the command as well,* named where `csharp`
-    is today, `fortrania translate il`, and then writes an assembly with
-    no C# compiler in between and needs nothing at run time. The word is
-    open: `il` is what the platform's own tools and documents say, `msil`
-    its older name, and `cil` the standard's.
+    is today, `fortrania translate il`. What it writes is intermediate
+    language as text, a file for each program unit as the C# target
+    writes one, and a project of the SDK for such files,
+    `Microsoft.NET.Sdk.IL`, which has the platform's assembler build
+    them. So a translation is still source that a build compiles, a
+    comment of the FORTRAN can still pass through, and translating as a
+    step of a build works as it does. It needs no C# compiler and nothing
+    at run time.
+  - *What that project needs is to be found out first:* the SDK is a
+    package that a project names with its version, it fetches an
+    assembler for the system it builds on, and how far its makers
+    support its use outside their own repositories is not known here.
+  - *The word is open:* `il` is what the platform's own tools and
+    documents say, `msil` its older name, and `cil` the standard's.
 - **Build expression trees.** `System.Linq.Expressions` has an interpreter,
   so this is the one that can run FORTRAN where no code can be generated,
   slowly. Its jumps can enter a block too.
