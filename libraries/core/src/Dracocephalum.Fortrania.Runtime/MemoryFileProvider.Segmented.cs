@@ -145,7 +145,7 @@ sealed partial class MemoryFileProvider
                     heap.Free((void*)_pieces[index]);
                 }
 
-                if (_capacity > 0)
+                if (_capacity > 0 && !heap.IsManaged)
                 {
                     GC.RemoveMemoryPressure(_capacity);
                 }
@@ -221,8 +221,11 @@ sealed partial class MemoryFileProvider
                 _capacity += size;
 
                 // The collector counts only its own memory, and would let a
-                // provider that was dropped lie with gigabytes of this.
-                GC.AddMemoryPressure(size);
+                // provider that was dropped lie with gigabytes of any other.
+                if (!heap.IsManaged)
+                {
+                    GC.AddMemoryPressure(size);
+                }
             }
         }
     }

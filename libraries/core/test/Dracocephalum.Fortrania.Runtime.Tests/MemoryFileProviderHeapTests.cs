@@ -147,10 +147,11 @@ public class MemoryFileProviderHeapTests
         using var writer = provider.Open(Request("growing.dat", FortranFileStatus.New));
         const int Records = 200_000;
         var failures = 0;
+        var reads = 0L;
         using var stop = new CancellationTokenSource();
 
         // Act
-        var readers = Enumerable.Range(0, 3).Select(_ => Task.Run(() =>
+        var readers = Enumerable.Range(0, 3).Select(_ => OnAThreadOfItsOwn(() =>
         {
             using var reader = provider.Open(Request("growing.dat", FortranFileStatus.Old));
             Span<byte> record = stackalloc byte[8];
@@ -168,12 +169,23 @@ public class MemoryFileProviderHeapTests
                 {
                     Interlocked.Increment(ref failures);
                 }
+
+                Interlocked.Increment(ref reads);
             }
         })).ToArray();
 
         for (long number = 0; number < Records; number++)
         {
             writer.Write(number * 8, BitConverter.GetBytes(number));
+
+            // The file is not grown faster than it is read: on a machine
+            // of few processors the writer would be done before a reader
+            // had begun.
+            if (number % 5000 == 0)
+            {
+                var seen = Volatile.Read(ref reads);
+                SpinWait.SpinUntil(() => Volatile.Read(ref reads) > seen, TimeSpan.FromSeconds(30)).ShouldBeTrue();
+            }
         }
 
         await stop.CancelAsync();
@@ -181,10 +193,16 @@ public class MemoryFileProviderHeapTests
 
         // Assert
         failures.ShouldBe(0);
+        reads.ShouldBeGreaterThan(Records / 5000);
         writer.Length.ShouldBe(Records * 8L);
     }
 
     [Fact]
     public void Heap_WhenSetToNone_ShouldRefuse() =>
         Should.Throw<ArgumentNullException>(() => new MemoryFileProvider { Heap = null! });
+
+    // Not from the pool of threads, which gives a new one slowly where the
+    // tests beside this one have taken those it has.
+    private static Task OnAThreadOfItsOwn(Action action) =>
+        Task.Factory.StartNew(action, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 }

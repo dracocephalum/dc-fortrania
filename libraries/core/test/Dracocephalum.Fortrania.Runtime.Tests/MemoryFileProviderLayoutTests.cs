@@ -128,7 +128,7 @@ public class MemoryFileProviderLayoutTests
         // Act: some units stay with a file while it grows, and others are
         // connected and closed again and again, so that a file is made
         // longer now alone and now shared.
-        var readers = Enumerable.Range(0, 4).Select(index => Task.Run(() =>
+        var readers = Enumerable.Range(0, 4).Select(index => OnAThreadOfItsOwn(() =>
         {
             Span<byte> record = stackalloc byte[8];
             var random = new Random(index);
@@ -175,6 +175,15 @@ public class MemoryFileProviderLayoutTests
             for (long number = 0; number < Records; number++)
             {
                 writer.Write(number * 8, BitConverter.GetBytes(number));
+
+                // The file is not grown faster than it is read: on a
+                // machine of few processors the writer would be done
+                // before a reader had begun.
+                if (number % 1000 == 0)
+                {
+                    var seen = Volatile.Read(ref reads);
+                    SpinWait.SpinUntil(() => Volatile.Read(ref reads) > seen, TimeSpan.FromSeconds(30)).ShouldBeTrue();
+                }
             }
 
             provider.Delete(Request(name));
@@ -242,8 +251,8 @@ public class MemoryFileProviderLayoutTests
                 }
             }
 
-            var rewriter = Task.Run(Rewrite, TestContext.Current.CancellationToken);
-            SpinWait.SpinUntil(() => Volatile.Read(ref began) == 1);
+            var rewriter = OnAThreadOfItsOwn(Rewrite);
+            SpinWait.SpinUntil(() => Volatile.Read(ref began) == 1, TimeSpan.FromSeconds(30)).ShouldBeTrue();
             for (long number = Rewritten; number < Appended; number++)
             {
                 appender.Write(number * 8, BitConverter.GetBytes(number));
@@ -269,4 +278,9 @@ public class MemoryFileProviderLayoutTests
         (lost, unequal).ShouldBe((0, 0));
         passes.ShouldBeGreaterThan(Rounds);
     }
+
+    // Not from the pool of threads, which gives a new one slowly where the
+    // tests beside this one have taken those it has.
+    private static Task OnAThreadOfItsOwn(Action action) =>
+        Task.Factory.StartNew(action, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 }

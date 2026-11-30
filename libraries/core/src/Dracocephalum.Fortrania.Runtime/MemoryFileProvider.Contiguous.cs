@@ -228,12 +228,18 @@ sealed partial class MemoryFileProvider
         }
 
         // The collector counts only its own memory, and would let a
-        // provider that was dropped lie with gigabytes of this.
-        private static void Hold(long bytes) => GC.AddMemoryPressure(bytes);
-
-        private static void Forget(long bytes)
+        // provider that was dropped lie with gigabytes of any other.
+        private void Hold(long bytes)
         {
-            if (bytes > 0)
+            if (!heap.IsManaged)
+            {
+                GC.AddMemoryPressure(bytes);
+            }
+        }
+
+        private void Forget(long bytes)
+        {
+            if (bytes > 0 && !heap.IsManaged)
             {
                 GC.RemoveMemoryPressure(bytes);
             }

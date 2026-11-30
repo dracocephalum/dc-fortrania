@@ -45,6 +45,16 @@ abstract unsafe class FortranHeap
     /// </summary>
     public static FortranHeap Native { get; } = new NativeHeap();
 
+    /// <summary>
+    /// Gets a value indicating whether the memory this heap gives is the
+    /// collector's own, arrays it never moves say, which it is not unless a
+    /// heap says so. The collector counts its own memory and no other, so
+    /// whoever leaves memory of a heap that is not its own to be given back
+    /// by a finalizer tells the collector how much there is, and does not
+    /// where the collector has counted it already.
+    /// </summary>
+    public virtual bool IsManaged => false;
+
     /// <summary>Takes a block.</summary>
     /// <param name="bytes">The bytes it is to have, more than none.</param>
     /// <param name="alignment">What its address is to be a multiple of: a power of two.</param>
