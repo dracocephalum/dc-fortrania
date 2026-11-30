@@ -1239,7 +1239,10 @@ whether a status is zero, negative or positive, but they print the number
 in their messages, so the runtime gives the number the reference compiler
 gives for the same failure, each one measured: the operating system's for a
 file that is missing or already there, and the compiler library's own from
-5001 on.
+5001 on. A statement that does not fit how its unit was opened gives one
+of two: 5001 where it has what the unit cannot take, a format or none, or
+a record number, and 5003 where it lacks the record number direct access
+needs.
 
 **Where the runtime behaves otherwise than the reference compiler, it is on
 purpose and it is written down.** [`VARIANCES.md`](VARIANCES.md) lists every

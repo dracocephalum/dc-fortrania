@@ -587,9 +587,15 @@ sealed unsafe partial class FortranIOContext
                 _current = FindStandard(programUnit, unit);
             }
         }
-        else if (_current.IsDirect || !_current.IsFormatted)
+        else if (!_current.IsFormatted)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not opened for formatted sequential access.");
+            _status = Fail(OptionConflict, $"Unit {unit} is opened for unformatted transfer, and the statement has a format or is list-directed.");
+        }
+        else if (_current.IsDirect)
+        {
+            // What the statement lacks, where the one above is what it
+            // has and may not: the reference compiler's two numbers.
+            _status = Fail(MissingOption, $"Unit {unit} is opened for direct access, and the statement names no record.");
         }
     }
 

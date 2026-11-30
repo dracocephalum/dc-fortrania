@@ -395,9 +395,13 @@ sealed unsafe partial class FortranIOContext
         {
             _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
         }
-        else if (_current.IsDirect || _current.IsFormatted)
+        else if (_current.IsFormatted)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not opened for unformatted sequential access.");
+            _status = Fail(OptionConflict, $"Unit {unit} is opened for formatted transfer, and the statement has no format.");
+        }
+        else if (_current.IsDirect)
+        {
+            _status = Fail(MissingOption, $"Unit {unit} is opened for direct access, and the statement names no record.");
         }
     }
 
