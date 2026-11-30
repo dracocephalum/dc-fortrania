@@ -30,6 +30,7 @@ abstract class DelegatingFortranFile : FortranFile
     {
         ArgumentNullException.ThrowIfNull(inner);
         Inner = inner;
+        ByteOrder = inner.ByteOrder;
     }
 
     /// <summary>Gets the file every call is handed on to.</summary>

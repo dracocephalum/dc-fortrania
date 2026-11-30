@@ -53,4 +53,13 @@ sealed class FortranIO
 
     /// <summary>Gets the providers, in the order they are asked.</summary>
     public FortranFileProviderCollection Providers { get; }
+
+    /// <summary>
+    /// Gets the order unformatted files hold the bytes of their numbers
+    /// in, for every context given this that says none of its own, where
+    /// neither a file nor its <c>OPEN</c> says one;
+    /// <see cref="FortranByteOrder.Default"/>, which it is unless set, is
+    /// the order of the machine.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; init; }
 }

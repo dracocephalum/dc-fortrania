@@ -34,6 +34,15 @@ abstract class FortranFile : IDisposable
     /// </summary>
     public static FortranFile Null { get; } = new NullFile();
 
+    /// <summary>
+    /// Gets the order the file holds the bytes of its numbers in, where
+    /// whoever gives the file knows it; <see cref="FortranByteOrder.Default"/>,
+    /// which it is unless set, leaves it to the <c>OPEN</c> and the
+    /// context. It is set when the file is made, and the runtime asks for
+    /// it once, when the file is opened.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; init; }
+
     /// <summary>Gets the number of bytes in the file.</summary>
     public abstract long Length { get; }
 

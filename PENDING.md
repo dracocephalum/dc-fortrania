@@ -586,30 +586,15 @@ and after it*. Left of it:
   from which a record is passed through is to be a setting.
 - **No other width of the count is offered.**
 
-**An unformatted file of the other byte order can be read and written.**
-A file is in the machine's order unless something says otherwise, as in
-FORTRAN, where the standard says nothing of it and each compiler has an
-extension. Three places can say it, the first that speaks deciding:
+**An unformatted file of the other byte order can be read and written**,
+and is built: `DESIGN.md`, *An unformatted file of the other byte order
+is read and written*. Left of it:
 
-1. *The provider's answer for a file*, which a host's code gives from
-   anything the request holds: the name, what the `OPEN` said, the
-   program unit. The reference compiler can be told from outside only by
-   unit number.
-2. *`CONVERT=` on the `OPEN`*, the extension the reference compiler and
-   Intel's share, which the translator passes as one more argument given
-   by name.
-3. *A default*, the context's from its options, and where it has none
-   the shared `FortranIO`'s.
-
-All three end as one flag of the unit, set when the file is opened, and
-it holds for every unformatted transfer of the unit, sequential or by
-record, and for the counts around a sequential record. The order is the
-reference compiler's own, what is said from outside before the statement
-and the statement before the default, so that a host can put a program
-right without translating it again. A unit without the flag pays one test
-for an item, which is measured before it stays. The reference compiler's
-environment variable for this is not read: a context's variables are for
-what the program asks for, and the options say it with a type.
+- **`CONVERT=` in `INQUIRE`**, which the reference compiler answers.
+- **`COMPLEX`**, whose two parts are turned round each by itself, said
+  when `COMPLEX` is translated.
+- **What a unit in the machine's order pays for the test** is to be
+  measured when the benchmark tool can set one build against another.
 
 **An extension of a compiler is taken where two agree and nothing
 changes.** `CONVERT=` is outside FORTRAN 77. One is taken where the
@@ -652,8 +637,7 @@ program at hand needs it and not before.
   provider's business.
 - **The provider answers with a store and what is true of it:** whether
   it may only be read, which FORTRAN 77's `OPEN` cannot say and the
-  fastest stores need to know, and its byte order. The byte order is
-  not built, and comes with the files of the other order.
+  fastest stores need to know, and its byte order, which is built.
 - **A scratch file has no name**, so what tells two apart is the program
   unit that opened each. A failed `OPEN` with `IOSTAT` throws nothing and
   so has no stack, and the program unit is what a host's log has of it.
@@ -708,6 +692,15 @@ the library's choice as the default. The settings belong with the rest of
 what the runtime is told, *Settings for what differs by platform*, and a
 program translated as an executable may want them all on at once, as one
 choice of the translator's.
+
+**A second compiler says which of them a program may count on.** Where
+Intel's compiler does what the reference compiler does, a program written
+for either may rely on it, and the setting is worth having; where the two
+differ, no program that runs under both can, and what the reference
+compiler does there is as likely an accident of its library.
+`VARIANCES.md`, *Set against a second compiler*, has what was seen for
+the rows of input and output measured so far. The rest of the rows are to
+be measured the same way before any gets its setting.
 
 ## An extended-precision variant
 

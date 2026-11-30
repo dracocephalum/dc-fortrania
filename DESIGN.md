@@ -1266,11 +1266,10 @@ which an array of four 8-byte values and one of eight 4-byte values are
 alike. A file written on a machine of the other byte order is read by
 turning each value round, so the call says a third thing, which the
 translator knows from the item's type: 1 for `CHARACTER`, which is left
-as it is, and the size of an element for a number. The runtime does not
-read it yet, and takes every file to be in the machine's order. It is
-passed now so that such a file can be served later without a translation
-being made again: `PENDING.md` has where a file's byte order is to be
-said.
+as it is, and the size of an element for a number. It was passed before
+the runtime read it, so that such a file could be served without a
+translation being made again; *An unformatted file of the other byte
+order is read and written*, below, has what reads it.
 
 **What that costs was measured between two builds of the runtime**, the
 one before and the one with it, each with a small program of its own in
@@ -1563,6 +1562,66 @@ written becomes the last of its file, as the language has it: what followed
 it is cut off when the unit is next rewound or closed. Nothing is decoded
 or encoded on the way, so text that is not ASCII passes through as the
 bytes it is.
+
+**An unformatted file of the other byte order is read and written.** A
+file is in the order of the machine that runs the program unless
+something says otherwise, as in FORTRAN, where the standard says nothing
+of it and each compiler has an extension. Four places can say it, and the
+first that says one decides:
+
+1. *The file a provider gives*, `FortranFile.ByteOrder`, set when the
+   file is made. The providers of the runtime have a `ByteOrder` of
+   their own and give it to every file, so which files are of an order
+   is a matter of where such a provider stands among the others and of
+   the condition it was added with: the name, the program unit, anything
+   the request holds. The request has what the statement asked for, to
+   be seen and not obeyed.
+2. *`CONVERT=` on the `OPEN`*, `NATIVE`, `SWAP`, `LITTLE_ENDIAN` or
+   `BIG_ENDIAN`, which the translator passes as one more argument given
+   by name. It is outside FORTRAN 77, and is taken because the reference
+   compiler and Intel's give it one meaning; `SWAP` is the reference
+   compiler's alone.
+3. *The context*, `FortranIOContext.ByteOrder`, from
+   `FortranContextOptions.ByteOrder`.
+4. *The shared `FortranIO`*, `ByteOrder`, for every context given it.
+
+- **The order is the reference compiler's own:** what is said from
+  outside the program before the statement, and the statement before a
+  default, so that a host can put a program right without translating it
+  again. The reference compiler's environment variable is not read: a
+  context's variables are for what the program asks for, and the
+  options say it with a type.
+- **It ends as one flag of the unit**, set when the file is opened and
+  kept: whether the file's order is the other than the machine's. A
+  `CONVERT=` on a unit that is connected already says nothing, as with
+  the reference compiler.
+- **Every number of an unformatted transfer is turned round** on the
+  way, in sequence or by record number, by the size the item's call
+  gives, and so are the counts around a record in sequence. Text is
+  left as it is, and a formatted file has no order to turn.
+- **A file of the other order read as the machine's** has counts that
+  mean nothing, as often as not a huge one. A record of a megabyte or
+  more by its count is set against the file's length before a buffer is
+  made for it, so such a file fails its first read and takes no memory.
+
+The bytes written are the reference compiler's for the same statements,
+and a file of its writing is among the tests; Intel's compiler was seen
+to write the same but for a `LOGICAL` that is true, which it writes as
+-1 in either order.
+
+`ByteOrderBenchmarks` sets records in sequence of the other order
+against the same in the machine's, each an integer and an array of seven
+double precision values, in a file in memory, three runs:
+
+| A run of 64 records | The other order, over the machine's | The machine's again, over the machine's |
+|---|---|---|
+| read | 1.39, 1.38, 1.36 | 1.00, 1.00, 1.00 |
+| written | 1.62, 1.62, 1.59 | |
+
+That is 35 to 70 ns a record for its two items and two counts. A unit in
+the machine's order pays one test for an item, of a value the context
+holds; what that did to it was not measured, the benchmark tool having no
+way to set one build against another.
 
 **Text by record number is records of one length, with no line endings.**
 A unit opened for direct access and formatted holds records of the

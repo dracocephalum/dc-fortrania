@@ -51,7 +51,7 @@ internal sealed partial class UnitEmitter
         switch (statement)
         {
             case Statement.Open open:
-                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "IOSTAT"));
+                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "CONVERT", "IOSTAT"));
                 break;
 
             case Statement.Close close:
@@ -128,6 +128,10 @@ internal sealed partial class UnitEmitter
             arguments.Add(new TreeExpression.NamedArgument("recl", StoredNode(Value(length), DataType.Integer)));
         }
 
+        // The byte order of an unformatted file: outside FORTRAN 77, and
+        // taken because the reference compiler and another in wide use
+        // give it one meaning.
+        arguments.AddRange(Specifier(controls, "CONVERT", "convert"));
         Finish(OnIOFromHere("Open", arguments), controls);
     }
 

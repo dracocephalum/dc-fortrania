@@ -103,6 +103,15 @@ sealed class DiskFileProvider : IFortranFileProvider
         }
     }
 
+    /// <summary>
+    /// Gets the order every file this provider gives holds the bytes of
+    /// its numbers in; <see cref="FortranByteOrder.Default"/>, which it is
+    /// unless set, leaves it to the <c>OPEN</c> and the context. Which
+    /// files are of an order is a matter of where a provider that says one
+    /// stands among the others, and of the condition it was added with.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; init; }
+
     /// <inheritdoc/>
     public void Delete(in FortranFileRequest request) => File.Delete(request.Name);
 
@@ -110,8 +119,8 @@ sealed class DiskFileProvider : IFortranFileProvider
     // it where there is one.
     private FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options) =>
         _bufferSize == 0
-            ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read)
-            : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options));
+            ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = ByteOrder }
+            : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options)) { ByteOrder = ByteOrder };
 
     private sealed class DiskFile(SafeFileHandle handle, bool canWrite) : FortranFile
     {
