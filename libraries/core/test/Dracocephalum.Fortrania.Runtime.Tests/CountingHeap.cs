@@ -19,9 +19,9 @@ internal sealed unsafe class CountingHeap : FortranHeap
         return Native.Allocate(bytes, alignment, zeroed);
     }
 
-    public override void Free(void* block)
+    public override void Free(void* block, nuint bytes)
     {
         Interlocked.Increment(ref _freed);
-        Native.Free(block);
+        Native.Free(block, bytes);
     }
 }

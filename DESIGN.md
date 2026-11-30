@@ -927,6 +927,19 @@ caller at a time and takes no lock.
   the system's own, and what a context is given unless its options give
   another. One deriving from it gives memory that never moves, which is
   all that is asked of it.
+- **A block is given back with its length.** Whoever holds a block knows
+  how long it is, so a heap keeps no record of every block to find it
+  out, and one that hands blocks out again can sort them by it.
+- **Who tells the collector of memory it does not count is who holds
+  it, and only where a finalizer gives it back.** The collector counts
+  its own memory. Told of other memory, it comes sooner, which is worth
+  something where an object it has to come to holds that memory: a file
+  kept in memory, dropped with its provider. Memory given back when its
+  holder is disposed is told to nobody, a context's chunks and a
+  snapshot of a disk file: the collector could do nothing about it and
+  would only run the more often. So the heap is not the one to tell, not
+  knowing how its blocks go back; it says whose the memory is,
+  `IsManaged`, and the holder tells of what is not the collector's.
 - **Disposing the context gives everything back at once**, chunks and
   blocks. Dropped without that, a context keeps its native memory until
   the process ends, as before.

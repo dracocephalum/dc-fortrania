@@ -142,7 +142,7 @@ sealed partial class MemoryFileProvider
                 Volatile.Write(ref _length, 0);
                 for (var index = 0; index < _pieceCount; index++)
                 {
-                    heap.Free((void*)_pieces[index]);
+                    heap.Free((void*)_pieces[index], (nuint)SizeOf(index));
                 }
 
                 if (_capacity > 0 && !heap.IsManaged)
@@ -155,6 +155,9 @@ sealed partial class MemoryFileProvider
                 Volatile.Write(ref _pieces, []);
             }
         }
+
+        // The bytes of the piece of a number, counted from none.
+        private static long SizeOf(int index) => 1L << Math.Min(FirstShift + index, LargestShift);
 
         // Which piece a position of the file is in, how far into it, and
         // how long the piece is.
@@ -203,7 +206,7 @@ sealed partial class MemoryFileProvider
         {
             while (_capacity < length)
             {
-                var size = 1L << Math.Min(FirstShift + _pieceCount, LargestShift);
+                var size = SizeOf(_pieceCount);
                 var piece = (nint)heap.Allocate((nuint)size, 64, zeroed: false);
                 if (_pieceCount == _pieces.Length)
                 {
@@ -220,8 +223,9 @@ sealed partial class MemoryFileProvider
                 _pieceCount++;
                 _capacity += size;
 
-                // The collector counts only its own memory, and would let a
-                // provider that was dropped lie with gigabytes of any other.
+                // A provider dropped with files in it leaves this to a
+                // finalizer, and the collector, which counts only its own
+                // memory, comes sooner for being told of any other.
                 if (!heap.IsManaged)
                 {
                     GC.AddMemoryPressure(size);

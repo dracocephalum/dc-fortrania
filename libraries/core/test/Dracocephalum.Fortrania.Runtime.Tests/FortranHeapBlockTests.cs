@@ -80,19 +80,19 @@ public unsafe class FortranHeapBlockTests
     // that a test can look at what a freed block still holds.
     private sealed class KeepingHeap : FortranHeap
     {
-        private readonly List<nint> _freed = [];
+        private readonly List<(nint Block, nuint Bytes)> _freed = [];
 
-        public byte* LastFreed => (byte*)_freed[^1];
+        public byte* LastFreed => (byte*)_freed[^1].Block;
 
         public override void* Allocate(nuint bytes, nuint alignment, bool zeroed) => Native.Allocate(bytes, alignment, zeroed);
 
-        public override void Free(void* block) => _freed.Add((nint)block);
+        public override void Free(void* block, nuint bytes) => _freed.Add(((nint)block, bytes));
 
         public void Release()
         {
-            foreach (var block in _freed)
+            foreach (var (block, bytes) in _freed)
             {
-                Native.Free((void*)block);
+                Native.Free((void*)block, bytes);
             }
 
             _freed.Clear();

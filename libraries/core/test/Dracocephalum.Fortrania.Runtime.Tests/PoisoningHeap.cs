@@ -10,13 +10,15 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// that is no longer its reader's finds that byte every time, where the
 /// system's heap would let it find what it expected often enough to pass.
 /// A block made longer is always moved, which is the worst a heap can do.
+/// A block given back with another length than it was taken with is
+/// refused.
 /// </summary>
 internal sealed unsafe class PoisoningHeap : FortranHeap, IDisposable
 {
     public const byte Poison = 0xDD;
 
     private readonly ConcurrentDictionary<nint, nuint> _live = new();
-    private readonly ConcurrentBag<nint> _kept = [];
+    private readonly ConcurrentBag<(nint Block, nuint Bytes)> _kept = [];
     private volatile bool _isDisposed;
 
     /// <summary>Gets the number of blocks taken and not given back.</summary>
@@ -29,31 +31,36 @@ internal sealed unsafe class PoisoningHeap : FortranHeap, IDisposable
         return block;
     }
 
-    public override void Free(void* block)
+    public override void Free(void* block, nuint bytes)
     {
         if (_isDisposed)
         {
             // What a test left to the collector comes here later, and is
             // the system's to take back.
-            Native.Free(block);
+            Native.Free(block, bytes);
             return;
         }
 
-        if (!_live.TryRemove((nint)block, out var bytes))
+        if (!_live.TryRemove((nint)block, out var taken))
         {
             throw new InvalidOperationException("A block was given back that is not this heap's, or was given back before.");
         }
 
+        if (taken != bytes)
+        {
+            throw new InvalidOperationException($"A block of {taken} bytes was given back as one of {bytes}.");
+        }
+
         NativeMemory.Fill(block, bytes, Poison);
-        _kept.Add((nint)block);
+        _kept.Add(((nint)block, bytes));
     }
 
     public void Dispose()
     {
         _isDisposed = true;
-        while (_kept.TryTake(out var block))
+        while (_kept.TryTake(out var kept))
         {
-            Native.Free((void*)block);
+            Native.Free((void*)kept.Block, kept.Bytes);
         }
     }
 }

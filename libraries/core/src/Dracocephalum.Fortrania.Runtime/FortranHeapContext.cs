@@ -154,7 +154,7 @@ sealed unsafe class FortranHeapContext : IDisposable
 
         ReservedBytes -= held.Bytes;
         _bytesByUse[(int)held.Use] -= held.Bytes;
-        _heap.Free(block);
+        _heap.Free(block, (nuint)held.Bytes);
     }
 
     /// <summary>Gives everything back to the heap. No address handed out may be used afterwards.</summary>
@@ -168,12 +168,12 @@ sealed unsafe class FortranHeapContext : IDisposable
         _isDisposed = true;
         foreach (var chunk in _chunks)
         {
-            _heap.Free((void*)chunk);
+            _heap.Free((void*)chunk, ChunkBytes);
         }
 
-        foreach (var block in _blocks.Keys)
+        foreach (var (block, held) in _blocks)
         {
-            _heap.Free((void*)block);
+            _heap.Free((void*)block, (nuint)held.Bytes);
         }
 
         _chunks.Clear();

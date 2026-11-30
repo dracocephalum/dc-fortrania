@@ -102,6 +102,6 @@ sealed unsafe class FortranHeapBlock : IDisposable
             NativeMemory.Clear(_address, (nuint)Length);
         }
 
-        Heap.Free(_address);
+        Heap.Free(_address, (nuint)Math.Max(Length, 1));
     }
 }

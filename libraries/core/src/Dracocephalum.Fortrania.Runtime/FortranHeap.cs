@@ -48,11 +48,18 @@ abstract unsafe class FortranHeap
     /// <summary>
     /// Gets a value indicating whether the memory this heap gives is the
     /// collector's own, arrays it never moves say, which it is not unless a
-    /// heap says so. The collector counts its own memory and no other, so
-    /// whoever leaves memory of a heap that is not its own to be given back
-    /// by a finalizer tells the collector how much there is, and does not
-    /// where the collector has counted it already.
+    /// heap says so.
     /// </summary>
+    /// <remarks>
+    /// The collector counts its own memory and no other. Whoever leaves
+    /// memory to be given back by a finalizer tells the collector how much
+    /// there is, so that it comes sooner, and does not where the heap says
+    /// the collector has counted it already. Memory given back when its
+    /// holder is disposed is told to nobody: the collector could do nothing
+    /// about it, and would only run the more often. So it is the holder
+    /// that tells, which knows how its memory goes back, and the heap that
+    /// says whose the memory is.
+    /// </remarks>
     public virtual bool IsManaged => false;
 
     /// <summary>Takes a block.</summary>
@@ -65,7 +72,12 @@ abstract unsafe class FortranHeap
 
     /// <summary>Gives a block back. No address into it may be used afterwards.</summary>
     /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
-    public abstract void Free(void* block);
+    /// <param name="bytes">
+    /// The bytes the block has, as it was taken or last made to have.
+    /// Whoever holds a block knows them, and a heap is spared keeping them
+    /// for every block: one that hands blocks out again sorts them by it.
+    /// </param>
+    public abstract void Free(void* block, nuint bytes);
 
     /// <summary>
     /// Makes a block longer or shorter, where it lies if that can be done
@@ -86,7 +98,7 @@ abstract unsafe class FortranHeap
     {
         var moved = Allocate(newBytes, alignment, zeroed: false);
         NativeMemory.Copy(block, moved, Math.Min(bytes, newBytes));
-        Free(block);
+        Free(block, bytes);
         return moved;
     }
 
@@ -123,7 +135,7 @@ abstract unsafe class FortranHeap
             return block;
         }
 
-        public override void Free(void* block) => NativeMemory.AlignedFree(block);
+        public override void Free(void* block, nuint bytes) => NativeMemory.AlignedFree(block);
 
         public override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
             NativeMemory.AlignedRealloc(block, newBytes, alignment);

@@ -227,8 +227,9 @@ sealed partial class MemoryFileProvider
             _retired = null;
         }
 
-        // The collector counts only its own memory, and would let a
-        // provider that was dropped lie with gigabytes of any other.
+        // A provider dropped with files in it leaves this to a finalizer,
+        // and the collector, which counts only its own memory, comes
+        // sooner for being told of any other.
         private void Hold(long bytes)
         {
             if (!heap.IsManaged)
