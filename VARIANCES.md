@@ -35,4 +35,31 @@ program is met that needs it.
 | A formatted `READ` by record number of a number, from a record never written, which is zeros | gave the number 0 | gives status 5010, a value that is no number | bytes that are no digits are no number, here as in any other record |
 | A formatted `WRITE` by record number of a record longer than the unit's | gives status -2, and was seen to leave what fitted in the file, with no blanks after it | gives status -2 and writes nothing of the record | a record is written when it is whole |
 | A formatted `WRITE` by record number whose format ends in `$` | was seen to write the last record of the file without the blanks that fill it | fills the record with blanks, as any other | a record of direct access has one length |
+| An unformatted record in sequence that the file ends in the middle of | reads what there is of it, and gives status 5017 only for an item past the file's end | gives status 5017 for the first item of the record | a record is fetched whole when its first item asks; it comes with records passed through a buffer |
+| An `OPEN` whose `CONVERT` has a value that is none of the four | stops the program, whether or not the statement asks for its status | gives status 5002, as for any other specifier's value it does not know | a library must not stop its host |
 | A formatted `WRITE` that fails part of the way through its list | has written what came before the failure, with no line ending | writes nothing of the record | a record is written when it is whole |
+
+## Set against a second compiler
+
+What Intel's compiler was seen to do in the same places, for the rows
+measured so far. Its status values are its own numbers throughout, so
+only whether a statement fails is set side by side. Where it does what
+the reference compiler does, a program may count on that behaviour; where
+it does what the runtime does, the reference compiler's is the less
+likely to be relied on. [`PENDING.md`](PENDING.md), *A setting for each
+variance from the reference compiler*, has what this is for.
+
+| Where | Intel's compiler | Is as |
+|---|---|---|
+| A statement after one that failed | is not affected by the earlier failure | here |
+| A formatted `READ` by record number whose format moves past the last record | fails | here |
+| A formatted `READ` by record number of a number, from a record never written | fails | here |
+| A formatted `WRITE` by record number of a record longer than the unit's | fails, and writes nothing of the record | here |
+| An unformatted record in sequence that the file ends in the middle of | gives the end of the file | neither |
+| A `BACKSPACE` over an unformatted record whose count after it cannot be right | gives status 0 | neither |
+| An `OPEN` whose `CONVERT` has a value that is none of its own | refuses to compile it, where the value is a constant | neither |
+| A statement that does not fit how its unit was opened | gives one number for nearly every such case, where the reference compiler and the runtime give two | neither |
+
+The layout of a file is the same from both: the counts around an
+unformatted record in sequence, a record of text by number filled with
+blanks and ended by nothing, and a file of the other byte order.

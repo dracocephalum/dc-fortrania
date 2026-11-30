@@ -2,7 +2,8 @@ namespace Dracocephalum.Fortrania.Tests.Emit;
 
 /// <summary>
 /// Program units that connect files and transfer records: unformatted, by
-/// number and in sequence, and text by number. The results the tests expect of them are those the reference
+/// number and in sequence, and text by number, and a file of the other
+/// byte order. The results the tests expect of them are those the reference
 /// compiler gives for the same text.
 /// </summary>
 internal static class RecordSample
@@ -170,6 +171,32 @@ internal static class RecordSample
               OUT ( 15 ) = IOS
               CLOSE ( 14, STATUS='DELETE', IOSTAT=IOS )
               OUT ( 16 ) = IOS
+              END
+
+              SUBROUTINE BORD ( NAME, OUT )
+              CHARACTER*(*) NAME
+              INTEGER OUT ( * ), IOS, I
+              DOUBLE PRECISION D
+              CHARACTER*3 C
+
+              OPEN ( 15, FILE=NAME, FORM='UNFORMATTED', STATUS='NEW',
+             .       CONVERT='BIG_ENDIAN', IOSTAT=IOS )
+              OUT ( 1 ) = IOS
+              WRITE ( 15 ) 42, 1.5D0, 'ABC'
+              WRITE ( 15 ) 7
+              BACKSPACE ( 15 )
+              BACKSPACE ( 15 )
+              READ ( 15, IOSTAT=IOS ) I, D, C
+              OUT ( 2 ) = IOS
+              OUT ( 3 ) = I
+              OUT ( 4 ) = 0
+              IF ( D .EQ. 1.5D0 .AND. C .EQ. 'ABC' ) OUT ( 4 ) = 1
+              CLOSE ( 15 )
+
+              OPEN ( 15, FILE=NAME, ACCESS='DIRECT', RECL=8, STATUS='OLD',
+             .       CONVERT='LITTLE_ENDIAN' )
+              READ ( 15, REC=1 ) OUT ( 5 ), OUT ( 6 )
+              CLOSE ( 15, STATUS='DELETE' )
               END
 
               SUBROUTINE FAILS ( NAME )

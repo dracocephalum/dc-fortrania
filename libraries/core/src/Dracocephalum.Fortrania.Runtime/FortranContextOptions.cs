@@ -80,6 +80,15 @@ sealed class FortranContextOptions
     public int RecordLengthUnit { get; set; } = 1;
 
     /// <summary>
+    /// Gets or sets the order the program's unformatted files hold the
+    /// bytes of their numbers in, where neither a file nor its
+    /// <c>OPEN</c> says one. Left <see cref="FortranByteOrder.Default"/>,
+    /// it is what <see cref="IO"/> says, and the machine's where that says
+    /// none.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; set; }
+
+    /// <summary>
     /// Gets or sets what ends a record written as text. Left
     /// <see langword="null"/>, it is the line ending of the operating system
     /// the program takes itself to be on, <see cref="OSPlatform"/>: a

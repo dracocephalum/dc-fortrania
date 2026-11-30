@@ -81,4 +81,11 @@ readonly struct FortranFileRequest
 
     /// <summary>Gets which of the units a program starts with the request is for; none where it is for a file.</summary>
     public FortranStandardUnit StandardUnit { get; init; }
+
+    /// <summary>
+    /// Gets the byte order the statement asked for by <c>CONVERT=</c>;
+    /// <see cref="FortranByteOrder.Default"/> where it asked for none. The
+    /// file a provider gives may say another, and is then believed.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; init; }
 }

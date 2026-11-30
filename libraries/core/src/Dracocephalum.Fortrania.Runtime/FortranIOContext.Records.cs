@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -15,7 +16,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// names the unit, and the record where it goes by number, one for each
 /// item of the list, and one that ends the statement and gives its status.
 /// After the first failure the rest of the statement does nothing. Items
-/// are copied as the bytes they are, in the machine's own order.
+/// are copied as the bytes they are, in the machine's own order, and each
+/// number is turned round on the way where the unit's file is of the other.
 /// </content>
 /// <remarks>
 /// A record in sequence has its length before it and after it, each a
@@ -40,6 +42,12 @@ sealed unsafe partial class FortranIOContext
     // The bytes of the count before and after a record in sequence.
     private const int CountBytes = sizeof(int);
 
+    // From this length on a record in sequence is set against the file's
+    // length before a buffer is made for it, which is a call to the system
+    // for a file on disk. A count read from a file that is no such file,
+    // or is of the other byte order, is as often as not a huge one.
+    private const int CheckedRecordLength = 1 << 20;
+
     // The statement in progress: its unit, where its record's items begin
     // in the file, how far into the record's buffer the items have come and
     // where in it they end, and what has gone wrong so far.
@@ -49,6 +57,9 @@ sealed unsafe partial class FortranIOContext
     private int _recordLimit;
     private int _status;
     private bool _isLoaded;
+
+    // Whether the unit's file is of the other byte order.
+    private bool _swaps;
 
     // The record being read or put together, which grows to the longest
     // record met.
@@ -106,6 +117,11 @@ sealed unsafe partial class FortranIOContext
             }
 
             var length = read == CountBytes ? MemoryMarshal.Read<int>(count) : 0;
+            if (_swaps)
+            {
+                length = BinaryPrimitives.ReverseEndianness(length);
+            }
+
             if (read < CountBytes)
             {
                 _status = Fail(BadRecordCount, $"Unit {unit} ends inside the count of a record: the file is not one written unformatted in sequence.");
@@ -190,9 +206,8 @@ sealed unsafe partial class FortranIOContext
     /// <param name="swapSize">
     /// The bytes of each part of the item that a byte order turns round as
     /// one: 1 for text, which it leaves alone, and the size of an element
-    /// for numbers. It is not read yet, since every file is taken to be in
-    /// the machine's byte order; it is passed so that a file in the other
-    /// can be served without a translation being made again.
+    /// for numbers. It is read where the unit's file is of the other byte
+    /// order than the machine.
     /// </param>
     public void Get(void* address, int bytes, int swapSize)
     {
@@ -220,6 +235,12 @@ sealed unsafe partial class FortranIOContext
                 var whole = bytes == length;
                 if (!whole && _record.Length < length)
                 {
+                    if (length >= CheckedRecordLength && _recordStart + length > unit.File.Length)
+                    {
+                        _status = Fail(CorruptFile, $"Unit {unit.Number} has a record of {length} bytes by its count, which is more than the file holds: the file is cut short, is of the other byte order, or is not one written unformatted in sequence.");
+                        return;
+                    }
+
                     _record = new byte[length];
                 }
 
@@ -248,12 +269,21 @@ sealed unsafe partial class FortranIOContext
                 if (whole)
                 {
                     _recordPosition = bytes;
+                    if (_swaps)
+                    {
+                        ReverseEach(item, swapSize);
+                    }
+
                     return;
                 }
             }
 
             _record.AsSpan(_recordPosition, bytes).CopyTo(item);
             _recordPosition += bytes;
+            if (_swaps)
+            {
+                ReverseEach(item, swapSize);
+            }
         }
         catch (IOException exception)
         {
@@ -267,9 +297,8 @@ sealed unsafe partial class FortranIOContext
     /// <param name="swapSize">
     /// The bytes of each part of the item that a byte order turns round as
     /// one: 1 for text, which it leaves alone, and the size of an element
-    /// for numbers. It is not read yet, since every file is taken to be in
-    /// the machine's byte order; it is passed so that a file in the other
-    /// can be served without a translation being made again.
+    /// for numbers. It is read where the unit's file is of the other byte
+    /// order than the machine.
     /// </param>
     public void Put(void* address, int bytes, int swapSize)
     {
@@ -283,8 +312,13 @@ sealed unsafe partial class FortranIOContext
             return;
         }
 
-        new ReadOnlySpan<byte>(address, bytes).CopyTo(_record.AsSpan(_recordPosition, bytes));
+        var target = _record.AsSpan(_recordPosition, bytes);
+        new ReadOnlySpan<byte>(address, bytes).CopyTo(target);
         _recordPosition += bytes;
+        if (_swaps)
+        {
+            ReverseEach(target, swapSize);
+        }
     }
 
     /// <summary>Ends a <c>READ</c>.</summary>
@@ -331,9 +365,10 @@ sealed unsafe partial class FortranIOContext
                 // three to the file by one call.
                 var length = _recordPosition - CountBytes;
                 var whole = _recordPosition + CountBytes;
-                MemoryMarshal.Write(_record, in length);
-                MemoryMarshal.Write(_record.AsSpan(_recordPosition), in length);
-                unit!.File.Write(unit.Position, _record.AsSpan(0, whole));
+                var count = unit!.Swaps ? BinaryPrimitives.ReverseEndianness(length) : length;
+                MemoryMarshal.Write(_record, in count);
+                MemoryMarshal.Write(_record.AsSpan(_recordPosition), in count);
+                unit.File.Write(unit.Position, _record.AsSpan(0, whole));
                 unit.Position += whole;
 
                 // What was written is the end of the file from here on.
@@ -358,6 +393,7 @@ sealed unsafe partial class FortranIOContext
         _recordPosition = 0;
         _recordLimit = 0;
         _current = Find(unit);
+        _swaps = _current is { Swaps: true };
 
         if (_current is null)
         {
@@ -390,6 +426,7 @@ sealed unsafe partial class FortranIOContext
         _transfer = Transfer.UnformattedSequential;
         _recordPosition = 0;
         _current = Find(unit);
+        _swaps = _current is { Swaps: true };
 
         if (_current is null)
         {
@@ -402,6 +439,38 @@ sealed unsafe partial class FortranIOContext
         else if (_current.IsDirect)
         {
             _status = Fail(MissingOption, $"Unit {unit} is opened for direct access, and the statement names no record.");
+        }
+    }
+
+    // Turns round each run of so many bytes, where it stands: a number of
+    // a file of the other byte order, or an array of them. Text, of size
+    // one, is left as it is. Kept out of Get and Put, which are called for
+    // every item and mostly have nothing to turn.
+    private static void ReverseEach(Span<byte> bytes, int size)
+    {
+        switch (size)
+        {
+            case <= 1:
+                break;
+            case 2:
+                var shorts = MemoryMarshal.Cast<byte, short>(bytes);
+                BinaryPrimitives.ReverseEndianness(shorts, shorts);
+                break;
+            case 4:
+                var ints = MemoryMarshal.Cast<byte, int>(bytes);
+                BinaryPrimitives.ReverseEndianness(ints, ints);
+                break;
+            case 8:
+                var longs = MemoryMarshal.Cast<byte, long>(bytes);
+                BinaryPrimitives.ReverseEndianness(longs, longs);
+                break;
+            default:
+                for (var start = 0; start + size <= bytes.Length; start += size)
+                {
+                    bytes.Slice(start, size).Reverse();
+                }
+
+                break;
         }
     }
 

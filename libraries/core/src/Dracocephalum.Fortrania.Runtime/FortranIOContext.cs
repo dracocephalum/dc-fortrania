@@ -53,6 +53,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     private const int FastUnits = 128;
 
+    private static readonly FortranByteOrder MachineOrder = BitConverter.IsLittleEndian ? FortranByteOrder.LittleEndian : FortranByteOrder.BigEndian;
+
     // What a file name stands for where the host registered nothing under
     // it here, which other contexts may share.
     private readonly FortranIO _io;
@@ -112,6 +114,16 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// the default, and others count words of four.
     /// </summary>
     public int RecordLengthUnit { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets the order unformatted files hold the bytes of their
+    /// numbers in, where neither a file nor its <c>OPEN</c> says one. Left
+    /// <see cref="FortranByteOrder.Default"/>, it is what the shared
+    /// <see cref="FortranIO"/> says, and the machine's where that says
+    /// none. It is read when a file is opened, and a unit keeps what it
+    /// was opened with.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; set; }
 
     /// <summary>Gets what went wrong in the last statement that failed, in words; <see langword="null"/> before any has.</summary>
     public string? LastError { get; private set; }
@@ -209,6 +221,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="access"><c>SEQUENTIAL</c>, the default, or <c>DIRECT</c>.</param>
     /// <param name="form"><c>FORMATTED</c> or <c>UNFORMATTED</c>; by default the first for sequential access and the second for direct.</param>
     /// <param name="recl">The length of a record, which direct access has to give.</param>
+    /// <param name="convert">
+    /// The byte order of an unformatted file, an extension the reference
+    /// compiler shares with others: <c>NATIVE</c>, <c>SWAP</c>,
+    /// <c>LITTLE_ENDIAN</c> or <c>BIG_ENDIAN</c>. Left out, the context
+    /// decides. It says nothing to a unit that is connected already.
+    /// </param>
     /// <returns>Zero, or what went wrong.</returns>
     public int Open(
         FortranProgramUnit programUnit,
@@ -217,7 +235,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         ReadOnlySpan<byte> status = default,
         ReadOnlySpan<byte> access = default,
         ReadOnlySpan<byte> form = default,
-        int? recl = null)
+        int? recl = null,
+        ReadOnlySpan<byte> convert = default)
     {
         SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -251,9 +270,24 @@ sealed unsafe partial class FortranIOContext : IDisposable
             _ => (bool?)null,
         };
 
+        FortranByteOrder? said = Keyword(convert) switch
+        {
+            "" => FortranByteOrder.Default,
+            "NATIVE" => MachineOrder,
+            "SWAP" => MachineOrder == FortranByteOrder.LittleEndian ? FortranByteOrder.BigEndian : FortranByteOrder.LittleEndian,
+            "LITTLE_ENDIAN" => FortranByteOrder.LittleEndian,
+            "BIG_ENDIAN" => FortranByteOrder.BigEndian,
+            _ => null,
+        };
+
         if (isDirect is null || isFormatted is null || wanted is null)
         {
             return Fail(BadOption, $"Unit {unit} cannot be opened: STATUS, ACCESS or FORM has a value the language does not know.");
+        }
+
+        if (said is null)
+        {
+            return Fail(BadOption, $"Unit {unit} cannot be opened: CONVERT is NATIVE, SWAP, LITTLE_ENDIAN or BIG_ENDIAN.");
         }
 
         if (recl is <= 0)
@@ -304,6 +338,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Access = isDirect.Value ? FortranFileAccess.Direct : FortranFileAccess.Sequential,
             Form = isFormatted.Value ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
             RecordLength = length,
+            ByteOrder = said.Value,
         };
 
         // What the host registered here under the name comes before any
@@ -395,7 +430,26 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(StatusOf(exception), $"The file {name} could not be opened: {exception.Message}");
         }
 
-        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length));
+        // The first that says an order decides: the file, the statement,
+        // this context, the shared service. Text has none to turn round.
+        var order = opened.ByteOrder;
+        if (order == FortranByteOrder.Default)
+        {
+            order = said.Value;
+        }
+
+        if (order == FortranByteOrder.Default)
+        {
+            order = ByteOrder;
+        }
+
+        if (order == FortranByteOrder.Default)
+        {
+            order = _io.ByteOrder;
+        }
+
+        var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
+        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps });
         return 0;
     }
 
@@ -868,6 +922,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public bool IsFormatted { get; } = isFormatted;
 
         public bool IsScratch { get; } = isScratch;
+
+        // Whether the file is of the other byte order than the machine,
+        // so that every number of an unformatted transfer, and the counts
+        // around a record in sequence, are turned round on the way.
+        public bool Swaps { get; init; }
 
         // The bytes in a record, for direct access.
         public int RecordLength { get; } = recordLength;

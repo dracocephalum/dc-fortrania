@@ -132,7 +132,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                var start = StartOfCountedRecordBefore(connected.File, connected.Position);
+                var start = StartOfCountedRecordBefore(connected.File, connected.Position, connected.Swaps);
                 if (start < 0)
                 {
                     return Fail(BadRecordCount, $"Unit {unit} could not be backspaced: the count after the record before does not fit the file, which is cut short or is not one written unformatted in sequence.");
@@ -191,7 +191,7 @@ sealed unsafe partial class FortranIOContext
     // Where the unformatted record that ends at a position begins, by the
     // count after it, which is what that count is written for. Less than
     // zero where the count cannot be one.
-    private static long StartOfCountedRecordBefore(FortranFile file, long position)
+    private static long StartOfCountedRecordBefore(FortranFile file, long position, bool swaps)
     {
         if (position == 0)
         {
@@ -205,6 +205,11 @@ sealed unsafe partial class FortranIOContext
         }
 
         var length = MemoryMarshal.Read<int>(count);
+        if (swaps)
+        {
+            length = System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(length);
+        }
+
         var start = position - (2 * CountBytes) - length;
         return length < 0 || start < 0 ? -1 : start;
     }

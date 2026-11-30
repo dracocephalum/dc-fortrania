@@ -76,6 +76,7 @@ sealed partial class FortranContext : IDisposable
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
+        IO.ByteOrder = options.ByteOrder;
         OSPlatform = options.OSPlatform;
         if (options.NewLine is { } ending)
         {

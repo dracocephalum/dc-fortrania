@@ -60,6 +60,20 @@ public class CSharpEmitterInputOutputTests
                 return [results, System.Text.Encoding.ASCII.GetString(word, 12)];
             }
 
+            public static int[] OtherOrder()
+            {
+                using var library = new Standalone();
+                var name = System.Text.Encoding.UTF8.GetBytes(NewName());
+                var results = new int[6];
+                fixed (byte* file = name)
+                fixed (int* first = results)
+                {
+                    library.BORD(file, name.Length, first);
+                }
+
+                return results;
+            }
+
             public static int Fails()
             {
                 using var library = new Standalone();
@@ -141,6 +155,29 @@ public class CSharpEmitterInputOutputTests
         file.ShouldContain("_io.WriteFormatted(ProgramUnits.FDIR.Value, 14, \"(I2,/,I2)\"u8, record: n);", Case.Sensitive);
         file.ShouldContain("_io.WriteFormatted(ProgramUnits.FDIR.Value, 14, \"()\"u8, record: n + 2);", Case.Sensitive);
         file.ShouldContain("_io.ReadFormatted(ProgramUnits.FDIR.Value, 14, \"(I3)\"u8, record: 3);", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Run_WhenAFileIsOpenedInTheOtherByteOrder_ShouldReadBackWhatItWroteAndHoldItTurnedRound()
+    {
+        // Act
+        var results = Program.Value.Run<int[]>("OtherOrder");
+
+        // Assert: the last two are the first count and the first number
+        // as the file holds them, read in the order of the machines the
+        // tests run on.
+        results.ShouldBe([0, 0, 42, 1, 251658240, 704643072]);
+    }
+
+    [Fact]
+    public void Emit_WhenAnOpenSaysAByteOrder_ShouldPassItByName()
+    {
+        // Act
+        var file = TranslatedProgram.Translate(RecordSample.Source)[3];
+
+        // Assert
+        file.ShouldContain("form: \"UNFORMATTED\"u8, convert: \"BIG_ENDIAN\"u8);", Case.Sensitive);
+        file.ShouldContain("recl: 8, convert: \"LITTLE_ENDIAN\"u8));", Case.Sensitive);
     }
 
     [Fact]

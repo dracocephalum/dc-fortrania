@@ -100,6 +100,13 @@ sealed class MemoryFileProvider : IFortranFileProvider
         }
     }
 
+    /// <summary>
+    /// Gets the order every file this provider gives holds the bytes of
+    /// its numbers in; <see cref="FortranByteOrder.Default"/>, which it is
+    /// unless set, leaves it to the <c>OPEN</c> and the context.
+    /// </summary>
+    public FortranByteOrder ByteOrder { get; init; }
+
     /// <inheritdoc/>
     public string Identify(in FortranFileRequest request) => request.Name;
 
@@ -108,7 +115,7 @@ sealed class MemoryFileProvider : IFortranFileProvider
     {
         if (request.Status == FortranFileStatus.Scratch)
         {
-            return new OpenFile(new Contents());
+            return new OpenFile(new Contents()) { ByteOrder = ByteOrder };
         }
 
         var name = request.Name;
@@ -135,7 +142,7 @@ sealed class MemoryFileProvider : IFortranFileProvider
                 contents.Truncate(0);
             }
 
-            return new OpenFile(contents);
+            return new OpenFile(contents) { ByteOrder = ByteOrder };
         }
     }
 
