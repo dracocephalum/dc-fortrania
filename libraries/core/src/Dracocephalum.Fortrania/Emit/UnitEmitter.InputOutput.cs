@@ -201,15 +201,13 @@ internal sealed partial class UnitEmitter
         }
 
         var unit = Unit(controls);
-        if (controls.GetValueOrDefault("REC") is not { } record)
-        {
-            throw Unsupported("unformatted input or output without a record number");
-        }
 
-        // The record goes by name, so that the same call without it is
-        // the next record of a file read in order.
-        var number = new TreeExpression.NamedArgument("record", StoredNode(Value(record), DataType.Integer));
-        _body.Add(new TreeStatement.Evaluate(OnIOFromHere(isRead ? "ReadUnformatted" : "WriteUnformatted", unit, number)));
+        // The record goes by name, and the same call without it is the
+        // next record of a file read or written in sequence.
+        var begin = isRead ? "ReadUnformatted" : "WriteUnformatted";
+        _body.Add(new TreeStatement.Evaluate(controls.GetValueOrDefault("REC") is { } record
+            ? OnIOFromHere(begin, unit, new TreeExpression.NamedArgument("record", StoredNode(Value(record), DataType.Integer)))
+            : OnIOFromHere(begin, unit)));
         WriteItems(items, isRead ? "Get" : "Put");
         Finish(OnIO(isRead ? "EndRead" : "EndWrite"), controls);
     }

@@ -41,7 +41,7 @@ order, since each changes what the next looks at:
    made now need not be made again for what is left. What a host is
    handed and may share is built too, the screen and keyboard as files
    among it, and so is the heap a context's memory comes from. Left:
-   the two kinds of transfer not built, files loaded and mapped, a file
+   formatted transfer by record number, files loaded and mapped, a file
    of the other byte order, and a look at what is safe on several
    threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
    what is decided* and *Input and output still to build*.

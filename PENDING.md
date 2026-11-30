@@ -392,9 +392,8 @@ rest of the reference sources and for other programs:
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- Unformatted sequential access, and formatted direct access, which come
-  with the calls of *Input and output as a whole: what is decided*;
-  `BACKSPACE` is translated for formatted sequential access only.
+- Formatted direct access, which comes with the calls of *Input and
+  output as a whole: what is decided*.
 - The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
 - In formats: `G`, `T`, `TL` and `TR`, `H`, `BN` and `BZ`, `S`, `SP` and
   `SS`, and a scale factor with `F`. The runtime gives a format error for
@@ -536,15 +535,15 @@ record by name*, and *An unformatted item says in what size its bytes
 would be turned round*. What is left adds to those calls and changes
 none:
 
-- **Two of the four kinds of transfer are not built.** The translator
-  refuses them as before, and each is a further form of a call that is
+- **One of the four kinds of transfer is not built.** The translator
+  refuses it as before, and it is a further form of a call that is
   there:
 
   | Statement | Call that begins it | |
   |---|---|---|
   | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)` | built |
   | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` | to build |
-  | `READ (u)` | `ReadUnformatted(unit, u)` | to build |
+  | `READ (u)` | `ReadUnformatted(unit, u)` | built |
   | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` | built |
 
   `WRITE` has the same four.
@@ -563,23 +562,31 @@ none:
   - What *Input and output still to build* lists besides adds an argument
     or a behaviour and changes no call.
 
-**An unformatted sequential record has its length before and after it.**
-FORTRAN leaves the layout to the compiler. The reference compiler writes
-a 4-byte signed count of the record's bytes, the record, and the count
-again, in the machine's byte order; the compilers in use today write the
-same, so files pass between them. The second count is what `BACKSPACE`
-steps back by. An empty record is two zeros, and the end of a file is
-where it ends.
+**An unformatted sequential record has its length before and after it**,
+and is built: `DESIGN.md`, *A record in sequence has its length before it
+and after it*. Left of it:
 
-- **The runtime puts the counts on and takes them off**, between the
-  statement and the store. A store sees bytes at an offset as before, so
-  every store serves sequential files, a host's own among them, and a
-  record is written by one call when its statement ends.
-- **It is checked against files the reference compiler writes** when it
-  is built.
 - **A record of two gigabytes or more** is written by the reference
   compiler in pieces, a negative count marking one that goes on or one
-  that went before. It is built when a record that size is wanted.
+  that went before. The runtime refuses to write one and to read one, and
+  it is built when a record that size is wanted.
+- **The count and the record are two calls to the file** when a record is
+  read. One call that takes the count and what is likely the record with
+  it, by the length of the record before, would halve what a small record
+  costs from a disk file with no buffer, some 6 to 8 µs a call. A disk
+  file given a buffer has both from memory already. To be measured when a
+  program with such files is at hand.
+- **A long record is held whole in memory** until its statement ends,
+  written or read in parts, and a machine may not have that much to give.
+  It is to go through a buffer of a fixed size instead: written, what
+  the buffer holds goes to the file each time it fills, and the count
+  before the record is put right when the statement ends, which every
+  such file allows, since none is opened that cannot seek; read, the
+  buffer holds the part of the record the items are at. An item that is
+  the whole record is read straight to where it goes already. What it
+  costs is that a statement that fails has then written part of its
+  record. It comes with records in pieces, which need it, and the size
+  from which a record is passed through is to be a setting.
 - **No other width of the count is offered.**
 
 **An unformatted file of the other byte order can be read and written.**

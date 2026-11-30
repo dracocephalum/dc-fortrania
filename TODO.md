@@ -121,6 +121,21 @@ undecided adds it here rather than mentioning it once in a conversation.
       done at once and what may not, with a test for each promise and
       the promise in its `<remarks>`; the entry below is one of its
       findings already.
+- [ ] **How the runtime's objects come by one another is to be gone
+      through as a whole**, once input and output is built, with the pass
+      over threads above. A `FortranContext` makes some of what it holds
+      and is given the rest: its options, the shared `FortranIO` and
+      `FortranHeap`, its own `FortranIOContext` and `FortranHeapContext`,
+      its `StateMemory` and `BufferArena`, and a `FortranIO` its
+      providers. Each was settled as it was built: what is passed to a
+      constructor and what is made inside, who disposes what was given
+      and what was made, what may be replaced after construction, and
+      which of them a translated library reaches through the context.
+      Close by: one pass that says for each type what it is given, what
+      it makes and what it disposes; whether the shared ones and a
+      context fit a host's service container as they are, a shared
+      service registered once and a context for each scope; and what is
+      changed, before the cleanup round decides what is `public`.
 - [ ] **What a file kept in memory holds is not guarded against two
       threads.** `MemoryFileProvider` may now be given to several
       contexts through one `FortranIO`, and guards which files there

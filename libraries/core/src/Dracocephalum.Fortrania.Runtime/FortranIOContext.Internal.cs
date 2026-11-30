@@ -5,6 +5,7 @@
 
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -88,8 +89,8 @@ sealed unsafe partial class FortranIOContext
     }
 
     /// <summary>
-    /// <c>BACKSPACE</c>: moves a unit opened for formatted sequential
-    /// access back to the start of the record before. After a read found the
+    /// <c>BACKSPACE</c>: moves a unit opened for sequential access, formatted
+    /// or not, back to the start of the record before. After a read found the
     /// end of the file, it moves back before that end, and the next read
     /// finds it again.
     /// </summary>
@@ -111,11 +112,6 @@ sealed unsafe partial class FortranIOContext
             return Fail(OptionConflict, $"Unit {unit} is opened for direct access and cannot be backspaced.");
         }
 
-        if (!connected.IsFormatted)
-        {
-            return Fail(OptionConflict, $"Unit {unit} is opened for unformatted sequential access, which cannot be backspaced yet.");
-        }
-
         if (!connected.CanSeek)
         {
             return Fail(OptionConflict, $"Unit {unit} is connected to a file that takes bytes only in the order they come, and cannot be backspaced.");
@@ -130,7 +126,20 @@ sealed unsafe partial class FortranIOContext
         try
         {
             Settle(connected);
-            connected.Position = StartOfRecordBefore(connected.File, connected.Position);
+            if (connected.IsFormatted)
+            {
+                connected.Position = StartOfRecordBefore(connected.File, connected.Position);
+            }
+            else
+            {
+                var start = StartOfCountedRecordBefore(connected.File, connected.Position);
+                if (start < 0)
+                {
+                    return Fail(BadRecordCount, $"Unit {unit} could not be backspaced: the count after the record before does not fit the file, which is cut short or is not one written unformatted in sequence.");
+                }
+
+                connected.Position = start;
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -177,6 +186,27 @@ sealed unsafe partial class FortranIOContext
         }
 
         return 0;
+    }
+
+    // Where the unformatted record that ends at a position begins, by the
+    // count after it, which is what that count is written for. Less than
+    // zero where the count cannot be one.
+    private static long StartOfCountedRecordBefore(FortranFile file, long position)
+    {
+        if (position == 0)
+        {
+            return 0;
+        }
+
+        Span<byte> count = stackalloc byte[CountBytes];
+        if (position < 2 * CountBytes || file.Read(position - CountBytes, count) < CountBytes)
+        {
+            return -1;
+        }
+
+        var length = MemoryMarshal.Read<int>(count);
+        var start = position - (2 * CountBytes) - length;
+        return length < 0 || start < 0 ? -1 : start;
     }
 
     private void BeginInternal(byte* text, int length, int records, Transfer transfer)
