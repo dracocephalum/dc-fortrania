@@ -175,14 +175,12 @@ it. Left of what was decided:
   still, a record's, a line's and what is read ahead for a unit. They are
   to be the heap's, and counted as a third use, when a store hands out
   its bytes in place of a copy and there is something to gain by it.
-- **A block made longer where it is**, and what a file written in memory
-  holds as such a block. That memory is large, ends before its heap does,
-  and is the shared heap's and no context's; so is what a later
-  standard's `ALLOCATE` takes. The contract it is to keep is built with
-  the snapshots and mapped files of a disk, `MemoryRegionFile`: an
-  address, a length, an owner and whether it may be written. Such a file
-  is then native memory, and what it holds has to be guarded against two
-  contexts on two threads, which `TODO.md` has.
+- **What a later standard's `ALLOCATE` takes** is memory that lives by
+  itself, a `FortranHeapBlock`. A block made longer where it is was
+  planned for files written in memory and not built, since such a file
+  is pieces that never move, `DESIGN.md`, *A file kept in memory is
+  pieces of the heap, and is never moved*; it is built if `ALLOCATE`
+  wants it.
 - **What a program's speed makes of state that lies together.** A unit's
   state is carved beside its neighbours' where each was a block of the
   system's wherever that put it. It is to be measured on the reference
@@ -191,7 +189,11 @@ it. Left of what was decided:
 An earlier library for translated C, outside this repository, had a heap
 of this kind and more besides: the allocators of COM, a block made
 larger, a call when one is freed. What is built is the part of it a
-FORTRAN 77 program needs.
+FORTRAN 77 program needs. Taken from it: a block that knows its heap and
+gives itself back, and that it may be cleared when it does. Left behind:
+every block looked up by its address in a table of the heap's, which a
+block that carries its heap has no need of, and where the memory comes
+from chosen call by call, which is here the heap's own to say.
 
 ## A context's environment variables
 
@@ -465,12 +467,10 @@ with the contract of a region of memory taken for a file,
   span over them and save the first copy; it is an ability a file may or
   may not have, to be measured before it is built.
 
-**A file written in memory is to grow past 2 GB.** The provider that
-keeps files in memory holds each in one array of bytes, so under 2 GB.
-Kept in an array of `long` a file reaches 16 GB, with every record
-starting on an 8-byte boundary; blocks from the shared heap, chained,
-have no limit at all. To be chosen when a file that size is first wanted,
-since the tests write nothing near it.
+**A file written in memory may be of any length**, and is built:
+`DESIGN.md`, *A file kept in memory is pieces of the heap, and is never
+moved*. Nothing of two gigabytes or more was written in a test, on a
+machine that may not have them.
 
 ## Input and output as a whole: what is decided
 
@@ -652,7 +652,7 @@ program at hand needs it and not before.
 line are small and end with the context, so they are its
 `FortranHeapContext`'s. What a file written in memory holds is large, is
 freed by itself, and outlives a context where two share the store, so it
-is the shared `FortranHeap`'s, which the shared `FortranIO` is given.
+is the heap's of the provider that keeps it, and no context's.
 
 **What of this is built** is in `DESIGN.md` from *A file name goes to the
 first provider that takes it, and a stream can be given a name* on: the
@@ -666,8 +666,7 @@ emits:
 - A store whose bytes are in memory handing out a span over them in place
   of a copy, as an ability a store may or may not have: *Input and output
   still to build*.
-- A file written in memory as a block of the heap, made longer where it
-  is: *A context's native memory comes from one heap*.
+
 - Settings read from a host's configuration, and how providers are set up
   where a host registers its services.
 

@@ -119,8 +119,9 @@ undecided adds it here rather than mentioning it once in a conversation.
       console's file that several contexts write to. Close by: one pass
       over every type a context can share, saying for each what may be
       done at once and what may not, with a test for each promise and
-      the promise in its `<remarks>`; the entry below is one of its
-      findings already.
+      the promise in its `<remarks>`. What a file kept in memory holds was
+      one of its findings, and is settled: `DESIGN.md`, *A file kept in
+      memory is pieces of the heap, and is never moved*.
 - [ ] **How the runtime's objects come by one another is to be gone
       through as a whole**, once input and output is built, with the pass
       over threads above. A `FortranContext` makes some of what it holds
@@ -136,19 +137,6 @@ undecided adds it here rather than mentioning it once in a conversation.
       context fit a host's service container as they are, a shared
       service registered once and a context for each scope; and what is
       changed, before the cleanup round decides what is `public`.
-- [ ] **What a file kept in memory holds is not guarded against two
-      threads.** `MemoryFileProvider` may now be given to several
-      contexts through one `FortranIO`, and guards which files there
-      are. What one file holds is an array that a write may replace with
-      a longer one, and nothing stands between a context that writes it
-      and another that reads it on another thread: the reader gets what
-      was there before, or an exception, and never memory that is not the
-      file's. Close by: deciding it when such a file becomes a block of
-      the heap, `PENDING.md`, *Input and output as a whole: what is
-      decided*, where memory that is not managed makes the same race
-      unsafe; a lock on the whole of a read was left out unmeasured: a
-      read of a record from memory takes 60 to 160 ns, so what a lock
-      adds to it is to be measured first.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which

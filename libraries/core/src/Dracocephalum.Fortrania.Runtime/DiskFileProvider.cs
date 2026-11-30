@@ -219,9 +219,10 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
         var length = RandomAccess.GetLength(handle);
 
         // A page's alignment, so that the block lies as a mapping would.
-        var address = (byte*)_heap.Allocate((nuint)Math.Max(length, 1), (nuint)Environment.SystemPageSize, zeroed: false);
+        var memory = _heap.Rent(length, Environment.SystemPageSize);
         try
         {
+            var address = memory.Address;
             long done = 0;
             while (done < length)
             {
@@ -235,11 +236,11 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
                 done += read;
             }
 
-            return new SnapshotBlock(address, done, stamp);
+            return new SnapshotBlock(memory, done, stamp);
         }
         catch
         {
-            _heap.Free(address);
+            memory.Dispose();
             throw;
         }
     }
@@ -258,7 +259,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
                 _snapshots.Remove(key);
             }
 
-            _heap.Free(block.Address);
+            block.Memory.Dispose();
         }
     }
 
@@ -297,10 +298,14 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     // A file's bytes in memory, and how many units of how many contexts
     // are connected to them. The count is read and changed under the
     // provider's lock.
-    private sealed class SnapshotBlock(byte* address, long length, DateTime stamp)
+    private sealed class SnapshotBlock(FortranHeapBlock memory, long length, DateTime stamp)
     {
-        public byte* Address { get; } = address;
+        public FortranHeapBlock Memory { get; } = memory;
 
+        public byte* Address => Memory.Address;
+
+        // What was read of the file, which is the block's length unless
+        // the file was made shorter meanwhile.
         public long Length { get; } = length;
 
         // When the file was last written, as it was when the snapshot was

@@ -3,6 +3,7 @@
 
 #nullable enable
 
+using System;
 using System.Runtime.InteropServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -52,6 +53,26 @@ abstract unsafe class FortranHeap
     /// <summary>Gives a block back. No address into it may be used afterwards.</summary>
     /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
     public abstract void Free(void* block);
+
+    /// <summary>
+    /// Takes a block that knows this heap and gives itself back to it when
+    /// it is disposed, for memory that lives by itself.
+    /// </summary>
+    /// <param name="bytes">The bytes wanted; a block of none is still a block.</param>
+    /// <param name="alignment">A power of two the address is to be a multiple of.</param>
+    /// <param name="zeroed">Whether the block is to be zeros.</param>
+    /// <returns>The block, the caller's to dispose.</returns>
+    public FortranHeapBlock Rent(long bytes, int alignment = 16, bool zeroed = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+        if (alignment <= 0 || (alignment & (alignment - 1)) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "An alignment is a power of two.");
+        }
+
+        var address = (byte*)Allocate((nuint)Math.Max(bytes, 1), (nuint)alignment, zeroed);
+        return new FortranHeapBlock(this, address, bytes);
+    }
 
     private sealed class NativeHeap : FortranHeap
     {

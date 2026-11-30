@@ -166,7 +166,7 @@ public unsafe class FortranIOContextConsoleTests
         // Assert
         screen.ToString().ShouldBe("to the screen\n");
         files.TryGetContents("run.log", out var bytes).ShouldBeTrue();
-        Encoding.ASCII.GetString(bytes.Span).ShouldBe("to the file\n");
+        Encoding.ASCII.GetString(bytes).ShouldBe("to the file\n");
         provider.Disposed.ShouldBe(1);
     }
 
