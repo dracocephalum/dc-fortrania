@@ -119,9 +119,11 @@ undecided adds it here rather than mentioning it once in a conversation.
       console's file that several contexts write to. Close by: one pass
       over every type a context can share, saying for each what may be
       done at once and what may not, with a test for each promise and
-      the promise in its `<remarks>`. What a file kept in memory holds was
-      one of its findings, and is settled: `DESIGN.md`, *A file kept in
-      memory is pieces of the heap, and is never moved*.
+      the promise in its `<remarks>`. What is promised is written down,
+      `DESIGN.md`, *What several threads may do at once is one boundary*,
+      and files kept in memory are held to it by tests; the pass is every
+      other row of that section's table, and anything shared that the
+      table does not have.
 - [ ] **How the runtime's objects come by one another is to be gone
       through as a whole**, once input and output is built, with the pass
       over threads above. A `FortranContext` makes some of what it holds

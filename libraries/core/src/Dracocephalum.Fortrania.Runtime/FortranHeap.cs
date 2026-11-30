@@ -22,9 +22,21 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// no other: native memory, or arrays the collector never moves.
 /// </para>
 /// <para>
+/// Whoever wants memory of it takes a block that gives itself back,
+/// <see cref="Rent"/>, and disposes it. Taking a bare block and giving
+/// one back, <see cref="Allocate"/> and <see cref="Free"/>, are what a
+/// heap is derived from this to do, and are called by the runtime and by
+/// nobody else: a block given back by hand can be given back twice, to
+/// another heap, or with a length that is not its own. One heap is put
+/// around another by deriving from <see cref="DelegatingFortranHeap"/>.
+/// </para>
+/// <para>
 /// It is called from several threads at once, by as many contexts, and
 /// never on a computation path: when a library is made, on a program
-/// unit's first call, and when a deeper copy of the arena opens.
+/// unit's first call, and when a deeper copy of the arena opens. One
+/// deriving from this is safe to call so; what a block holds is its
+/// holder's to guard. It is one row of what the design has under <i>What
+/// several threads may do at once is one boundary</i>.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
@@ -42,17 +54,62 @@ abstract unsafe class FortranHeap
     /// </summary>
     public static FortranHeap Native { get; } = new NativeHeap();
 
+    /// <summary>
+    /// Gets a value indicating whether the memory this heap gives is the
+    /// collector's own, arrays it never moves say, which it is not unless a
+    /// heap says so.
+    /// </summary>
+    /// <remarks>
+    /// The collector counts its own memory and no other. Whoever leaves
+    /// memory to be given back by a finalizer tells the collector how much
+    /// there is, so that it comes sooner, and does not where the heap says
+    /// the collector has counted it already. Memory given back when its
+    /// holder is disposed is told to nobody: the collector could do nothing
+    /// about it, and would only run the more often. So it is the holder
+    /// that tells, which knows how its memory goes back, and the heap that
+    /// says whose the memory is.
+    /// </remarks>
+    public virtual bool IsManaged => false;
+
     /// <summary>Takes a block.</summary>
     /// <param name="bytes">The bytes it is to have, more than none.</param>
     /// <param name="alignment">What its address is to be a multiple of: a power of two.</param>
     /// <param name="zeroed">Whether its bytes are to be zero; otherwise they are whatever was there.</param>
     /// <returns>The block's address, which never changes.</returns>
     /// <exception cref="System.OutOfMemoryException">There is no such block to be had.</exception>
-    public abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
+    protected internal abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
 
     /// <summary>Gives a block back. No address into it may be used afterwards.</summary>
     /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
-    public abstract void Free(void* block);
+    /// <param name="bytes">
+    /// The bytes the block has, as it was taken or last made to have.
+    /// Whoever holds a block knows them, and a heap is spared keeping them
+    /// for every block: one that hands blocks out again sorts them by it.
+    /// </param>
+    protected internal abstract void Free(void* block, nuint bytes);
+
+    /// <summary>
+    /// Makes a block longer or shorter, where it lies if that can be done
+    /// and otherwise by moving it: what it held is then in the block
+    /// given, as far as that reaches, and the old one is given back. No
+    /// address into the old block may be used afterwards.
+    /// </summary>
+    /// <remarks>
+    /// Unless a heap says otherwise it takes a block, copies and gives the
+    /// old one back, which a heap that can do better replaces.
+    /// </remarks>
+    /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
+    /// <param name="bytes">The bytes the block has.</param>
+    /// <param name="newBytes">The bytes it is to have.</param>
+    /// <param name="alignment">The alignment the block was taken with, which the block given has too.</param>
+    /// <returns>The block, where it is now. What it gained is not cleared.</returns>
+    protected internal virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+    {
+        var moved = Allocate(newBytes, alignment, zeroed: false);
+        NativeMemory.Copy(block, moved, Math.Min(bytes, newBytes));
+        Free(block, bytes);
+        return moved;
+    }
 
     /// <summary>
     /// Takes a block that knows this heap and gives itself back to it when
@@ -71,12 +128,12 @@ abstract unsafe class FortranHeap
         }
 
         var address = (byte*)Allocate((nuint)Math.Max(bytes, 1), (nuint)alignment, zeroed);
-        return new FortranHeapBlock(this, address, bytes);
+        return new FortranHeapBlock(this, address, bytes, alignment);
     }
 
     private sealed class NativeHeap : FortranHeap
     {
-        public override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
+        protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
         {
             var block = NativeMemory.AlignedAlloc(bytes, alignment);
             if (zeroed)
@@ -87,6 +144,9 @@ abstract unsafe class FortranHeap
             return block;
         }
 
-        public override void Free(void* block) => NativeMemory.AlignedFree(block);
+        protected internal override void Free(void* block, nuint bytes) => NativeMemory.AlignedFree(block);
+
+        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
+            NativeMemory.AlignedRealloc(block, newBytes, alignment);
     }
 }

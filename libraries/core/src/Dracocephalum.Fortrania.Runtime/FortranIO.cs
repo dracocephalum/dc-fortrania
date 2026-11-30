@@ -22,7 +22,12 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// before any provider here.
 /// </para>
 /// <para>
-/// It may be used and changed from several threads at once.
+/// It may be used and changed from several threads at once. What the
+/// contexts given one may do at once to the files they share through it
+/// is one boundary for every provider, which the design has under <i>What
+/// several threads may do at once is one boundary</i>: nothing is unsafe,
+/// a read is exact while nobody writes that file, and keeping two
+/// contexts from writing the same bytes is the host's.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL

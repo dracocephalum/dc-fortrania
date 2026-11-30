@@ -17,6 +17,11 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// that a file can keep what its request said and always knows who is
 /// asking. It is called once for a record that is unformatted, and once for
 /// a block read or a line written that is formatted; never for an item.
+/// One context calls it, one caller at a time. Where the bytes behind it
+/// are shared with another context's file, both keep to what the design
+/// has under <i>What several threads may do at once is one boundary</i>:
+/// whatever the two do, neither reads or writes memory that is not the
+/// file's.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal

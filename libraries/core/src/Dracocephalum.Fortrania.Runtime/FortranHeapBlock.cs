@@ -18,9 +18,11 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// by hand.
 /// </summary>
 /// <remarks>
-/// The memory never moves. Disposing it a second time does nothing, and
-/// may be done from any thread; what the block holds is not guarded, and
-/// nobody may be reading it when it is disposed. A heap that keeps blocks
+/// The memory stays where it is unless the block is made longer or
+/// shorter, <see cref="Resize"/>, which may move it. Disposing it a
+/// second time does nothing, and may be done from any thread; what the
+/// block holds is not guarded, and nobody may be reading it when it is
+/// resized or disposed. A heap that keeps blocks
 /// to hand out again is given the length with the block, which a bare
 /// address does not carry.
 /// </remarks>
@@ -31,21 +33,25 @@ public
 #endif
 sealed unsafe class FortranHeapBlock : IDisposable
 {
-    private readonly byte* _address;
+    private byte* _address;
     private int _isDisposed;
 
-    internal FortranHeapBlock(FortranHeap heap, byte* address, long length)
+    internal FortranHeapBlock(FortranHeap heap, byte* address, long length, int alignment)
     {
         Heap = heap;
         _address = address;
         Length = length;
+        Alignment = alignment;
     }
 
     /// <summary>Gets the heap the block was taken from, and goes back to.</summary>
     public FortranHeap Heap { get; }
 
     /// <summary>Gets the bytes in the block.</summary>
-    public long Length { get; }
+    public long Length { get; private set; }
+
+    /// <summary>Gets the power of two the block's address is a multiple of.</summary>
+    public int Alignment { get; }
 
     /// <summary>Gets a value indicating whether the block has been given back.</summary>
     public bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
@@ -68,6 +74,21 @@ sealed unsafe class FortranHeapBlock : IDisposable
         }
     }
 
+    /// <summary>
+    /// Makes the block longer or shorter. It may move: what it held is
+    /// kept, as far as the new length reaches, and
+    /// <see cref="Address"/> says where it is from then on. What it
+    /// gained is not cleared.
+    /// </summary>
+    /// <param name="bytes">The bytes the block is to have.</param>
+    public void Resize(long bytes)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+        _address = (byte*)Heap.Reallocate(_address, (nuint)Math.Max(Length, 1), (nuint)Math.Max(bytes, 1), (nuint)Alignment);
+        Length = bytes;
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {
@@ -81,6 +102,6 @@ sealed unsafe class FortranHeapBlock : IDisposable
             NativeMemory.Clear(_address, (nuint)Length);
         }
 
-        Heap.Free(_address);
+        Heap.Free(_address, (nuint)Math.Max(Length, 1));
     }
 }
