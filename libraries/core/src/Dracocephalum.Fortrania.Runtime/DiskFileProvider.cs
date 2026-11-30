@@ -4,7 +4,10 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -16,22 +19,39 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// between, and may be open in other units and other programs at once. It
 /// takes every request for a file it is asked about, and none for the
 /// screen or keyboard, so it stands last among the
-/// providers of a <see cref="FortranIO"/>, and keeps nothing, so one may
-/// serve any number of contexts on any threads.
+/// providers of a <see cref="FortranIO"/>. One may serve any number of
+/// contexts on any threads.
 /// </summary>
+/// <remarks>
+/// Told to by its <see cref="Store"/>, it has a file that is there
+/// already in memory in place of on the disk, loaded or mapped, as one to
+/// read. It then keeps what it loaded for as long as a unit of any context
+/// is connected to it, and gives every context that opens the file the
+/// same copy.
+/// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-sealed class DiskFileProvider : IFortranFileProvider
+sealed unsafe class DiskFileProvider : IFortranFileProvider
 {
+    // The most one call to the system is asked to read of a file being
+    // loaded.
+    private const int LoadedAtOnce = 1 << 30;
+
     // Two spellings of a path that differ in case are one file where the
     // file system does not tell them apart, which is the rule on Windows
     // and macOS and the exception elsewhere.
     private static readonly bool IgnoresCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     private readonly int _bufferSize;
+    private readonly FortranHeap _heap = FortranHeap.Native;
+
+    // The files loaded into memory that a unit is connected to, by the
+    // path that is each one's identity. Read and changed under the lock.
+    private readonly Lock _loading = new();
+    private readonly Dictionary<string, LoadedBlock> _loaded = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the bytes of the buffer each file is given; zero, which it is
@@ -62,6 +82,50 @@ sealed class DiskFileProvider : IFortranFileProvider
         }
     }
 
+    /// <summary>
+    /// Gets where the bytes of a file are while a program reads them: on
+    /// the disk, which they are unless this is set, in a block of memory
+    /// the file was loaded into, or mapped into memory.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Memory is for a file that is there already and is asked for as old,
+    /// or with no status: such a file is then one to read, and a
+    /// <c>WRITE</c> to it fails. A file that is made, replaced or scratch
+    /// is on the disk whatever this says. Which files are held so is a
+    /// matter of where a provider that says it stands among the others,
+    /// and of the condition it was added with, as for a buffer.
+    /// </para>
+    /// <para>
+    /// A file loaded is read once and then closed, so it may be changed or
+    /// deleted on the disk while it is in use, and is loaded anew by the
+    /// next <c>OPEN</c> that finds it changed. Contexts that open it get
+    /// one copy between them, given back when the last closes it. A file
+    /// mapped is kept open, and must not be made shorter by anyone while
+    /// it is: on some systems a read of a page that is no longer there
+    /// stops the process.
+    /// </para>
+    /// </remarks>
+    public DiskFileStore Store { get; init; }
+
+    /// <summary>
+    /// Gets where the memory of a file that is loaded comes from; the
+    /// system's own, <see cref="FortranHeap.Native"/>, unless set.
+    /// </summary>
+    public FortranHeap Heap
+    {
+        get
+        {
+            return _heap;
+        }
+
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _heap = value;
+        }
+    }
+
     /// <inheritdoc/>
     public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
@@ -82,6 +146,13 @@ sealed class DiskFileProvider : IFortranFileProvider
         {
             var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
+        }
+
+        if (Store != DiskFileStore.Disk
+            && request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown
+            && File.Exists(request.Name))
+        {
+            return Store == DiskFileStore.Loaded ? OpenLoaded(in request) : OpenMapped(request.Name);
         }
 
         var mode = request.Status switch
@@ -121,6 +192,155 @@ sealed class DiskFileProvider : IFortranFileProvider
         _bufferSize == 0
             ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = ByteOrder }
             : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options)) { ByteOrder = ByteOrder };
+
+    // A file over the block the path is loaded into, which is read from
+    // the disk where no unit has it or the file has changed since.
+    private MemoryRegionFile OpenLoaded(in FortranFileRequest request)
+    {
+        var key = Identify(in request);
+        lock (_loading)
+        {
+            var stamp = File.GetLastWriteTimeUtc(request.Name);
+            if (!_loaded.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != new FileInfo(request.Name).Length)
+            {
+                // One that is there and out of date stays with the units
+                // that have it, and is given back when the last closes.
+                block = Load(request.Name, stamp);
+                _loaded[key] = block;
+            }
+
+            block.Users++;
+            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new LoadedUse(this, key, block)) { ByteOrder = ByteOrder };
+        }
+    }
+
+    private LoadedBlock Load(string path, DateTime stamp)
+    {
+        using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.SequentialScan);
+        var length = RandomAccess.GetLength(handle);
+
+        // A page's alignment, so that the block lies as a mapping would.
+        var address = (byte*)_heap.Allocate((nuint)Math.Max(length, 1), (nuint)Environment.SystemPageSize, zeroed: false);
+        try
+        {
+            long done = 0;
+            while (done < length)
+            {
+                var read = RandomAccess.Read(handle, new Span<byte>(address + done, (int)Math.Min(length - done, LoadedAtOnce)), done);
+                if (read == 0)
+                {
+                    // Made shorter by someone while it was read.
+                    break;
+                }
+
+                done += read;
+            }
+
+            return new LoadedBlock(address, done, stamp);
+        }
+        catch
+        {
+            _heap.Free(address);
+            throw;
+        }
+    }
+
+    private void Release(string key, LoadedBlock block)
+    {
+        lock (_loading)
+        {
+            if (--block.Users > 0)
+            {
+                return;
+            }
+
+            if (_loaded.TryGetValue(key, out var current) && ReferenceEquals(current, block))
+            {
+                _loaded.Remove(key);
+            }
+
+            _heap.Free(block.Address);
+        }
+    }
+
+    private MemoryRegionFile OpenMapped(string path)
+    {
+        // Shared as a file on the disk is, so that a unit connected to it
+        // there, of this program or another, does not keep it from being
+        // mapped.
+        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        MemoryMappedFile? map = null;
+        MemoryMappedViewAccessor? view = null;
+        try
+        {
+            // The system maps no file that is empty.
+            var length = stream.Length;
+            if (length == 0)
+            {
+                stream.Dispose();
+                return new MemoryRegionFile(null, 0) { ByteOrder = ByteOrder };
+            }
+
+            map = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
+            view = map.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            var mapped = new MappedView(map, view);
+            return new MemoryRegionFile(mapped.Address, length, canWrite: false, mapped) { ByteOrder = ByteOrder };
+        }
+        catch
+        {
+            view?.Dispose();
+            map?.Dispose();
+            stream.Dispose();
+            throw;
+        }
+    }
+
+    // A file's bytes in memory, and how many units of how many contexts
+    // are connected to them. The count is read and changed under the
+    // provider's lock.
+    private sealed class LoadedBlock(byte* address, long length, DateTime stamp)
+    {
+        public byte* Address { get; } = address;
+
+        public long Length { get; } = length;
+
+        // When the file was last written, as it was when it was loaded.
+        public DateTime Stamp { get; } = stamp;
+
+        public int Users { get; set; }
+    }
+
+    // One unit's hold on a loaded block, let go when its file is disposed.
+    private sealed class LoadedUse(DiskFileProvider provider, string key, LoadedBlock block) : IDisposable
+    {
+        public void Dispose() => provider.Release(key, block);
+    }
+
+    // A file mapped into memory: the mapping, the view of the whole of it,
+    // and the address the view was taken at, held until disposed.
+    private sealed class MappedView : IDisposable
+    {
+        private readonly MemoryMappedFile _map;
+        private readonly MemoryMappedViewAccessor _view;
+
+        public MappedView(MemoryMappedFile map, MemoryMappedViewAccessor view)
+        {
+            _map = map;
+            _view = view;
+            byte* start = null;
+            view.SafeMemoryMappedViewHandle.AcquirePointer(ref start);
+            Address = start + view.PointerOffset;
+        }
+
+        public byte* Address { get; }
+
+        public void Dispose()
+        {
+            _view.SafeMemoryMappedViewHandle.ReleasePointer();
+            _view.Dispose();
+            _map.Dispose();
+        }
+    }
 
     private sealed class DiskFile(SafeFileHandle handle, bool canWrite) : FortranFile
     {

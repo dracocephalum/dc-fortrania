@@ -41,8 +41,8 @@ order, since each changes what the next looks at:
    made now need not be made again for what is left. What a host is
    handed and may share is built too, the screen and keyboard as files
    among it, and so is the heap a context's memory comes from. Left:
-   files loaded and mapped, and a look at what is safe on several
-   threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
+   a file written in memory as a block of the heap, and a look at what
+   is safe on several threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
    what is decided* and *Input and output still to build*.
 2. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,
@@ -191,7 +191,6 @@ it needs.
   for.** `PENDING.md`, *Input and output as a whole: what is decided*.
 - **A pool of contexts** for a host that serves many callers.
   `PENDING.md`, *One caller at a time, and a pool of contexts*.
-- **Files mapped into memory.** `PENDING.md`, *Memory-mapped kernels*.
 - **The runtime handed out as source.** `PENDING.md`, *The runtime can
   be handed out as source*.
 

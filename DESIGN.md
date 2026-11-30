@@ -1520,6 +1520,54 @@ files, three runs each:
   the system: a stream at its end reads nothing. With that call the
   records above were at 0.84.
 
+**A file on disk may be held in memory while it is read, loaded or
+mapped.** A record read from disk is a call to the system, several
+microseconds; from memory it is a copy. `DiskFileProvider` is told where
+a file's bytes are to be by its `Store`, and which files that goes for is
+a matter of where such a provider stands among the others and of its
+condition, as for a buffer:
+
+    io.Providers.Insert(0, new DiskFileProvider { Store = DiskFileStore.Loaded }, request => request.Name.EndsWith(".dat"));
+
+- **`Loaded` reads the file once**, into a block the size of the file
+  from the provider's `Heap`, the system's unless set, aligned to a page,
+  and closes it. After that nothing is read from disk and every read
+  takes the same time, which suits a program that uses most of a file.
+  Contexts that open the file through one provider get one copy between
+  them, counted, and given back when the last unit is closed. The file on
+  disk may be changed or deleted meanwhile, and the next `OPEN` that
+  finds its time or its length changed loads it anew, while the units
+  that had it keep what they had.
+- **`Mapped` has the operating system map the file**, which reads a page
+  when it is first touched and shares the pages with every program that
+  maps the file. Opening costs nothing by the file's size, which suits a
+  large file a program uses a part of. The file stays open, shared as a
+  file on disk is, and must not be made shorter by anyone meanwhile: on
+  some systems a read of a page that is no longer there stops the
+  process, where a read from disk would have failed a statement.
+- **Either is for a file that is there already**, asked for as old or
+  with no status, and such a file is then one to read: a `WRITE` to it
+  fails with 13. A file that is made, replaced or scratch is on the disk
+  whatever the provider says. FORTRAN 77's `OPEN` cannot say that a file
+  is only to be read, so the host says it, by which provider it gives
+  the name to.
+- **Both are a `MemoryRegionFile`**, which is the contract of memory
+  taken for a file: an address, a length, whether it may be written, and
+  an owner that keeps the memory there and is disposed with the file. A
+  host makes one of memory of its own the same way. It keeps no position,
+  so a region that is only read serves any number of contexts on any
+  threads, each with a file of its own over it, and it keeps its length:
+  a write past its end is refused.
+- **Neither has a limit of two gigabytes**: the region's length and a
+  read's offset are `long`, and a file is loaded a gigabyte at a call.
+
+`DiskStoreBenchmarks` reads records of 1024 bytes by number from a file
+on disk, with the file loaded and with it mapped, three runs. Either took
+0.02 of the time a read from disk took, each run: 60 to 180 ns a record
+against 3 to 8 µs. What opening costs, a whole read for the one and
+nothing for the other, is not in those figures, and neither is a file
+larger than the machine's memory, which only a mapping can hold.
+
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime
