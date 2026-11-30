@@ -576,6 +576,17 @@ and after it*. Left of it:
   costs from a disk file with no buffer, some 6 to 8 µs a call. A disk
   file given a buffer has both from memory already. To be measured when a
   program with such files is at hand.
+- **A long record is held whole in memory** until its statement ends,
+  written or read in parts, and a machine may not have that much to give.
+  It is to go through a buffer of a fixed size instead: written, what
+  the buffer holds goes to the file each time it fills, and the count
+  before the record is put right when the statement ends, which every
+  such file allows, since none is opened that cannot seek; read, the
+  buffer holds the part of the record the items are at. An item that is
+  the whole record is read straight to where it goes already. What it
+  costs is that a statement that fails has then written part of its
+  record. It comes with records in pieces, which need it, and the size
+  from which a record is passed through is to be a setting.
 - **No other width of the count is offered.**
 
 **An unformatted file of the other byte order can be read and written.**
