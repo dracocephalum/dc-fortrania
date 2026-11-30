@@ -178,12 +178,11 @@ it. Left of what was decided:
 - **A block made longer where it is**, and what a file written in memory
   holds as such a block. That memory is large, ends before its heap does,
   and is the shared heap's and no context's; so is what a later
-  standard's `ALLOCATE` takes. It comes with the files loaded and mapped
-  into memory, *A file read from memory, loaded or mapped*, since all
-  three want one contract: a region with an address, a length, an owner
-  and whether it may be written. Such a file is then native memory, and
-  what it holds has to be guarded against two contexts on two threads,
-  which `TODO.md` has.
+  standard's `ALLOCATE` takes. The contract it is to keep is built with
+  the snapshots and mapped files of a disk, `MemoryRegionFile`: an
+  address, a length, an owner and whether it may be written. Such a file
+  is then native memory, and what it holds has to be guarded against two
+  contexts on two threads, which `TODO.md` has.
 - **What a program's speed makes of state that lies together.** A unit's
   state is carved beside its neighbours' where each was a block of the
   system's wherever that put it. It is to be measured on the reference
@@ -438,30 +437,33 @@ messages above all. Three things about files are decided and not built:
   setting and measured, `DESIGN.md`, *A disk file may be given a buffer,
   and is given none unless asked*: a record read from disk costs several
   microseconds and one from a buffer a quarter of one, which is what the
-  two ways below of having a file in memory are for.
+  two ways of having a file in memory, built since, are for.
 
-**A file read from memory, loaded or mapped.** The runtime reads every
-file through `FortranFile`, which has a length and reads and writes at an
-offset, both `long`. A file whose bytes a host gives, and one written in
-memory, are built. Two more ways of having a file in memory are decided,
-each a region of memory behind the same contract: an address, a length,
-an owner that keeps the memory alive and is disposed with the file, and
-whether it may be written.
+**A file read from memory, as a snapshot or mapped**, is built:
+`DESIGN.md`, *A file on disk may be held in memory while it is read, as
+a snapshot or mapped*,
+with the contract of a region of memory taken for a file,
+`MemoryRegionFile`. Left of it:
 
-- **Loading** takes a block the size of the file, aligned to a page, and
-  reads the file into it once, unbuffered where the system allows it, so
-  that a large file is not held in the system's file cache as well while
-  it is read. After that nothing is read from disk and no page fault
-  comes, which suits a program that uses most of a file and wants every
-  call to take the same time.
-- **Mapping** maps the file into memory, reads nothing at first and then
-  only the pages used, and shares them with other processes; it is
-  *Memory-mapped kernels*, below.
-
-A program still copies each record it reads into its own variables; what
-memory saves is the system call for each one. A pinned array holds at
-most about 2^31 elements, so under 16 GB of `long`; native memory and a
-mapping have no such limit.
+- **A snapshot taken without the system's file cache**, unbuffered
+  where the system allows it, so that a large file is not held twice
+  while it is read. It needs the block and each read cut to the disk's sector, and a
+  flag the platform's own file calls do not offer by name; to be
+  measured on a file of a gigabyte or more before it is built.
+- **A snapshot or a mapped file that may be written.** A mapping can be
+  written where it lies and a snapshot could be written back when it is
+  closed; neither can grow. Wanted when a program rewrites records of
+  a large file in place.
+- **What opening costs**, a whole read against nothing, and what a
+  mapping costs for the first touch of each page, are to be measured on a
+  large file, with the reference sources' own files when their
+  repository takes the package.
+- **A store handing out its bytes in place of a copy.** A program still
+  copies each record it reads into its own variables, and a record taken
+  apart into several items is copied twice, into the context's buffer and
+  out of it. A file whose bytes are in memory could hand the context a
+  span over them and save the first copy; it is an ability a file may or
+  may not have, to be measured before it is built.
 
 **A file written in memory is to grow past 2 GB.** The provider that
 keeps files in memory holds each in one array of bytes, so under 2 GB.
@@ -662,10 +664,10 @@ screen and keyboard as files, and the unit and record a statement notes.
 emits:
 
 - A store whose bytes are in memory handing out a span over them in place
-  of a copy, as an ability a store may or may not have.
-- What a region is, to a file's store and to the heap alike, and a file
-  written in memory as a block of the heap: *A context's native memory
-  comes from one heap*.
+  of a copy, as an ability a store may or may not have: *Input and output
+  still to build*.
+- A file written in memory as a block of the heap, made longer where it
+  is: *A context's native memory comes from one heap*.
 - Settings read from a host's configuration, and how providers are set up
   where a host registers its services.
 
@@ -740,13 +742,6 @@ and ship. What is known before starting:
   32-bit one among them, and each of those would keep a width of its own.
 - .NET's `char` is 16 bits on every platform, and `wchar_t` is 32 bits
   outside Windows, so this serves no `wchar_t` caller there.
-
-## Memory-mapped kernels
-
-An optional way of reading a kernel that is opened read-only, in place of a
-positional read per record. It is to be added only if a benchmark shows it
-is worth it, since a mapped file turns an input error into a fault and does
-not suit a file that is being written.
 
 ## Conformance tests against a reference compiler
 
