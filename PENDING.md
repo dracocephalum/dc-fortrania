@@ -176,11 +176,20 @@ it. Left of what was decided:
   to be the heap's, and counted as a third use, when a store hands out
   its bytes in place of a copy and there is something to gain by it.
 - **What a later standard's `ALLOCATE` takes** is memory that lives by
-  itself, a `FortranHeapBlock`. A block made longer where it is was
-  planned for files written in memory and not built, since such a file
-  is pieces that never move, `DESIGN.md`, *A file kept in memory is
-  pieces of the heap, and is never moved*; it is built if `ALLOCATE`
-  wants it.
+  itself and is made longer, a `FortranHeapBlock` and its `Resize`,
+  which are built.
+- **A block of address space kept, and filled as it is needed**, for a
+  file in one block that is to be very large: the operating system is
+  asked for the addresses of the largest the file may become and for
+  memory only as the file grows into them. Such a block never moves, so
+  nothing is copied and nothing is kept for a reader. It needs the
+  system's own calls for memory, one way on Windows and another
+  elsewhere, as the pages that cannot be touched around the arena do,
+  `TODO.md`.
+- **Pieces that are not there until they are written**, for a file
+  written far from its start, a record by a large number first: today a
+  write takes every piece before the one it lands in. A piece never
+  written would read as zeros and take nothing.
 - **What a program's speed makes of state that lies together.** A unit's
   state is carved beside its neighbours' where each was a block of the
   system's wherever that put it. It is to be measured on the reference

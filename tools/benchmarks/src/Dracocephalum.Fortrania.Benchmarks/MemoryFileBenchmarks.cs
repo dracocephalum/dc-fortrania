@@ -6,18 +6,20 @@ using Dracocephalum.Fortrania.Runtime;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// What a file kept in memory in pieces of the heap costs to read, against
-/// a file that is one array of bytes: <c>MemoryFileProvider</c>, which
-/// finds the piece a record is in and takes its length as another thread
-/// may be changing it, against bytes registered with the context, which
-/// are read by one copy from an array.
+/// What a file kept in memory costs to read and to write in each of its
+/// two layouts: <c>MemoryFileProvider</c> with its files in pieces of the
+/// heap, which finds the piece a record is in, and with each in one
+/// block. Reads are set against bytes registered with the context, which
+/// are read by one copy from an array; writes, which that cannot take,
+/// against each other.
 /// </summary>
 /// <remarks>
 /// Records of 64 bytes are read by number, here and there over a file of
-/// 64 KB, which is five pieces. The array is what such a file was before
-/// it was pieces, as far as a read goes. The second read of the array is
-/// the control: it is the baseline's own code, and what it differs by is
-/// what where the compiled code lies is worth here.
+/// 64 KB, which is five pieces, and written in sequence from the start of
+/// a file that is already that long. The array is what such a file was
+/// before it was pieces, as far as a read goes. The second read of the
+/// array is the control: it is the baseline's own code, and what it
+/// differs by is what where the compiled code lies is worth here.
 /// </remarks>
 [SkipLocalsInit]
 public unsafe class MemoryFileBenchmarks : IDisposable
@@ -30,6 +32,7 @@ public unsafe class MemoryFileBenchmarks : IDisposable
 
     private FortranIOContext? _array;
     private FortranIOContext? _pieces;
+    private FortranIOContext? _block;
     private byte* _record;
 
     [GlobalSetup]
@@ -46,10 +49,8 @@ public unsafe class MemoryFileBenchmarks : IDisposable
         _array.Register("records", new ReadOnlyMemory<byte>(bytes));
         _array.Require(_array.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
 
-        var provider = new MemoryFileProvider();
-        provider.Add("records", bytes);
-        _pieces = new FortranIOContext(new FortranIO(provider));
-        _pieces.Require(_pieces.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
+        _pieces = Open(MemoryFileLayout.Segmented, bytes);
+        _block = Open(MemoryFileLayout.Contiguous, bytes);
     }
 
     [GlobalCleanup]
@@ -59,19 +60,65 @@ public unsafe class MemoryFileBenchmarks : IDisposable
         _array = null;
         _pieces?.Dispose();
         _pieces = null;
+        _block?.Dispose();
+        _block = null;
         NativeMemory.AlignedFree(_record);
         _record = null;
         GC.SuppressFinalize(this);
     }
 
+    [BenchmarkCategory("Read")]
     [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAnArray() => ReadRecords(_array!);
 
+    [BenchmarkCategory("Read")]
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAnArrayOnceMore() => ReadRecords(_array!);
 
+    [BenchmarkCategory("Read")]
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfPieces() => ReadRecords(_pieces!);
+
+    [BenchmarkCategory("Read")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfABlock() => ReadRecords(_block!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsOfPieces() => WriteRecords(_pieces!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsOfPiecesOnceMore() => WriteRecords(_pieces!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsOfABlock() => WriteRecords(_block!);
+
+    private static FortranIOContext Open(MemoryFileLayout layout, byte[] bytes)
+    {
+        var provider = new MemoryFileProvider { Layout = layout };
+        provider.Add("records", bytes);
+        var io = new FortranIOContext(new FortranIO(provider));
+        io.Require(io.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
+        return io;
+    }
+
+    // Each record is written with the first byte it had, which is what the
+    // reads look at.
+    private int WriteRecords(FortranIOContext io)
+    {
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            _record[0] = (byte)(repeat & 7);
+            io.WriteUnformatted(Caller, Unit, repeat + 1);
+            io.Put(_record, RecordLength, 1);
+            sum += io.EndWrite();
+        }
+
+        return sum;
+    }
 
     private int ReadRecords(FortranIOContext io)
     {

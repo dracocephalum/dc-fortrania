@@ -6,9 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -30,11 +27,9 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// only for the screen and keyboard, which it does not give.
 /// </para>
 /// <para>
-/// A file is pieces of memory from the provider's <see cref="Heap"/>, each
-/// twice the size of the one before up to four megabytes and of that size
-/// from there on. A file that grows takes another piece and copies
-/// nothing, a small file takes little, and a file may be of any length.
-/// A piece is given back when the file is deleted and the last unit
+/// A file's memory comes from the provider's <see cref="Heap"/> and is
+/// laid out as its <see cref="Layout"/> says, in pieces unless that is
+/// set. It is given back when the file is deleted and the last unit
 /// connected to it is closed, and never before.
 /// </para>
 /// <para>
@@ -51,7 +46,7 @@ internal
 #else
 public
 #endif
-sealed class MemoryFileProvider : IFortranFileProvider
+sealed partial class MemoryFileProvider : IFortranFileProvider
 {
     private readonly Lock _naming = new();
     private readonly FortranHeap _heap = FortranHeap.Native;
@@ -90,6 +85,12 @@ sealed class MemoryFileProvider : IFortranFileProvider
     }
 
     /// <summary>
+    /// Gets how the memory of a file is laid out: in pieces, which it is
+    /// unless set, or as one block.
+    /// </summary>
+    public MemoryFileLayout Layout { get; init; }
+
+    /// <summary>
     /// Gets the order every file this provider gives holds the bytes of
     /// its numbers in; <see cref="FortranByteOrder.Default"/>, which it is
     /// unless set, leaves it to the <c>OPEN</c> and the context.
@@ -102,7 +103,8 @@ sealed class MemoryFileProvider : IFortranFileProvider
     public void Add(string name, ReadOnlySpan<byte> bytes)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        var contents = new Contents(_heap) { IsNamed = true };
+        var contents = NewContents();
+        contents.IsNamed = true;
         contents.Write(0, bytes);
         lock (_naming)
         {
@@ -157,8 +159,7 @@ sealed class MemoryFileProvider : IFortranFileProvider
         if (request.Status == FortranFileStatus.Scratch)
         {
             // It has no name, so it goes when its one unit is closed.
-            var scratch = new Contents(_heap) { Users = 1 };
-            return new OpenFile(this, scratch) { ByteOrder = ByteOrder };
+            return Connect(NewContents());
         }
 
         var name = request.Name;
@@ -175,7 +176,8 @@ sealed class MemoryFileProvider : IFortranFileProvider
 
             if (contents is null)
             {
-                contents = new Contents(_heap) { IsNamed = true };
+                contents = NewContents();
+                contents.IsNamed = true;
                 _files[name] = contents;
             }
             else if (request.Status == FortranFileStatus.Replace)
@@ -185,8 +187,7 @@ sealed class MemoryFileProvider : IFortranFileProvider
                 contents.Truncate(0);
             }
 
-            contents.Users++;
-            return new OpenFile(this, contents) { ByteOrder = ByteOrder };
+            return Connect(contents);
         }
     }
 
@@ -232,267 +233,141 @@ sealed class MemoryFileProvider : IFortranFileProvider
         }
     }
 
+    private Contents NewContents() =>
+        Layout == MemoryFileLayout.Contiguous ? new ContiguousContents(_heap) : new SegmentedContents(_heap);
+
+    // A file of the contents' own kind over them, counted as a unit of
+    // theirs. Each kind has a file of its own so that a read is a call to
+    // a class that is sealed, and not one more through a table.
+    private FortranFile Connect(Contents contents)
+    {
+        contents.Connect();
+        return contents is SegmentedContents segmented
+            ? new SegmentedFile(this, segmented) { ByteOrder = ByteOrder }
+            : new ContiguousFile(this, (ContiguousContents)contents) { ByteOrder = ByteOrder };
+    }
+
     private void Release(Contents contents)
     {
         lock (_naming)
         {
-            if (--contents.Users == 0 && !contents.IsNamed)
+            if (contents.Disconnect() == 0 && !contents.IsNamed)
             {
                 contents.Dispose();
             }
         }
     }
 
-    // What a file holds: pieces of the heap, in the order of the bytes
-    // they hold. It outlives every unit connected to it, and goes when its
-    // name is deleted and the last of them is closed.
-    //
-    // A piece is never moved and never given back while the file is in
-    // use, which is what lets a read go without a lock: it takes the
-    // length, then the pieces, and every byte below that length is in a
-    // piece that was there before the length was. What makes the file
-    // longer is done under the lock, and the length is the last of it to
-    // be made known.
-    private sealed unsafe class Contents(FortranHeap heap) : IDisposable
+    // What a file holds, however it is laid out. It outlives every unit
+    // connected to it, and goes when its name is deleted and the last of
+    // them is closed.
+    private abstract class Contents : IDisposable
     {
-        // The first piece is of 4 KB and each after it twice the one
-        // before, up to 4 MB, the eleventh; from there on all are 4 MB.
-        private const int FirstShift = 12;
-        private const int LargestShift = 22;
-        private const int Doubled = LargestShift - FirstShift + 1;
-        private const long DoubledBytes = ((1L << Doubled) - 1) << FirstShift;
+        private int _users;
 
-        private readonly Lock _growing = new();
+        ~Contents()
+        {
+            // The collector's thread has nobody to tell, and an exception
+            // it does not catch ends the process: a heap that refuses a
+            // block here leaves that block where it is.
+            try
+            {
+                Free();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+            }
+        }
 
-        // The addresses of the pieces. One more is put after the last, and
-        // a longer array takes the place of a full one; neither changes
-        // what a reader that has the old array finds in it.
-        private nint[] _pieces = [];
-
-        // Changed under the lock.
-        private int _pieceCount;
-        private long _capacity;
-        private long _length;
-        private bool _isFreed;
-
-        // The provider's, read and changed under its lock: whether the file
-        // has a name there, and how many units are connected to it.
+        // Whether the file has a name with the provider, which reads and
+        // changes it under the provider's lock.
         public bool IsNamed { get; set; }
 
-        public int Users { get; set; }
+        public int Users
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    return _users;
+                }
+            }
+        }
 
-        public long Length => Volatile.Read(ref _length);
+        public abstract long Length { get; }
 
-        ~Contents() => FreePieces();
+        // The file's own lock. What makes the file longer is done under
+        // it, and so is a unit connected: a file that grows knows by it
+        // whether anyone else can be reading, and nobody becomes one while
+        // it does.
+        protected Lock Gate { get; } = new();
 
+        // Read under the gate: whether more than one unit is connected.
+        protected bool IsShared => _users > 1;
+
+        public void Connect()
+        {
+            lock (Gate)
+            {
+                _users++;
+            }
+        }
+
+        public int Disconnect()
+        {
+            lock (Gate)
+            {
+                if (--_users == 0)
+                {
+                    OnIdle();
+                }
+
+                return _users;
+            }
+        }
+
+        // A copy for the host, which is no unit and so is kept out while
+        // the file grows.
         public byte[] ToArray()
         {
-            var bytes = new byte[Length];
-            var read = Read(0, bytes);
-            return read == bytes.Length ? bytes : bytes[..read];
-        }
-
-        public int Read(long offset, Span<byte> buffer)
-        {
-            var length = Volatile.Read(ref _length);
-            if (offset >= length)
+            lock (Gate)
             {
-                return 0;
-            }
-
-            var count = (int)Math.Min(buffer.Length, length - offset);
-            var pieces = Volatile.Read(ref _pieces);
-
-            // Mostly what is read lies in one piece, and is one copy.
-            var (index, within, size) = Locate(offset);
-            if (count <= size - within)
-            {
-                new ReadOnlySpan<byte>((byte*)pieces[index] + within, count).CopyTo(buffer);
-                return count;
-            }
-
-            var done = 0;
-            while (done < count)
-            {
-                (index, within, size) = Locate(offset + done);
-                var take = (int)Math.Min(count - done, size - within);
-                new ReadOnlySpan<byte>((byte*)pieces[index] + within, take).CopyTo(buffer[done..]);
-                done += take;
-            }
-
-            return count;
-        }
-
-        public void Write(long offset, ReadOnlySpan<byte> buffer)
-        {
-            var end = offset + buffer.Length;
-            if (end <= Volatile.Read(ref _length))
-            {
-                // Within the file as it is: nothing is made, so nothing
-                // has to be kept from a reader.
-                Copy(buffer, offset);
-                return;
-            }
-
-            lock (_growing)
-            {
-                ObjectDisposedException.ThrowIf(_isFreed, this);
-                Reserve(end);
-
-                // What lies between the old end and a write past it is
-                // zeros, whatever a longer file once held there.
-                if (offset > _length)
-                {
-                    Clear(_length, offset);
-                }
-
-                Copy(buffer, offset);
-                if (end > _length)
-                {
-                    Volatile.Write(ref _length, end);
-                }
+                var bytes = new byte[Length];
+                var read = Read(0, bytes);
+                return read == bytes.Length ? bytes : bytes[..read];
             }
         }
 
-        public void Truncate(long length)
-        {
-            lock (_growing)
-            {
-                ObjectDisposedException.ThrowIf(_isFreed, this);
-                if (length > _length)
-                {
-                    Reserve(length);
-                    Clear(_length, length);
-                }
+        public abstract int Read(long offset, Span<byte> buffer);
 
-                // Made shorter, the file keeps its pieces for what is
-                // written next.
-                Volatile.Write(ref _length, length);
-            }
-        }
+        public abstract void Write(long offset, ReadOnlySpan<byte> buffer);
 
-        // Gives every piece back. Nobody may be reading: the provider
-        // calls it when no unit is connected and the name is gone, and the
+        public abstract void Truncate(long length);
+
+        // Gives the memory back. Nobody may be reading: the provider calls
+        // it when no unit is connected and the name is gone, and the
         // collector comes to it when nothing refers to the file at all.
         public void Dispose()
         {
-            FreePieces();
+            Free();
             GC.SuppressFinalize(this);
         }
 
-        private void FreePieces()
+        // Called under the gate when the last unit has gone.
+        protected virtual void OnIdle()
         {
-            lock (_growing)
-            {
-                if (_isFreed)
-                {
-                    return;
-                }
-
-                _isFreed = true;
-                Volatile.Write(ref _length, 0);
-                for (var index = 0; index < _pieceCount; index++)
-                {
-                    heap.Free((void*)_pieces[index]);
-                }
-
-                if (_capacity > 0)
-                {
-                    GC.RemoveMemoryPressure(_capacity);
-                }
-
-                _pieceCount = 0;
-                _capacity = 0;
-                Volatile.Write(ref _pieces, []);
-            }
         }
 
-        // Which piece a position of the file is in, how far into it, and
-        // how long the piece is.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static (int Index, long Within, long Size) Locate(long position)
-        {
-            if (position < DoubledBytes)
-            {
-                var index = BitOperations.Log2((ulong)(position >> FirstShift) + 1);
-                return (index, position - (((1L << index) - 1) << FirstShift), 1L << (FirstShift + index));
-            }
-
-            var beyond = position - DoubledBytes;
-            var whole = beyond >> LargestShift;
-            return (Doubled + (int)whole, beyond - (whole << LargestShift), 1L << LargestShift);
-        }
-
-        private void Copy(ReadOnlySpan<byte> buffer, long offset)
-        {
-            var pieces = Volatile.Read(ref _pieces);
-            var done = 0;
-            while (done < buffer.Length)
-            {
-                var (index, within, size) = Locate(offset + done);
-                var take = (int)Math.Min(buffer.Length - done, size - within);
-                buffer.Slice(done, take).CopyTo(new Span<byte>((byte*)pieces[index] + within, take));
-                done += take;
-            }
-        }
-
-        // Called under the lock, for a range within the pieces there are.
-        private void Clear(long from, long to)
-        {
-            while (from < to)
-            {
-                var (index, within, size) = Locate(from);
-                var take = Math.Min(to - from, size - within);
-                NativeMemory.Clear((byte*)_pieces[index] + within, (nuint)take);
-                from += take;
-            }
-        }
-
-        // Called under the lock. Takes pieces until the file can hold so
-        // many bytes.
-        private void Reserve(long length)
-        {
-            while (_capacity < length)
-            {
-                var size = 1L << Math.Min(FirstShift + _pieceCount, LargestShift);
-                var piece = (nint)heap.Allocate((nuint)size, 64, zeroed: false);
-                if (_pieceCount == _pieces.Length)
-                {
-                    var longer = new nint[Math.Max(4, _pieces.Length * 2)];
-                    _pieces.CopyTo(longer, 0);
-                    longer[_pieceCount] = piece;
-                    Volatile.Write(ref _pieces, longer);
-                }
-                else
-                {
-                    _pieces[_pieceCount] = piece;
-                }
-
-                _pieceCount++;
-                _capacity += size;
-
-                // The collector counts only its own memory, and would let a
-                // provider that was dropped lie with gigabytes of this.
-                GC.AddMemoryPressure(size);
-            }
-        }
+        protected abstract void Free();
     }
 
     // One connection to a file. Closing it lets the contents go where the
     // name is gone and no other unit has them.
-    private sealed class OpenFile(MemoryFileProvider provider, Contents contents) : FortranFile
+    private abstract class OpenFile(MemoryFileProvider provider, Contents contents) : FortranFile
     {
         private int _isReleased;
 
-        public override long Length => contents.Length;
-
         public override bool CanWrite => true;
-
-        public override int Read(long offset, Span<byte> buffer) => contents.Read(offset, buffer);
-
-        public override void Write(long offset, ReadOnlySpan<byte> buffer) => contents.Write(offset, buffer);
-
-        public override void Truncate(long length) => contents.Truncate(length);
 
         protected override void Dispose(bool disposing)
         {
@@ -501,5 +376,27 @@ sealed class MemoryFileProvider : IFortranFileProvider
                 provider.Release(contents);
             }
         }
+    }
+
+    private sealed class SegmentedFile(MemoryFileProvider provider, SegmentedContents contents) : OpenFile(provider, contents)
+    {
+        public override long Length => contents.Length;
+
+        public override int Read(long offset, Span<byte> buffer) => contents.Read(offset, buffer);
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer) => contents.Write(offset, buffer);
+
+        public override void Truncate(long length) => contents.Truncate(length);
+    }
+
+    private sealed class ContiguousFile(MemoryFileProvider provider, ContiguousContents contents) : OpenFile(provider, contents)
+    {
+        public override long Length => contents.Length;
+
+        public override int Read(long offset, Span<byte> buffer) => contents.Read(offset, buffer);
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer) => contents.Write(offset, buffer);
+
+        public override void Truncate(long length) => contents.Truncate(length);
     }
 }

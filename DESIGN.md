@@ -940,6 +940,10 @@ caller at a time and takes no lock.
   to hand out again needs and an address alone does not say; and it can
   be told to clear itself first, `ClearsOnDispose`, so that what it held
   is not handed to the next taker. A snapshot of a disk file is one.
+- **A block can be made longer**, `Resize`, which a heap does where the
+  block lies if it can and by moving it if it cannot, `Reallocate`. It
+  is the one thing that moves a block, and whoever holds the block sees
+  to it that nobody is reading when it does.
 
 `HeapBenchmarks` takes the state of 256 program units, 16 to 2048 bytes
 each, writes a byte of each and gives it all back, which is a context's
@@ -1616,24 +1620,121 @@ whatever the array happened to be. It is now pieces from the provider's
 - **A file of the provider's is copied out**, `TryGetContents`, where it
   was handed out as the array it lay in.
 
-A block made longer where it is, which the plan had for this, was not
-built: making one longer may move it, which needs a lock around every
-read and the whole file copied each time, the two things pieces are
-without.
+**Or a file kept in memory is one block, made longer as it grows.**
+Pieces are one of two layouts, `MemoryFileProvider.Layout`, and the one a
+provider has unless told. The other is `Contiguous`: the file in one
+block of the heap, twice as long each time the file outgrows it. A read
+is then one copy with nothing to find first, and the file's bytes lie
+together, which a file handing out its bytes in place of a copy would
+want. What it gives up is what pieces are for: making it longer may move
+it, and then the file is copied and both blocks are held for a moment.
+
+How it is laid out and where its memory comes from are two questions.
+The second is the provider's `Heap`, so a file in one block of managed
+memory is this layout over a heap of pinned arrays, when there is one,
+and not a third layout.
+
+A block that moves is given back, and a context on another thread may be
+reading it. No read takes a lock for that; how the file grows keeps it
+safe, by how many units are connected to the file when it does:
+
+- **One unit connected is the one that writes**, and a context serves
+  one caller at a time, so nobody else can be reading. The block is made
+  longer by the heap, where it lies if the heap can, and what it leaves
+  is given back at once.
+- **More than one, and the block it leaves is kept.** A longer one is
+  taken, the file copied into it and made known, and the old one stays
+  for whoever is in the middle of it. What is kept goes when one unit is
+  left to make the file longer again, or none is left at all; because the
+  blocks double, it is never more than about the file's size again.
+- **A unit is connected under the file's lock, and so is a file made
+  longer.** Without that a second context could connect just after the
+  count was read as one, take the address of the block, and have it given
+  back under it. A copy for the host, which is no unit, is made under the
+  same lock.
+- **A read takes the length and then the block**, as with pieces: a
+  block is made known before any length it has to hold.
+- **A write within the file's length takes no lock either, and is done
+  again where the file moved meanwhile.** A write into a block that is
+  being copied to a longer one may come after its bytes were copied, and
+  would be lost with the old block. The file counts its moves, odd while
+  one is under way; a write looks at the count, writes, and looks again,
+  and where the count is odd or has changed it writes again under the
+  lock. Each side makes what it wrote known to every thread before it
+  looks at the other's, the mover its count before it copies and the
+  writer its bytes before it looks at the count again, without which
+  each could miss the other.
+
+Three tests hold this, over a heap that fills a block with a byte no test
+writes when it is given back, and never hands it out again, so that a
+read of memory given back finds that byte every time:
+
+- units that come and go while files grow, each record holding its own
+  number, find no other;
+- a unit rewriting a file's first records while another makes the file
+  longer finds each as it left it, over sixty files;
+- the blocks a file holds are counted as units come and go.
+
+Each was run with its rule taken out, to see that it fails: with a block
+given back while shared, some 4,000 reads found the byte; with a write
+not done again, one or two were lost in each run.
 
 `MemoryFileBenchmarks` reads records of 64 bytes by number, here and
-there over a file of five pieces, against the same bytes as one array
-registered with the context, three runs:
+there over a file of 64 KB, against the same bytes as one array
+registered with the context, and writes records of a file that long
+already, three runs:
 
-| Records read from | Over one array |
-|---|---|
-| pieces of the heap | 1.12, 1.12, 1.12 |
-| one array again | 1.00, 1.00, 1.00 |
+| A run of 64 records | Pieces | One block | The baseline again |
+|---|---|---|---|
+| read, over one array | 1.06, 1.12, 1.08 | 0.90, 0.96, 0.92 | 1.00, 1.01, 0.99 |
+| written, over pieces | | 0.94, 0.92, 0.93 | 1.00, 1.00, 1.00 |
 
-That is some 5 ns a record, for finding the piece. A test has three
-threads read a file at random while a fourth makes it longer by 200,000
-records, and none reads a byte that was not written.
+Pieces cost a read some 5 ns for finding the piece. A write to one block
+under the file's lock, which is how it was first built, took 1.37 to
+1.43 of a write to pieces, and with no check at all 0.83; counting the
+moves is what the difference between 0.83 and 0.93 pays for.
 
+**What several threads may do at once is one boundary.** FORTRAN 77 has
+no threads, and no later standard has two threads of a program on one
+unit; what brings threads here is a host with several contexts that
+share files through one `FortranIO`. Mostly they read the same files and
+write their own. So the runtime promises this, of everything a context
+can share, and no more:
+
+1. **Nothing several threads do is unsafe.** Whatever contexts read and
+   write of what they share, the runtime reads and writes no memory that
+   is not the file's and keeps its own records whole. It holds when the
+   host breaks the third rule too. A type that is said not to be safe for
+   several threads is taken, on this platform, to give wrong contents or
+   an exception and never a fault, and so it is here.
+2. **A read is exact while nobody writes that file.** Any number of
+   contexts may read one file at once, and each read gives what was last
+   written.
+3. **A write wants the file to itself to be foreseen.** While a context
+   writes a file, another's read of the bytes being written gives what
+   was there before, what is there after, or some of each; two writes to
+   the same bytes leave one or some of each. A write to other bytes is
+   never lost. Keeping contexts apart there is the host's.
+4. **A context is never shared.** It serves one caller at a time.
+
+What follows is that no read takes a lock anywhere, a write takes one
+only to make a file longer, and a read is not promised a whole record
+while that record is being written. A count of the writes beside a file,
+which a reader looks at before and after and reads again where it
+changed, would give whole records for a nanosecond or two; it is not
+built, since nothing that shares a file so has been met.
+
+| What is shared | The first rule | Written by several |
+|---|---|---|
+| Bytes registered with a context, a snapshot of a disk file | holds | not written |
+| A disk file mapped into memory | holds, unless another program makes the file shorter | not written |
+| A file kept in memory, in either layout | holds | as the third rule says |
+| A disk file | holds, by the operating system | as the third rule says |
+| A disk file with a buffer | holds | not to be open twice while one of the two writes it |
+| The providers of a `FortranIO` | holds | changed from any thread |
+| A `FortranHeap` | holds: it is called from several threads at once | |
+
+**A statement notes its unit and its record beside its program unit.**
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime

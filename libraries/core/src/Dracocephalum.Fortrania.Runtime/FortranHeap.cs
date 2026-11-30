@@ -24,7 +24,10 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <para>
 /// It is called from several threads at once, by as many contexts, and
 /// never on a computation path: when a library is made, on a program
-/// unit's first call, and when a deeper copy of the arena opens.
+/// unit's first call, and when a deeper copy of the arena opens. One
+/// deriving from this is safe to call so; what a block holds is its
+/// holder's to guard. It is one row of what the design has under <i>What
+/// several threads may do at once is one boundary</i>.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
@@ -55,6 +58,29 @@ abstract unsafe class FortranHeap
     public abstract void Free(void* block);
 
     /// <summary>
+    /// Makes a block longer or shorter, where it lies if that can be done
+    /// and otherwise by moving it: what it held is then in the block
+    /// given, as far as that reaches, and the old one is given back. No
+    /// address into the old block may be used afterwards.
+    /// </summary>
+    /// <remarks>
+    /// Unless a heap says otherwise it takes a block, copies and gives the
+    /// old one back, which a heap that can do better replaces.
+    /// </remarks>
+    /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
+    /// <param name="bytes">The bytes the block has.</param>
+    /// <param name="newBytes">The bytes it is to have.</param>
+    /// <param name="alignment">The alignment the block was taken with, which the block given has too.</param>
+    /// <returns>The block, where it is now. What it gained is not cleared.</returns>
+    public virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+    {
+        var moved = Allocate(newBytes, alignment, zeroed: false);
+        NativeMemory.Copy(block, moved, Math.Min(bytes, newBytes));
+        Free(block);
+        return moved;
+    }
+
+    /// <summary>
     /// Takes a block that knows this heap and gives itself back to it when
     /// it is disposed, for memory that lives by itself.
     /// </summary>
@@ -71,7 +97,7 @@ abstract unsafe class FortranHeap
         }
 
         var address = (byte*)Allocate((nuint)Math.Max(bytes, 1), (nuint)alignment, zeroed);
-        return new FortranHeapBlock(this, address, bytes);
+        return new FortranHeapBlock(this, address, bytes, alignment);
     }
 
     private sealed class NativeHeap : FortranHeap
@@ -88,5 +114,8 @@ abstract unsafe class FortranHeap
         }
 
         public override void Free(void* block) => NativeMemory.AlignedFree(block);
+
+        public override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
+            NativeMemory.AlignedRealloc(block, newBytes, alignment);
     }
 }
