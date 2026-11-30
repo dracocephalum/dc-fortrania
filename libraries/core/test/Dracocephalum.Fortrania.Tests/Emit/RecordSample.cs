@@ -1,8 +1,8 @@
 namespace Dracocephalum.Fortrania.Tests.Emit;
 
 /// <summary>
-/// Program units that connect files and transfer unformatted records, by
-/// number and in sequence. The results the tests expect of them are those the reference
+/// Program units that connect files and transfer records: unformatted, by
+/// number and in sequence, and text by number. The results the tests expect of them are those the reference
 /// compiler gives for the same text.
 /// </summary>
 internal static class RecordSample
@@ -131,6 +131,45 @@ internal static class RecordSample
               READ ( 13, IOSTAT=IOS ) I
               OUT ( 16 ) = IOS
               CLOSE ( 13, STATUS='DELETE' )
+              END
+
+              SUBROUTINE FDIR ( NAME, OUT, WORD )
+              CHARACTER*(*) NAME, WORD
+              INTEGER OUT ( * ), IOS, I, J, N
+
+              OPEN ( 14, FILE=NAME, ACCESS='DIRECT', FORM='FORMATTED',
+             .       RECL=8, STATUS='NEW' )
+              WRITE ( 14, '(I3)', REC=3, IOSTAT=IOS ) 42
+              OUT ( 1 ) = IOS
+              WRITE ( 14, '(A)', REC=1 ) 'ABCDEFGH'
+              N = 5
+              WRITE ( 14, '(I2,/,I2)', REC=N ) 11, 22
+              WRITE ( 14, '()', REC=N+2 )
+
+              READ ( 14, '(I3)', REC=3, IOSTAT=IOS ) I
+              OUT ( 2 ) = IOS
+              OUT ( 3 ) = I
+              READ ( 14, '(I6,I6)', REC=3, IOSTAT=IOS ) I, J
+              OUT ( 4 ) = IOS
+              OUT ( 5 ) = I
+              OUT ( 6 ) = J
+              READ ( 14, '(A)', REC=1, IOSTAT=IOS ) WORD
+              OUT ( 7 ) = IOS
+              READ ( 14, '(I2,/,I2)', REC=N, IOSTAT=IOS ) I, J
+              OUT ( 8 ) = IOS
+              OUT ( 9 ) = I
+              OUT ( 10 ) = J
+              READ ( 14, '(I2)', REC=1, IOSTAT=IOS ) I
+              OUT ( 11 ) = IOS
+              READ ( 14, '(I2)', REC=40, IOSTAT=IOS ) I
+              OUT ( 12 ) = IOS
+              READ ( 14, '(I2)', REC=7, IOSTAT=IOS ) I
+              OUT ( 13 ) = IOS
+              OUT ( 14 ) = I
+              WRITE ( 14, '(A)', REC=2, IOSTAT=IOS ) 'ABCDEFGHI'
+              OUT ( 15 ) = IOS
+              CLOSE ( 14, STATUS='DELETE', IOSTAT=IOS )
+              OUT ( 16 ) = IOS
               END
 
               SUBROUTINE FAILS ( NAME )

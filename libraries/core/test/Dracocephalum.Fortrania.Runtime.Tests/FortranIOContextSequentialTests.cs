@@ -241,7 +241,7 @@ public unsafe class FortranIOContextSequentialTests
         int value = 0;
 
         // Act & Assert
-        Read(io, &value, 4, unit: 11).ShouldBe(5001);
+        Read(io, &value, 4, unit: 11).ShouldBe(5003);
         Read(io, &value, 4, unit: 12).ShouldBe(5001);
         Read(io, &value, 4, unit: 19).ShouldBe(5001);
         io.WriteUnformatted(Caller, 12);

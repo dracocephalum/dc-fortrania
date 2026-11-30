@@ -144,6 +144,63 @@ sealed unsafe partial class FortranIOContext
         }
     }
 
+    /// <summary>Begins a formatted <c>WRITE</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access.</summary>
+    /// <remarks>
+    /// A record is as long as <c>OPEN</c> said, and what the items do not
+    /// fill is blanks; it has no line ending. Where the format ends a
+    /// record, the next is the one after it in the file. A record longer
+    /// than the unit's fails the statement, and is not written.
+    /// </remarks>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="unit">The unit number.</param>
+    /// <param name="format">The format, parentheses included.</param>
+    /// <param name="record">The number of the record, counted from one.</param>
+    public void WriteFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format, int record)
+    {
+        SetCurrent(programUnit, unit, record);
+        BeginDirectText(unit, record, Transfer.TextWrite);
+        if (_status != 0)
+        {
+            return;
+        }
+
+        if (!_current!.File.CanWrite)
+        {
+            _status = Fail(NotPermitted, $"Unit {unit} is connected to a file that cannot be written.");
+            return;
+        }
+
+        _lineLength = 0;
+        _column = 0;
+        _staysOnLine = false;
+        BeginFormat(format);
+    }
+
+    /// <summary>Begins a formatted <c>READ</c> of the record a statement names by <c>REC</c>, of a unit opened for direct access, which reads that record.</summary>
+    /// <remarks>
+    /// A field past the record's end is blanks. Where the format ends a
+    /// record, the next is the one after it in the file.
+    /// </remarks>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="unit">The unit number.</param>
+    /// <param name="format">The format, parentheses included.</param>
+    /// <param name="record">The number of the record, counted from one.</param>
+    public void ReadFormatted(FortranProgramUnit programUnit, int unit, ReadOnlySpan<byte> format, int record)
+    {
+        SetCurrent(programUnit, unit, record);
+        BeginDirectText(unit, record, Transfer.TextRead);
+        if (_status != 0)
+        {
+            return;
+        }
+
+        BeginFormat(format);
+        if (_status == 0)
+        {
+            NextRecord();
+        }
+    }
+
     private bool BeginWrite(FortranProgramUnit programUnit, int unit)
     {
         BeginText(programUnit, unit, Transfer.TextWrite);
@@ -530,10 +587,93 @@ sealed unsafe partial class FortranIOContext
                 _current = FindStandard(programUnit, unit);
             }
         }
-        else if (_current.IsDirect || !_current.IsFormatted)
+        else if (!_current.IsFormatted)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not opened for formatted sequential access.");
+            _status = Fail(OptionConflict, $"Unit {unit} is opened for unformatted transfer, and the statement has a format or is list-directed.");
         }
+        else if (_current.IsDirect)
+        {
+            // What the statement lacks, where the one above is what it
+            // has and may not: the reference compiler's two numbers.
+            _status = Fail(MissingOption, $"Unit {unit} is opened for direct access, and the statement names no record.");
+        }
+    }
+
+    private void BeginDirectText(int unit, int record, Transfer transfer)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+        _status = 0;
+        _transfer = transfer;
+        _isList = false;
+        _internal = null;
+        _current = Find(unit);
+
+        if (_current is null)
+        {
+            _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+        }
+        else if (!_current.IsDirect || !_current.IsFormatted)
+        {
+            _status = Fail(OptionConflict, $"Unit {unit} is not opened for formatted direct access.");
+        }
+        else if (record < 1)
+        {
+            _status = Fail(BadOption, $"Unit {unit} has no record {record}: records are counted from one.");
+        }
+        else
+        {
+            _recordStart = (long)(record - 1) * _current.RecordLength;
+        }
+    }
+
+    // The next record of a unit opened for formatted direct access, for
+    // reading: the one the statement named, or the one after the last.
+    private void NextDirectRecord(Unit unit)
+    {
+        var length = unit.RecordLength;
+        if (_record.Length < length)
+        {
+            _record = new byte[length];
+        }
+
+        try
+        {
+            var record = _record.AsSpan(0, length);
+            var read = unit.File.Read(_recordStart, record);
+            if (read == 0)
+            {
+                _status = Fail(BadOption, $"Unit {unit.Number} has no record at the number asked for.");
+                return;
+            }
+
+            // A last record that the file ends in the middle of counts as
+            // followed by blanks.
+            record[read..].Fill(Blank);
+            _recordStart += length;
+            SetInput(_record, 0, length);
+        }
+        catch (IOException exception)
+        {
+            _status = Fail(SystemFailure, $"Unit {unit.Number} could not be read: {exception.Message}");
+        }
+    }
+
+    // The record put together, to its place in a unit opened for
+    // formatted direct access, blanks after it to the record's length.
+    private void WriteDirectRecord(Unit unit)
+    {
+        var length = unit.RecordLength;
+        if (_lineLength > length)
+        {
+            _status = Fail(EndOfRecord, $"A record of {_lineLength} characters was written to unit {unit.Number}, whose records hold {length}.");
+            return;
+        }
+
+        Reserve(length);
+        _line.AsSpan(_lineLength, length - _lineLength).Fill(Blank);
+        unit.File.Write(_recordStart, _line.AsSpan(0, length));
+        _recordStart += length;
     }
 
     private void BeginFormat(ReadOnlySpan<byte> format)
@@ -712,6 +852,12 @@ sealed unsafe partial class FortranIOContext
         }
 
         var unit = _current!;
+        if (unit.IsDirect)
+        {
+            NextDirectRecord(unit);
+            return;
+        }
+
         if (unit.CanSeek && unit.IsAtEnd)
         {
             _status = Fail(PastEndOfFile, $"Unit {unit.Number} was read again after its end was reached.");
@@ -774,6 +920,14 @@ sealed unsafe partial class FortranIOContext
         try
         {
             var unit = _current!;
+            if (unit.IsDirect)
+            {
+                WriteDirectRecord(unit);
+                _lineLength = 0;
+                _column = 0;
+                return;
+            }
+
             if (endsLine)
             {
                 Reserve(_lineLength + _newLineBytes.Length);

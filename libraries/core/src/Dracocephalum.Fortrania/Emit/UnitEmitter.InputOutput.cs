@@ -78,7 +78,7 @@ internal sealed partial class UnitEmitter
 
             // PRINT writes where WRITE with an asterisk for its unit does.
             case Statement.Print print:
-                WriteText([new TreeExpression.Integer(6)], print.Format, print.Items, isRead: false, []);
+                WriteText([new TreeExpression.Integer(6)], print.Format, null, print.Items, isRead: false, []);
                 break;
 
             case Statement.Backspace backspace:
@@ -191,12 +191,17 @@ internal sealed partial class UnitEmitter
         var controls = Controls(statement, controlList, "UNIT", "FMT", "REC", "IOSTAT");
         if (controls.TryGetValue("FMT", out var format))
         {
-            if (controls.ContainsKey("REC"))
+            // A record number goes with a format and a file: the language
+            // has neither list-directed transfer by record nor a record
+            // number for a character variable.
+            var text = TextUnit(controls, isRead);
+            var numbered = controls.GetValueOrDefault("REC");
+            if (numbered is not null && (format is null || text.Length != 1))
             {
-                throw Unsupported("formatted input or output by record number");
+                throw Unsupported("a record number in list-directed input or output, or on a character variable");
             }
 
-            WriteText(TextUnit(controls, isRead), format, items, isRead, controls);
+            WriteText(text, format, numbered, items, isRead, controls);
             return;
         }
 
@@ -244,15 +249,21 @@ internal sealed partial class UnitEmitter
     }
 
     // A statement that transfers text: a call that begins it with the
-    // unit, and the format where it has one, one for each item, typed as
-    // the item is, and one that ends it.
-    private void WriteText(TreeExpression[] unit, Expression? format, IReadOnlyList<IOItem> items, bool isRead, Dictionary<string, Expression?> controls)
+    // unit, the format where it has one and the record where it names
+    // one, one for each item, typed as the item is, and one that ends it.
+    private void WriteText(TreeExpression[] unit, Expression? format, Expression? record, IReadOnlyList<IOItem> items, bool isRead, Dictionary<string, Expression?> controls)
     {
         // An asterisk for the format is list-directed: the items' own types
         // say how each is written or read. A unit given by its number is
         // one value; a character variable, which is no file, is three.
         var method = (isRead ? "Read" : "Write") + (format is null ? "List" : "Formatted");
         TreeExpression[] arguments = format is null ? unit : [.. unit, Bytes(format)];
+        if (record is not null)
+        {
+            // By name, as an unformatted statement gives it.
+            arguments = [.. arguments, new TreeExpression.NamedArgument("record", StoredNode(Value(record), DataType.Integer))];
+        }
+
         _body.Add(new TreeStatement.Evaluate(unit.Length == 1 ? OnIOFromHere(method, arguments) : OnIO(method, arguments)));
         WriteTextItems(items, isRead);
         Finish(OnIO(isRead ? "EndRead" : "EndWrite"), controls);

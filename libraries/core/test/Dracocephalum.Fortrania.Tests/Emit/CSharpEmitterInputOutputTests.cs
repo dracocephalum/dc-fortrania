@@ -45,6 +45,21 @@ public class CSharpEmitterInputOutputTests
                 return results;
             }
 
+            public static object[] TextByNumber()
+            {
+                using var library = new Standalone();
+                var name = System.Text.Encoding.UTF8.GetBytes(NewName());
+                var results = new int[16];
+                byte* word = stackalloc byte[12];
+                fixed (byte* file = name)
+                fixed (int* first = results)
+                {
+                    library.FDIR(file, name.Length, first, word, 12);
+                }
+
+                return [results, System.Text.Encoding.ASCII.GetString(word, 12)];
+            }
+
             public static int Fails()
             {
                 using var library = new Standalone();
@@ -103,6 +118,29 @@ public class CSharpEmitterInputOutputTests
                     _io.Require(_io.EndRead());
             """.ReplaceLineEndings("\n"),
             Case.Sensitive);
+    }
+
+    [Fact]
+    public void Run_WhenTextIsWrittenAndReadByRecordNumber_ShouldGiveEachStatementTheReferenceCompilersStatus()
+    {
+        // Act
+        var results = Program.Value.Run<object[]>("TextByNumber");
+
+        // Assert
+        results[0].ShouldBe(new[] { 0, 0, 42, 0, 42, 0, 0, 0, 11, 22, 5010, 5002, 0, 0, -2, 0 });
+        results[1].ShouldBe("ABCDEFGH    ");
+    }
+
+    [Fact]
+    public void Emit_WhenAStatementTransfersTextByRecordNumber_ShouldGiveTheRecordByNameAfterTheFormat()
+    {
+        // Act
+        var file = TranslatedProgram.Translate(RecordSample.Source)[2];
+
+        // Assert
+        file.ShouldContain("_io.WriteFormatted(ProgramUnits.FDIR.Value, 14, \"(I2,/,I2)\"u8, record: n);", Case.Sensitive);
+        file.ShouldContain("_io.WriteFormatted(ProgramUnits.FDIR.Value, 14, \"()\"u8, record: n + 2);", Case.Sensitive);
+        file.ShouldContain("_io.ReadFormatted(ProgramUnits.FDIR.Value, 14, \"(I3)\"u8, record: 3);", Case.Sensitive);
     }
 
     [Fact]
