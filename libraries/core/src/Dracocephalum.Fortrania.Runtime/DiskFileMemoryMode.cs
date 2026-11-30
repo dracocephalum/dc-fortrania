@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <summary>
 /// What a file on disk has in memory while a program reads it, as a
 /// <see cref="DiskFileProvider"/> is told by its
-/// <see cref="DiskFileProvider.Memory"/>.
+/// <see cref="DiskFileProvider.MemoryMode"/>.
 /// </summary>
 /// <remarks>
 /// It is what the provider holds of the file and no more: the operating
@@ -21,7 +21,7 @@ internal
 #else
 public
 #endif
-enum DiskFileMemory
+enum DiskFileMemoryMode
 {
     /// <summary>Nothing: each record read or written is a call to the system, or goes through the provider's buffer where it has one.</summary>
     None,

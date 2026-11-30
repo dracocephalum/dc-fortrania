@@ -1523,11 +1523,11 @@ files, three runs each:
 **A file on disk may be held in memory while it is read, as a snapshot
 or mapped.** A record read from disk is a call to the system, several
 microseconds; from memory it is a copy. `DiskFileProvider` is told what a
-file is to have in memory by its `Memory`, a `DiskFileMemory`, and which
+file is to have in memory by its `MemoryMode`, a `DiskFileMemoryMode`, and which
 files that goes for is a matter of where such a provider stands among the
 others and of its condition, as for a buffer:
 
-    io.Providers.Insert(0, new DiskFileProvider { Memory = DiskFileMemory.Snapshot }, request => request.Name.EndsWith(".dat"));
+    io.Providers.Insert(0, new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot }, request => request.Name.EndsWith(".dat"));
 
 - **`None`, which it is unless set, is nothing held by the provider**:
   each record is a call to the system, or goes through the provider's

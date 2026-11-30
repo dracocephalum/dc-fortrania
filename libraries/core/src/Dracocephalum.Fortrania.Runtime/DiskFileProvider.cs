@@ -23,7 +23,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// contexts on any threads.
 /// </summary>
 /// <remarks>
-/// Told to by its <see cref="Memory"/>, it has a file that is there
+/// Told to by its <see cref="MemoryMode"/>, it has a file that is there
 /// already in memory, as a snapshot of it or mapped, as one to read. It
 /// keeps a snapshot for as long as a unit of any context is connected to
 /// it, and gives every context that opens the file the same one.
@@ -105,7 +105,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     /// page that is no longer there stops the process.
     /// </para>
     /// </remarks>
-    public DiskFileMemory Memory { get; init; }
+    public DiskFileMemoryMode MemoryMode { get; init; }
 
     /// <summary>
     /// Gets where the memory of a snapshot comes from; the
@@ -147,11 +147,11 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
         }
 
-        if (Memory != DiskFileMemory.None
+        if (MemoryMode != DiskFileMemoryMode.None
             && request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown
             && File.Exists(request.Name))
         {
-            return Memory == DiskFileMemory.Snapshot ? OpenSnapshot(in request) : OpenMapped(request.Name);
+            return MemoryMode == DiskFileMemoryMode.Snapshot ? OpenSnapshot(in request) : OpenMapped(request.Name);
         }
 
         var mode = request.Status switch

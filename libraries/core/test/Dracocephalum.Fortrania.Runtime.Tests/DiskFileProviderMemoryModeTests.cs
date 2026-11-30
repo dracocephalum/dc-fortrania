@@ -6,18 +6,18 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
 /// A file on disk held in memory while a program reads it, as a snapshot
-/// or mapped, as <see cref="DiskFileProvider.Memory"/> says.
+/// or mapped, as <see cref="DiskFileProvider.MemoryMode"/> says.
 /// </summary>
-public unsafe class DiskFileProviderMemoryTests
+public unsafe class DiskFileProviderMemoryModeTests
 {
     [Theory]
-    [InlineData(DiskFileMemory.Snapshot)]
-    [InlineData(DiskFileMemory.Mapped)]
-    public void Memory_WhenAFileIsHeldInMemory_ShouldReadItsRecordsAndRefuseAWrite(DiskFileMemory memory)
+    [InlineData(DiskFileMemoryMode.Snapshot)]
+    [InlineData(DiskFileMemoryMode.Mapped)]
+    public void MemoryMode_WhenAFileIsHeldInMemory_ShouldReadItsRecordsAndRefuseAWrite(DiskFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(40));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
         try
         {
             long value = 0, other = -1;
@@ -43,12 +43,12 @@ public unsafe class DiskFileProviderMemoryTests
     }
 
     [Fact]
-    public void Memory_WhenTwoContextsOpenASnapshot_ShouldGiveBothOneCopyAndGiveItBackWithTheLast()
+    public void MemoryMode_WhenTwoContextsOpenASnapshot_ShouldGiveBothOneCopyAndGiveItBackWithTheLast()
     {
         // Arrange
         var path = NewFile(Records(8));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new DiskFileProvider { Memory = DiskFileMemory.Snapshot, Heap = heap });
+        var shared = new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot, Heap = heap });
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         try
@@ -79,12 +79,12 @@ public unsafe class DiskFileProviderMemoryTests
     }
 
     [Fact]
-    public void Memory_WhenTheFileOfASnapshotHasChangedOnDisk_ShouldTakeAnotherForTheNextToOpenIt()
+    public void MemoryMode_WhenTheFileOfASnapshotHasChangedOnDisk_ShouldTakeAnotherForTheNextToOpenIt()
     {
         // Arrange
         var path = NewFile(Records(4));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new DiskFileProvider { Memory = DiskFileMemory.Snapshot, Heap = heap });
+        var shared = new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot, Heap = heap });
         using var early = new FortranIOContext(shared);
         using var late = new FortranIOContext(shared);
         try
@@ -112,14 +112,14 @@ public unsafe class DiskFileProviderMemoryTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemory.Snapshot)]
-    [InlineData(DiskFileMemory.Mapped)]
-    public void Memory_WhenAFileIsMadeOrIsNotThereYet_ShouldLeaveItOnTheDiskToBeWritten(DiskFileMemory memory)
+    [InlineData(DiskFileMemoryMode.Snapshot)]
+    [InlineData(DiskFileMemoryMode.Mapped)]
+    public void MemoryMode_WhenAFileIsMadeOrIsNotThereYet_ShouldLeaveItOnTheDiskToBeWritten(DiskFileMemoryMode mode)
     {
         // Arrange
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory, Heap = heap }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Heap = heap }));
         try
         {
             long value = 9000, read = 0;
@@ -140,7 +140,7 @@ public unsafe class DiskFileProviderMemoryTests
             // Assert: on the disk while it was made, and in memory once it
             // was there to be opened.
             (written, scratch, read).ShouldBe((0, 0, 9000L));
-            heap.Allocated.ShouldBe(memory == DiskFileMemory.Snapshot ? 1 : 0);
+            heap.Allocated.ShouldBe(mode == DiskFileMemoryMode.Snapshot ? 1 : 0);
             heap.Freed.ShouldBe(heap.Allocated);
         }
         finally
@@ -150,14 +150,14 @@ public unsafe class DiskFileProviderMemoryTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemory.Snapshot)]
-    [InlineData(DiskFileMemory.Mapped)]
-    public void Memory_WhenAFileIsEmptyOrIsText_ShouldBeReadAsFromTheDisk(DiskFileMemory memory)
+    [InlineData(DiskFileMemoryMode.Snapshot)]
+    [InlineData(DiskFileMemoryMode.Mapped)]
+    public void MemoryMode_WhenAFileIsEmptyOrIsText_ShouldBeReadAsFromTheDisk(DiskFileMemoryMode mode)
     {
         // Arrange
         var empty = NewFile([]);
         var text = NewFile(Encoding.ASCII.GetBytes("  42\n   7\n"));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory, ByteOrder = FortranByteOrder.BigEndian }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, ByteOrder = FortranByteOrder.BigEndian }));
         try
         {
             int first = 0, second = 0, none = 5;
@@ -186,14 +186,14 @@ public unsafe class DiskFileProviderMemoryTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemory.Snapshot)]
-    [InlineData(DiskFileMemory.Mapped)]
-    public void Memory_WhenAnotherUnitHasTheFileOnTheDisk_ShouldStillTakeItIntoMemory(DiskFileMemory memory)
+    [InlineData(DiskFileMemoryMode.Snapshot)]
+    [InlineData(DiskFileMemoryMode.Mapped)]
+    public void MemoryMode_WhenAnotherUnitHasTheFileOnTheDisk_ShouldStillTakeItIntoMemory(DiskFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(4));
         using var onDisk = new FortranIOContext();
-        using var inMemory = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
+        using var inMemory = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
         try
         {
             long value = 0;

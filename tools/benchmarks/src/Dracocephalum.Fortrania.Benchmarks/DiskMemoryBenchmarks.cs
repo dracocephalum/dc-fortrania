@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// What having a file in memory is worth to a program that reads it:
-/// <c>DiskFileProvider</c> with its <c>Memory</c> set to a snapshot of the
+/// <c>DiskFileProvider</c> with its <c>MemoryMode</c> set to a snapshot of the
 /// file or to map it, against the same provider reading every record from the disk
 /// with a call to the system. Records of 1024 bytes are read by number.
 /// </summary>
@@ -55,9 +55,9 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
             }
         }
 
-        _onDisk = Open(DiskFileMemory.None, name);
-        _snapshot = Open(DiskFileMemory.Snapshot, name);
-        _mapped = Open(DiskFileMemory.Mapped, name);
+        _onDisk = Open(DiskFileMemoryMode.None, name);
+        _snapshot = Open(DiskFileMemoryMode.Snapshot, name);
+        _mapped = Open(DiskFileMemoryMode.Mapped, name);
     }
 
     [GlobalCleanup]
@@ -88,9 +88,9 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAFileMapped() => ReadRecords(_mapped!);
 
-    private static FortranIOContext Open(DiskFileMemory memory, byte[] name)
+    private static FortranIOContext Open(DiskFileMemoryMode mode, byte[] name)
     {
-        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
+        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }
