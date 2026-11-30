@@ -392,8 +392,6 @@ rest of the reference sources and for other programs:
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- Formatted direct access, which comes with the calls of *Input and
-  output as a whole: what is decided*.
 - The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
 - In formats: `G`, `T`, `TL` and `TR`, `H`, `BN` and `BZ`, `S`, `SP` and
   `SS`, and a scale factor with `F`. The runtime gives a format error for
@@ -535,14 +533,13 @@ record by name*, and *An unformatted item says in what size its bytes
 would be turned round*. What is left adds to those calls and changes
 none:
 
-- **One of the four kinds of transfer is not built.** The translator
-  refuses it as before, and it is a further form of a call that is
-  there:
+- **All four kinds of transfer are built**, each a form of one of two
+  calls:
 
   | Statement | Call that begins it | |
   |---|---|---|
   | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)` | built |
-  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` | to build |
+  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` | built |
   | `READ (u)` | `ReadUnformatted(unit, u)` | built |
   | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` | built |
 

@@ -1253,11 +1253,9 @@ both in the statement. So there are two names, `ReadFormatted` and
 `ReadUnformatted`, and `WriteFormatted` and `WriteUnformatted` beside
 them, and the record is an argument given by name:
 `ReadUnformatted(unit, u, record: n)`. A statement without `REC` is then
-the same call without that argument, and no third and fourth name. Three
-of the four are built: formatted without a record and unformatted with
-one, which is all the reference sources use, and unformatted without one.
-`PENDING.md`, *Input and output as a whole: what is decided*, has the
-fourth.
+the same call without that argument, and no third and fourth name. All
+four are built; the reference sources use two, formatted without a record
+and unformatted with one.
 
 **An unformatted item says in what size its bytes would be turned
 round.** The call for an item gives an address and a count of bytes, by
@@ -1562,6 +1560,47 @@ written becomes the last of its file, as the language has it: what followed
 it is cut off when the unit is next rewound or closed. Nothing is decoded
 or encoded on the way, so text that is not ASCII passes through as the
 bytes it is.
+
+**Text by record number is records of one length, with no line endings.**
+A unit opened for direct access and formatted holds records of the
+length `OPEN` gives, in characters, and a statement names its record by
+`REC` and has a format. It is laid out as the reference compiler lays it
+out, and is the nearest thing in the runtime to an internal file: the
+same format, items and buffer, and a record of a fixed length at the end
+of them.
+
+- **Writing fills the record with blanks** after what the items wrote,
+  and writes it whole, with nothing to end it. One longer than the
+  unit's fails the statement with the end of the record, -2, and is not
+  written.
+- **Reading takes a field past the record's end as blanks**, as text in
+  sequence does, and a last record that the file ends in the middle of
+  as followed by blanks.
+- **A slash in the format moves to the record after**, read or written.
+- **A record never written is zeros**, where a file has records after
+  it, since that is what a file holds where nothing was written.
+- **A record that is not there** fails a read with 5002, by number or
+  reached by a slash.
+- **The language has no list-directed transfer by record**, and no
+  record number for a character variable; the translator refuses both.
+
+The bytes written and the status of each statement are checked against
+the reference compiler's for the same program.
+[`VARIANCES.md`](VARIANCES.md) has the four places it is not followed.
+
+`DirectTextBenchmarks` sets a record of 40 characters by number against
+the same text as a line in sequence, a format of one item, in a file in
+memory, three runs:
+
+| A run of 64 records | By number, over in sequence | In sequence again, over in sequence |
+|---|---|---|
+| written | 0.88, 0.88, 0.88 | 1.01, 1.01, 1.00 |
+| read | 0.99, 0.98, 0.99 | |
+
+A record by number has no line ending to add or to look for. Text in
+sequence passes one more test for a record than it did, whether its unit
+is one for direct access; what that did to it was not measured, the
+benchmark tool having no way to set one build against another.
 
 **A character variable read or written as text is an internal file.** The
 statement gives the variable's address, the length of a record, and the

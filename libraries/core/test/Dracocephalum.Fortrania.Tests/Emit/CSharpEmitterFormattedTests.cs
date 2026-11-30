@@ -117,7 +117,8 @@ public class CSharpEmitterFormattedTests
     }
 
     [Theory]
-    [InlineData("      SUBROUTINE S ( C )|      CHARACTER*8 C|      WRITE ( 9, '(A)', REC=2 ) C|      END", "Line 3: formatted input or output by record number cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S ( C )|      CHARACTER*8 C|      WRITE ( 9, *, REC=2 ) C|      END", "Line 3: a record number in list-directed input or output, or on a character variable cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S ( C )|      CHARACTER*8 C|      WRITE ( C, '(I2)', REC=2 ) 5|      END", "Line 3: a record number in list-directed input or output, or on a character variable cannot be translated yet.")]
     public void Emit_WhenAStatementIsOfAKindNotTranslatedYet_ShouldSayWhatAndWhere(string source, string message)
     {
         // Act & Assert
