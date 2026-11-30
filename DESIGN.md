@@ -927,6 +927,19 @@ caller at a time and takes no lock.
   the system's own, and what a context is given unless its options give
   another. One deriving from it gives memory that never moves, which is
   all that is asked of it.
+- **Taking a bare block and giving one back are a heap's own to do, and
+  nobody's to call.** They are what a heap is derived to give, and the
+  runtime calls them for the pieces it keeps count of itself; whoever
+  else wants memory takes a block that gives itself back, `Rent`, and
+  disposes it. A block given back by hand can be given back twice, to
+  another heap, or with a length that is not its own, and a handle that
+  is disposed can be none of those. It is the platform's own shape for
+  this, a handle whose release only the handle may call. Since a heap
+  cannot then ask another heap for a block as a caller would, one is put
+  around another by deriving from `DelegatingFortranHeap`, as a file and
+  a provider are. A block made longer is not handed on by it but taken,
+  copied and given back by the heap's own two calls, so that a heap that
+  counts or keeps blocks sees every one by overriding those two.
 - **A block is given back with its length.** Whoever holds a block knows
   how long it is, so a heap keeps no record of every block to find it
   out, and one that hands blocks out again can sort them by it.

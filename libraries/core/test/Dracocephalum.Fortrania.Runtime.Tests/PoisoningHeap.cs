@@ -13,7 +13,7 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// A block given back with another length than it was taken with is
 /// refused.
 /// </summary>
-internal sealed unsafe class PoisoningHeap : FortranHeap, IDisposable
+internal sealed unsafe class PoisoningHeap : DelegatingFortranHeap, IDisposable
 {
     public const byte Poison = 0xDD;
 
@@ -24,20 +24,20 @@ internal sealed unsafe class PoisoningHeap : FortranHeap, IDisposable
     /// <summary>Gets the number of blocks taken and not given back.</summary>
     public int Live => _live.Count;
 
-    public override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
+    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
     {
-        var block = Native.Allocate(bytes, alignment, zeroed);
+        var block = base.Allocate(bytes, alignment, zeroed);
         _live[(nint)block] = bytes;
         return block;
     }
 
-    public override void Free(void* block, nuint bytes)
+    protected internal override void Free(void* block, nuint bytes)
     {
         if (_isDisposed)
         {
             // What a test left to the collector comes here later, and is
             // the system's to take back.
-            Native.Free(block, bytes);
+            base.Free(block, bytes);
             return;
         }
 
@@ -60,7 +60,7 @@ internal sealed unsafe class PoisoningHeap : FortranHeap, IDisposable
         _isDisposed = true;
         while (_kept.TryTake(out var kept))
         {
-            Native.Free((void*)kept.Block, kept.Bytes);
+            base.Free((void*)kept.Block, kept.Bytes);
         }
     }
 }

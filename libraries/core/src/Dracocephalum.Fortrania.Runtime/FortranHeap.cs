@@ -22,6 +22,15 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// no other: native memory, or arrays the collector never moves.
 /// </para>
 /// <para>
+/// Whoever wants memory of it takes a block that gives itself back,
+/// <see cref="Rent"/>, and disposes it. Taking a bare block and giving
+/// one back, <see cref="Allocate"/> and <see cref="Free"/>, are what a
+/// heap is derived from this to do, and are called by the runtime and by
+/// nobody else: a block given back by hand can be given back twice, to
+/// another heap, or with a length that is not its own. One heap is put
+/// around another by deriving from <see cref="DelegatingFortranHeap"/>.
+/// </para>
+/// <para>
 /// It is called from several threads at once, by as many contexts, and
 /// never on a computation path: when a library is made, on a program
 /// unit's first call, and when a deeper copy of the arena opens. One
@@ -68,7 +77,7 @@ abstract unsafe class FortranHeap
     /// <param name="zeroed">Whether its bytes are to be zero; otherwise they are whatever was there.</param>
     /// <returns>The block's address, which never changes.</returns>
     /// <exception cref="System.OutOfMemoryException">There is no such block to be had.</exception>
-    public abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
+    protected internal abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
 
     /// <summary>Gives a block back. No address into it may be used afterwards.</summary>
     /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
@@ -77,7 +86,7 @@ abstract unsafe class FortranHeap
     /// Whoever holds a block knows them, and a heap is spared keeping them
     /// for every block: one that hands blocks out again sorts them by it.
     /// </param>
-    public abstract void Free(void* block, nuint bytes);
+    protected internal abstract void Free(void* block, nuint bytes);
 
     /// <summary>
     /// Makes a block longer or shorter, where it lies if that can be done
@@ -94,7 +103,7 @@ abstract unsafe class FortranHeap
     /// <param name="newBytes">The bytes it is to have.</param>
     /// <param name="alignment">The alignment the block was taken with, which the block given has too.</param>
     /// <returns>The block, where it is now. What it gained is not cleared.</returns>
-    public virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+    protected internal virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
     {
         var moved = Allocate(newBytes, alignment, zeroed: false);
         NativeMemory.Copy(block, moved, Math.Min(bytes, newBytes));
@@ -124,7 +133,7 @@ abstract unsafe class FortranHeap
 
     private sealed class NativeHeap : FortranHeap
     {
-        public override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
+        protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
         {
             var block = NativeMemory.AlignedAlloc(bytes, alignment);
             if (zeroed)
@@ -135,9 +144,9 @@ abstract unsafe class FortranHeap
             return block;
         }
 
-        public override void Free(void* block, nuint bytes) => NativeMemory.AlignedFree(block);
+        protected internal override void Free(void* block, nuint bytes) => NativeMemory.AlignedFree(block);
 
-        public override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
+        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
             NativeMemory.AlignedRealloc(block, newBytes, alignment);
     }
 }

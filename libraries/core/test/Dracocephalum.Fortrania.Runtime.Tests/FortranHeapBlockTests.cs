@@ -58,6 +58,47 @@ public unsafe class FortranHeapBlockTests
         heap.Release();
     }
 
+    [Fact]
+    public void Resize_WhenABlockIsMadeLonger_ShouldKeepWhatItHeldAndGoBackWithItsNewLength()
+    {
+        // Arrange: a heap put around the system's sees a block made longer
+        // as one taken and one given back.
+        var heap = new CountingHeap();
+        var sut = heap.Rent(8, alignment: 64);
+        sut.Address[7] = 42;
+
+        // Act
+        sut.Resize(100_000);
+        var kept = sut.Address[7];
+        sut.Address[99_999] = 1;
+        var moved = (heap.Allocated, heap.Freed);
+        sut.Dispose();
+
+        // Assert
+        (sut.Length, sut.Alignment, kept).ShouldBe((100_000L, 64, (byte)42));
+        moved.ShouldBe((2, 1));
+        (heap.Allocated, heap.Freed).ShouldBe((2, 2));
+        (heap.Inner, heap.IsManaged).ShouldBe((FortranHeap.Native, false));
+        Should.Throw<ObjectDisposedException>(() => sut.Resize(8));
+    }
+
+    [Fact]
+    public void Resize_WhenTheHeapIsTheSystems_ShouldKeepWhatTheBlockHeld()
+    {
+        // Arrange
+        using var sut = FortranHeap.Native.Rent(16);
+        new Span<byte>(sut.Address, 16).Fill(7);
+
+        // Act
+        sut.Resize(1 << 20);
+        sut.Resize(4);
+
+        // Assert
+        sut.Length.ShouldBe(4);
+        new ReadOnlySpan<byte>(sut.Address, 4).ToArray().ShouldBe([7, 7, 7, 7]);
+        Should.Throw<ArgumentOutOfRangeException>(() => sut.Resize(-1));
+    }
+
     [Theory]
     [InlineData(-1, 16)]
     [InlineData(8, 0)]
@@ -78,21 +119,19 @@ public unsafe class FortranHeapBlockTests
 
     // A heap that keeps what is given back until it is told to let go, so
     // that a test can look at what a freed block still holds.
-    private sealed class KeepingHeap : FortranHeap
+    private sealed class KeepingHeap : DelegatingFortranHeap
     {
         private readonly List<(nint Block, nuint Bytes)> _freed = [];
 
         public byte* LastFreed => (byte*)_freed[^1].Block;
 
-        public override void* Allocate(nuint bytes, nuint alignment, bool zeroed) => Native.Allocate(bytes, alignment, zeroed);
-
-        public override void Free(void* block, nuint bytes) => _freed.Add(((nint)block, bytes));
+        protected internal override void Free(void* block, nuint bytes) => _freed.Add(((nint)block, bytes));
 
         public void Release()
         {
             foreach (var (block, bytes) in _freed)
             {
-                Native.Free((void*)block, bytes);
+                base.Free((void*)block, bytes);
             }
 
             _freed.Clear();
