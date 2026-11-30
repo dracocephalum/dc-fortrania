@@ -83,7 +83,7 @@ public class MemoryFileProviderTests
 
         // Assert
         provider.TryGetContents("a.dat", out var bytes).ShouldBeTrue();
-        bytes.ToArray().ShouldBe([7, 0, 0, 5]);
+        bytes.ShouldBe([7, 0, 0, 5]);
     }
 
     [Fact]

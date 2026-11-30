@@ -41,9 +41,10 @@ order, since each changes what the next looks at:
    made now need not be made again for what is left. What a host is
    handed and may share is built too, the screen and keyboard as files
    among it, and so is the heap a context's memory comes from. Left:
-   a file written in memory as a block of the heap, and a look at what
-   is safe on several threads, `TODO.md`. `PENDING.md`, *Input and output as a whole:
-   what is decided* and *Input and output still to build*.
+   a look at what is safe on several threads, and at how the runtime's
+   objects come by one another, `TODO.md`. `PENDING.md`, *Input and
+   output as a whole: what is decided* and *Input and output still to
+   build*.
 2. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,
    the translation's settings above all, with the translator's tunables

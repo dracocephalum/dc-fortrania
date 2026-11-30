@@ -930,6 +930,16 @@ caller at a time and takes no lock.
 - **Disposing the context gives everything back at once**, chunks and
   blocks. Dropped without that, a context keeps its native memory until
   the process ends, as before.
+- **Memory that lives by itself is a `FortranHeapBlock`**, which
+  `heap.Rent` gives: the address, the length and the heap, given back to
+  it when the block is disposed, once however often that is called. A
+  bare address has to be carried with its heap and freed by hand, which
+  is right for the thousands of pieces a context carves and wrong for a
+  file's memory, held by whoever has the file. The block carries its
+  length to the heap that takes it back, which a heap that keeps blocks
+  to hand out again needs and an address alone does not say; and it can
+  be told to clear itself first, `ClearsOnDispose`, so that what it held
+  is not handed to the next taker. A snapshot of a disk file is one.
 
 `HeapBenchmarks` takes the state of 256 program units, 16 to 2048 bytes
 each, writes a byte of each and gives it all back, which is a context's
@@ -1387,8 +1397,9 @@ its way:
   writes files and reads them back finds each as it left it, and nothing
   reaches the disk. Contexts given one `FortranIO` that holds it share
   its files, and a context given a `FortranIO` of its own has files no
-  other sees. A file there is one array of bytes, so it holds less than
-  two gigabytes.
+  other sees. A file there is pieces of the heap and may be of any
+  length: *A file kept in memory is pieces of the heap, and is never
+  moved*, below.
 - **Both take every request**, so either stands last, and a host's own
   provider goes before it and says in `CanProvide` which requests are its
   own. That is the platform's shape for one of several being chosen, as a
@@ -1407,10 +1418,10 @@ its way:
 - **The providers may be changed while contexts run**, from any thread:
   a change puts a whole new list in place of the old, and a statement
   that is asking reads the one it began with. A provider is then asked
-  by several contexts at once. `DiskFileProvider` keeps nothing.
-  `MemoryFileProvider` guards which files there are and not what one
-  holds, so contexts on different threads may read one file together and
-  none may write it meanwhile; `TODO.md` has that entry.
+  by several contexts at once. `DiskFileProvider` keeps the snapshots
+  that units are connected to, under a lock. `MemoryFileProvider` guards
+  which files there are, and what one holds may be read while another
+  context writes it.
 
 **A provider is handed one request, by reference.** `FortranFileRequest`
 says which file and who asks:
@@ -1572,6 +1583,56 @@ on disk, from a snapshot of it and with it mapped, three runs. Either took
 against 3 to 8 µs. What opening costs, a whole read for the one and
 nothing for the other, is not in those figures, and neither is a file
 larger than the machine's memory, which only a mapping can hold.
+
+**A file kept in memory is pieces of the heap, and is never moved.**
+`MemoryFileProvider` held each file in one managed array, made longer by
+copying it into a larger one. Such a file stopped under two gigabytes,
+took twice its size while it grew, and gave a reader on another thread
+whatever the array happened to be. It is now pieces from the provider's
+`Heap`, the system's unless set:
+
+- **Each piece is twice the one before**, from 4 KB to 4 MB, the
+  eleventh, and of 4 MB from there on. A small file takes little, the
+  many scratch files of a test above all, and a large one is never asked
+  for more than 4 MB at once, on a machine that may not have a gigabyte
+  to give in one block.
+- **A file that grows takes another piece and copies nothing.** Which
+  piece a position is in is worked out from the position, a count of
+  leading zeros for the pieces that double and a shift for the rest.
+- **A piece is not moved, and not given back while the file is in
+  use.** That is what lets a read go without a lock: it takes the
+  length and then the pieces, and every byte below that length is in a
+  piece that was there before the length was. What makes a file longer
+  is done under a lock of the file's, and the length is the last of it
+  made known. So a context may read a file while another writes it or
+  makes it longer, and gets what was there before or after, never memory
+  that is not the file's.
+- **A file cut off keeps its pieces** for what is written next, and what
+  lay past the new end reads as zeros when the file grows over it again.
+- **The memory goes back when the file is deleted and the last unit
+  connected to it is closed.** `Clear` deletes every file at once. A
+  provider dropped with files in it gives their memory back when the
+  collector comes to them.
+- **A file of the provider's is copied out**, `TryGetContents`, where it
+  was handed out as the array it lay in.
+
+A block made longer where it is, which the plan had for this, was not
+built: making one longer may move it, which needs a lock around every
+read and the whole file copied each time, the two things pieces are
+without.
+
+`MemoryFileBenchmarks` reads records of 64 bytes by number, here and
+there over a file of five pieces, against the same bytes as one array
+registered with the context, three runs:
+
+| Records read from | Over one array |
+|---|---|
+| pieces of the heap | 1.12, 1.12, 1.12 |
+| one array again | 1.00, 1.00, 1.00 |
+
+That is some 5 ns a record, for finding the piece. A test has three
+threads read a file at random while a fourth makes it longer by 200,000
+records, and none reads a byte that was not written.
 
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
