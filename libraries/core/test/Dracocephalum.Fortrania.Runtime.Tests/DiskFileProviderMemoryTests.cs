@@ -5,19 +5,19 @@ using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
-/// A file on disk held in memory while a program reads it, loaded or
-/// mapped, as <see cref="DiskFileProvider.Store"/> says.
+/// A file on disk held in memory while a program reads it, as a snapshot
+/// or mapped, as <see cref="DiskFileProvider.Memory"/> says.
 /// </summary>
-public unsafe class DiskFileProviderStoreTests
+public unsafe class DiskFileProviderMemoryTests
 {
     [Theory]
-    [InlineData(DiskFileStore.Loaded)]
-    [InlineData(DiskFileStore.Mapped)]
-    public void Store_WhenAFileIsHeldInMemory_ShouldReadItsRecordsAndRefuseAWrite(DiskFileStore store)
+    [InlineData(DiskFileMemory.Snapshot)]
+    [InlineData(DiskFileMemory.Mapped)]
+    public void Memory_WhenAFileIsHeldInMemory_ShouldReadItsRecordsAndRefuseAWrite(DiskFileMemory memory)
     {
         // Arrange
         var path = NewFile(Records(40));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Store = store }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
         try
         {
             long value = 0, other = -1;
@@ -43,12 +43,12 @@ public unsafe class DiskFileProviderStoreTests
     }
 
     [Fact]
-    public void Store_WhenTwoContextsOpenALoadedFile_ShouldGiveBothOneCopyAndGiveItBackWithTheLast()
+    public void Memory_WhenTwoContextsOpenASnapshot_ShouldGiveBothOneCopyAndGiveItBackWithTheLast()
     {
         // Arrange
         var path = NewFile(Records(8));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new DiskFileProvider { Store = DiskFileStore.Loaded, Heap = heap });
+        var shared = new FortranIO(new DiskFileProvider { Memory = DiskFileMemory.Snapshot, Heap = heap });
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         try
@@ -61,7 +61,7 @@ public unsafe class DiskFileProviderStoreTests
             File.Delete(path);
             Read(first, 3, &one).ShouldBe(0);
             Read(second, 5, &other).ShouldBe(0);
-            var loaded = (heap.Allocated, heap.Freed);
+            var taken = (heap.Allocated, heap.Freed);
             first.Close(Caller, 11).ShouldBe(0);
             var afterFirst = heap.Freed;
             second.Close(Caller, 11).ShouldBe(0);
@@ -69,7 +69,7 @@ public unsafe class DiskFileProviderStoreTests
             // Assert: read after the file was deleted, since it is not
             // open while it is in memory.
             (one, other).ShouldBe((3000L, 5000L));
-            loaded.ShouldBe((1, 0));
+            taken.ShouldBe((1, 0));
             (afterFirst, heap.Freed).ShouldBe((0, 1));
         }
         finally
@@ -79,12 +79,12 @@ public unsafe class DiskFileProviderStoreTests
     }
 
     [Fact]
-    public void Store_WhenALoadedFileHasChangedOnDisk_ShouldLoadItAnewForTheNextToOpenIt()
+    public void Memory_WhenTheFileOfASnapshotHasChangedOnDisk_ShouldTakeAnotherForTheNextToOpenIt()
     {
         // Arrange
         var path = NewFile(Records(4));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new DiskFileProvider { Store = DiskFileStore.Loaded, Heap = heap });
+        var shared = new FortranIO(new DiskFileProvider { Memory = DiskFileMemory.Snapshot, Heap = heap });
         using var early = new FortranIOContext(shared);
         using var late = new FortranIOContext(shared);
         try
@@ -112,14 +112,14 @@ public unsafe class DiskFileProviderStoreTests
     }
 
     [Theory]
-    [InlineData(DiskFileStore.Loaded)]
-    [InlineData(DiskFileStore.Mapped)]
-    public void Store_WhenAFileIsMadeOrIsNotThereYet_ShouldLeaveItOnTheDiskToBeWritten(DiskFileStore store)
+    [InlineData(DiskFileMemory.Snapshot)]
+    [InlineData(DiskFileMemory.Mapped)]
+    public void Memory_WhenAFileIsMadeOrIsNotThereYet_ShouldLeaveItOnTheDiskToBeWritten(DiskFileMemory memory)
     {
         // Arrange
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Store = store, Heap = heap }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory, Heap = heap }));
         try
         {
             long value = 9000, read = 0;
@@ -140,7 +140,7 @@ public unsafe class DiskFileProviderStoreTests
             // Assert: on the disk while it was made, and in memory once it
             // was there to be opened.
             (written, scratch, read).ShouldBe((0, 0, 9000L));
-            heap.Allocated.ShouldBe(store == DiskFileStore.Loaded ? 1 : 0);
+            heap.Allocated.ShouldBe(memory == DiskFileMemory.Snapshot ? 1 : 0);
             heap.Freed.ShouldBe(heap.Allocated);
         }
         finally
@@ -150,14 +150,14 @@ public unsafe class DiskFileProviderStoreTests
     }
 
     [Theory]
-    [InlineData(DiskFileStore.Loaded)]
-    [InlineData(DiskFileStore.Mapped)]
-    public void Store_WhenAFileIsEmptyOrIsText_ShouldBeReadAsFromTheDisk(DiskFileStore store)
+    [InlineData(DiskFileMemory.Snapshot)]
+    [InlineData(DiskFileMemory.Mapped)]
+    public void Memory_WhenAFileIsEmptyOrIsText_ShouldBeReadAsFromTheDisk(DiskFileMemory memory)
     {
         // Arrange
         var empty = NewFile([]);
         var text = NewFile(Encoding.ASCII.GetBytes("  42\n   7\n"));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Store = store, ByteOrder = FortranByteOrder.BigEndian }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory, ByteOrder = FortranByteOrder.BigEndian }));
         try
         {
             int first = 0, second = 0, none = 5;
@@ -186,14 +186,14 @@ public unsafe class DiskFileProviderStoreTests
     }
 
     [Theory]
-    [InlineData(DiskFileStore.Loaded)]
-    [InlineData(DiskFileStore.Mapped)]
-    public void Store_WhenAnotherUnitHasTheFileOnTheDisk_ShouldStillTakeItIntoMemory(DiskFileStore store)
+    [InlineData(DiskFileMemory.Snapshot)]
+    [InlineData(DiskFileMemory.Mapped)]
+    public void Memory_WhenAnotherUnitHasTheFileOnTheDisk_ShouldStillTakeItIntoMemory(DiskFileMemory memory)
     {
         // Arrange
         var path = NewFile(Records(4));
         using var onDisk = new FortranIOContext();
-        using var inMemory = new FortranIOContext(new FortranIO(new DiskFileProvider { Store = store }));
+        using var inMemory = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
         try
         {
             long value = 0;

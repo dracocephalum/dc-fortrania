@@ -12,8 +12,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <summary>
 /// A region of memory that does not move, taken for a file: an address,
 /// a length, whether it may be written, and an owner that keeps the
-/// memory there and is disposed with the file. It is what a file loaded
-/// into memory and one mapped into it are, and what a host makes of memory
+/// memory there and is disposed with the file. It is what a snapshot
+/// of a file on disk and a file mapped into memory are, and what a host makes of memory
 /// of its own. A read is a copy from the region, with no call to the
 /// system.
 /// </summary>

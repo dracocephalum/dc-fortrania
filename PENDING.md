@@ -179,7 +179,7 @@ it. Left of what was decided:
   holds as such a block. That memory is large, ends before its heap does,
   and is the shared heap's and no context's; so is what a later
   standard's `ALLOCATE` takes. The contract it is to keep is built with
-  the files loaded and mapped into memory, `MemoryRegionFile`: an
+  the snapshots and mapped files of a disk, `MemoryRegionFile`: an
   address, a length, an owner and whether it may be written. Such a file
   is then native memory, and what it holds has to be guarded against two
   contexts on two threads, which `TODO.md` has.
@@ -439,19 +439,20 @@ messages above all. Three things about files are decided and not built:
   microseconds and one from a buffer a quarter of one, which is what the
   two ways of having a file in memory, built since, are for.
 
-**A file read from memory, loaded or mapped**, is built: `DESIGN.md`, *A
-file on disk may be held in memory while it is read, loaded or mapped*,
+**A file read from memory, as a snapshot or mapped**, is built:
+`DESIGN.md`, *A file on disk may be held in memory while it is read, as
+a snapshot or mapped*,
 with the contract of a region of memory taken for a file,
 `MemoryRegionFile`. Left of it:
 
-- **Loading without the system's file cache**, unbuffered where the
-  system allows it, so that a large file is not held twice while it is
-  read. It needs the block and each read cut to the disk's sector, and a
+- **A snapshot taken without the system's file cache**, unbuffered
+  where the system allows it, so that a large file is not held twice
+  while it is read. It needs the block and each read cut to the disk's sector, and a
   flag the platform's own file calls do not offer by name; to be
   measured on a file of a gigabyte or more before it is built.
-- **A file loaded or mapped that may be written.** A mapping can be
-  written where it lies and a loaded file could be written back when it
-  is closed; neither can grow. Wanted when a program rewrites records of
+- **A snapshot or a mapped file that may be written.** A mapping can be
+  written where it lies and a snapshot could be written back when it is
+  closed; neither can grow. Wanted when a program rewrites records of
   a large file in place.
 - **What opening costs**, a whole read against nothing, and what a
   mapping costs for the first touch of each page, are to be measured on a

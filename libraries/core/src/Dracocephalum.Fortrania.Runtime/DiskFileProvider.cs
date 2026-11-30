@@ -23,11 +23,10 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// contexts on any threads.
 /// </summary>
 /// <remarks>
-/// Told to by its <see cref="Store"/>, it has a file that is there
-/// already in memory in place of on the disk, loaded or mapped, as one to
-/// read. It then keeps what it loaded for as long as a unit of any context
-/// is connected to it, and gives every context that opens the file the
-/// same copy.
+/// Told to by its <see cref="Memory"/>, it has a file that is there
+/// already in memory, as a snapshot of it or mapped, as one to read. It
+/// keeps a snapshot for as long as a unit of any context is connected to
+/// it, and gives every context that opens the file the same one.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
@@ -36,9 +35,9 @@ public
 #endif
 sealed unsafe class DiskFileProvider : IFortranFileProvider
 {
-    // The most one call to the system is asked to read of a file being
-    // loaded.
-    private const int LoadedAtOnce = 1 << 30;
+    // The most one call to the system is asked to read of a file a
+    // snapshot is taken of.
+    private const int ReadAtOnce = 1 << 30;
 
     // Two spellings of a path that differ in case are one file where the
     // file system does not tell them apart, which is the rule on Windows
@@ -48,10 +47,10 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     private readonly int _bufferSize;
     private readonly FortranHeap _heap = FortranHeap.Native;
 
-    // The files loaded into memory that a unit is connected to, by the
+    // The snapshots that a unit is connected to, by the
     // path that is each one's identity. Read and changed under the lock.
-    private readonly Lock _loading = new();
-    private readonly Dictionary<string, LoadedBlock> _loaded = new(StringComparer.Ordinal);
+    private readonly Lock _snapshotsLock = new();
+    private readonly Dictionary<string, SnapshotBlock> _snapshots = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Gets the bytes of the buffer each file is given; zero, which it is
@@ -83,9 +82,9 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     }
 
     /// <summary>
-    /// Gets where the bytes of a file are while a program reads them: on
-    /// the disk, which they are unless this is set, in a block of memory
-    /// the file was loaded into, or mapped into memory.
+    /// Gets what a file has in memory while a program reads it: nothing,
+    /// which it is unless this is set, a snapshot of the whole file, or
+    /// the file mapped.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -97,19 +96,19 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     /// and of the condition it was added with, as for a buffer.
     /// </para>
     /// <para>
-    /// A file loaded is read once and then closed, so it may be changed or
-    /// deleted on the disk while it is in use, and is loaded anew by the
-    /// next <c>OPEN</c> that finds it changed. Contexts that open it get
-    /// one copy between them, given back when the last closes it. A file
-    /// mapped is kept open, and must not be made shorter by anyone while
-    /// it is: on some systems a read of a page that is no longer there
-    /// stops the process.
+    /// A snapshot is read once and the file then closed, so the file may
+    /// be changed or deleted on the disk while the snapshot is in use, and
+    /// the next <c>OPEN</c> that finds it changed takes another. Contexts
+    /// that open the file get one snapshot between them, given back when
+    /// the last closes it. A file mapped is kept open, and must not be
+    /// made shorter by anyone while it is: on some systems a read of a
+    /// page that is no longer there stops the process.
     /// </para>
     /// </remarks>
-    public DiskFileStore Store { get; init; }
+    public DiskFileMemory Memory { get; init; }
 
     /// <summary>
-    /// Gets where the memory of a file that is loaded comes from; the
+    /// Gets where the memory of a snapshot comes from; the
     /// system's own, <see cref="FortranHeap.Native"/>, unless set.
     /// </summary>
     public FortranHeap Heap
@@ -148,11 +147,11 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
         }
 
-        if (Store != DiskFileStore.Disk
+        if (Memory != DiskFileMemory.None
             && request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown
             && File.Exists(request.Name))
         {
-            return Store == DiskFileStore.Loaded ? OpenLoaded(in request) : OpenMapped(request.Name);
+            return Memory == DiskFileMemory.Snapshot ? OpenSnapshot(in request) : OpenMapped(request.Name);
         }
 
         var mode = request.Status switch
@@ -193,28 +192,28 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = ByteOrder }
             : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options)) { ByteOrder = ByteOrder };
 
-    // A file over the block the path is loaded into, which is read from
-    // the disk where no unit has it or the file has changed since.
-    private MemoryRegionFile OpenLoaded(in FortranFileRequest request)
+    // A file over the snapshot of the path, which is taken where no unit
+    // has one or the file has changed since.
+    private MemoryRegionFile OpenSnapshot(in FortranFileRequest request)
     {
         var key = Identify(in request);
-        lock (_loading)
+        lock (_snapshotsLock)
         {
             var stamp = File.GetLastWriteTimeUtc(request.Name);
-            if (!_loaded.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != new FileInfo(request.Name).Length)
+            if (!_snapshots.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != new FileInfo(request.Name).Length)
             {
                 // One that is there and out of date stays with the units
                 // that have it, and is given back when the last closes.
-                block = Load(request.Name, stamp);
-                _loaded[key] = block;
+                block = TakeSnapshot(request.Name, stamp);
+                _snapshots[key] = block;
             }
 
             block.Users++;
-            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new LoadedUse(this, key, block)) { ByteOrder = ByteOrder };
+            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = ByteOrder };
         }
     }
 
-    private LoadedBlock Load(string path, DateTime stamp)
+    private SnapshotBlock TakeSnapshot(string path, DateTime stamp)
     {
         using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.SequentialScan);
         var length = RandomAccess.GetLength(handle);
@@ -226,7 +225,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             long done = 0;
             while (done < length)
             {
-                var read = RandomAccess.Read(handle, new Span<byte>(address + done, (int)Math.Min(length - done, LoadedAtOnce)), done);
+                var read = RandomAccess.Read(handle, new Span<byte>(address + done, (int)Math.Min(length - done, ReadAtOnce)), done);
                 if (read == 0)
                 {
                     // Made shorter by someone while it was read.
@@ -236,7 +235,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
                 done += read;
             }
 
-            return new LoadedBlock(address, done, stamp);
+            return new SnapshotBlock(address, done, stamp);
         }
         catch
         {
@@ -245,18 +244,18 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
         }
     }
 
-    private void Release(string key, LoadedBlock block)
+    private void Release(string key, SnapshotBlock block)
     {
-        lock (_loading)
+        lock (_snapshotsLock)
         {
             if (--block.Users > 0)
             {
                 return;
             }
 
-            if (_loaded.TryGetValue(key, out var current) && ReferenceEquals(current, block))
+            if (_snapshots.TryGetValue(key, out var current) && ReferenceEquals(current, block))
             {
-                _loaded.Remove(key);
+                _snapshots.Remove(key);
             }
 
             _heap.Free(block.Address);
@@ -298,20 +297,21 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     // A file's bytes in memory, and how many units of how many contexts
     // are connected to them. The count is read and changed under the
     // provider's lock.
-    private sealed class LoadedBlock(byte* address, long length, DateTime stamp)
+    private sealed class SnapshotBlock(byte* address, long length, DateTime stamp)
     {
         public byte* Address { get; } = address;
 
         public long Length { get; } = length;
 
-        // When the file was last written, as it was when it was loaded.
+        // When the file was last written, as it was when the snapshot was
+        // taken.
         public DateTime Stamp { get; } = stamp;
 
         public int Users { get; set; }
     }
 
-    // One unit's hold on a loaded block, let go when its file is disposed.
-    private sealed class LoadedUse(DiskFileProvider provider, string key, LoadedBlock block) : IDisposable
+    // One unit's hold on a snapshot, let go when its file is disposed.
+    private sealed class SnapshotUse(DiskFileProvider provider, string key, SnapshotBlock block) : IDisposable
     {
         public void Dispose() => provider.Release(key, block);
     }

@@ -1520,24 +1520,29 @@ files, three runs each:
   the system: a stream at its end reads nothing. With that call the
   records above were at 0.84.
 
-**A file on disk may be held in memory while it is read, loaded or
-mapped.** A record read from disk is a call to the system, several
-microseconds; from memory it is a copy. `DiskFileProvider` is told where
-a file's bytes are to be by its `Store`, and which files that goes for is
-a matter of where such a provider stands among the others and of its
-condition, as for a buffer:
+**A file on disk may be held in memory while it is read, as a snapshot
+or mapped.** A record read from disk is a call to the system, several
+microseconds; from memory it is a copy. `DiskFileProvider` is told what a
+file is to have in memory by its `Memory`, a `DiskFileMemory`, and which
+files that goes for is a matter of where such a provider stands among the
+others and of its condition, as for a buffer:
 
-    io.Providers.Insert(0, new DiskFileProvider { Store = DiskFileStore.Loaded }, request => request.Name.EndsWith(".dat"));
+    io.Providers.Insert(0, new DiskFileProvider { Memory = DiskFileMemory.Snapshot }, request => request.Name.EndsWith(".dat"));
 
-- **`Loaded` reads the file once**, into a block the size of the file
-  from the provider's `Heap`, the system's unless set, aligned to a page,
-  and closes it. After that nothing is read from disk and every read
-  takes the same time, which suits a program that uses most of a file.
-  Contexts that open the file through one provider get one copy between
-  them, counted, and given back when the last unit is closed. The file on
-  disk may be changed or deleted meanwhile, and the next `OPEN` that
-  finds its time or its length changed loads it anew, while the units
-  that had it keep what they had.
+- **`None`, which it is unless set, is nothing held by the provider**:
+  each record is a call to the system, or goes through the provider's
+  buffer. The operating system keeps what it reads of any file in a cache
+  of its own whatever this says, which is not what is named here.
+- **`Snapshot` is a copy of the whole file, taken once.** The file is
+  read into a block of its size from the provider's `Heap`, the system's
+  unless set, aligned to a page, and closed. After that nothing is read
+  from disk and every read takes the same time, which suits a program
+  that uses most of a file. Contexts that open the file through one
+  provider get one snapshot between them, counted, and given back when
+  the last unit is closed. What is done to the file on disk meanwhile is
+  not seen through it: the file may be changed or deleted, and the next
+  `OPEN` that finds its time or its length changed takes another
+  snapshot, while the units that had the first keep it.
 - **`Mapped` has the operating system map the file**, which reads a page
   when it is first touched and shares the pages with every program that
   maps the file. Opening costs nothing by the file's size, which suits a
@@ -1559,10 +1564,10 @@ condition, as for a buffer:
   threads, each with a file of its own over it, and it keeps its length:
   a write past its end is refused.
 - **Neither has a limit of two gigabytes**: the region's length and a
-  read's offset are `long`, and a file is loaded a gigabyte at a call.
+  read's offset are `long`, and a snapshot is read a gigabyte at a call.
 
-`DiskStoreBenchmarks` reads records of 1024 bytes by number from a file
-on disk, with the file loaded and with it mapped, three runs. Either took
+`DiskMemoryBenchmarks` reads records of 1024 bytes by number from a file
+on disk, from a snapshot of it and with it mapped, three runs. Either took
 0.02 of the time a read from disk took, each run: 60 to 180 ns a record
 against 3 to 8 µs. What opening costs, a whole read for the one and
 nothing for the other, is not in those figures, and neither is a file

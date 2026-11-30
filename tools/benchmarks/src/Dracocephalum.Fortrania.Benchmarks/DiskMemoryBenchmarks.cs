@@ -8,8 +8,8 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// What having a file in memory is worth to a program that reads it:
-/// <c>DiskFileProvider</c> with its <c>Store</c> set to load the file or to
-/// map it, against the same provider reading every record from the disk
+/// <c>DiskFileProvider</c> with its <c>Memory</c> set to a snapshot of the
+/// file or to map it, against the same provider reading every record from the disk
 /// with a call to the system. Records of 1024 bytes are read by number.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// other, is not in the figures.
 /// </remarks>
 [SkipLocalsInit]
-public unsafe class DiskStoreBenchmarks : IDisposable
+public unsafe class DiskMemoryBenchmarks : IDisposable
 {
     private const int Unit = 12;
     private const int RecordLength = 1024;
@@ -30,7 +30,7 @@ public unsafe class DiskStoreBenchmarks : IDisposable
 
     private string? _folder;
     private FortranIOContext? _onDisk;
-    private FortranIOContext? _loaded;
+    private FortranIOContext? _snapshot;
     private FortranIOContext? _mapped;
     private byte* _record;
 
@@ -55,9 +55,9 @@ public unsafe class DiskStoreBenchmarks : IDisposable
             }
         }
 
-        _onDisk = Open(DiskFileStore.Disk, name);
-        _loaded = Open(DiskFileStore.Loaded, name);
-        _mapped = Open(DiskFileStore.Mapped, name);
+        _onDisk = Open(DiskFileMemory.None, name);
+        _snapshot = Open(DiskFileMemory.Snapshot, name);
+        _mapped = Open(DiskFileMemory.Mapped, name);
     }
 
     [GlobalCleanup]
@@ -65,8 +65,8 @@ public unsafe class DiskStoreBenchmarks : IDisposable
     {
         _onDisk?.Dispose();
         _onDisk = null;
-        _loaded?.Dispose();
-        _loaded = null;
+        _snapshot?.Dispose();
+        _snapshot = null;
         _mapped?.Dispose();
         _mapped = null;
         NativeMemory.AlignedFree(_record);
@@ -83,14 +83,14 @@ public unsafe class DiskStoreBenchmarks : IDisposable
     public int ReadRecordsFromDisk() => ReadRecords(_onDisk!);
 
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
-    public int ReadRecordsOfAFileLoaded() => ReadRecords(_loaded!);
+    public int ReadRecordsOfASnapshot() => ReadRecords(_snapshot!);
 
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAFileMapped() => ReadRecords(_mapped!);
 
-    private static FortranIOContext Open(DiskFileStore store, byte[] name)
+    private static FortranIOContext Open(DiskFileMemory memory, byte[] name)
     {
-        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Store = store }));
+        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { Memory = memory }));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }
