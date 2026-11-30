@@ -461,7 +461,14 @@ with the contract of a region of memory taken for a file,
   while it is read. It needs the block and each read cut to the disk's sector, and a
   flag the platform's own file calls do not offer by name; to be
   measured on a file of a gigabyte or more before it is built.
-- **A snapshot or a mapped file that may be written.** A mapping can be
+- **A file changed in memory and not on the disk** is built, as a file
+  kept in memory over the one on the disk: `DESIGN.md`, *A program can be
+  run on real files without changing them*. Left of it is the same for a
+  file too large to copy: a mapping the operating system makes private,
+  where a page is copied when it is first written and nothing reaches
+  the disk. Such a file cannot be made longer.
+- **A snapshot or a mapped file that may be written, and is written to
+  the disk.** A mapping can be
   written where it lies and a snapshot could be written back when it is
   closed; neither can grow. Wanted when a program rewrites records of
   a large file in place.

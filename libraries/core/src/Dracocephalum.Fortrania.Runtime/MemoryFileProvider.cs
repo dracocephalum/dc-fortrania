@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading;
 
@@ -117,7 +118,7 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
         }
     }
 
-    /// <summary>Gives a copy of what a file holds now.</summary>
+    /// <summary>Gives a copy of what a file holds now, which is for a file of no great length: <see cref="TryOpenRead"/> gives one of any length without a copy.</summary>
     /// <param name="name">The file's name.</param>
     /// <param name="bytes">The contents, copied; empty where there is no such file.</param>
     /// <returns>Whether there is such a file.</returns>
@@ -135,6 +136,44 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
         }
 
         bytes = [];
+        return false;
+    }
+
+    /// <summary>Gives the names of the files there are.</summary>
+    /// <returns>The names, in no order that means anything.</returns>
+    public IReadOnlyList<string> GetNames()
+    {
+        lock (_naming)
+        {
+            return [.. _files.Keys];
+        }
+    }
+
+    /// <summary>
+    /// Gives what a file holds as a stream to read, for a host that saves
+    /// it or sends it on. Nothing is copied: the stream reads the file a
+    /// part at a time, whatever its length.
+    /// </summary>
+    /// <param name="name">The file's name.</param>
+    /// <param name="stream">
+    /// The stream, the caller's to dispose. It counts as a unit connected
+    /// to the file, so a file deleted meanwhile keeps its memory until the
+    /// stream is disposed.
+    /// </param>
+    /// <returns>Whether there is such a file.</returns>
+    public bool TryOpenRead(string name, [NotNullWhen(true)] out Stream? stream)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        lock (_naming)
+        {
+            if (_files.TryGetValue(name, out var contents))
+            {
+                stream = new FortranFileStream(Connect(contents));
+                return true;
+            }
+        }
+
+        stream = null;
         return false;
     }
 
