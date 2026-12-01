@@ -483,6 +483,54 @@ with the contract of a region of memory taken for a file,
   span over them and save the first copy; it is an ability a file may or
   may not have, to be measured before it is built.
 
+**What a write does to a file on disk is a setting of its own.** Decided,
+and not built. `DiskFileProvider.MemoryMode` says how a file is read, and
+is to say no more: a file held in memory is to do what a file on the disk
+does, only faster. What a program may do to the provider's files is a
+second setting, `Access`, a `DiskFileAccess`, with the platform's own
+three words for a mapped file:
+
+| | `Read` | `ReadWrite`, unless set | `CopyOnWrite` |
+|---|---|---|---|
+| `None` | read from the disk; a write fails with 13 | the disk, as today | read from the disk until the first write, then a copy in memory |
+| `Snapshot` | as today | in memory, and written back when the file is flushed and when it is closed | in memory, and never written back |
+| `Mapped` | as today | a mapping shared with the disk, which the system writes | a mapping of its own from the first write |
+
+- **`ReadWrite` is what a provider does unless told**, since FORTRAN 77
+  has no file that is only read and a plain provider writes today. A
+  snapshot and a mapped file so become files that can be written, where
+  they refuse a write today; a host that would keep a program from
+  writing says `Read`.
+- **A file a program makes, replaces or takes as scratch** is refused
+  under `Read`, is on the disk under `ReadWrite`, and is in memory alone
+  under `CopyOnWrite`, so that such a provider writes nothing to the disk
+  at all.
+- **What is written to a snapshot is lost if the program stops before it
+  is written back**, which is what such a file is, as a buffer is. A host
+  has it written back when it will, `FortranIOContext.Flush`.
+- **A mapped file begins as one to read**, and is mapped anew, to be
+  written, at the first write: a mapping that may be written is counted
+  against what the system can promise from the first, on some systems,
+  written or not. The mapping it leaves is kept while a unit may be in
+  it, as a block a file in memory leaves is.
+- **What is written is the provider's to keep past a `CLOSE`**, where it
+  is not on the disk: a program that writes a record, closes the file and
+  opens it again finds the record. So a file once written is one entry of
+  the provider's, for every unit on it.
+- **Any of them grows by a `SegmentedMemory` after it.** A snapshot and a
+  mapping are of a fixed length. What a program writes past that length
+  goes to pieces of the heap behind it, and a read or a write is sent to
+  the one or the other by its position; nothing is moved, so a read still
+  takes no lock. A file is made shorter by a length kept beside it. For
+  a file written back, what is behind it is written to the end of the
+  file on the disk when it is flushed, and the file mapped again at its
+  new length.
+- **`OverlayFileProvider` stays**, for memory put over any provider, a
+  host's own among them; a disk provider told `CopyOnWrite` does the same
+  for its own files, by the same means.
+- **To be built together**, the nine and the three kinds of new file,
+  with what each costs to read set against the same file read today.
+
 **A file written in memory may be of any length**, and is built:
 `DESIGN.md`, *A file kept in memory is pieces of the heap, and is never
 moved*. Nothing of two gigabytes or more was written in a test, on a
