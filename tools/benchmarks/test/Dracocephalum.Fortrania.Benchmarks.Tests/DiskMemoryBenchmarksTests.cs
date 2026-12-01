@@ -23,6 +23,8 @@ public class DiskMemoryBenchmarksTests
             benchmarks.ReadRecordsOfASnapshotThatMayBeWritten(),
             benchmarks.ReadRecordsOfAFileMappedOnlyRead(),
             benchmarks.ReadRecordsOfAFileMappedThatMayBeWritten(),
+            benchmarks.ReadRecordsFromDiskOfAFileCopiedWhenWritten(),
+            benchmarks.ReadRecordsOfAFileCopiedSinceItWasWritten(),
         ];
 
         // Assert: no statement fails, and every record begins with its

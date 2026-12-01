@@ -10,6 +10,7 @@ using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Threading;
+using Microsoft.Win32.SafeHandles;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -22,8 +23,9 @@ public
 sealed unsafe partial class DiskFileProvider
 {
     // The files held in memory that units are connected to and may write,
-    // by the path that is each one's identity. Read and changed under the
-    // lock.
+    // and under CopyOnWrite those that were written or made and are kept
+    // for whoever opens them next, by the path that is each one's
+    // identity. Read and changed under the lock.
     private readonly Lock _sharedLock = new();
     private readonly Dictionary<string, SharedFile> _shared = new(StringComparer.Ordinal);
 
@@ -37,7 +39,7 @@ sealed unsafe partial class DiskFileProvider
         {
             if (!_shared.TryGetValue(key, out var file))
             {
-                file = new SharedFile(this, request.Name, key);
+                file = new SharedFile(this, request.Name, key, isThere: true);
                 _shared[key] = file;
             }
 
@@ -46,8 +48,9 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    // A unit is closed: what it wrote goes to the disk, and with the last
-    // unit the memory goes back.
+    // A unit is closed: what it wrote goes to the disk, where it goes
+    // there at all, and with the last unit the memory goes back, unless
+    // the file is one that is kept.
     private void Release(SharedFile file)
     {
         lock (_sharedLock)
@@ -58,9 +61,13 @@ sealed unsafe partial class DiskFileProvider
             }
             finally
             {
-                if (file.Disconnect() == 0)
+                if (file.Disconnect() == 0 && !file.IsKept)
                 {
-                    _shared.Remove(file.Key);
+                    if (file.Key is { } key && _shared.TryGetValue(key, out var current) && ReferenceEquals(current, file))
+                    {
+                        _shared.Remove(key);
+                    }
+
                     file.Dispose();
                 }
             }
@@ -96,9 +103,18 @@ sealed unsafe partial class DiskFileProvider
     // another unit may be reading it; both are of the same file, so that
     // what is written through either is the file's.
     //
-    // What is written goes to the disk when the file is flushed and when
-    // a unit is closed: of a snapshot the megabytes that were written, of
-    // a mapping what the system holds, and of both what lies behind.
+    // Where what is written is the file's on the disk, it goes there when
+    // the file is flushed and when a unit is closed: of a snapshot the
+    // megabytes that were written, of a mapping what the system holds, and
+    // of both what lies behind.
+    //
+    // Under CopyOnWrite nothing goes to the disk. A file read from the
+    // disk with nothing held in memory is read there until something is
+    // written, and a snapshot taken of it then; a mapping is taken anew as
+    // one of the program's own, where the system copies a page when it is
+    // first written; and a file the program makes is in pieces alone. Such
+    // a file, written or made, is kept by the provider when its last unit
+    // is closed, for whoever opens it next.
     private sealed class SharedFile : IDisposable
     {
         // A snapshot is written back a megabyte at a time, those that
@@ -108,17 +124,23 @@ sealed unsafe partial class DiskFileProvider
 
         private readonly DiskFileProvider _provider;
         private readonly string _path;
+        private readonly bool _isPrivate;
         private readonly Lock _gate = new();
         private readonly SegmentedMemory _behind;
-        private readonly FortranHeapBlock? _snapshot;
 
+        private FortranHeapBlock? _snapshot;
         private FixedMemory _fixed;
         private long _length;
+
+        // The file on the disk, read there while nothing is held in memory
+        // and nothing has been written; none otherwise.
+        private FortranFile? _disk;
 
         // Changed under the gate.
         private int _users;
         private List<IDisposable>? _retired;
         private byte[]? _writtenChunks;
+        private long _pressure;
         private bool _isLengthToSet;
         private bool _isDisposed;
 
@@ -128,28 +150,80 @@ sealed unsafe partial class DiskFileProvider
         private volatile bool _isWritten;
         private volatile bool _isWrittenBehind;
 
-        public SharedFile(DiskFileProvider provider, string path, string key)
+        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere)
         {
             _provider = provider;
             _path = path;
+            _isPrivate = provider.Access == DiskFileAccess.CopyOnWrite;
             Key = key;
-            _behind = new SegmentedMemory(provider._heap);
-            if (provider.MemoryMode == DiskFileMemoryMode.Snapshot)
+
+            // A file that is kept may be left to a finalizer, with its
+            // provider.
+            _behind = new SegmentedMemory(provider._heap, isLeftToAFinalizer: _isPrivate);
+            _fixed = FixedMemory.None;
+            if (!isThere)
             {
-                _snapshot = provider.TakeSnapshot(path, out var length);
-                _fixed = new FixedMemory(_snapshot.Address, length, null);
+                // Made by the program, and in pieces alone.
+                _isWritable = true;
+                IsMade = true;
+            }
+            else if (provider.MemoryMode == DiskFileMemoryMode.Snapshot)
+            {
+                TakeSnapshot();
+            }
+            else if (provider.MemoryMode == DiskFileMemoryMode.Mapped)
+            {
+                _fixed = Map(path, MemoryMappedFileAccess.Read);
             }
             else
             {
-                _fixed = Map(path, MemoryMappedFileAccess.Read);
+                // By its handle, which is read at any position by several
+                // threads at once, as a buffered stream is not.
+                _disk = new DiskFile(File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), canWrite: false);
             }
 
             _length = _fixed.Length;
         }
 
-        public string Key { get; }
+        ~SharedFile()
+        {
+            // The collector's thread has nobody to tell, and an exception
+            // it does not catch ends the process: a heap that refuses a
+            // block here leaves that block where it is.
+            try
+            {
+                FreeMemory();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+            }
+        }
 
-        public long Length => Volatile.Read(ref _length);
+        public string? Key { get; }
+
+        // Whether the program made the file, where no file is made on the
+        // disk; and whether the provider keeps the file when no unit is
+        // connected to it, which is so of one that is nowhere but here.
+        public bool IsMade { get; private set; }
+
+        public bool IsKept => _isPrivate && Key is not null && (IsMade || _isWritable) && !IsDeleted;
+
+        // Set under the provider's lock, when the program deletes the
+        // file while a unit still has it.
+        public bool IsDeleted { get; set; }
+
+        public long Length => Volatile.Read(ref _disk) is { } disk ? disk.Length : Volatile.Read(ref _length);
+
+        public int Users
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _users;
+                }
+            }
+        }
 
         // A unit is connected under the gate, so that none becomes one
         // between the count being looked at and a mapping being left.
@@ -165,14 +239,24 @@ sealed unsafe partial class DiskFileProvider
         {
             lock (_gate)
             {
-                // A mapping the file left stays until the last unit is
-                // closed: one that is left may be in the middle of it.
-                return --_users;
+                if (--_users == 0)
+                {
+                    // Nobody is in what the file left. With one unit still
+                    // connected somebody may be.
+                    DisposeRetired();
+                }
+
+                return _users;
             }
         }
 
         public int Read(long offset, Span<byte> buffer)
         {
+            if (Volatile.Read(ref _disk) is { } disk)
+            {
+                return disk.Read(offset, buffer);
+            }
+
             var length = Volatile.Read(ref _length);
             if (offset >= length)
             {
@@ -214,12 +298,11 @@ sealed unsafe partial class DiskFileProvider
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_isDisposed, this);
+                MakeWritable();
                 if (buffer.IsEmpty && end <= _length)
                 {
                     return;
                 }
-
-                MakeWritable();
 
                 // What lies between the old end and a write past it is
                 // zeros, whatever a longer file once held there.
@@ -241,7 +324,7 @@ sealed unsafe partial class DiskFileProvider
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(_isDisposed, this);
-                if (length == _length)
+                if (length == Length)
                 {
                     return;
                 }
@@ -270,9 +353,15 @@ sealed unsafe partial class DiskFileProvider
             }
         }
 
-        // Writes to the disk what was written since it was last done.
+        // Writes to the disk what was written since it was last done,
+        // where what is written is the file's on the disk at all.
         public void Flush()
         {
+            if (_isPrivate)
+            {
+                return;
+            }
+
             lock (_gate)
             {
                 if (!_isWritten || _isDisposed)
@@ -312,9 +401,9 @@ sealed unsafe partial class DiskFileProvider
             }
         }
 
-        // Gives the memory back, with what was written on the disk. Nobody
-        // may be reading: the provider calls it when the last unit is
-        // closed.
+        // Gives the memory back, with what was written on the disk where
+        // it goes there. Nobody may be reading: the provider calls it when
+        // the last unit is closed, or when a file it kept is let go.
         public void Dispose()
         {
             lock (_gate)
@@ -330,20 +419,18 @@ sealed unsafe partial class DiskFileProvider
                 }
                 finally
                 {
-                    _isDisposed = true;
                     var length = _length;
-                    Volatile.Write(ref _length, 0);
-                    DisposeRetired();
-                    _fixed.Owner?.Dispose();
-                    _snapshot?.Dispose();
-                    _behind.Dispose();
-                    if (_isLengthToSet)
+                    var isLengthToSet = _isLengthToSet && !_isPrivate;
+                    FreeMemory();
+                    if (isLengthToSet)
                     {
                         using var handle = File.OpenHandle(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
                         RandomAccess.SetLength(handle, length);
                     }
                 }
             }
+
+            GC.SuppressFinalize(this);
         }
 
         // Called under the gate, before the first thing is written.
@@ -354,32 +441,68 @@ sealed unsafe partial class DiskFileProvider
                 return;
             }
 
-            if (_snapshot is not null)
+            if (_disk is { } disk)
             {
-                _writtenChunks = new byte[(_fixed.Length >> ChunkShift) + 1];
+                // Read from the disk until now: a snapshot of it is what
+                // is written from here on, and the disk is read no more.
+                TakeSnapshot();
+                Volatile.Write(ref _length, _fixed.Length);
+                Volatile.Write(ref _disk, null);
+                Retire(disk);
+            }
+            else if (_snapshot is not null)
+            {
+                if (!_isPrivate)
+                {
+                    _writtenChunks = new byte[(_fixed.Length >> ChunkShift) + 1];
+                }
             }
             else
             {
-                // The same file mapped to be written. What is written
-                // through it is the file's, as what was read through the
-                // one it takes the place of.
-                var writable = Map(_path, MemoryMappedFileAccess.ReadWrite);
+                // The same file mapped to be written: as the file's own,
+                // so that what is written through it is the file's as
+                // what was read through the one it takes the place of; or
+                // as the program's own, where the system copies a page
+                // when it is first written and the file stays as it is.
+                var writable = Map(_path, _isPrivate ? MemoryMappedFileAccess.CopyOnWrite : MemoryMappedFileAccess.ReadWrite);
                 var left = _fixed.Owner;
                 Volatile.Write(ref _fixed, writable);
                 if (left is not null)
                 {
-                    if (_users <= 1)
-                    {
-                        left.Dispose();
-                    }
-                    else
-                    {
-                        (_retired ??= []).Add(left);
-                    }
+                    Retire(left);
                 }
             }
 
             _isWritable = true;
+        }
+
+        // Called under the gate. What the file leaves is given back at
+        // once where the one unit connected is the one that writes, and
+        // kept otherwise, since another may be in the middle of it.
+        private void Retire(IDisposable left)
+        {
+            if (_users <= 1)
+            {
+                left.Dispose();
+            }
+            else
+            {
+                (_retired ??= []).Add(left);
+            }
+        }
+
+        // Called under the gate, or where nobody else has the file yet.
+        private void TakeSnapshot()
+        {
+            _snapshot = _provider.TakeSnapshot(_path, out var length);
+            _fixed = new FixedMemory(_snapshot.Address, length, null);
+            if (_isPrivate && !_provider._heap.IsManaged && _snapshot.Length > 0)
+            {
+                // Kept, and so left to a finalizer where its provider is
+                // dropped: the collector is told of it.
+                _pressure = _snapshot.Length;
+                GC.AddMemoryPressure(_pressure);
+            }
         }
 
         private void CopyIn(long offset, ReadOnlySpan<byte> buffer)
@@ -432,7 +555,7 @@ sealed unsafe partial class DiskFileProvider
             _isWritten = true;
         }
 
-        private void WriteBackChunks(Microsoft.Win32.SafeHandles.SafeFileHandle handle, FixedMemory memory, long length)
+        private void WriteBackChunks(SafeFileHandle handle, FixedMemory memory, long length)
         {
             var chunks = _writtenChunks!;
             for (var chunk = 0; chunk < chunks.Length; chunk++)
@@ -452,7 +575,7 @@ sealed unsafe partial class DiskFileProvider
             }
         }
 
-        private void WriteBackBehind(Microsoft.Win32.SafeHandles.SafeFileHandle handle, long start, long length)
+        private void WriteBackBehind(SafeFileHandle handle, long start, long length)
         {
             var buffer = ArrayPool<byte>.Shared.Rent(ChunkBytes);
             try
@@ -473,6 +596,34 @@ sealed unsafe partial class DiskFileProvider
             finally
             {
                 ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        // Gives back everything the file holds, and writes nothing. Also
+        // the collector's to call, for a file kept by a provider that was
+        // dropped.
+        private void FreeMemory()
+        {
+            lock (_gate)
+            {
+                if (_isDisposed)
+                {
+                    return;
+                }
+
+                _isDisposed = true;
+                Volatile.Write(ref _length, 0);
+                DisposeRetired();
+                _disk?.Dispose();
+                _disk = null;
+                _fixed.Owner?.Dispose();
+                _snapshot?.Dispose();
+                _behind.Dispose();
+                if (_pressure > 0)
+                {
+                    GC.RemoveMemoryPressure(_pressure);
+                    _pressure = 0;
+                }
             }
         }
 

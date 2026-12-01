@@ -1619,11 +1619,11 @@ mapping can hold.
 `DiskFileAccess`, says what a program may do to it, and the two are
 chosen apart:
 
-| | `ReadWrite`, unless set | `Read` |
-|---|---|---|
-| `None` | the disk, a call to the system for a record | the disk; a write fails with 13 |
-| `Snapshot` | memory, written back when the file is flushed and when a unit on it is closed | memory, one copy for every context; a write fails with 13 |
-| `Mapped` | memory the system shares with the disk and writes when it will, and at once when the file is flushed | mapped to be read; a write fails with 13 |
+| | `ReadWrite`, unless set | `Read` | `CopyOnWrite` |
+|---|---|---|---|
+| `None` | the disk, a call to the system for a record | the disk; a write fails with 13 | the disk until the first write, then a snapshot taken then |
+| `Snapshot` | memory, written back when the file is flushed and when a unit on it is closed | memory, one copy for every context; a write fails with 13 | memory, and never written back |
+| `Mapped` | memory the system shares with the disk and writes when it will, and at once when the file is flushed | mapped to be read; a write fails with 13 | mapped to be read until the first write, then mapped as the program's own |
 
 - **A program reads and writes unless a host says otherwise.** FORTRAN
   77 has no file that is only read, so `OPEN` cannot say it and a
@@ -1671,9 +1671,45 @@ and 1.04, against a control of 1.00: some 3 to 6 ns a record of 60 to
 180, for one copy every unit shares and a look at where the file's fixed
 part ends.
 
-A third answer is decided and not built, a file changed in memory that
-never reaches the disk: `PENDING.md`, *What a write does to a file on
-disk is a setting of its own*.
+**Under `CopyOnWrite` a program reads and writes, and nothing it does
+reaches the disk.** It is the third answer of `Access`, named with the
+platform's word for a file mapped so, and is for the program that writes
+to what it was only meant to read, for a run made to see what it would
+do, and for files that lie where nothing may be written.
+
+- **A file that is only read costs what it costs under `Read`.** One
+  read from the disk is read there, a snapshot is a snapshot, and a
+  mapping a mapping, until something is written.
+- **At the first write the file becomes the program's own.** One read
+  from the disk has a snapshot taken of it then. A snapshot is written
+  where it lies. A mapping is taken anew as the program's own, where the
+  system copies a page when it is first written and reads the rest from
+  the file: a record changed in a file of two gigabytes costs a page.
+  From there the file grows and is made shorter as one written back
+  does, by pieces of the heap behind it and a length beside it.
+- **A file the program makes, replaces or takes as scratch is in memory
+  alone**, in pieces, so that such a provider writes nothing to the disk
+  at all.
+- **A file the program deletes is gone for the program and stays on the
+  disk.** It is not found again, and may be made new.
+- **What was written or made is the provider's to keep past a
+  `CLOSE`**, since it is nowhere else: a program that writes a record,
+  closes the file and opens it again finds the record. A file that was
+  only read is let go with its last unit.
+- **A host takes what a program left, and says when it is done with
+  it.** `GetNames` and `TryOpenRead` give the files kept, each as a
+  stream to read, by the names the program gave; `Clear` lets go of them
+  all and has the deleted files found again. A provider dropped without
+  that gives its memory back when the collector comes to it, which is
+  told of what is held.
+- **A file mapped as the program's own is kept open** for as long as the
+  provider keeps it, and is not to be made shorter by anyone meanwhile.
+
+It does for the files of a disk what `OverlayFileProvider` does for the
+files of any provider, and does it without taking a copy of a file that
+is mapped; the overlay stays for a host's own providers. Read from the
+disk, a file that would be copied when written took 1.01 of a plain read
+from disk, three runs, and once written 0.02, as a snapshot.
 
 **A file kept in memory is pieces of the heap, and is never moved.**
 `MemoryFileProvider` held each file in one managed array, made longer by
@@ -1867,6 +1903,7 @@ built, since nothing that shares a file so has been met.
 |---|---|---|
 | Bytes registered with a context | holds | not written |
 | A snapshot of a disk file | holds | as the third rule says; not written under `Read` |
+| A disk file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
 | The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |

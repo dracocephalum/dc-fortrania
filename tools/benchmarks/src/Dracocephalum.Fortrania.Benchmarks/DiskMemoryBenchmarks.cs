@@ -39,6 +39,8 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
     private FortranIOContext? _mapped;
     private FortranIOContext? _snapshotOnlyRead;
     private FortranIOContext? _mappedOnlyRead;
+    private FortranIOContext? _onDiskUntilWritten;
+    private FortranIOContext? _copiedWhenWritten;
     private byte* _record;
 
     [GlobalSetup]
@@ -55,9 +57,13 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         _snapshotOnlyRead = Open(DiskFileMemoryMode.Snapshot, DiskFileAccess.Read, "snapshot-read");
         _mappedOnlyRead = Open(DiskFileMemoryMode.Mapped, DiskFileAccess.Read, "mapped-read");
 
+        _onDiskUntilWritten = Open(DiskFileMemoryMode.None, DiskFileAccess.CopyOnWrite, "until-written");
+        _copiedWhenWritten = Open(DiskFileMemoryMode.None, DiskFileAccess.CopyOnWrite, "copied");
+
         // Written once, so that what is read is a file that has been.
         WriteRecords(_snapshot);
         WriteRecords(_mapped);
+        WriteRecords(_copiedWhenWritten);
     }
 
     [GlobalCleanup]
@@ -73,6 +79,10 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         _snapshotOnlyRead = null;
         _mappedOnlyRead?.Dispose();
         _mappedOnlyRead = null;
+        _onDiskUntilWritten?.Dispose();
+        _onDiskUntilWritten = null;
+        _copiedWhenWritten?.Dispose();
+        _copiedWhenWritten = null;
         NativeMemory.AlignedFree(_record);
         _record = null;
         if (_folder is not null && Directory.Exists(_folder))
@@ -94,6 +104,14 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
     [BenchmarkCategory("Read")]
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAFileMapped() => ReadRecords(_mapped!);
+
+    [BenchmarkCategory("Read")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsFromDiskOfAFileCopiedWhenWritten() => ReadRecords(_onDiskUntilWritten!);
+
+    [BenchmarkCategory("Read")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfAFileCopiedSinceItWasWritten() => ReadRecords(_copiedWhenWritten!);
 
     [BenchmarkCategory("Access")]
     [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]

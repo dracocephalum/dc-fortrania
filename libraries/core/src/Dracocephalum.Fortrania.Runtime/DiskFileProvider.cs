@@ -120,7 +120,8 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 
     /// <summary>
     /// Gets what a program may do to the provider's files: read and write
-    /// them, which it may unless this is set, or only read them.
+    /// them, which it may unless this is set, only read them, or read and
+    /// write them with nothing reaching the disk.
     /// </summary>
     public DiskFileAccess Access { get; init; }
 
@@ -146,7 +147,8 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
     /// <inheritdoc/>
-    public bool Exists(in FortranFileRequest request) => File.Exists(request.Name);
+    public bool Exists(in FortranFileRequest request) =>
+        Access == DiskFileAccess.CopyOnWrite ? ExistsPrivately(in request) : File.Exists(request.Name);
 
     /// <inheritdoc/>
     public string Identify(in FortranFileRequest request)
@@ -158,6 +160,11 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// <inheritdoc/>
     public FortranFile Open(in FortranFileRequest request)
     {
+        if (Access == DiskFileAccess.CopyOnWrite)
+        {
+            return OpenPrivately(in request);
+        }
+
         var isThere = request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown && File.Exists(request.Name);
         if (Access == DiskFileAccess.Read)
         {
@@ -221,6 +228,12 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
         if (Access == DiskFileAccess.Read)
         {
             throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: the files of this provider are only read.");
+        }
+
+        if (Access == DiskFileAccess.CopyOnWrite)
+        {
+            DeletePrivately(in request);
+            return;
         }
 
         File.Delete(request.Name);
@@ -321,7 +334,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
         // Shared as a file on the disk is, so that a unit connected to it
         // there, of this program or another, does not keep it from being
         // mapped.
-        var stream = new FileStream(path, FileMode.Open, access == MemoryMappedFileAccess.Read ? FileAccess.Read : FileAccess.ReadWrite, FileShare.ReadWrite);
+        var stream = new FileStream(path, FileMode.Open, access == MemoryMappedFileAccess.ReadWrite ? FileAccess.ReadWrite : FileAccess.Read, FileShare.ReadWrite);
         MemoryMappedFile? map = null;
         MemoryMappedViewAccessor? view = null;
         try
