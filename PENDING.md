@@ -504,6 +504,177 @@ nothing it does reaches the disk*. Left of it:
 moved*. Nothing of two gigabytes or more was written in a test, on a
 machine that may not have them.
 
+## One policy for a `FortranIO`, over providers that only give bytes
+
+Decided in the main, and not built. It is the answer to how the runtime's
+objects come by one another as far as input and output goes, which
+`TODO.md` asks, and it takes apart what `DiskFileProvider` became.
+
+**How a file is treated is the shared `FortranIO`'s to say, and where its
+bytes come from is a provider's.** `DiskFileProvider` is two things
+today: a source of bytes, a path on a disk, and a policy, how a file is
+read, what may be done to it, how long it is kept, by which rules, with
+one copy for every unit and a table of what is kept. The policy has
+nothing of a disk in it. It was built there because the disk came first,
+and `OverlayFileProvider` and `MemoryFileProvider` each have a part of
+it again: three providers list, give out and let go of files they keep,
+by three sets of the same three methods, each with a heap of its own.
+What is shared between contexts is a `FortranIO`, so the policy is the
+`FortranIO`'s, one for all its files:
+
+| A `FortranIO` has | |
+|---|---|
+| providers, by name | each gives bytes for a name and no more |
+| rules, and what holds where none takes a file | a condition, and how the files it takes are treated |
+| the table of files | one entry for a file a unit is connected to or that is kept |
+| a heap | where the memory of every file held comes from |
+
+- **A provider is a source of bytes.** It says whether a file is there
+  and what makes it one file, opens it and deletes it. One a host writes
+  for an archive or a store elsewhere has snapshots, files changed in
+  memory alone, rules and one copy for every unit without writing any of
+  it.
+- **A file is one file across providers**, by the provider's name and
+  what the provider says makes it one, so that no two of them keep the
+  same file twice.
+- **What is fast stays as it is.** A file with nothing held in memory
+  that is read and written is the provider's own file handed to the
+  unit, with nothing put around it; one held in memory is read by what
+  reads it today. The policy is asked when a file is opened and when it
+  is closed.
+
+**What there is becomes this:**
+
+| Today | Becomes |
+|---|---|
+| `DiskFileProvider` | a provider of a disk's files: a handle opened, a file found, deleted, told from another |
+| its `MemoryMode`, `Access`, `MemoryRetention`, `Rules`, the files it shares and keeps | the policy of a `FortranIO` |
+| `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider |
+| `MemoryFileProvider` | a `FortranIO` whose files are made in memory, with no provider behind them; how such a file is laid out is one more setting |
+| `GetNames`, `TryOpenRead`, `Clear`, three times | once, on `FortranIO` |
+| a heap for each provider | one, the `FortranIO`'s |
+| `ConsoleFileProvider` | a provider still; the units a program starts with are its by a rule that is always there |
+
+**A provider has a name, and a rule names the provider it means.** The
+name is the provider's type's unless the provider says another, and is
+one of a kind in a `FortranIO`, which is refused where two have the
+same. One provider is the default, the disk's unless told, and takes
+every file no rule gives to another. Nothing asks each provider in turn
+whether a file is its own.
+
+**What a `FortranIO` is told is one object that a host's settings can
+fill.** `FortranIOOptions` holds nothing but text, numbers and names of
+values, so that it binds from a settings file as it stands:
+
+    "FortranIO": {
+      "DefaultProvider": "DiskFileProvider",
+      "IsSynchronized": false,
+      "Rules": [
+        { "Path": "data/**", "MemoryMode": "Mapped", "Access": "CopyOnWrite", "MemoryRetention": "UntilCleared" },
+        { "Status": "Scratch", "Provider": "MemoryFileProvider" },
+        { "Condition": "LoaderOnly", "MemoryMode": "Snapshot", "Access": "Read" }
+      ]
+    }
+
+- **A rule says which files by what can be written down**: a pattern of
+  the path, the status, the program unit's name, the unit number, the
+  access and the form. Each is left out or has to hold. A pattern has
+  `*` and `**`, matched by a few lines of the runtime's own, which
+  refers to no package.
+- **What cannot be written down has a name too.** A rule's `Condition`
+  names a function a host gives in code under that name, as a rule's
+  `Provider` names a provider. So nothing a function can decide today is
+  lost, and a settings file still holds every rule.
+- **A rule then says how its files are treated**: the provider, where it
+  is not the default, how a file is read, what may be done to it, how
+  long it is kept, a buffer and a byte order.
+- **What does not fit is refused when the `FortranIO` is made**, and not
+  at the first `OPEN` hours into a run: a name of a provider or a
+  condition that is not there, and a file to be mapped from a provider
+  that cannot map.
+
+**It has one constructor**, which is what a host's container of
+services wants:
+
+    public FortranIO(FortranIOOptions options, IEnumerable<IFortranFileProvider> providers)
+
+with the named conditions and the heap after them, for whoever has
+either. The runtime refers to no package, the platform's for settings
+and for services among them, so the options are a plain object; what
+binds them from a host's settings and registers the rest is the hosting
+package's, which is where the pool of contexts is to be.
+
+**A `FortranIO` is safe for several threads as it is, and
+`IsSynchronized` is for the one thing that is not exact.** `DESIGN.md`,
+*What several threads may do at once is one boundary*, has what holds
+without it: nothing is unsafe, and a read is exact while nobody writes
+that file. With it a read while another context writes the file gives
+the file as some write left it, and two writes to the same bytes come
+one after the other. For a file held in memory that is a count beside
+the file, which a reader looks at before and after and reads again where
+it changed; a file read from the disk is the operating system's to
+order. It is off unless set, and what it costs a read is measured before
+it is built.
+
+- **`AddFortranIO`** registers a `FortranIO` as its options say, and
+  **`AddSharedFortranIO`** does the same with `IsSynchronized` set,
+  which is what its name promises. A host that wants another lifetime
+  registers the type itself.
+- **A context is never shared**, and is a host's to register for a
+  scope or for each use.
+- **`FortranIO` is disposed**, since it holds the memory of what it
+  keeps: a container that disposes what it made gives that memory back,
+  where a finalizer does today.
+
+**Three things follow, and are meant:**
+
+- **A `FortranIO` is as it was made.** Its providers and its rules are
+  given once, where today both lists can be changed while contexts run.
+  It is then safe for several threads with nothing to guard, and what
+  does not fit can be refused at the start. A host that wants other
+  rules makes another.
+- **A provider is not asked whether it can take a file.** The rules say
+  which provider a file is from, so `CanProvide` goes, and a provider a
+  host writes is four calls.
+- **Mapping is the one thing not every provider can do.** A snapshot is
+  taken of any provider's file by reading it, and written back by
+  writing it, where today the disk's file is opened again by its path.
+  A mapping wants a file of the operating system's, so a provider that
+  has one says so, by one more interface, and the disk's does.
+
+**Open, with what is leaned to:**
+
+- *Whether a file to be mapped from a provider that cannot map is
+  refused or held as a snapshot.* Refused, when the `FortranIO` is made:
+  a host that asked for a mapping wanted what a mapping is.
+- *Whether a stream or bytes a host registers with a context go through
+  the policy.* They are one context's and asked before any provider
+  today. Through the policy a stream could be held as a snapshot and
+  changed in memory alone; it has one position, so read with nothing
+  held it is read under a lock.
+- *Whether what a `FortranIO` keeps is kept until its last unit is
+  closed for every file*, as a disk's are, where a file made in memory
+  with no provider behind it has nowhere else to be. Such a file is kept
+  until it is deleted or the `FortranIO` cleared, whatever is said.
+- *What the things are called*: a provider or a source; the options or
+  the settings.
+
+**In this order**, each a change that leaves everything working:
+
+1. The policy moved from `DiskFileProvider` to `FortranIO`, over
+   providers as they are, with the options, the rules that can be
+   written down and the names. `DiskFileProvider` is then what gives a
+   disk's files.
+2. `MemoryFileProvider` and `OverlayFileProvider` taken into it, and
+   `CanProvide` gone.
+3. Streams and bytes a host registers, as far as is decided.
+4. `IsSynchronized`, measured first.
+5. The hosting package's two calls, when that package is begun.
+
+The repository of the reference sources is moved to the package as it
+is before the first of these, so that what was built since it was last
+moved is run against a large program before it is taken apart.
+
 ## Input and output as a whole: what is decided
 
 Decided, and built in part. The aim is that a developer controls where each
