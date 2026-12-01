@@ -22,7 +22,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         File.SetAttributes(path, FileAttributes.ReadOnly);
         var name = Encoding.UTF8.GetBytes(path);
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, Heap = heap };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared, Heap = heap };
         using var io = new FortranIOContext(new FortranIO(sut));
         using var other = new FortranIOContext(new FortranIO(sut));
         try
@@ -75,7 +75,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         var there = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, Heap = heap };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared, Heap = heap };
         using var io = new FortranIOContext(new FortranIO(sut));
         try
         {
@@ -133,7 +133,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         Random.Shared.NextBytes(contents);
         var path = NewFile(contents);
         var unread = NewFile(Records(1));
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared };
         try
         {
             using (var io = new FortranIOContext(new FortranIO(sut)))

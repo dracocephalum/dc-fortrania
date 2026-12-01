@@ -1692,24 +1692,105 @@ do, and for files that lie where nothing may be written.
   at all.
 - **A file the program deletes is gone for the program and stays on the
   disk.** It is not found again, and may be made new.
-- **What was written or made is the provider's to keep past a
-  `CLOSE`**, since it is nowhere else: a program that writes a record,
-  closes the file and opens it again finds the record. A file that was
-  only read is let go with its last unit.
-- **A host takes what a program left, and says when it is done with
-  it.** `GetNames` and `TryOpenRead` give the files kept, each as a
-  stream to read, by the names the program gave; `Clear` lets go of them
-  all and has the deleted files found again. A provider dropped without
-  that gives its memory back when the collector comes to it, which is
-  told of what is held.
-- **A file mapped as the program's own is kept open** for as long as the
-  provider keeps it, and is not to be made shorter by anyone meanwhile.
+- **What was written, made and deleted is gone when the file is closed,
+  unless the provider is told to keep it**, `MemoryRetention`, below. A
+  program that writes a record, closes the file and opens it again finds
+  the file as the disk has it, and not the record. That is the same for
+  every way of holding a file, and the price of nothing being held that
+  a host did not ask to have held.
+- **A host that keeps what programs did takes it afterwards, and says
+  when it is done with it.** `GetNames` and `TryOpenRead` give the files
+  kept, each as a stream to read, by the names the program gave; `Clear`
+  lets go of them all and has the deleted files found again. A provider
+  dropped without that gives its memory back when the collector comes to
+  it, which is told of what is held. One that keeps nothing takes a file
+  when it is closed, `FortranIOContext.FileClosing`.
+- **A file mapped as the program's own is kept open** for as long as a
+  unit has it or the provider keeps it, and is not to be made shorter by
+  anyone meanwhile.
 
 It does for the files of a disk what `OverlayFileProvider` does for the
 files of any provider, and does it without taking a copy of a file that
 is mapped; the overlay stays for a host's own providers. Read from the
 disk, a file that would be copied when written took 1.01 of a plain read
 from disk, three runs, and once written 0.02, as a snapshot.
+
+**Nothing is held in memory after its last unit unless a host says
+so.** `MemoryRetention` is the third setting of a file on disk, and has
+two answers:
+
+- **`UntilClosed`, which it is unless set.** What a provider holds of a
+  file goes when the last unit connected to it is closed. A snapshot is
+  taken anew by the next `OPEN`, and under `CopyOnWrite` what a program
+  wrote, made and deleted is gone.
+- **`UntilCleared`.** It stays until the provider is told to let go,
+  `Clear`. A snapshot that is only read stays for the next `OPEN`, which
+  takes another only where the file's time or length has changed on the
+  disk; and under `CopyOnWrite` what a program did stays so for whoever
+  opens the file next.
+
+One answer for every way of holding a file, so that a host need learn no
+exception, and one word to look for: wherever memory may be held after a
+context is done, the code says `UntilCleared`. A file written back to
+the disk is let go with its last unit whatever is said, being on the
+disk, and so is a mapping, which costs nothing to take again.
+
+**A provider has rules for some of its files.** How a file is read, what
+may be done to it and how long it is kept are a provider's own
+properties for every file, and `Rules` has those for some:
+
+    var disk = new DiskFileProvider();
+    disk.Rules.Add(DiskFileRule.ForDirectory("data") with
+    {
+        MemoryMode = DiskFileMemoryMode.Mapped,
+        Access = DiskFileAccess.CopyOnWrite,
+        MemoryRetention = DiskFileMemoryRetention.UntilCleared,
+    });
+
+- **A rule is a condition and the settings of a file it takes**: the
+  three above, a buffer and a byte order. The condition is the kind a
+  provider is added to a `FortranIO` with, and sees the whole request,
+  the name, the status, the program unit. `ForDirectory` makes one for a
+  folder and those under it, by full paths, so that a file is taken
+  however a program spells it.
+- **The first rule that takes a file decides**, and the provider's own
+  properties where none does. The list may be changed while contexts
+  run, as the list of providers may.
+- **One provider with rules is one account of the disk.** Two providers,
+  each given some of a disk's files by a condition, each keep their own
+  files in memory and know nothing of the other's: a file that reached
+  both, by two spellings say, would be two files, one written in memory
+  and one on the disk. Here a file is one file, every unit on it has the
+  one copy, and it is treated as the rule said that took it when it was
+  first opened.
+- **Providers are still chosen by condition**, where they are of
+  different kinds: a disk, memory, a host's own. A rule says how the disk
+  treats a file; a provider's condition, whether the disk is asked.
+
+**A host is told when a unit is closed, and has the file to read.**
+`FortranIOContext.FileClosing` is raised for every unit that is closed,
+before its file is: by a `CLOSE`, by an `OPEN` that connects the unit to
+another file, and for every unit still connected when the context is
+disposed. It is of the context and of no provider, so it is the same for
+a file on disk, one kept in memory, and a stream a host registered.
+
+- **A handler is told which unit, which file and which program unit**,
+  whether the file is gone with the closing, deleted or scratch, and
+  whether this is the last unit on what is behind it, as far as the
+  file's provider says; and it has the file as a stream to read, from its
+  start, for as long as the call lasts.
+- **It is what makes letting go at a close the rule that can be kept.**
+  A host that wants what a program wrote takes it here, at the moment
+  the program is done with it, and nothing need be kept for it.
+- **It is passed a value by reference**, as a provider is passed a
+  request, so a `CLOSE` allocates nothing for it, and with no handler
+  costs one test more.
+- **A handler runs on the program's thread, inside the statement.** The
+  program waits for it, it is not to use the context's units meanwhile,
+  and an exception it throws comes out of the call into the program and
+  is no status of the statement. The file is closed all the same, and a
+  context that is disposed closes every unit before the first such
+  exception is thrown.
 
 **A file kept in memory is pieces of the heap, and is never moved.**
 `MemoryFileProvider` held each file in one managed array, made longer by

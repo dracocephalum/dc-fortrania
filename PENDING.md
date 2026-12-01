@@ -482,9 +482,12 @@ nothing it does reaches the disk*. Left of it:
   `CopyOnWrite` where the provider holds nothing in memory: a snapshot
   is taken at the first write. A host that would have a page copied in
   place of the file says `Mapped`.
-- **What a provider keeps under `CopyOnWrite` it keeps until `Clear`**,
-  every file a program wrote to or made. Nothing lets go of one file, or
-  of those not opened for a time.
+- **What a provider is told to keep it keeps until `Clear`**, every
+  file together. Nothing lets go of one file, or of those not opened for
+  a time.
+- **A rule is found by asking each in turn**, at every `OPEN`. A
+  provider of many rules for single files would want them found by
+  name.
 - **What lies behind a file is in memory until the last unit is
   closed**, though it is on the disk from the first flush. A program
   that appends for a long time holds all it appended. A mapped file is

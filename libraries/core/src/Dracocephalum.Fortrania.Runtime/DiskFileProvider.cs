@@ -23,10 +23,20 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// contexts on any threads.
 /// </summary>
 /// <remarks>
-/// Told to by its <see cref="MemoryMode"/>, it has a file that is there
-/// already in memory, as a snapshot of it or mapped, as one to read. It
-/// keeps a snapshot for as long as a unit of any context is connected to
-/// it, and gives every context that opens the file the same one.
+/// <para>
+/// How a file is read, what a program may do to it and how long it is
+/// kept in memory are three settings: <see cref="MemoryMode"/>,
+/// <see cref="Access"/> and <see cref="MemoryRetention"/>. The provider's
+/// own are for every file no rule takes, and <see cref="Rules"/> has
+/// those for some files only, by their names or by anything a request
+/// says.
+/// </para>
+/// <para>
+/// It is one account of the disk: a file is one file however a program
+/// spells its name, every unit on it of whichever context has the one copy
+/// of what is held of it in memory, and it is treated as the first rule
+/// said that took it when it was first opened.
+/// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
@@ -126,6 +136,28 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     public DiskFileAccess Access { get; init; }
 
     /// <summary>
+    /// Gets how long what is held of a file in memory is kept: until the
+    /// last unit connected to it is closed, which it is unless this is
+    /// set, or until the provider is told to let go, <see cref="Clear"/>.
+    /// </summary>
+    /// <remarks>
+    /// It is for a snapshot that is only read, which then stays for the
+    /// next <c>OPEN</c>, and for what a program wrote, made and deleted
+    /// under <see cref="DiskFileAccess.CopyOnWrite"/>, which is otherwise
+    /// gone when the file is closed. A file that is written back to the
+    /// disk is let go with its last unit whatever this says, and so is a
+    /// mapping, which costs nothing to take again.
+    /// </remarks>
+    public DiskFileMemoryRetention MemoryRetention { get; init; }
+
+    /// <summary>
+    /// Gets the rules for some of the provider's files, in the order they
+    /// are asked: a file is treated as the first that takes it says, and as
+    /// the provider's own properties say where none does.
+    /// </summary>
+    public DiskFileRuleCollection Rules { get; } = new();
+
+    /// <summary>
     /// Gets where the memory of a snapshot comes from; the
     /// system's own, <see cref="FortranHeap.Native"/>, unless set.
     /// </summary>
@@ -147,8 +179,32 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
     /// <inheritdoc/>
-    public bool Exists(in FortranFileRequest request) =>
-        Access == DiskFileAccess.CopyOnWrite ? ExistsPrivately(in request) : File.Exists(request.Name);
+    public bool Exists(in FortranFileRequest request)
+    {
+        if (request.Name.Length == 0)
+        {
+            return false;
+        }
+
+        // A file the provider keeps in memory is there, also where the
+        // disk has none; and one a program deleted under CopyOnWrite is
+        // not, though the disk has it.
+        var key = Identify(in request);
+        lock (_sharedLock)
+        {
+            if (_shared.ContainsKey(key))
+            {
+                return true;
+            }
+
+            if (_hidden.Contains(key))
+            {
+                return false;
+            }
+        }
+
+        return File.Exists(request.Name);
+    }
 
     /// <inheritdoc/>
     public string Identify(in FortranFileRequest request)
@@ -160,13 +216,14 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// <inheritdoc/>
     public FortranFile Open(in FortranFileRequest request)
     {
-        if (Access == DiskFileAccess.CopyOnWrite)
+        var treatment = TreatmentOf(in request);
+        if (treatment.Access == DiskFileAccess.CopyOnWrite)
         {
-            return OpenPrivately(in request);
+            return OpenPrivately(in request, in treatment);
         }
 
         var isThere = request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown && File.Exists(request.Name);
-        if (Access == DiskFileAccess.Read)
+        if (treatment.Access == DiskFileAccess.Read)
         {
             // Only a file that is there is read; any other would have to
             // be made.
@@ -175,23 +232,23 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
                 throw new UnauthorizedAccessException($"The file {request.Name} is not there, and the files of this provider are only read.");
             }
 
-            return MemoryMode switch
+            return treatment.MemoryMode switch
             {
-                DiskFileMemoryMode.Snapshot when isThere => OpenSnapshot(in request),
-                DiskFileMemoryMode.Mapped when isThere => OpenMapped(request.Name),
-                _ => OpenFile(request.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.None),
+                DiskFileMemoryMode.Snapshot when isThere => OpenSnapshot(in request, in treatment),
+                DiskFileMemoryMode.Mapped when isThere => OpenMapped(request.Name, in treatment),
+                _ => OpenFile(request.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.None, in treatment),
             };
         }
 
         if (request.Status == FortranFileStatus.Scratch)
         {
             var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-            return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
+            return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose, in treatment);
         }
 
-        if (MemoryMode != DiskFileMemoryMode.None && isThere)
+        if (treatment.MemoryMode != DiskFileMemoryMode.None && isThere)
         {
-            return OpenShared(in request);
+            return OpenShared(in request, in treatment);
         }
 
         var mode = request.Status switch
@@ -204,12 +261,12 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 
         try
         {
-            return OpenFile(request.Name, mode, FileAccess.ReadWrite, FileShare.ReadWrite, FileOptions.None);
+            return OpenFile(request.Name, mode, FileAccess.ReadWrite, FileShare.ReadWrite, FileOptions.None, in treatment);
         }
         catch (UnauthorizedAccessException) when (mode == FileMode.Open)
         {
             // A file that may only be read is still a file to read from.
-            return OpenFile(request.Name, mode, FileAccess.Read, FileShare.ReadWrite, FileOptions.None);
+            return OpenFile(request.Name, mode, FileAccess.Read, FileShare.ReadWrite, FileOptions.None, in treatment);
         }
     }
 
@@ -225,14 +282,15 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// <inheritdoc/>
     public void Delete(in FortranFileRequest request)
     {
-        if (Access == DiskFileAccess.Read)
+        var treatment = TreatmentOf(in request);
+        if (treatment.Access == DiskFileAccess.Read)
         {
-            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: the files of this provider are only read.");
+            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: it is one of those this provider only reads.");
         }
 
-        if (Access == DiskFileAccess.CopyOnWrite)
+        if (treatment.Access == DiskFileAccess.CopyOnWrite)
         {
-            DeletePrivately(in request);
+            DeletePrivately(in request, in treatment);
             return;
         }
 
@@ -241,14 +299,21 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 
     // The bare handle where there is no buffer, and a buffered stream over
     // it where there is one.
-    private FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options) =>
-        _bufferSize == 0
-            ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = ByteOrder }
-            : new StreamFile(new FileStream(path, mode, access, share, _bufferSize, options)) { ByteOrder = ByteOrder };
+    private static FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options, in Treatment treatment) =>
+        treatment.BufferSize == 0
+            ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = treatment.ByteOrder }
+            : new StreamFile(new FileStream(path, mode, access, share, treatment.BufferSize, options)) { ByteOrder = treatment.ByteOrder };
+
+    // How a file is treated: as the first rule says that takes the
+    // request, or as the provider's own properties say.
+    private Treatment TreatmentOf(in FortranFileRequest request) =>
+        Rules.Find(in request) is { } rule
+            ? new Treatment(rule.MemoryMode, rule.Access, rule.MemoryRetention, rule.BufferSize, rule.ByteOrder)
+            : new Treatment(MemoryMode, Access, MemoryRetention, _bufferSize, ByteOrder);
 
     // A file over the snapshot of the path, which is taken where no unit
     // has one or the file has changed since.
-    private MemoryRegionFile OpenSnapshot(in FortranFileRequest request)
+    private MemoryRegionFile OpenSnapshot(in FortranFileRequest request, in Treatment treatment)
     {
         var key = Identify(in request);
         lock (_snapshotsLock)
@@ -257,13 +322,20 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             if (!_snapshots.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != new FileInfo(request.Name).Length)
             {
                 // One that is there and out of date stays with the units
-                // that have it, and is given back when the last closes.
-                block = new SnapshotBlock(TakeSnapshot(request.Name, out var length), length, stamp);
+                // that have it, and is given back when the last closes;
+                // one that was only kept goes now.
+                if (block is { Users: 0 })
+                {
+                    block.Dispose();
+                }
+
+                block = new SnapshotBlock(TakeSnapshot(request.Name, out var length), length, stamp, isCounted: !_heap.IsManaged);
                 _snapshots[key] = block;
             }
 
             block.Users++;
-            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = ByteOrder };
+            block.IsRetained |= treatment.Retention == DiskFileMemoryRetention.UntilCleared;
+            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = treatment.ByteOrder };
         }
     }
 
@@ -312,19 +384,26 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
                 return;
             }
 
-            if (_snapshots.TryGetValue(key, out var current) && ReferenceEquals(current, block))
+            var isCurrent = _snapshots.TryGetValue(key, out var current) && ReferenceEquals(current, block);
+            if (isCurrent && block.IsRetained)
+            {
+                // Kept for the next OPEN, until the provider is cleared.
+                return;
+            }
+
+            if (isCurrent)
             {
                 _snapshots.Remove(key);
             }
 
-            block.Memory.Dispose();
+            block.Dispose();
         }
     }
 
-    private MemoryRegionFile OpenMapped(string path)
+    private static MemoryRegionFile OpenMapped(string path, in Treatment treatment)
     {
         var mapped = Map(path, MemoryMappedFileAccess.Read);
-        return new MemoryRegionFile(mapped.Address, mapped.Length, canWrite: false, mapped.Owner) { ByteOrder = ByteOrder };
+        return new MemoryRegionFile(mapped.Address, mapped.Length, canWrite: false, mapped.Owner) { ByteOrder = treatment.ByteOrder };
     }
 
     // The file mapped into memory, the whole of it, to be read or to be
@@ -364,21 +443,87 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     // A file's bytes in memory, and how many units of how many contexts
     // are connected to them. The count is read and changed under the
     // provider's lock.
-    private sealed class SnapshotBlock(FortranHeapBlock memory, long length, DateTime stamp)
+    // How one file is treated, as a rule or the provider's own properties
+    // said when it was opened.
+    private readonly record struct Treatment(
+        DiskFileMemoryMode MemoryMode,
+        DiskFileAccess Access,
+        DiskFileMemoryRetention Retention,
+        int BufferSize,
+        FortranByteOrder ByteOrder);
+
+    private sealed class SnapshotBlock : IDisposable
     {
-        public FortranHeapBlock Memory { get; } = memory;
+        private readonly bool _isCounted;
+        private int _isDisposed;
+
+        public SnapshotBlock(FortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
+        {
+            Memory = memory;
+            Length = length;
+            Stamp = stamp;
+
+            // One that is kept may be left to a finalizer, where its
+            // provider is dropped, so the collector is told of memory it
+            // does not count itself.
+            _isCounted = isCounted && memory.Length > 0;
+            if (_isCounted)
+            {
+                GC.AddMemoryPressure(memory.Length);
+            }
+        }
+
+        ~SnapshotBlock()
+        {
+            // The collector's thread has nobody to tell, and an exception
+            // it does not catch ends the process.
+            try
+            {
+                Free();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+            }
+        }
+
+        public FortranHeapBlock Memory { get; }
 
         public byte* Address => Memory.Address;
 
         // What was read of the file, which is the block's length unless
         // the file was made shorter meanwhile.
-        public long Length { get; } = length;
+        public long Length { get; }
 
         // When the file was last written, as it was when the snapshot was
         // taken.
-        public DateTime Stamp { get; } = stamp;
+        public DateTime Stamp { get; }
 
         public int Users { get; set; }
+
+        // Whether the snapshot stays when no unit is connected to it,
+        // which a rule or the provider says.
+        public bool IsRetained { get; set; }
+
+        public void Dispose()
+        {
+            Free();
+            GC.SuppressFinalize(this);
+        }
+
+        private void Free()
+        {
+            if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+            {
+                return;
+            }
+
+            var bytes = Memory.Length;
+            Memory.Dispose();
+            if (_isCounted)
+            {
+                GC.RemoveMemoryPressure(bytes);
+            }
+        }
     }
 
     // One unit's hold on a snapshot, let go when its file is disposed.
