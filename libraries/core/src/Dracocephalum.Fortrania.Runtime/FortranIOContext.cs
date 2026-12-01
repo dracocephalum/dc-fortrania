@@ -635,8 +635,9 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// Has the file of every connected unit, and of the screen, hand on what it still holds,
     /// <see cref="FortranFile.Flush"/>, so that whoever else reads those
     /// files sees what the program has written so far. It is a host's to
-    /// call, between two calls into the program; FORTRAN 77 has no
-    /// statement for it.
+    /// call, between two calls into the program. FORTRAN 77 has no
+    /// statement for it; a program asks for it by the call its compiler's
+    /// library has, <c>CALL FLUSH</c>, which the context takes.
     /// </summary>
     public void Flush()
     {
@@ -654,6 +655,34 @@ sealed unsafe partial class FortranIOContext : IDisposable
         foreach (var unit in _standardUnits)
         {
             unit?.File.Flush();
+        }
+    }
+
+    /// <summary>
+    /// Has the file of one unit hand on what it still holds, so that
+    /// whoever else reads the file sees what the program has written to it
+    /// so far. A unit that is not connected has nothing to hand on.
+    /// </summary>
+    /// <param name="unit">The unit number.</param>
+    /// <returns>Zero, or what went wrong.</returns>
+    public int Flush(int unit)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        var connected = Find(unit);
+        if (connected is null && _standard.Contains(unit))
+        {
+            // The screen or the keyboard, where the program has used it.
+            connected = _standardUnits[unit switch { 5 => 0, 6 => 1, _ => 2 }];
+        }
+
+        try
+        {
+            connected?.File.Flush();
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return Fail(StatusOf(exception), $"Unit {unit} could not be flushed: {exception.Message}");
         }
     }
 

@@ -33,7 +33,7 @@ internal
 #else
 public
 #endif
-sealed unsafe class DiskFileProvider : IFortranFileProvider
+sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 {
     // The most one call to the system is asked to read of a file a
     // snapshot is taken of.
@@ -60,7 +60,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     /// </summary>
     /// <remarks>
     /// What is written reaches the file when the buffer fills, when the
-    /// unit is closed, and at <see cref="FortranIOContext.Flush"/>, so
+    /// unit is closed, and at <see cref="FortranIOContext.Flush()"/>, so
     /// until then no other program sees it and a program that stops
     /// without closing loses it. Each opening has a buffer of its own, so
     /// a file must not be open twice while one of the two writes it.
@@ -84,28 +84,45 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     /// <summary>
     /// Gets what a file has in memory while a program reads it: nothing,
     /// which it is unless this is set, a snapshot of the whole file, or
-    /// the file mapped.
+    /// the file mapped. It says how a file is read and no more: what a
+    /// program may do to the file is what <see cref="Access"/> says, and a
+    /// file held in memory does what one on the disk does, only faster.
     /// </summary>
     /// <remarks>
     /// <para>
     /// Memory is for a file that is there already and is asked for as old,
-    /// or with no status: such a file is then one to read, and a
-    /// <c>WRITE</c> to it fails. A file that is made, replaced or scratch
-    /// is on the disk whatever this says. Which files are held so is a
-    /// matter of where a provider that says it stands among the others,
-    /// and of the condition it was added with, as for a buffer.
+    /// or with no status. A file that is made, replaced or scratch is on
+    /// the disk whatever this says. Which files are held so is a matter of
+    /// where a provider that says it stands among the others, and of the
+    /// condition it was added with, as for a buffer.
+    /// </para>
+    /// <para>
+    /// Every unit on a file has the one copy of it, of whichever context,
+    /// so each reads what another wrote. What is written is in memory
+    /// first. It is the file's on the disk when the file is flushed,
+    /// <see cref="FortranIOContext.Flush()"/> or the program's own call,
+    /// and when a unit on it is closed; a program that stops before that
+    /// loses it, as with a buffer. A file that grows keeps what it gains
+    /// in memory besides, until its last unit is closed.
     /// </para>
     /// <para>
     /// A snapshot is read once and the file then closed, so the file may
-    /// be changed or deleted on the disk while the snapshot is in use, and
-    /// the next <c>OPEN</c> that finds it changed takes another. Contexts
-    /// that open the file get one snapshot between them, given back when
-    /// the last closes it. A file mapped is kept open, and must not be
-    /// made shorter by anyone while it is: on some systems a read of a
-    /// page that is no longer there stops the process.
+    /// be changed on the disk while it is in use, and what is written back
+    /// then takes the place of that. A file mapped is kept open, and must
+    /// not be made shorter by anyone while it is: on some systems a read
+    /// of a page that is no longer there stops the process. Under
+    /// <see cref="DiskFileAccess.Read"/> a snapshot is one copy for every
+    /// context, taken anew by the next <c>OPEN</c> that finds the file
+    /// changed.
     /// </para>
     /// </remarks>
     public DiskFileMemoryMode MemoryMode { get; init; }
+
+    /// <summary>
+    /// Gets what a program may do to the provider's files: read and write
+    /// them, which it may unless this is set, or only read them.
+    /// </summary>
+    public DiskFileAccess Access { get; init; }
 
     /// <summary>
     /// Gets where the memory of a snapshot comes from; the
@@ -141,17 +158,33 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     /// <inheritdoc/>
     public FortranFile Open(in FortranFileRequest request)
     {
+        var isThere = request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown && File.Exists(request.Name);
+        if (Access == DiskFileAccess.Read)
+        {
+            // Only a file that is there is read; any other would have to
+            // be made.
+            if (!isThere && request.Status != FortranFileStatus.Old)
+            {
+                throw new UnauthorizedAccessException($"The file {request.Name} is not there, and the files of this provider are only read.");
+            }
+
+            return MemoryMode switch
+            {
+                DiskFileMemoryMode.Snapshot when isThere => OpenSnapshot(in request),
+                DiskFileMemoryMode.Mapped when isThere => OpenMapped(request.Name),
+                _ => OpenFile(request.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.None),
+            };
+        }
+
         if (request.Status == FortranFileStatus.Scratch)
         {
             var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
             return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose);
         }
 
-        if (MemoryMode != DiskFileMemoryMode.None
-            && request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown
-            && File.Exists(request.Name))
+        if (MemoryMode != DiskFileMemoryMode.None && isThere)
         {
-            return MemoryMode == DiskFileMemoryMode.Snapshot ? OpenSnapshot(in request) : OpenMapped(request.Name);
+            return OpenShared(in request);
         }
 
         var mode = request.Status switch
@@ -183,7 +216,15 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
     public FortranByteOrder ByteOrder { get; init; }
 
     /// <inheritdoc/>
-    public void Delete(in FortranFileRequest request) => File.Delete(request.Name);
+    public void Delete(in FortranFileRequest request)
+    {
+        if (Access == DiskFileAccess.Read)
+        {
+            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: the files of this provider are only read.");
+        }
+
+        File.Delete(request.Name);
+    }
 
     // The bare handle where there is no buffer, and a buffered stream over
     // it where there is one.
@@ -204,7 +245,7 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             {
                 // One that is there and out of date stays with the units
                 // that have it, and is given back when the last closes.
-                block = TakeSnapshot(request.Name, stamp);
+                block = new SnapshotBlock(TakeSnapshot(request.Name, out var length), length, stamp);
                 _snapshots[key] = block;
             }
 
@@ -213,10 +254,13 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
         }
     }
 
-    private SnapshotBlock TakeSnapshot(string path, DateTime stamp)
+    // A block of the heap the size of the file, with the file read into
+    // it. The length is what was read, which is the block's unless the
+    // file was made shorter meanwhile.
+    private FortranHeapBlock TakeSnapshot(string path, out long length)
     {
         using var handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.SequentialScan);
-        var length = RandomAccess.GetLength(handle);
+        length = RandomAccess.GetLength(handle);
 
         // A page's alignment, so that the block lies as a mapping would.
         var memory = _heap.Rent(length, Environment.SystemPageSize);
@@ -236,7 +280,8 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
                 done += read;
             }
 
-            return new SnapshotBlock(memory, done, stamp);
+            length = done;
+            return memory;
         }
         catch
         {
@@ -265,10 +310,18 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
 
     private MemoryRegionFile OpenMapped(string path)
     {
+        var mapped = Map(path, MemoryMappedFileAccess.Read);
+        return new MemoryRegionFile(mapped.Address, mapped.Length, canWrite: false, mapped.Owner) { ByteOrder = ByteOrder };
+    }
+
+    // The file mapped into memory, the whole of it, to be read or to be
+    // read and written.
+    private static FixedMemory Map(string path, MemoryMappedFileAccess access)
+    {
         // Shared as a file on the disk is, so that a unit connected to it
         // there, of this program or another, does not keep it from being
         // mapped.
-        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        var stream = new FileStream(path, FileMode.Open, access == MemoryMappedFileAccess.Read ? FileAccess.Read : FileAccess.ReadWrite, FileShare.ReadWrite);
         MemoryMappedFile? map = null;
         MemoryMappedViewAccessor? view = null;
         try
@@ -278,13 +331,13 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
             if (length == 0)
             {
                 stream.Dispose();
-                return new MemoryRegionFile(null, 0) { ByteOrder = ByteOrder };
+                return FixedMemory.None;
             }
 
-            map = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: false);
-            view = map.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read);
+            map = MemoryMappedFile.CreateFromFile(stream, null, 0, access, HandleInheritability.None, leaveOpen: false);
+            view = map.CreateViewAccessor(0, 0, access);
             var mapped = new MappedView(map, view);
-            return new MemoryRegionFile(mapped.Address, length, canWrite: false, mapped) { ByteOrder = ByteOrder };
+            return new FixedMemory(mapped.Address, length, mapped);
         }
         catch
         {
@@ -338,6 +391,9 @@ sealed unsafe class DiskFileProvider : IFortranFileProvider
         }
 
         public byte* Address { get; }
+
+        // Has the system write to the file what was written to the view.
+        public void Flush() => _view.Flush();
 
         public void Dispose()
         {

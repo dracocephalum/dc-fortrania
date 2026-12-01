@@ -17,6 +17,7 @@ internal sealed partial class UnitEmitter
     internal static readonly Dictionary<string, (string Method, ProcedureInterface Interface)> SystemProcedures = new(StringComparer.Ordinal)
     {
         ["EXIT"] = ("Exit", Takes("EXIT", null, DataType.Integer)),
+        ["FLUSH"] = ("Flush", Takes("FLUSH", null, DataType.Integer)),
         ["IARGC"] = ("ArgumentCount", Takes("IARGC", DataType.Integer)),
         ["GETARG"] = ("GetArgument", Takes("GETARG", null, DataType.Integer, DataType.Character)),
         ["GETENV"] = ("GetEnvironment", Takes("GETENV", null, DataType.Character, DataType.Character)),

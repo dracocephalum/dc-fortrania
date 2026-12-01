@@ -13,11 +13,11 @@ public unsafe class DiskFileProviderMemoryModeTests
     [Theory]
     [InlineData(DiskFileMemoryMode.Snapshot)]
     [InlineData(DiskFileMemoryMode.Mapped)]
-    public void MemoryMode_WhenAFileIsHeldInMemory_ShouldReadItsRecordsAndRefuseAWrite(DiskFileMemoryMode mode)
+    public void MemoryMode_WhenAFileIsHeldInMemoryOnlyToBeRead_ShouldReadItsRecordsAndRefuseAWrite(DiskFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(40));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.Read }));
         try
         {
             long value = 0, other = -1;
@@ -79,12 +79,12 @@ public unsafe class DiskFileProviderMemoryModeTests
     }
 
     [Fact]
-    public void MemoryMode_WhenTheFileOfASnapshotHasChangedOnDisk_ShouldTakeAnotherForTheNextToOpenIt()
+    public void MemoryMode_WhenTheFileOfASnapshotThatIsOnlyReadHasChangedOnDisk_ShouldTakeAnotherForTheNextToOpenIt()
     {
         // Arrange
         var path = NewFile(Records(4));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot, Heap = heap });
+        var shared = new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot, Heap = heap, Access = DiskFileAccess.Read });
         using var early = new FortranIOContext(shared);
         using var late = new FortranIOContext(shared);
         try
