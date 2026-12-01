@@ -461,12 +461,6 @@ with the contract of a region of memory taken for a file,
   while it is read. It needs the block and each read cut to the disk's sector, and a
   flag the platform's own file calls do not offer by name; to be
   measured on a file of a gigabyte or more before it is built.
-- **A file changed in memory and not on the disk** is built, as a file
-  kept in memory over the one on the disk: `DESIGN.md`, *A program can be
-  run on real files without changing them*. Left of it is the same for a
-  file too large to copy: a mapping the operating system makes private,
-  where a page is copied when it is first written and nothing reaches
-  the disk. Such a file cannot be made longer.
 - **What opening costs**, a whole read against nothing, and what a
   mapping costs for the first touch of each page, are to be measured on a
   large file, with the reference sources' own files when their
@@ -478,30 +472,19 @@ with the contract of a region of memory taken for a file,
   span over them and save the first copy; it is an ability a file may or
   may not have, to be measured before it is built.
 
-**What a write does to a file on disk is a setting of its own**, and two
-of its three answers are built: `DESIGN.md`, *What a program may do to a
-file on disk is a setting of its own*, has `ReadWrite` and `Read` for
-every way of holding a file. Left of what was decided:
+**What a write does to a file on disk is a setting of its own**, and is
+built, all three answers of it for every way of holding a file:
+`DESIGN.md`, *What a program may do to a file on disk is a setting of
+its own* and *Under `CopyOnWrite` a program reads and writes, and
+nothing it does reaches the disk*. Left of it:
 
-- **`CopyOnWrite`, the third answer:** a program reads and writes, and
-  nothing it writes reaches the disk.
-
-  | | `CopyOnWrite` |
-  |---|---|
-  | `None` | read from the disk until the first write, then a copy in memory |
-  | `Snapshot` | in memory, and never written back |
-  | `Mapped` | a mapping of its own from the first write, where the system copies a page when it is first written |
-
-  - A file a program makes, replaces or takes as scratch is then in
-    memory alone, so that such a provider writes nothing to the disk at
-    all, and a file it deletes is hidden and stays.
-  - What is written is the provider's to keep past a `CLOSE`: a program
-    that writes a record, closes the file and opens it again finds the
-    record. So the provider keeps such a file until it is told to let
-    go.
-  - It is what `OverlayFileProvider` does for any provider, and is to be
-    done by the same means; the overlay stays, for a host's own
-    providers.
+- **A file read from the disk and written once is copied whole** under
+  `CopyOnWrite` where the provider holds nothing in memory: a snapshot
+  is taken at the first write. A host that would have a page copied in
+  place of the file says `Mapped`.
+- **What a provider keeps under `CopyOnWrite` it keeps until `Clear`**,
+  every file a program wrote to or made. Nothing lets go of one file, or
+  of those not opened for a time.
 - **What lies behind a file is in memory until the last unit is
   closed**, though it is on the disk from the first flush. A program
   that appends for a long time holds all it appended. A mapped file is
