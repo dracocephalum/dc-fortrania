@@ -46,6 +46,9 @@ abstract class DelegatingFortranFile : FortranFile
     public override bool CanSeek => Inner.CanSeek;
 
     /// <inheritdoc/>
+    public override bool HasOtherConnections => Inner.HasOtherConnections;
+
+    /// <inheritdoc/>
     public override int Read(long offset, Span<byte> buffer) => Inner.Read(offset, buffer);
 
     /// <inheritdoc/>

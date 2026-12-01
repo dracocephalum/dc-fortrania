@@ -408,6 +408,8 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
 
         public override bool CanWrite => true;
 
+        public override bool HasOtherConnections => contents.Users > 1;
+
         protected override void Dispose(bool disposing)
         {
             if (disposing && Interlocked.Exchange(ref _isReleased, 1) == 0)

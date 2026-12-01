@@ -141,6 +141,31 @@ sealed unsafe partial class FortranIOContext : IDisposable
     public FortranProgramUnit? CurrentProgramUnit { get; private set; }
 
     /// <summary>
+    /// Is raised when a unit is closed, before its file is: by a
+    /// <c>CLOSE</c>, by an <c>OPEN</c> that connects the unit to another
+    /// file, and for every unit still connected when the context is
+    /// disposed. The screen and the keyboard are not told of.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It is for a host that takes what a program left in a file at the
+    /// moment the program is done with it: to save it, send it on, or
+    /// note that it was written. That is the last moment for a file whose
+    /// provider lets go of it when it is closed, a scratch file and what a
+    /// program wrote under <see cref="DiskFileAccess.CopyOnWrite"/> among
+    /// them.
+    /// </para>
+    /// <para>
+    /// A handler is called on the program's thread, inside the statement,
+    /// and the program waits for it. It is not to use this context's
+    /// units meanwhile. An exception it throws comes out of the call into
+    /// the program, and is no status of the statement; the file is closed
+    /// all the same. With no handler a <c>CLOSE</c> costs one test more.
+    /// </para>
+    /// </remarks>
+    public event FortranFileClosingHandler? FileClosing;
+
+    /// <summary>
     /// Gets the unit number of the statement being carried out, or of the
     /// last one that was; -1 before any, and for an <c>INQUIRE</c> by file,
     /// which names none. Like <see cref="CurrentProgramUnit"/> it is for
@@ -706,14 +731,20 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         _isDisposed = true;
+
+        // Every unit is closed, whatever a host's handler does at one of
+        // them; the first exception of a handler is thrown when all are.
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? thrown = null;
         foreach (var unit in _fast)
         {
-            Release(unit);
+            var failed = Release(unit);
+            thrown ??= failed;
         }
 
         foreach (var unit in _others.Values)
         {
-            Release(unit);
+            var failed = Release(unit);
+            thrown ??= failed;
         }
 
         Array.Clear(_fast);
@@ -722,15 +753,17 @@ sealed unsafe partial class FortranIOContext : IDisposable
         {
             ReleaseStandard(index);
         }
+
+        thrown?.Throw();
     }
 
     // Closes a unit's file when the instance is disposed, where nothing
     // can be reported any more.
-    private static void Release(Unit? unit)
+    private System.Runtime.ExceptionServices.ExceptionDispatchInfo? Release(Unit? unit)
     {
         if (unit is null)
         {
-            return;
+            return null;
         }
 
         try
@@ -742,7 +775,31 @@ sealed unsafe partial class FortranIOContext : IDisposable
             // The file keeps what follows the last record written.
         }
 
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? thrown = null;
+        try
+        {
+            OnFileClosing(unit, programUnit: null, isDeleting: false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            thrown = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+        }
+
         unit.File.Dispose();
+        return thrown;
+    }
+
+    // Tells a host's handlers that a unit is closed, while its file can
+    // still be read. One test where there is none.
+    private void OnFileClosing(Unit unit, FortranProgramUnit? programUnit, bool isDeleting)
+    {
+        if (FileClosing is not { } handlers)
+        {
+            return;
+        }
+
+        var closing = new FortranFileClosing(this, programUnit, unit.Number, unit.IsScratch ? string.Empty : unit.Name, unit.IsScratch, isDeleting, unit.File);
+        handlers(in closing);
     }
 
     private static void Set(int* answer, bool value)
@@ -860,7 +917,15 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Settle(unit);
         }
 
-        unit.File.Dispose();
+        try
+        {
+            OnFileClosing(unit, programUnit, delete);
+        }
+        finally
+        {
+            unit.File.Dispose();
+        }
+
         if (!delete || unit.IsScratch)
         {
             return;

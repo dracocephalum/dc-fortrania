@@ -72,6 +72,14 @@ abstract class FortranFile : IDisposable
     /// </remarks>
     public virtual bool CanSeek => true;
 
+    /// <summary>
+    /// Gets a value indicating whether what is behind the file is behind
+    /// another one too, of this context or any other: a second unit on a
+    /// file its provider keeps one copy of. It is not unless a file says
+    /// so, and a file on the disk does not know.
+    /// </summary>
+    public virtual bool HasOtherConnections => false;
+
     /// <summary>Reads bytes from a position.</summary>
     /// <param name="offset">The position of the first byte, counted from zero.</param>
     /// <param name="buffer">Where the bytes go.</param>

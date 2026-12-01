@@ -32,19 +32,19 @@ sealed unsafe partial class DiskFileProvider
     // A unit of the one copy in memory of the file, which every unit on
     // that file has, so that each reads what another wrote and it is
     // written back once.
-    private SharedUnit OpenShared(in FortranFileRequest request)
+    private SharedUnit OpenShared(in FortranFileRequest request, in Treatment treatment)
     {
         var key = Identify(in request);
         lock (_sharedLock)
         {
             if (!_shared.TryGetValue(key, out var file))
             {
-                file = new SharedFile(this, request.Name, key, isThere: true);
+                file = new SharedFile(this, request.Name, key, isThere: true, in treatment);
                 _shared[key] = file;
             }
 
             file.Connect();
-            return new SharedUnit(this, file) { ByteOrder = ByteOrder };
+            return new SharedUnit(this, file) { ByteOrder = file.ByteOrder };
         }
     }
 
@@ -125,6 +125,7 @@ sealed unsafe partial class DiskFileProvider
         private readonly DiskFileProvider _provider;
         private readonly string _path;
         private readonly bool _isPrivate;
+        private readonly bool _isRetained;
         private readonly Lock _gate = new();
         private readonly SegmentedMemory _behind;
 
@@ -150,12 +151,14 @@ sealed unsafe partial class DiskFileProvider
         private volatile bool _isWritten;
         private volatile bool _isWrittenBehind;
 
-        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere)
+        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere, in Treatment treatment)
         {
             _provider = provider;
             _path = path;
-            _isPrivate = provider.Access == DiskFileAccess.CopyOnWrite;
+            _isPrivate = treatment.Access == DiskFileAccess.CopyOnWrite;
+            _isRetained = treatment.Retention == DiskFileMemoryRetention.UntilCleared;
             Key = key;
+            ByteOrder = treatment.ByteOrder;
 
             // A file that is kept may be left to a finalizer, with its
             // provider.
@@ -167,11 +170,11 @@ sealed unsafe partial class DiskFileProvider
                 _isWritable = true;
                 IsMade = true;
             }
-            else if (provider.MemoryMode == DiskFileMemoryMode.Snapshot)
+            else if (treatment.MemoryMode == DiskFileMemoryMode.Snapshot)
             {
                 TakeSnapshot();
             }
-            else if (provider.MemoryMode == DiskFileMemoryMode.Mapped)
+            else if (treatment.MemoryMode == DiskFileMemoryMode.Mapped)
             {
                 _fixed = Map(path, MemoryMappedFileAccess.Read);
             }
@@ -201,12 +204,15 @@ sealed unsafe partial class DiskFileProvider
 
         public string? Key { get; }
 
+        public FortranByteOrder ByteOrder { get; }
+
         // Whether the program made the file, where no file is made on the
         // disk; and whether the provider keeps the file when no unit is
-        // connected to it, which is so of one that is nowhere but here.
+        // connected to it, which is so of one that is nowhere but here
+        // where the provider was told to keep such files.
         public bool IsMade { get; private set; }
 
-        public bool IsKept => _isPrivate && Key is not null && (IsMade || _isWritable) && !IsDeleted;
+        public bool IsKept => _isPrivate && _isRetained && Key is not null && (IsMade || _isWritable) && !IsDeleted;
 
         // Set under the provider's lock, when the program deletes the
         // file while a unit still has it.
@@ -651,6 +657,8 @@ sealed unsafe partial class DiskFileProvider
         public override long Length => file.Length;
 
         public override bool CanWrite => true;
+
+        public override bool HasOtherConnections => file.Users > 1;
 
         public override int Read(long offset, Span<byte> buffer) => file.Read(offset, buffer);
 
