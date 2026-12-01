@@ -49,6 +49,33 @@ sealed unsafe partial class FortranContext
     /// </summary>
     public bool AllowsCommands { get; set; }
 
+    /// <summary>
+    /// <c>CALL FLUSH</c> with no unit: has the file of every connected
+    /// unit hand on what it still holds, as the reference compiler's
+    /// library does.
+    /// </summary>
+    /// <exception cref="FortranIOException">A file could not be written.</exception>
+    public void Flush()
+    {
+        try
+        {
+            IO.Flush();
+        }
+        catch (Exception exception) when (exception is System.IO.IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            throw new FortranIOException($"The units could not be flushed: {exception.Message}", exception);
+        }
+    }
+
+    /// <summary>
+    /// <c>CALL FLUSH ( UNIT )</c>: has the file of a unit hand on what it
+    /// still holds, so that whoever else reads the file sees what the
+    /// program has written so far. A unit that is not connected is left.
+    /// </summary>
+    /// <param name="unit">The unit number.</param>
+    /// <exception cref="FortranIOException">The file could not be written.</exception>
+    public void Flush(int* unit) => IO.Require(IO.Flush(*unit));
+
     /// <summary><c>CALL EXIT</c> with no status: ends the program, here by throwing.</summary>
     /// <exception cref="FortranStopException">Always.</exception>
     public void Exit() => throw new FortranStopException(0);

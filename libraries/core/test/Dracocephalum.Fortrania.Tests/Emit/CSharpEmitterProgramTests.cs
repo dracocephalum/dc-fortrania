@@ -101,6 +101,8 @@ public class CSharpEmitterProgramTests
                   CALL SYSTEM ( NAME, STATUS )
                   CALL DATE_AND_TIME ( CLOCK ( 1 ), CLOCK ( 2 ), CLOCK ( 3 ),
                  .                     PARTS )
+                  CALL FLUSH ( STATUS )
+                  CALL FLUSH
                   CALL EXIT
                   END
             """;
@@ -115,6 +117,8 @@ public class CSharpEmitterProgramTests
         file.ShouldContain("_context.GetEnvironment(name, name_len, value, value_len);");
         file.ShouldContain("_context.RunCommand(name, name_len, status);");
         file.ShouldContain("_context.DateAndTime(clock, clock_len, clock + 1 * clock_len, clock_len, clock + 2 * clock_len, clock_len, parts);");
+        file.ShouldContain("_context.Flush(status);");
+        file.ShouldContain("_context.Flush();");
         file.ShouldContain("_context.Exit();");
     }
 

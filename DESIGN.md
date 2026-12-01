@@ -1581,9 +1581,7 @@ others and of its condition, as for a buffer:
   that uses most of a file. Contexts that open the file through one
   provider get one snapshot between them, counted, and given back when
   the last unit is closed. What is done to the file on disk meanwhile is
-  not seen through it: the file may be changed or deleted, and the next
-  `OPEN` that finds its time or its length changed takes another
-  snapshot, while the units that had the first keep it.
+  not seen through it.
 - **`Mapped` has the operating system map the file**, which reads a page
   when it is first touched and shares the pages with every program that
   maps the file. Opening costs nothing by the file's size, which suits a
@@ -1592,13 +1590,13 @@ others and of its condition, as for a buffer:
   some systems a read of a page that is no longer there stops the
   process, where a read from disk would have failed a statement.
 - **Either is for a file that is there already**, asked for as old or
-  with no status, and such a file is then one to read: a `WRITE` to it
-  fails with 13. A file that is made, replaced or scratch is on the disk
-  whatever the provider says. FORTRAN 77's `OPEN` cannot say that a file
-  is only to be read, so the host says it, by which provider it gives
-  the name to.
-- **Both are a `MemoryRegionFile`**, which is the contract of memory
-  taken for a file: an address, a length, whether it may be written, and
+  with no status. A file that is made, replaced or scratch is on the
+  disk whatever the provider says.
+- **How a file is read is all this says.** What a program may do to the
+  file is another setting, below, and a file held in memory does what
+  one on the disk does, only faster.
+- **One that is only read is a `MemoryRegionFile`**, which is the
+  contract of memory taken for a file: an address, a length, whether it may be written, and
   an owner that keeps the memory there and is disposed with the file. A
   host makes one of memory of its own the same way. It keeps no position,
   so a region that is only read serves any number of contexts on any
@@ -1607,12 +1605,75 @@ others and of its condition, as for a buffer:
 - **Neither has a limit of two gigabytes**: the region's length and a
   read's offset are `long`, and a snapshot is read a gigabyte at a call.
 
-`DiskMemoryBenchmarks` reads records of 1024 bytes by number from a file
-on disk, from a snapshot of it and with it mapped, three runs. Either took
-0.02 of the time a read from disk took, each run: 60 to 180 ns a record
-against 3 to 8 µs. What opening costs, a whole read for the one and
-nothing for the other, is not in those figures, and neither is a file
-larger than the machine's memory, which only a mapping can hold.
+`DiskMemoryBenchmarks` reads and writes records of 1024 bytes by number,
+on the disk, in a snapshot and in a file mapped, three runs. Read, either
+took 0.02 of the time a read from disk took, each run: 60 to 180 ns a
+record against 3 to 8 µs. Written, either took 0.03 to 0.04 of a write to
+disk. What opening costs, a whole read for the one and nothing for the
+other, is not in those figures, nor what writing a file back costs when
+it is flushed, nor a file larger than the machine's memory, which only a
+mapping can hold.
+
+**What a program may do to a file on disk is a setting of its own.**
+`MemoryMode` says how a file is read. `DiskFileProvider.Access`, a
+`DiskFileAccess`, says what a program may do to it, and the two are
+chosen apart:
+
+| | `ReadWrite`, unless set | `Read` |
+|---|---|---|
+| `None` | the disk, a call to the system for a record | the disk; a write fails with 13 |
+| `Snapshot` | memory, written back when the file is flushed and when a unit on it is closed | memory, one copy for every context; a write fails with 13 |
+| `Mapped` | memory the system shares with the disk and writes when it will, and at once when the file is flushed | mapped to be read; a write fails with 13 |
+
+- **A program reads and writes unless a host says otherwise.** FORTRAN
+  77 has no file that is only read, so `OPEN` cannot say it and a
+  provider does not assume it: a snapshot and a mapped file are written
+  as a file on the disk is.
+- **`Read` is a host's to say**, for files a program is not to change.
+  A write then fails with 13, and so does making a file, replacing one,
+  a scratch file, and a `CLOSE` that deletes; a file that is to be there
+  and is not fails with 2, as it does anywhere.
+- **Every unit on a file has the one copy of it**, of whichever context,
+  so each reads what another wrote, and it is written back once. It is
+  kept while a unit is connected and gone with the last.
+- **What is written to a snapshot is in memory until it is written
+  back**, and lost if the program stops before: that is what such a file
+  is, as a buffer is. It is written back when the file is flushed,
+  `FortranIOContext.Flush` or the program's own `CALL FLUSH`, and when a
+  unit on it is closed, the megabytes of it that were written and no
+  others.
+- **A mapped file begins as one to read**, and is mapped anew, to be
+  written, at the first write. One that may be written is counted
+  against what the system can promise from the first, on some systems,
+  written or not, and a file a program only reads is spared that. The
+  mapping it leaves is kept until the last unit is closed, since another
+  unit may be in the middle of it; both are of the same file, so what is
+  written through either is the file's.
+- **Either grows by pieces of the heap behind it.** A snapshot and a
+  mapping are of a fixed length. What a program writes past that length
+  goes to a `SegmentedMemory` behind it, and a read or a write is sent
+  to the one or the other by its position. Nothing is moved to make
+  room, so a read takes no lock, as with a file kept in memory. What is
+  behind is written to the end of the file on the disk when the file is
+  flushed, and stays in memory besides until the last unit is closed.
+- **A file is made shorter by a length kept beside it**, as text written
+  in sequence cuts its file off. The file on the disk is given that
+  length when it is written back; one that is mapped when the mapping is
+  gone, since some systems refuse it before.
+- **Where the file on the disk may only be read**, a write to it mapped
+  fails with 13, there being no mapping to write; a snapshot takes the
+  write, and the `CLOSE` or the flush that would write it back fails
+  with 13.
+
+Reading a file that may be written took 1.03, 1.10 and 1.04 of reading a
+snapshot that may only be read, three runs, and a file mapped 0.95, 1.11
+and 1.04, against a control of 1.00: some 3 to 6 ns a record of 60 to
+180, for one copy every unit shares and a look at where the file's fixed
+part ends.
+
+A third answer is decided and not built, a file changed in memory that
+never reaches the disk: `PENDING.md`, *What a write does to a file on
+disk is a setting of its own*.
 
 **A file kept in memory is pieces of the heap, and is never moved.**
 `MemoryFileProvider` held each file in one managed array, made longer by
@@ -1804,8 +1865,9 @@ built, since nothing that shares a file so has been met.
 
 | What is shared | The first rule | Written by several |
 |---|---|---|
-| Bytes registered with a context, a snapshot of a disk file | holds | not written |
-| A disk file mapped into memory | holds, unless another program makes the file shorter | not written |
+| Bytes registered with a context | holds | not written |
+| A snapshot of a disk file | holds | as the third rule says; not written under `Read` |
+| A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
 | The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
@@ -2063,14 +2125,17 @@ the method, and a project scaffolded as a program gets a `Main` that
 does.
 
 **What a program takes from its compiler's library, the context supplies.**
-Six procedures that no standard of the language defines are called by the
+Procedures that no standard of the language defines are called by the
 reference sources and by most programs of their time: `EXIT`, `IARGC`,
-`GETARG`, `GETENV`, `DATE_AND_TIME` and `SYSTEM`. A call of one is written
+`GETARG`, `GETENV`, `DATE_AND_TIME`, `SYSTEM` and `FLUSH`. A call of one is written
 on the program's context, which has a method for each. They are the
 context's because they are about the program and not the library: its
 command line, its clock, which the host can replace, and whether it may
 have the operating system run a command, which it may not unless the host
-says so. `EXIT` throws as `STOP` does. A procedure of the program that has
+says so. `EXIT` throws as `STOP` does. `FLUSH` has the file of a unit
+hand on what it still holds, a buffer's or a snapshot's, and of every
+unit where it names none, which the reference compiler takes and Intel's
+does not; a unit that is not connected is left. A procedure of the program that has
 one of these names is the program's own and is called as any other.
 
 ## A project is translated apart by the summaries of those it calls into

@@ -7,17 +7,22 @@ using Dracocephalum.Fortrania.Runtime;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// What having a file in memory is worth to a program that reads it:
-/// <c>DiskFileProvider</c> with its <c>MemoryMode</c> set to a snapshot of the
-/// file or to map it, against the same provider reading every record from the disk
-/// with a call to the system. Records of 1024 bytes are read by number.
+/// What having a file in memory is worth to a program that reads it and
+/// writes it: <c>DiskFileProvider</c> with its <c>MemoryMode</c> set to a
+/// snapshot of the file or to map it, against the same provider reading
+/// and writing every record on the disk with a call to the system; and
+/// what a file in memory that may be written costs to read against one
+/// that may only be read. Records of 1024 bytes go by number.
 /// </summary>
 /// <remarks>
-/// The file is a real one, in a folder of the system's for temporary
-/// files, so the baseline is this machine's disk and its scanner as much
-/// as the runtime; the two candidates touch neither once the file is
-/// open. What opening costs, a whole read for the one and nothing for the
-/// other, is not in the figures.
+/// The files are real ones, in a folder of the system's for temporary
+/// files, one for each way of holding it, so the figures of the disk are
+/// this machine's disk and its scanner as much as the runtime. A file in
+/// memory touches neither once it is open: what is written to it reaches
+/// the disk when it is flushed or closed, which is not in the figures,
+/// and neither is what opening costs. The second read of a snapshot that
+/// is only read is the control: it is the baseline's own code, and what
+/// it differs by is what where the compiled code lies is worth here.
 /// </remarks>
 [SkipLocalsInit]
 public unsafe class DiskMemoryBenchmarks : IDisposable
@@ -32,6 +37,8 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
     private FortranIOContext? _onDisk;
     private FortranIOContext? _snapshot;
     private FortranIOContext? _mapped;
+    private FortranIOContext? _snapshotOnlyRead;
+    private FortranIOContext? _mappedOnlyRead;
     private byte* _record;
 
     [GlobalSetup]
@@ -42,22 +49,15 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
         new Span<byte>(_record, RecordLength).Fill((byte)'x');
 
-        var name = Encoding.UTF8.GetBytes(Path.Combine(_folder, "records.bin"));
-        using (var writer = new FortranIOContext())
-        {
-            writer.Require(writer.Open(Caller, Unit, file: name, access: "DIRECT"u8, recl: RecordLength));
-            for (var record = 1; record <= RecordCount; record++)
-            {
-                _record[0] = (byte)record;
-                writer.WriteUnformatted(Caller, Unit, record);
-                writer.Put(_record, RecordLength, 1);
-                writer.Require(writer.EndWrite());
-            }
-        }
+        _onDisk = Open(DiskFileMemoryMode.None, DiskFileAccess.ReadWrite, "disk");
+        _snapshot = Open(DiskFileMemoryMode.Snapshot, DiskFileAccess.ReadWrite, "snapshot");
+        _mapped = Open(DiskFileMemoryMode.Mapped, DiskFileAccess.ReadWrite, "mapped");
+        _snapshotOnlyRead = Open(DiskFileMemoryMode.Snapshot, DiskFileAccess.Read, "snapshot-read");
+        _mappedOnlyRead = Open(DiskFileMemoryMode.Mapped, DiskFileAccess.Read, "mapped-read");
 
-        _onDisk = Open(DiskFileMemoryMode.None, name);
-        _snapshot = Open(DiskFileMemoryMode.Snapshot, name);
-        _mapped = Open(DiskFileMemoryMode.Mapped, name);
+        // Written once, so that what is read is a file that has been.
+        WriteRecords(_snapshot);
+        WriteRecords(_mapped);
     }
 
     [GlobalCleanup]
@@ -69,6 +69,10 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         _snapshot = null;
         _mapped?.Dispose();
         _mapped = null;
+        _snapshotOnlyRead?.Dispose();
+        _snapshotOnlyRead = null;
+        _mappedOnlyRead?.Dispose();
+        _mappedOnlyRead = null;
         NativeMemory.AlignedFree(_record);
         _record = null;
         if (_folder is not null && Directory.Exists(_folder))
@@ -79,18 +83,62 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    [BenchmarkCategory("Read")]
     [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsFromDisk() => ReadRecords(_onDisk!);
 
+    [BenchmarkCategory("Read")]
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfASnapshot() => ReadRecords(_snapshot!);
 
+    [BenchmarkCategory("Read")]
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsOfAFileMapped() => ReadRecords(_mapped!);
 
-    private static FortranIOContext Open(DiskFileMemoryMode mode, byte[] name)
+    [BenchmarkCategory("Access")]
+    [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfASnapshotOnlyRead() => ReadRecords(_snapshotOnlyRead!);
+
+    [BenchmarkCategory("Access")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfASnapshotOnlyReadOnceMore() => ReadRecords(_snapshotOnlyRead!);
+
+    [BenchmarkCategory("Access")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfASnapshotThatMayBeWritten() => ReadRecords(_snapshot!);
+
+    [BenchmarkCategory("Access")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfAFileMappedOnlyRead() => ReadRecords(_mappedOnlyRead!);
+
+    [BenchmarkCategory("Access")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int ReadRecordsOfAFileMappedThatMayBeWritten() => ReadRecords(_mapped!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(Baseline = true, OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsToDisk() => WriteRecords(_onDisk!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsToASnapshot() => WriteRecords(_snapshot!);
+
+    [BenchmarkCategory("Write")]
+    [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
+    public int WriteRecordsToAFileMapped() => WriteRecords(_mapped!);
+
+    // A file of its own for each way of holding it, written on the disk
+    // and then opened as told.
+    private FortranIOContext Open(DiskFileMemoryMode mode, DiskFileAccess access, string kind)
     {
-        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
+        var name = Encoding.UTF8.GetBytes(Path.Combine(_folder!, kind + ".bin"));
+        using (var writer = new FortranIOContext())
+        {
+            writer.Require(writer.Open(Caller, Unit, file: name, access: "DIRECT"u8, recl: RecordLength));
+            WriteRecords(writer);
+        }
+
+        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = access }));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }
@@ -103,6 +151,23 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
             io.ReadUnformatted(Caller, Unit, 1 + (repeat & (RecordCount - 1)));
             io.Get(_record, RecordLength, 1);
             sum += io.EndRead() + _record[0];
+        }
+
+        return sum;
+    }
+
+    // Each record written with its number as its first byte, which is
+    // what the reads look at.
+    private int WriteRecords(FortranIOContext io)
+    {
+        var sum = 0;
+        for (var repeat = 0; repeat < BenchmarkConfig.Repeats; repeat++)
+        {
+            var record = 1 + (repeat & (RecordCount - 1));
+            _record[0] = (byte)record;
+            io.WriteUnformatted(Caller, Unit, record);
+            io.Put(_record, RecordLength, 1);
+            sum += io.EndWrite();
         }
 
         return sum;
