@@ -138,7 +138,10 @@ undecided adds it here rather than mentioning it once in a conversation.
       it makes and what it disposes; whether the shared ones and a
       context fit a host's service container as they are, a shared
       service registered once and a context for each scope; and what is
-      changed, before the cleanup round decides what is `public`.
+      changed, before the cleanup round decides what is `public`. For
+      input and output it is decided, `PENDING.md`, *One policy for a
+      `FortranIO`, over providers that only give bytes*; a context, its
+      heap and what it holds are still to be gone through.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which
