@@ -141,7 +141,8 @@ undecided adds it here rather than mentioning it once in a conversation.
       changed, before the cleanup round decides what is `public`. For
       input and output it is decided, `PENDING.md`, *One policy for a
       `FortranIO`, over providers that only give bytes*; a context, its
-      heap and what it holds are still to be gone through.
+      heap and what it holds are still to be gone through, and whether
+      `Register` on a context stays beside a provider of streams.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which
