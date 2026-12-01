@@ -1645,6 +1645,13 @@ whatever the array happened to be. It is now pieces from the provider's
   collector comes to them.
 - **A file of the provider's is copied out**, `TryGetContents`, where it
   was handed out as the array it lay in.
+- **The pieces are a unit by themselves**, `SegmentedMemory`: a run of
+  bytes that grows, read and written at any position, with how it is
+  read without a lock while it grows. A file kept in memory is one with
+  a name and a count of its units around it. It stands by itself so that
+  it can be put after memory of a fixed length, a snapshot or a mapping,
+  for a file that outgrows it: `PENDING.md`, *What a write does to a
+  file on disk is a setting of its own*.
 
 **Or a file kept in memory is one block, made longer as it grows.**
 Pieces are one of two layouts, `MemoryFileProvider.Layout`, and the one a
