@@ -1720,6 +1720,51 @@ under the file's lock, which is how it was first built, took 1.37 to
 1.43 of a write to pieces, and with no check at all 0.83; counting the
 moves is what the difference between 0.83 and 0.93 pays for.
 
+**A program can be run on real files without changing them.**
+`OverlayFileProvider` puts files kept in memory over those of another
+provider, as an overlay file system puts one layer over another:
+
+    var files = new OverlayFileProvider(new DiskFileProvider());
+    using var context = new FortranContext(new FortranContextOptions { IO = new FortranIO(files) });
+
+- **A file the provider below has is found**, and copied into memory
+  whole when the program first opens it, a megabyte at a time. From then
+  on it is a file of the provider above, a `MemoryFileProvider`, written
+  and made longer as any file there, in the layout that provider has.
+- **A file the program makes, replaces or takes as scratch is in memory
+  alone.** One made new where the provider below has one of that name
+  fails as it would on the disk.
+- **A file the program deletes is gone for the program**, and stays
+  where it was below; it is not found again, and may be made new.
+- **Nothing is written below, ever.**
+
+It is for a program that writes to what it was only meant to read,
+FORTRAN 77 having no way to say a file is to be read; for one run to see
+what it would do; and for one whose files lie where nothing may be
+written. It is not a snapshot that can be written: a snapshot is one
+copy every context reads, and what is written is somebody's own. Whose,
+the host says by how it shares the overlay: contexts given one share
+what it holds, and a context given one of its own has copies no other
+sees. Two names are one file where the provider below says so, so a file
+is kept above under what makes it one file below, a full path for a
+disk, and the overlay keeps the name the program gave it for the host.
+
+**What a program left in a file, a host takes as a stream.**
+`FortranFileStream` is a `FortranFile` as a stream to read, the other
+way round from `StreamFile`. A file keeps no position, the unit has it,
+so the stream has one of its own and begins at the file's start whatever
+the program last did. It reads the file a part at a time and holds no
+copy, so a file of any length is saved, sent on or handed to whatever
+reads a stream, where `TryGetContents` copies it whole into an array and
+so stops at two gigabytes.
+
+- **`MemoryFileProvider.GetNames` and `TryOpenRead`** say which files
+  there are and give one as such a stream, and `OverlayFileProvider` has
+  both, by the names the program gave.
+- **The stream counts as a unit connected to the file**, so a file
+  deleted while a host is saving it keeps its memory until the stream is
+  disposed.
+
 **What several threads may do at once is one boundary.** FORTRAN 77 has
 no threads, and no later standard has two threads of a program on one
 unit; what brings threads here is a host with several contexts that
@@ -1755,6 +1800,7 @@ built, since nothing that shares a file so has been met.
 | Bytes registered with a context, a snapshot of a disk file | holds | not written |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | not written |
 | A file kept in memory, in either layout | holds | as the third rule says |
+| The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers of a `FortranIO` | holds | changed from any thread |
