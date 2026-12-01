@@ -47,6 +47,28 @@ sealed class DiskFileRuleCollection : IReadOnlyList<DiskFileRule>
     /// <param name="rule">The rule.</param>
     public void Add(DiskFileRule rule) => Insert(int.MaxValue, rule);
 
+    /// <summary>
+    /// Puts several rules after those there are, in the order given, as
+    /// one change: an <c>OPEN</c> that is asking meanwhile finds either
+    /// none of them or all.
+    /// </summary>
+    /// <param name="rules">The rules, one after another or as a list.</param>
+    public void AddRange(params IEnumerable<DiskFileRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        lock (_changing)
+        {
+            var all = new List<DiskFileRule>(_rules);
+            foreach (var rule in rules)
+            {
+                ArgumentNullException.ThrowIfNull(rule, nameof(rules));
+                all.Add(rule);
+            }
+
+            _rules = [.. all];
+        }
+    }
+
     /// <summary>Puts a rule at a place among those there are.</summary>
     /// <param name="index">The place, counted from none; past the last is the end.</param>
     /// <param name="rule">The rule.</param>

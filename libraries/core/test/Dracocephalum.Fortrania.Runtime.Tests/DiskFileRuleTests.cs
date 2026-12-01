@@ -183,6 +183,45 @@ public unsafe class DiskFileRuleTests
     }
 
     [Fact]
+    public void Rules_WhenSeveralAreGivenAtOnce_ShouldTakeThemInTheirOrder()
+    {
+        // Arrange
+        var first = DiskFileRule.ForDirectory("one");
+        var second = DiskFileRule.ForDirectory("two") with { Access = DiskFileAccess.Read };
+        var third = DiskFileRule.ForDirectory("three");
+
+        // Act: one after another, as a list, and where the provider is made.
+        var sut = new DiskFileProvider { Rules = { first } };
+        sut.Rules.AddRange(second, third);
+        sut.Rules.AddRange(new List<DiskFileRule> { first });
+
+        // Assert
+        sut.Rules.ShouldBe([first, second, third, first]);
+        sut.Rules[1].Access.ShouldBe(DiskFileAccess.Read);
+        Should.Throw<ArgumentNullException>(() => sut.Rules.AddRange(first, null!));
+        sut.Rules.Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public void AddRange_WhenSeveralRulesAreGivenAtOnce_ShouldTakeThemInTheirOrder()
+    {
+        // Arrange
+        var first = DiskFileRule.ForDirectory("one");
+        var second = DiskFileRule.ForDirectory("two") with { Access = DiskFileAccess.Read };
+        var third = DiskFileRule.ForDirectory("three");
+
+        // Act: where the provider is made, one after another, and as a list.
+        var sut = new DiskFileProvider { Rules = { first } };
+        sut.Rules.AddRange(second, third);
+        sut.Rules.AddRange(new List<DiskFileRule> { first });
+
+        // Assert
+        sut.Rules.ShouldBe([first, second, third, first]);
+        sut.Rules[1].Access.ShouldBe(DiskFileAccess.Read);
+        Should.Throw<ArgumentNullException>(() => sut.Rules.AddRange(null!));
+    }
+
+    [Fact]
     public void ForDirectory_WhenThePathIsNone_ShouldRefuse()
     {
         // Act & Assert
