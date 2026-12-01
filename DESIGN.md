@@ -918,6 +918,16 @@ caller at a time and takes no lock.
   be using it has returned.
 - **A block never moves**, so an address into it is good until it is
   freed with nothing held to keep it in place.
+- **A block that is to be zero is asked of the system as zero, and not
+  written over.** A unit's state is zero when it is handed out, and a
+  large program has units whose state is a table of hundreds of
+  megabytes of which a run touches a few pages. Memory the system gives
+  as zero costs nothing until a page of it is touched; memory written
+  over is paid for whole, in time and in what the process holds, by
+  every context at the unit's first call. The system has zero memory and
+  memory at an alignment and not both at once, so the native heap takes
+  a block with room before it and keeps there the address to give back.
+  A heap a host derives is asked for the same.
 - **It is counted by what it is for.** `GetBytes` says what is handed out
   as saved state and as working buffers, and `ReservedBytes` what is
   taken from the heap, chunks whole. `StateMemory.Allocated` and

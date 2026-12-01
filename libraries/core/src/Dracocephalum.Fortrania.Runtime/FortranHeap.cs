@@ -76,6 +76,15 @@ abstract unsafe class FortranHeap
     /// <param name="alignment">What its address is to be a multiple of: a power of two.</param>
     /// <param name="zeroed">Whether its bytes are to be zero; otherwise they are whatever was there.</param>
     /// <returns>The block's address, which never changes.</returns>
+    /// <remarks>
+    /// A block to be zero is asked of the system as zero wherever the
+    /// system has such memory, and is not written over with zeros by the
+    /// heap. A program unit's state is asked for so, and may be tables of
+    /// hundreds of megabytes of which a run touches a few pages: memory
+    /// the system gives as zero costs nothing until a page of it is
+    /// touched, and memory written over is all paid for at once, in time
+    /// and in what the process holds.
+    /// </remarks>
     /// <exception cref="System.OutOfMemoryException">There is no such block to be had.</exception>
     protected internal abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
 
@@ -131,22 +140,49 @@ abstract unsafe class FortranHeap
         return new FortranHeapBlock(this, address, bytes, alignment);
     }
 
+    // The system has memory that is zero and memory at an alignment, and
+    // not both in one call. So a block is taken with room before it, zero
+    // from the system where it is to be zero, and begins at the first
+    // address of the alignment that leaves room for one address before it:
+    // the one the system gave, which is what is given back.
     private sealed class NativeHeap : FortranHeap
     {
         protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
         {
-            var block = NativeMemory.AlignedAlloc(bytes, alignment);
-            if (zeroed)
-            {
-                NativeMemory.Clear(block, bytes);
-            }
-
+            var whole = checked(bytes + Room(alignment));
+            var taken = (byte*)(zeroed ? NativeMemory.AllocZeroed(whole) : NativeMemory.Alloc(whole));
+            var block = Place(taken, alignment);
+            ((byte**)block)[-1] = taken;
             return block;
         }
 
-        protected internal override void Free(void* block, nuint bytes) => NativeMemory.AlignedFree(block);
+        protected internal override void Free(void* block, nuint bytes) => NativeMemory.Free(((byte**)block)[-1]);
 
-        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment) =>
-            NativeMemory.AlignedRealloc(block, newBytes, alignment);
+        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+        {
+            var taken = ((byte**)block)[-1];
+            var offset = (nuint)((byte*)block - taken);
+            var moved = (byte*)NativeMemory.Realloc(taken, checked(newBytes + Room(alignment)));
+
+            // What the block held came along as far from the start as it
+            // was, which is where it stays unless the block the system
+            // gave now lies otherwise to the alignment.
+            var held = moved + offset;
+            var place = Place(moved, alignment);
+            if (place != held)
+            {
+                NativeMemory.Copy(held, place, Math.Min(bytes, newBytes));
+            }
+
+            ((byte**)place)[-1] = moved;
+            return place;
+        }
+
+        // What a block is taken longer by: an address, and what the
+        // alignment may leave unused.
+        private static nuint Room(nuint alignment) => (nuint)sizeof(byte*) + alignment - 1;
+
+        private static byte* Place(byte* taken, nuint alignment) =>
+            (byte*)(((nuint)taken + (nuint)sizeof(byte*) + alignment - 1) & ~(alignment - 1));
     }
 }
