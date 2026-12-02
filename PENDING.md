@@ -483,7 +483,7 @@ nothing it does reaches the disk*. Left of it:
   is taken at the first write. A host that would have a page copied in
   place of the file says `Mapped`.
 - **What a `FortranIO` is told to keep it keeps until it is let go**,
-  one file at a time, `Files.Release`, or all at once, `Files.Clear`.
+  one file at a time, `FileEntries.Release`, or all at once, `FileEntries.Clear`.
   Nothing lets go of those not opened for a time.
 - **A rule is found by asking each in turn**, at every `OPEN`. A
   provider of many rules for single files would want them found by
@@ -562,7 +562,7 @@ What is shared between contexts is a `FortranIO`, so the policy is the
 | its `MemoryMode`, `Access`, `MemoryRetention`, `Rules`, the files it shares and keeps | the policy of a `FortranIO` |
 | `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider |
 | `MemoryFileProvider` | a `FortranIO` whose files are made in memory, with no provider behind them; how such a file is laid out is one more setting |
-| `GetNames`, `TryOpenRead`, `Clear`, three times | once, the `FortranIO`'s `Files` |
+| `GetNames`, `TryOpenRead`, `Clear`, three times | once, the `FortranIO`'s `FileEntries` |
 | a heap for each provider | one, the `FortranIO`'s |
 | `ConsoleFileProvider` | a provider still; the units a program starts with are its by a rule that is always there |
 
@@ -772,7 +772,7 @@ program, as it registers a stream today:
    2. Built: what is held and kept, the table of files and the heap,
       moved to `FortranIO`, which is then disposed; `DiskFileProvider`
       is what gives a disk's files, and says that it can map.
-   3. Built: `Share`, and the `FortranIO`'s `Files` over the table of
+   3. Built: `Share`, and the `FortranIO`'s `FileEntries` over the table of
       every file open, `DESIGN.md`, *A `FortranIO` knows every file a
       unit has open through it*.
    4. Tags, and a file treated in two ways held as two entries, a file

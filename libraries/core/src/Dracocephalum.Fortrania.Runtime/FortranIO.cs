@@ -29,7 +29,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// every unit on it, of whichever context, and what is kept after the last
 /// unit is closed. That memory comes from its <see cref="Heap"/>, and is
 /// given back when the last unit is closed, when what is kept is let go,
-/// <see cref="Files"/>, or when it is disposed.
+/// <see cref="FileEntries"/>, or when it is disposed.
 /// </para>
 /// <para>
 /// It is as it was made: its providers and rules are given once, and
@@ -52,6 +52,10 @@ sealed partial class FortranIO : IDisposable
     private readonly Rule[] _rules;
     private readonly FortranFileTreatment _treatment;
     private readonly IFortranFileProvider? _console;
+
+    // Whether the options or a rule say who else may have a file, without
+    // which no OPEN is ever refused for it and none is counted.
+    private readonly bool _isShareSaid;
 
     // Set under the lock of the shared files, and read with none by an
     // OPEN, which a host is not to run while it disposes this.
@@ -81,7 +85,7 @@ sealed partial class FortranIO : IDisposable
     {
         options ??= new FortranIOOptions();
         Heap = heap ?? FortranHeap.Native;
-        Files = new EntryCollection(this);
+        FileEntries = new EntryCollection(this);
         IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
@@ -140,6 +144,7 @@ sealed partial class FortranIO : IDisposable
         }
 
         Rules = [.. rules];
+        _isShareSaid = _treatment.Share != FortranFileShare.ReadWrite || Array.Exists(_rules, rule => rule.Treatment.Share != FortranFileShare.ReadWrite);
     }
 
     /// <summary>Gets the providers, in the order they were given.</summary>
@@ -159,7 +164,7 @@ sealed partial class FortranIO : IDisposable
     /// this, however it is held, and what is kept in memory after the last
     /// unit on a file is closed, which a host reads and lets go of.
     /// </summary>
-    public FortranFileEntryCollection Files { get; }
+    public FortranFileEntryCollection FileEntries { get; }
 
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers

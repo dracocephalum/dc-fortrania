@@ -23,7 +23,7 @@ public unsafe class FortranIOFilesTests
         first.Open(Caller, 13, status: "SCRATCH"u8).ShouldBe(0);
 
         // Act
-        var whileOpen = sut.Files.ToList();
+        var whileOpen = sut.FileEntries.ToList();
         first.Close(Caller, 11).ShouldBe(0);
         second.Close(Caller, 12).ShouldBe(0);
         first.Close(Caller, 13).ShouldBe(0);
@@ -35,8 +35,8 @@ public unsafe class FortranIOFilesTests
         (table.UnitCount, table.MemoryMode, table.Access, table.Change, table.IsKept, table.ProviderName)
             .ShouldBe((2, FortranFileMemoryMode.None, FortranFileAccess.ReadWrite, FortranFileChange.None, false, nameof(MemoryFileProvider)));
         whileOpen.Single(entry => entry.Name.Length == 0).UnitCount.ShouldBe(1);
-        sut.Files.Count.ShouldBe(0);
-        sut.Files.ShouldBeEmpty();
+        sut.FileEntries.Count.ShouldBe(0);
+        sut.FileEntries.ShouldBeEmpty();
     }
 
     [Fact]
@@ -51,12 +51,13 @@ public unsafe class FortranIOFilesTests
         long value = -1;
         io.Open(Caller, 11, file: "table.dat"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         Write(io, 11, 1, &value).ShouldBe(0);
-        var entry = sut.Files.ShouldHaveSingleItem();
+        var entry = sut.FileEntries.ShouldHaveSingleItem();
 
         // Act: opened by the host, and the unit closed meanwhile.
         entry.TryOpen(out var file).ShouldBeTrue();
         io.Close(Caller, 11).ShouldBe(0);
         var heldForTheHost = heap.Live;
+        var unitsWhileTheHostReads = sut.FileEntries.Single().UnitCount;
         var bytes = new byte[8];
         var read = file.Read(0, bytes);
         var refused = Should.Throw<UnauthorizedAccessException>(() => file.Write(0, bytes));
@@ -64,6 +65,7 @@ public unsafe class FortranIOFilesTests
 
         // Assert
         (entry.MemoryMode, entry.UnitCount).ShouldBe((FortranFileMemoryMode.Snapshot, 1));
+        unitsWhileTheHostReads.ShouldBe(0);
         (read, BitConverter.ToInt64(bytes), file.CanWrite).ShouldBe((8, -1L, false));
         refused.ShouldNotBeNull();
         (heldForTheHost > 0, heap.Live).ShouldBe((true, 0));
@@ -96,11 +98,11 @@ public unsafe class FortranIOFilesTests
         io.Close(Caller, 13, status: "DELETE"u8).ShouldBe(0);
 
         // Act: the one still open is refused, then let go once closed.
-        var entries = sut.Files.ToDictionary(entry => entry.Name);
-        var whileOpen = sut.Files.Release(entries["written.dat"]);
+        var entries = sut.FileEntries.ToDictionary(entry => entry.Name);
+        var whileOpen = sut.FileEntries.Release(entries["written.dat"]);
         io.Close(Caller, 11).ShouldBe(0);
-        var released = (sut.Files.Release(entries["written.dat"]), sut.Files.Release(entries["made.dat"]), sut.Files.Release(entries["deleted.dat"]));
-        var again = sut.Files.Release(entries["made.dat"]);
+        var released = (sut.FileEntries.Release(entries["written.dat"]), sut.FileEntries.Release(entries["made.dat"]), sut.FileEntries.Release(entries["deleted.dat"]));
+        var again = sut.FileEntries.Release(entries["made.dat"]);
         int exists;
         io.InquireFile(Caller, "deleted.dat"u8, exist: &exists).ShouldBe(0);
 
@@ -111,7 +113,7 @@ public unsafe class FortranIOFilesTests
         (entries["deleted.dat"].Change, entries["deleted.dat"].TryOpen(out _)).ShouldBe((FortranFileChange.Deleted, false));
         (whileOpen, released, again).ShouldBe((false, (true, true, true), false));
         (exists, heap.Live).ShouldBe((1, 0));
-        sut.Files.ShouldBeEmpty();
+        sut.FileEntries.ShouldBeEmpty();
     }
 
     [Fact]
@@ -128,14 +130,14 @@ public unsafe class FortranIOFilesTests
         io.Close(Caller, 11).ShouldBe(0);
 
         // Act
-        var kept = sut.Files.ShouldHaveSingleItem();
+        var kept = sut.FileEntries.ShouldHaveSingleItem();
         var heldBefore = heap.Live;
-        sut.Files.Clear();
+        sut.FileEntries.Clear();
 
         // Assert
         (kept.MemoryMode, kept.Access, kept.UnitCount, kept.IsKept).ShouldBe((FortranFileMemoryMode.Snapshot, FortranFileAccess.Read, 0, true));
         (heldBefore > 0, heap.Live).ShouldBe((true, 0));
-        sut.Files.ShouldBeEmpty();
+        sut.FileEntries.ShouldBeEmpty();
         kept.TryOpen(out _).ShouldBeFalse();
     }
 
@@ -149,10 +151,10 @@ public unsafe class FortranIOFilesTests
         using var other = new FortranIO(providers: [memory]);
         var io = new FortranIOContext(sut);
         io.Open(Caller, 11, file: "table.dat"u8).ShouldBe(0);
-        var entry = sut.Files.ShouldHaveSingleItem();
+        var entry = sut.FileEntries.ShouldHaveSingleItem();
 
         // Act
-        var byAnother = other.Files.Release(entry);
+        var byAnother = other.FileEntries.Release(entry);
         var plain = entry.TryOpen(out var file);
         file?.Dispose();
         io.Dispose();
@@ -160,7 +162,7 @@ public unsafe class FortranIOFilesTests
 
         // Assert
         (byAnother, plain).ShouldBe((false, true));
-        sut.Files.ShouldBeEmpty();
+        sut.FileEntries.ShouldBeEmpty();
         entry.TryOpen(out _).ShouldBeFalse();
     }
 

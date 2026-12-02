@@ -12,7 +12,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 
 /// <content>
 /// The files of the <see cref="FortranIO"/> as a host sees them,
-/// <see cref="Files"/>: one entry for the units that have a file of a
+/// <see cref="FileEntries"/>: one entry for the units that have a file of a
 /// provider's own, one for each file held in memory, and one for each a
 /// program deleted that is kept from being found.
 /// </content>
@@ -23,55 +23,69 @@ public
 #endif
 sealed unsafe partial class FortranIO
 {
-    // The list as it is now, taken under each lock in turn: an entry is
-    // of the moment it was taken.
+    // The list as it is now, taken from each context's units and under
+    // each lock in turn: an entry is of the moment it was taken.
     private List<FortranFileEntry> GetEntries()
     {
         var entries = new List<FortranFileEntry>();
+        if (_isDisposed)
+        {
+            return entries;
+        }
+
+        // How many units have each file in each way. The units with a
+        // provider's own file are one entry for each file and each way of
+        // having it, a scratch file one of its own; those with a file held
+        // here are counted for its entry.
+        var openings = new List<OpeningInfo>();
+        foreach (var list in _unitLists.Keys)
+        {
+            list.CopyTo(openings);
+        }
+
+        var units = new Dictionary<(FileKey Key, Holding Holding), int>();
+        foreach (var opening in openings)
+        {
+            var isOwn = opening.Holding is Holding.Plain or Holding.Mapped;
+            if (isOwn && opening.Request.Status == FortranFileStatus.Scratch)
+            {
+                entries.Add(new OpeningEntry(this, opening, FortranFileMemoryMode.None) { Units = 1 });
+                continue;
+            }
+
+            var key = (opening.Key, opening.Holding);
+            var count = units.GetValueOrDefault(key);
+            units[key] = count + 1;
+            if (isOwn && count == 0)
+            {
+                entries.Add(new OpeningEntry(this, opening, opening.Holding == Holding.Mapped ? FortranFileMemoryMode.Mapped : FortranFileMemoryMode.None));
+            }
+        }
+
+        foreach (var entry in entries)
+        {
+            if (entry is OpeningEntry { Units: 0 } own)
+            {
+                own.Units = units[(own.Key, own.Holding)];
+            }
+        }
+
+        // A file's count that no unit is in is of no use until the file
+        // is opened again.
+        foreach (var (key, use) in _uses)
+        {
+            if (!units.ContainsKey((key, Holding.Plain)) && !units.ContainsKey((key, Holding.Mapped))
+                && !units.ContainsKey((key, Holding.Shared)) && !units.ContainsKey((key, Holding.Snapshot)))
+            {
+                TryRetire(key, use);
+            }
+        }
+
         lock (_sharedLock)
         {
-            if (_isDisposed)
-            {
-                return entries;
-            }
-
-            // The units with a provider's own file, one entry for each
-            // file and each way of having it; those with a file held here
-            // are its entry's.
-            foreach (var units in _openings.Values)
-            {
-                OpeningEntry? plain = null;
-                OpeningEntry? mapped = null;
-                lock (units)
-                {
-                    foreach (var opening in units)
-                    {
-                        switch (opening.Holding)
-                        {
-                            case Holding.Plain:
-                                (plain ??= new OpeningEntry(this, opening, FortranFileMemoryMode.None)).Units++;
-                                break;
-                            case Holding.Mapped:
-                                (mapped ??= new OpeningEntry(this, opening, FortranFileMemoryMode.Mapped)).Units++;
-                                break;
-                        }
-                    }
-                }
-
-                if (plain is not null)
-                {
-                    entries.Add(plain);
-                }
-
-                if (mapped is not null)
-                {
-                    entries.Add(mapped);
-                }
-            }
-
             foreach (var file in _live)
             {
-                entries.Add(new SharedEntry(this, file));
+                entries.Add(new SharedEntry(this, file, file.Key is { } key ? units.GetValueOrDefault((key, Holding.Shared)) : file.Users));
             }
 
             foreach (var key in _hidden)
@@ -80,11 +94,14 @@ sealed unsafe partial class FortranIO
             }
         }
 
+        // How many units have a file held here is counted from the units,
+        // so that a file a host opened from an entry, which keeps the
+        // file's memory, is no unit.
         lock (_snapshotsLock)
         {
             foreach (var block in _liveBlocks)
             {
-                entries.Add(new SnapshotEntry(this, block));
+                entries.Add(new SnapshotEntry(this, block, units.GetValueOrDefault((block.Key, Holding.Snapshot))));
             }
         }
 
@@ -113,9 +130,13 @@ sealed unsafe partial class FortranIO
 
     // The units that have a provider's own file in one way: read and
     // written where it is, or each with a mapping of its own.
-    private sealed class OpeningEntry(FortranIO io, Opening first, FortranFileMemoryMode mode) : Entry(io)
+    private sealed class OpeningEntry(FortranIO io, OpeningInfo first, FortranFileMemoryMode mode) : Entry(io)
     {
         public int Units { get; set; }
+
+        public FileKey Key => first.Key;
+
+        public Holding Holding => first.Holding;
 
         public override string Name => first.Request.Name;
 
@@ -161,11 +182,11 @@ sealed unsafe partial class FortranIO
     {
         private readonly SharedFile _file;
 
-        public SharedEntry(FortranIO io, SharedFile file)
+        public SharedEntry(FortranIO io, SharedFile file, int units)
             : base(io)
         {
             _file = file;
-            UnitCount = file.Users;
+            UnitCount = units;
             Change = file.Change;
             IsKept = file.IsKept;
         }
@@ -228,11 +249,11 @@ sealed unsafe partial class FortranIO
     {
         private readonly SnapshotBlock _block;
 
-        public SnapshotEntry(FortranIO io, SnapshotBlock block)
+        public SnapshotEntry(FortranIO io, SnapshotBlock block, int units)
             : base(io)
         {
             _block = block;
-            UnitCount = block.Users;
+            UnitCount = units;
             IsKept = block.IsRetained;
         }
 

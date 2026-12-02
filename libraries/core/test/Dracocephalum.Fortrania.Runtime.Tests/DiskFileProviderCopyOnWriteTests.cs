@@ -46,7 +46,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             Read(io, 2, &again).ShouldBe(0);
             Read(io, 6, &last).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
-            sut.Files.Clear();
+            sut.FileEntries.Clear();
             var afterClear = (KeptFiles.NamesOf(sut).Count, heap.Live);
             io.Open(Caller, 11, file: name, access: "DIRECT"u8, recl: 8).ShouldBe(0);
             var pristine = Read(io, 6, &last);
@@ -107,7 +107,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             var madeAgain = io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(there), status: "NEW"u8, access: "DIRECT"u8, recl: 8);
             io.Close(Caller, 11).ShouldBe(0);
             var names = KeptFiles.NamesOf(sut);
-            sut.Files.Clear();
+            sut.FileEntries.Clear();
 
             // Assert
             (asNew, existsMade, madeTwice, read).ShouldBe((17, 1, 17, 77L));
@@ -159,7 +159,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             }
 
             var missing = KeptFiles.TryOpenRead(sut, unread, out var none);
-            sut.Files.Clear();
+            sut.FileEntries.Clear();
 
             // Assert
             var expected = new byte[200_008];
@@ -188,7 +188,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         KeptFiles.NamesOf(written).ShouldBeEmpty();
         KeptFiles.TryOpenRead(written, "nothing", out var none).ShouldBeFalse();
         none.ShouldBeNull();
-        written.Files.Clear();
+        written.FileEntries.Clear();
     }
 
     private static string NewFile(byte[] contents)

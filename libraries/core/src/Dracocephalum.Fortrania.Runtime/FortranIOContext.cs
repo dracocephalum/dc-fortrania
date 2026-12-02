@@ -85,6 +85,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private readonly Unit?[] _standardUnits = new Unit?[3];
     private readonly object?[] _standardSources = new object?[3];
 
+    // This context's units of files of the FortranIO, which it lists to a
+    // host; made at the first OPEN, and forgotten when this is disposed.
+    private FortranIO.UnitList? _units;
+
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
@@ -439,11 +443,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     }
                 }
 
-                opened = _io.Open(provider, in request, identity, out opening);
+                _units ??= _io.MakeUnitList();
+                opened = _io.Open(provider, in request, identity, _units, out opening);
                 if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
                 {
                     opened.Dispose();
-                    _io.Close(opening);
+                    FortranIO.Close(opening);
                     return Fail(OptionConflict, $"The file {name} takes bytes only in the order they come, and cannot be opened for direct access or unformatted.");
                 }
             }
@@ -752,6 +757,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
             ReleaseStandard(index);
         }
 
+        if (_units is { } units)
+        {
+            _io.Forget(units);
+        }
+
         thrown?.Throw();
     }
 
@@ -786,7 +796,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         unit.File.Dispose();
         if (unit.Opening is { } opening)
         {
-            _io.Close(opening);
+            FortranIO.Close(opening);
         }
 
         return thrown;
@@ -929,7 +939,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             unit.File.Dispose();
             if (unit.Opening is { } opening)
             {
-                _io.Close(opening);
+                FortranIO.Close(opening);
             }
         }
 

@@ -124,7 +124,7 @@ public unsafe class FortranIOHeldFileTests
         (kept > 0, heap.Live).ShouldBe((true, 0));
         KeptFiles.NamesOf(sut).ShouldBeEmpty();
         var request = FileRequests.Request("table.bin");
-        Should.Throw<ObjectDisposedException>(() => sut.Open(memory, in request, "table.bin", out _));
+        Should.Throw<ObjectDisposedException>(() => sut.Open(memory, in request, "table.bin", sut.MakeUnitList(), out _));
     }
 
     [Theory]

@@ -9,7 +9,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
 /// One file of a <see cref="FortranIO"/>, as
-/// <see cref="FortranIO.Files"/> gives it: which file, how it is held,
+/// <see cref="FortranIO.FileEntries"/> gives it: which file, how it is held,
 /// what a program did to it, whether a unit has it and whether it is
 /// kept; and what it holds, to be read.
 /// </summary>

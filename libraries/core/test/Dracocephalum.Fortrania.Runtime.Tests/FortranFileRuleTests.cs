@@ -315,7 +315,7 @@ public unsafe class FortranFileRuleTests
             Read(io, 11, 1, &changed).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
             var afterChange = (heap.Allocated, heap.Freed);
-            sut.Files.Clear();
+            sut.FileEntries.Clear();
 
             // Assert
             (first, changed).ShouldBe((1000L, 7L));
