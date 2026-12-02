@@ -41,7 +41,7 @@ enum FortranFileAccess
     /// and one it deletes is gone for the program and stays on the disk.
     /// What was written and made is kept for whoever opens it next where
     /// that is said, until the <see cref="FortranIO"/> is told to let go,
-    /// <see cref="FortranRetainedFiles.Clear"/>. The platform's own word for a
+    /// <see cref="FortranFileEntryCollection.Clear"/>. The platform's own word for a
     /// file mapped so.
     /// </summary>
     CopyOnWrite,

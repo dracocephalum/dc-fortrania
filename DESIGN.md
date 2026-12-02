@@ -1773,11 +1773,11 @@ do, and for files that lie where nothing may be written.
   every way of holding a file, and the price of nothing being held that
   a host did not ask to have held.
 - **A host that keeps what programs did takes it afterwards, and says
-  when it is done with it.** `GetNames` and `TryOpenRead` give the files
-  kept, each as a stream to read, by the names the program gave; `Clear`
-  lets go of them all and has the deleted files found again. All three
-  are the `FortranIO`'s `RetainedFiles`, which is everything kept after
-  a file's last unit, under one name. One dropped without being cleared or disposed
+  when it is done with it.** The `FortranIO`'s `FileEntries` has an entry for
+  every file kept, saying what a program did to it, written, made or
+  deleted, which the host opens to read; it lets go of one, `Release`,
+  or of all, `Clear`, which has the deleted files found again. One
+  dropped without being cleared or disposed
   gives its memory back when the collector comes to it, which is told of
   what is held. A host that keeps nothing takes a file when it is
   closed, `FortranIOContext.FileClosing`.
@@ -1850,6 +1850,105 @@ deletes it.
 - **A file is looked for in the table only where the table holds
   something**, so a `FortranIO` that holds nothing asks a provider what
   it asked before, and no more.
+
+**A `FortranIO` knows every file a unit has open through it, and a host
+sees them as its `FileEntries`.** Every `OPEN` takes the unit's place among
+those that have the file, of any context, and every `CLOSE` gives it up,
+whether the file is held in memory or is the provider's own handed to
+the unit. That is what lets an `OPEN` be refused for who else has the
+file, and what lets a host see what is open.
+
+- **`FileEntries` lists every file open and every file kept**: one entry for
+  the units that have a provider's own file, one for each file held in
+  memory, and one for each file a program deleted that is kept from
+  being found. A file treated in two ways is two entries. The screen
+  and keyboard, and what a context registered under a name, are no file
+  of the `FortranIO`'s and are not among them.
+- **An entry says which file, how it is held, what a program did to it,
+  how many units have it, and whether it is kept**, as of the moment it
+  was given. It keeps nothing alive.
+- **An entry is opened to be read**, `TryOpen`, as a `FortranFile` that
+  cannot be written, as the platform's archive gives a stream for each
+  of its entries. One held in memory is counted among its file's units
+  until it is disposed, so what it reads is not given back under it;
+  one that is the provider's own is read through a file the provider
+  opens for it, which holds nothing.
+- **What is kept is let go through it**: `Release` lets go of one file
+  no unit has, and is refused for one a unit has; `Clear` lets go of
+  everything no unit has.
+- **An enumeration walks a copy** taken when it begins, so it never sees
+  a list half changed. An entry may be out of date by the time it is
+  used, and one let go meanwhile is opened no more. Reading a file a
+  program writes at the same moment gives what is there, which is the
+  host's to see to.
+- **Both are abstract classes**, `FortranFileEntryCollection` and
+  `FortranFileEntry`, as the platform's `TimeProvider` is and
+  `FortranHeap` is: a host derives a stand-in for its own tests, and a
+  member can be added later without breaking one.
+- **Each context keeps its own units**, which a host's listing reads,
+  so that an `OPEN` writes nothing another context's `OPEN` reads. A
+  record of a unit that let go is kept for the next `OPEN`, so that an
+  `OPEN` makes nothing, and a listing copies what it needs out of the
+  records while they are its.
+
+**Who else may have a file is a setting, `Share`.** `FortranFileShare`
+is beside `FortranFileAccess` as the platform's `FileShare` is beside
+its `FileAccess`, in the options or a rule:
+
+| `Share` | While a unit has the file |
+|---|---|
+| `ReadWrite`, unless set | anyone may have it, to read and to write |
+| `Read` | others may have it only where they do not write it, and the unit has it only where nobody else writes it |
+| `None` | nobody else may have it, and the unit has it only where nobody else does |
+
+- **It is asked of every unit, of every context, given one
+  `FortranIO`**, both ways: an `OPEN` is refused where a unit that has
+  the file forbids it, and where it forbids a unit that has the file. It
+  fails with 13, as a file another program holds that way does on
+  Windows.
+- **A unit writes the file where what it writes reaches it.** One under
+  `CopyOnWrite` writes nothing there, and is a reader to `Share`.
+- **A file read from the disk with nothing held is opened so by the
+  operating system too**, which holds it against other programs; a file
+  held in memory is held against the units of the `FortranIO` alone.
+- **A scratch file is no file another unit can ask for**, and holds
+  nothing against another.
+- **FORTRAN 77 has a file connected to one unit at a time**, and `None`
+  is that. The runtime lets several units have a file unless told, as
+  the reference compiler does.
+- **What it costs is paid only where it is said.** Each file has one
+  number of four counts, how many units, how many write, how many share
+  only for reading, how many with nobody, which an `OPEN` checks and
+  counts itself into in one atomic exchange and a `CLOSE` takes itself
+  off in one addition, so that nothing is made and nobody waits for a
+  lock. Where neither the options nor a rule says `Share`, nothing can
+  be refused, and nothing is counted. A unit's count is taken before the
+  file is opened, so two `OPEN`s at once cannot both pass, and taken off
+  again where the file cannot be opened.
+
+An `OPEN` and a `CLOSE` with nothing between them, of a provider that
+holds nothing, the least of seven runs of 100,000, six rounds of each
+build in turn against the one before the table:
+
+| Nanoseconds an `OPEN` and `CLOSE` | Before | Without `Share` | With `Share` said |
+|---|---|---|---|
+| one context | 600 to 825 | 1,155 to 1,221, once 440 | 880 to 1,430 |
+| eight contexts, a file each | 1,363 to 1,794 | 1,946 to 2,574 | 2,729 to 3,097 |
+| eight contexts, one file | 1,166 to 1,554 | 1,449 to 2,249 | 3,543 to 4,541 |
+
+- **A program pays this once a file**, not for a record, and opens its
+  files and then reads; a record read from a file in memory is some 60
+  ns, and a file on the disk takes some microseconds to open.
+- **One context's figures are of two kinds**: most runs some 0.4 µs
+  above the build before, and one below it. What an `OPEN` now does adds
+  less than that, which a run with neither the record nor the count
+  showed at 833 to 869; the rest is how the longer path is compiled
+  from one run to the next, which these runs do not settle.
+- **Eight contexts on one file contend for its count** where `Share` is
+  said: they share one number, and each exchange that loses is tried
+  again. Before the count was one number, one lock for every file made
+  them 3 to 4 times as slow, and a list for each file under a lock of
+  its own 6 to 9 times.
 
 **One provider of the disk is one account of it.** Two disk providers in
 one `FortranIO`, each given some of a disk's files by the rules, would
@@ -2085,6 +2184,7 @@ built, since nothing that shares a file so has been met.
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |
+| The files of a `FortranIO`, `FileEntries`, and who has each | holds: an `OPEN` counts its unit in by one atomic exchange where `Share` is said, each context keeps its own units, and a list is a copy taken under their locks | reading a file a unit writes gives what is there |
 | Disposing a `FortranIO` | excluded: no statement of a context given it may run meanwhile | a unit left connected fails at its next statement |
 | A `FortranHeap` | holds: it is called from several threads at once | |
 

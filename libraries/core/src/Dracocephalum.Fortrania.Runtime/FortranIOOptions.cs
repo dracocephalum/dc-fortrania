@@ -72,6 +72,12 @@ sealed class FortranIOOptions
     public FortranFileMemoryRetention MemoryRetention { get; set; }
 
     /// <summary>
+    /// Gets or sets who else may have a file while a unit has it: anyone,
+    /// which may unless set, only those who read it, or nobody.
+    /// </summary>
+    public FortranFileShare Share { get; set; }
+
+    /// <summary>
     /// Gets or sets the bytes of the buffer a file read from the disk with
     /// nothing held in memory is given; zero, which it is unless set, for
     /// none.

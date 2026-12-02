@@ -26,13 +26,13 @@ public class DiskFileProviderThreadTests
         using var stop = new CancellationTokenSource();
         try
         {
-            using var writer = shared.Open(provider, Request(path, FortranFileStatus.Old) with { Treatment = snapshot });
+            using var writer = shared.Open(provider, Request(path, FortranFileStatus.Old) with { Treatment = snapshot }, path, shared.MakeUnitList(), out _);
 
             // Act
             var readers = Enumerable.Range(0, 3).Select(index => Task.Factory.StartNew(
                 () =>
                 {
-                    using var reader = shared.Open(provider, Request(path, FortranFileStatus.Old) with { Treatment = snapshot });
+                    using var reader = shared.Open(provider, Request(path, FortranFileStatus.Old) with { Treatment = snapshot }, path, shared.MakeUnitList(), out _);
                     Span<byte> record = stackalloc byte[8];
                     var random = new Random(index);
                     while (!stop.IsCancellationRequested)

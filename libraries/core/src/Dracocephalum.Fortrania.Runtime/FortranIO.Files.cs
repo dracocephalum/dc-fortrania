@@ -74,12 +74,14 @@ sealed unsafe partial class FortranIO
     // Opens a file as the request's treatment says. With nothing held in
     // memory and nothing kept from where it is, the file is the
     // provider's own, handed to the unit with nothing put around it.
-    internal FortranFile Open(IFortranFileProvider provider, in FortranFileRequest request)
+    private FortranFile Open(IFortranFileProvider provider, in FortranFileRequest request, out Holding holding)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         var treatment = request.Treatment;
+        holding = Holding.Plain;
         if (treatment.Access == FortranFileAccess.CopyOnWrite)
         {
+            holding = Holding.Shared;
             return OpenPrivately(provider, in request);
         }
 
@@ -93,16 +95,27 @@ sealed unsafe partial class FortranIO
                 throw new UnauthorizedAccessException($"The file {request.Name} is not there, and is one of those only read.");
             }
 
-            return treatment.MemoryMode switch
+            if (isThere)
             {
-                FortranFileMemoryMode.Snapshot when isThere => OpenSnapshot(provider, in request),
-                FortranFileMemoryMode.Mapped when isThere => OpenMapped(provider, in request),
+                holding = treatment.MemoryMode switch
+                {
+                    FortranFileMemoryMode.Snapshot => Holding.Snapshot,
+                    FortranFileMemoryMode.Mapped => Holding.Mapped,
+                    _ => Holding.Plain,
+                };
+            }
+
+            return holding switch
+            {
+                Holding.Snapshot => OpenSnapshot(provider, in request),
+                Holding.Mapped => OpenMapped(provider, in request),
                 _ => OnlyToRead(provider.Open(in request)),
             };
         }
 
         if (request.Status != FortranFileStatus.Scratch && treatment.MemoryMode != FortranFileMemoryMode.None && isThere)
         {
+            holding = Holding.Shared;
             return OpenShared(provider, in request);
         }
 
@@ -217,7 +230,7 @@ sealed unsafe partial class FortranIO
     }
 
     // One file of one provider, as the provider names it.
-    private readonly record struct FileKey(IFortranFileProvider Provider, string Identity);
+    internal readonly record struct FileKey(IFortranFileProvider Provider, string Identity);
 
     // A file's memory of a fixed length: where it is, how long, and what
     // keeps it there. One that is never changed, so that a reader that has
@@ -357,6 +370,36 @@ sealed unsafe partial class FortranIO
         public FileKey? Key { get; }
 
         public FortranByteOrder ByteOrder { get; }
+
+        public IFortranFileProvider Provider => _provider;
+
+        public string Name => _request.Name;
+
+        // What is held of it: nothing of a file the program made, which
+        // is in pieces alone.
+        public FortranFileMemoryMode MemoryMode => IsMade ? FortranFileMemoryMode.None : _request.Treatment.MemoryMode;
+
+        public FortranFileAccess Access => _request.Treatment.Access;
+
+        // What a program did that is held here alone, which is so only of
+        // a file kept from changes.
+        public FortranFileChange Change
+        {
+            get
+            {
+                if (!_isPrivate)
+                {
+                    return FortranFileChange.None;
+                }
+
+                if (IsMade)
+                {
+                    return FortranFileChange.Made;
+                }
+
+                return _isWritable ? FortranFileChange.Written : FortranFileChange.None;
+            }
+        }
 
         // Whether the program made the file, where nothing is made where
         // the file would be; and whether the file is kept when no unit is
