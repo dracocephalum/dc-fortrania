@@ -620,6 +620,23 @@ values, so that it binds from a settings file as it stands:
   condition that is not there, and a file to be mapped from a provider
   that cannot map.
 
+**The settings are no longer the disk's, and are named for a file:**
+
+| Today | Becomes |
+|---|---|
+| `DiskFileRule` | `FortranFileRule` |
+| `DiskFileMemoryMode` | `FortranFileMemoryMode` |
+| `DiskFileMemoryRetention` | `FortranFileMemoryRetention` |
+| `DiskFileAccess`: read and written, read, changed in memory alone | `FortranFileAccess` |
+| `FortranFileAccess`: sequential or direct | `FortranFileAccessMethod` |
+| | `FortranFileShare`, new |
+
+`FortranFileAccess` is then what the platform's `FileAccess` is, beside
+a `FortranFileShare` as that is beside `FileShare`, which is what a
+host looks for. What FORTRAN's `ACCESS=` says is the access method, the
+standard's own words for it, and a rule that takes files by it says
+`AccessMethod`.
+
 **It has one constructor**, which is what a host's container of
 services wants:
 
@@ -705,8 +722,6 @@ files to it as to any provider:
 - *Whether what a context is given by `Register` stays once there is a
   provider of streams.* It stays for now, through the policy, and is
   looked at again: `TODO.md`.
-- *What the settings that begin with `DiskFile` are called* once they
-  are no longer the disk's.
 - *Whether what a `FortranIO` keeps is kept until its last unit is
   closed for every file*, as a disk's are, where a file made in memory
   with no provider behind it has nowhere else to be. Such a file is kept
