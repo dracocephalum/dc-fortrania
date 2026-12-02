@@ -27,8 +27,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// It holds in memory what its rules say is held: one copy of a file for
 /// every unit on it, of whichever context, and what is kept after the last
 /// unit is closed. That memory comes from its <see cref="Heap"/>, and is
-/// given back when the last unit is closed, at <see cref="Clear"/>, or when
-/// it is disposed.
+/// given back when the last unit is closed, when what is kept is let go,
+/// <see cref="RetainedFiles"/>, or when it is disposed.
 /// </para>
 /// <para>
 /// It is as it was made: its providers and rules are given once, and
@@ -77,6 +77,7 @@ sealed partial class FortranIO : IDisposable
     {
         options ??= new FortranIOOptions();
         Heap = heap ?? FortranHeap.Native;
+        RetainedFiles = new FortranRetainedFiles(this);
         IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
@@ -149,6 +150,9 @@ sealed partial class FortranIO : IDisposable
     /// <summary>Gets where the memory of what is held of a file comes from.</summary>
     public FortranHeap Heap { get; }
 
+    /// <summary>Gets what is kept in memory after the last unit on a file is closed, which a host takes and lets go of.</summary>
+    public FortranRetainedFiles RetainedFiles { get; }
+
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers
     /// in, for every context given this that says none of its own, where
@@ -158,7 +162,8 @@ sealed partial class FortranIO : IDisposable
     public FortranByteOrder ByteOrder { get; }
 
     /// <summary>
-    /// Lets go of everything kept in memory, as <see cref="Clear"/> does,
+    /// Lets go of everything kept in memory, as
+    /// <see cref="FortranRetainedFiles.Clear"/> does,
     /// and opens nothing more. What a unit is still connected to goes when
     /// that unit is closed: its memory is never given back under it.
     /// </summary>
@@ -170,7 +175,7 @@ sealed partial class FortranIO : IDisposable
         }
 
         _isDisposed = true;
-        Clear();
+        ClearRetained();
     }
 
     // Which provider gives the file a request is for, and how it is

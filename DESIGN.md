@@ -1775,7 +1775,8 @@ do, and for files that lie where nothing may be written.
   when it is done with it.** `GetNames` and `TryOpenRead` give the files
   kept, each as a stream to read, by the names the program gave; `Clear`
   lets go of them all and has the deleted files found again. All three
-  are the `FortranIO`'s. One dropped without being cleared or disposed
+  are the `FortranIO`'s `RetainedFiles`, which is everything kept after
+  a file's last unit, under one name. One dropped without being cleared or disposed
   gives its memory back when the collector comes to it, which is told of
   what is held. A host that keeps nothing takes a file when it is
   closed, `FortranIOContext.FileClosing`.
@@ -1833,7 +1834,7 @@ deletes it.
   provider gives one that can be written, it is put inside one that says
   it cannot, so a write to it fails with 13 as it does on the disk.
 - **A `FortranIO` is disposed**, and lets go of everything it keeps, as
-  `Clear` does, and opens nothing more. What a unit is still connected
+  `RetainedFiles.Clear` does, and opens nothing more. What a unit is still connected
   to goes when that unit is closed: memory is never given back under a
   unit that may be reading it. A context made with no `FortranIO` makes
   one of its own and disposes it with itself.

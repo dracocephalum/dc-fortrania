@@ -31,15 +31,9 @@ sealed unsafe partial class FortranIO
     private readonly Dictionary<FileKey, string> _names = [];
     private readonly Dictionary<string, FileKey> _keys = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Gives the names of the files kept in memory under
-    /// <see cref="FortranFileAccess.CopyOnWrite"/> and
-    /// <see cref="FortranFileMemoryRetention.UntilCleared"/>: those a program
-    /// wrote to or made and did not delete, each as the program first gave
-    /// it.
-    /// </summary>
-    /// <returns>The names, in no order that means anything.</returns>
-    public IReadOnlyList<string> GetNames()
+    // What FortranRetainedFiles gives: the files programs changed that are
+    // kept, by the names they gave.
+    internal IReadOnlyList<string> GetRetainedNames()
     {
         lock (_sharedLock)
         {
@@ -56,14 +50,7 @@ sealed unsafe partial class FortranIO
         }
     }
 
-    /// <summary>
-    /// Gives what a program left in a file kept in memory, as a stream to
-    /// read, for a host that saves it.
-    /// </summary>
-    /// <param name="name">The file's name, as <see cref="GetNames"/> gives it.</param>
-    /// <param name="stream">The stream, the caller's to dispose; the file is kept until it is.</param>
-    /// <returns>Whether such a file is kept.</returns>
-    public bool TryOpenRead(string name, [NotNullWhen(true)] out Stream? stream)
+    internal bool TryOpenRetained(string name, [NotNullWhen(true)] out Stream? stream)
     {
         ArgumentNullException.ThrowIfNull(name);
         lock (_sharedLock)
@@ -80,16 +67,7 @@ sealed unsafe partial class FortranIO
         return false;
     }
 
-    /// <summary>
-    /// Lets go of everything kept in memory with no unit connected to it,
-    /// <see cref="FortranFileMemoryRetention.UntilCleared"/>: the snapshots
-    /// kept for the next <c>OPEN</c>, and under
-    /// <see cref="FortranFileAccess.CopyOnWrite"/> what programs wrote and
-    /// made, with the files they deleted found again, so that the next
-    /// program finds every file as it is where it is. What a unit is still
-    /// connected to goes when that unit is closed.
-    /// </summary>
-    public void Clear()
+    internal void ClearRetained()
     {
         lock (_sharedLock)
         {

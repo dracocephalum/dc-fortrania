@@ -276,7 +276,7 @@ public unsafe class FortranFileRuleTests
             // Assert: what the program did is gone with the file's unit,
             // and the next to ask finds the disk as it is.
             (during, after, exists, existsMade).ShouldBe((-1L, 1000L, 1, 0));
-            (held, heap.Live, sut.GetNames().Count).ShouldBe((0, 0, 0));
+            (held, heap.Live, sut.RetainedFiles.GetNames().Count).ShouldBe((0, 0, 0));
             File.ReadAllBytes(path).ShouldBe(Records(2));
         }
         finally
@@ -318,7 +318,7 @@ public unsafe class FortranFileRuleTests
             Read(io, 11, 1, &changed).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
             var afterChange = (heap.Allocated, heap.Freed);
-            sut.Clear();
+            sut.RetainedFiles.Clear();
 
             // Assert
             (first, changed).ShouldBe((1000L, 7L));

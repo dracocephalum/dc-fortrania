@@ -95,7 +95,7 @@ public unsafe class FortranIOContextFileClosingTests
             (saved[0].IsLast, saved[1].IsLast).ShouldBe((false, true));
             saved[0].Bytes.ShouldBe(written);
             saved[1].Bytes.ShouldBe(written);
-            shared.GetNames().ShouldBeEmpty();
+            shared.RetainedFiles.GetNames().ShouldBeEmpty();
             File.ReadAllBytes(path).ShouldBe([1, 2, 3, 4, 5, 6, 7, 8]);
         }
         finally
