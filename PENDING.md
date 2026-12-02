@@ -483,8 +483,26 @@ nothing it does reaches the disk*. Left of it:
   is taken at the first write. A host that would have a page copied in
   place of the file says `Mapped`.
 - **What a `FortranIO` is told to keep it keeps until it is let go**,
-  one file at a time, `FileEntries.Release`, or all at once, `FileEntries.Clear`.
-  Nothing lets go of those not opened for a time.
+  one file at a time, `FileEntries.Release`, or all at once,
+  `FileEntries.Clear`. Nothing lets go of those not opened for a time.
+- **A context does not show its own files.** Each keeps a list of its
+  units for the `FortranIO`'s `FileEntries`, so a view of one context's,
+  which files it has open and under which unit numbers, costs little:
+  as `context.IO.FileEntries`, the same entries for this context alone,
+  or as each entry of the `FortranIO`'s saying which contexts have the
+  file. It is for a host that wants to know what a program had open,
+  when it failed say.
+- **What a name stands for is worked out again at every `OPEN`**: the
+  path made full, its case folded where the file system has none, and
+  hashed to find the file's count. An operating system keeps such
+  answers, a cache of names beside the files they stand for, and a
+  context could keep the last few of its own, so that a program that
+  opens one file again and again pays once. What it costs is to be
+  measured before it is built, and a full path depends on the working
+  directory, which may change between two `OPEN`s. What .NET's
+  concurrent dictionary does already is what such a cache is built on
+  in a kernel: a lookup takes no lock, and what it may still be reading
+  is not given back under it, the collector seeing to that.
 - **A rule is found by asking each in turn**, at every `OPEN`. A
   provider of many rules for single files would want them found by
   name.
