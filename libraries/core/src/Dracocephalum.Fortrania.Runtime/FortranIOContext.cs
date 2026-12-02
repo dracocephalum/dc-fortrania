@@ -85,12 +85,21 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private readonly Unit?[] _standardUnits = new Unit?[3];
     private readonly object?[] _standardSources = new object?[3];
 
+    // The FortranIO it made itself, where it was given none, which is its
+    // to dispose.
+    private readonly FortranIO? _owned;
+
     private bool _isDisposed;
 
-    /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class, for files on disk.</summary>
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FortranIOContext"/>
+    /// class, for files on disk, with a <see cref="FortranIO"/> of its own,
+    /// which it disposes when it is disposed.
+    /// </summary>
     public FortranIOContext()
         : this(new FortranIO())
     {
+        _owned = _io;
     }
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
@@ -432,7 +441,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             {
                 if (wanted is FortranFileStatus.Old or FortranFileStatus.New)
                 {
-                    var exists = provider.Exists(in request);
+                    var exists = _io.Exists(provider, in request);
                     if (wanted == FortranFileStatus.Old && !exists)
                     {
                         return Fail(NoSuchFile, $"The file {name} does not exist.");
@@ -444,7 +453,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     }
                 }
 
-                opened = provider.Open(in request);
+                opened = _io.Open(provider, in request);
                 if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
                 {
                     opened.Dispose();
@@ -559,7 +568,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                 else if (_io.Resolve(in request, out _) is { } provider)
                 {
                     connected = FindByIdentity(provider.Identify(in request), provider);
-                    exists = connected is not null || provider.Exists(in request);
+                    exists = connected is not null || _io.Exists(provider, in request);
                 }
             }
         }
@@ -755,6 +764,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         {
             ReleaseStandard(index);
         }
+
+        _owned?.Dispose();
 
         thrown?.Throw();
     }
@@ -952,7 +963,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             RecordLength = unit.RecordLength,
             Treatment = unit.Treatment,
         };
-        unit.Provider.Delete(in request);
+        _io.Delete(unit.Provider, in request);
     }
 
     // Ends a unit's being the screen or keyboard: an OPEN or a CLOSE on it

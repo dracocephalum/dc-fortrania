@@ -11,33 +11,34 @@ using System.IO;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <content>
-/// What the provider does under <see cref="FortranFileAccess.CopyOnWrite"/>,
-/// where nothing a program does reaches the disk: where it is told to, it
-/// keeps what was written and made, and knows what was deleted.
+/// What is done under <see cref="FortranFileAccess.CopyOnWrite"/>, where
+/// nothing a program does reaches where a file is: where it is told to,
+/// the <see cref="FortranIO"/> keeps what was written and made, and knows
+/// what was deleted.
 /// </content>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-sealed unsafe partial class DiskFileProvider
+sealed unsafe partial class FortranIO
 {
-    // Read and changed under the lock of the shared files: the files of
-    // the disk that a program deleted, which stay there and are not found
+    // Read and changed under the lock of the shared files: the files that
+    // a program deleted, which stay where they are and are not found
     // again; and the name the program gave each file it touched, both
     // ways, for a host that asks afterwards.
-    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _keys = new(StringComparer.Ordinal);
+    private readonly HashSet<FileKey> _hidden = [];
+    private readonly Dictionary<FileKey, string> _names = [];
+    private readonly Dictionary<string, FileKey> _keys = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Gives the names of the files the provider keeps in memory under
+    /// Gives the names of the files kept in memory under
     /// <see cref="FortranFileAccess.CopyOnWrite"/> and
     /// <see cref="FortranFileMemoryRetention.UntilCleared"/>: those a program
     /// wrote to or made and did not delete, each as the program first gave
     /// it.
     /// </summary>
-    /// <returns>The names, in no order that means anything; none under any other access.</returns>
+    /// <returns>The names, in no order that means anything.</returns>
     public IReadOnlyList<string> GetNames()
     {
         lock (_sharedLock)
@@ -47,7 +48,7 @@ sealed unsafe partial class DiskFileProvider
             {
                 if (file.IsKept)
                 {
-                    names.Add(_names.GetValueOrDefault(key, key));
+                    names.Add(_names.GetValueOrDefault(key, key.Identity));
                 }
             }
 
@@ -56,18 +57,18 @@ sealed unsafe partial class DiskFileProvider
     }
 
     /// <summary>
-    /// Gives what a program left in a file the provider keeps in memory,
-    /// as a stream to read, for a host that saves it.
+    /// Gives what a program left in a file kept in memory, as a stream to
+    /// read, for a host that saves it.
     /// </summary>
     /// <param name="name">The file's name, as <see cref="GetNames"/> gives it.</param>
     /// <param name="stream">The stream, the caller's to dispose; the file is kept until it is.</param>
-    /// <returns>Whether the provider keeps such a file.</returns>
+    /// <returns>Whether such a file is kept.</returns>
     public bool TryOpenRead(string name, [NotNullWhen(true)] out Stream? stream)
     {
         ArgumentNullException.ThrowIfNull(name);
         lock (_sharedLock)
         {
-            if (_shared.TryGetValue(_keys.GetValueOrDefault(name, name), out var file) && file.IsKept)
+            if (_keys.TryGetValue(name, out var key) && _shared.TryGetValue(key, out var file) && file.IsKept)
             {
                 file.Connect();
                 stream = new FortranFileStream(new SharedUnit(this, file));
@@ -80,19 +81,19 @@ sealed unsafe partial class DiskFileProvider
     }
 
     /// <summary>
-    /// Lets go of everything the provider keeps in memory with no unit
-    /// connected to it, <see cref="FortranFileMemoryRetention.UntilCleared"/>:
-    /// the snapshots kept for the next <c>OPEN</c>, and under
+    /// Lets go of everything kept in memory with no unit connected to it,
+    /// <see cref="FortranFileMemoryRetention.UntilCleared"/>: the snapshots
+    /// kept for the next <c>OPEN</c>, and under
     /// <see cref="FortranFileAccess.CopyOnWrite"/> what programs wrote and
     /// made, with the files they deleted found again, so that the next
-    /// program finds the disk as it is. What a unit is still connected to
-    /// goes when that unit is closed.
+    /// program finds every file as it is where it is. What a unit is still
+    /// connected to goes when that unit is closed.
     /// </summary>
     public void Clear()
     {
         lock (_sharedLock)
         {
-            foreach (var (key, file) in new List<KeyValuePair<string, SharedFile>>(_shared))
+            foreach (var (key, file) in new List<KeyValuePair<FileKey, SharedFile>>(_shared))
             {
                 if (!file.IsKept)
                 {
@@ -116,7 +117,7 @@ sealed unsafe partial class DiskFileProvider
         // OPEN. One a unit still has goes when that unit is closed.
         lock (_snapshotsLock)
         {
-            foreach (var (key, block) in new List<KeyValuePair<string, SnapshotBlock>>(_snapshots))
+            foreach (var (key, block) in new List<KeyValuePair<FileKey, SnapshotBlock>>(_snapshots))
             {
                 block.IsRetained = false;
                 if (block.Users == 0)
@@ -128,17 +129,17 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    private SharedUnit OpenPrivately(in FortranFileRequest request, in FortranFileTreatment treatment)
+    private SharedUnit OpenPrivately(IFortranFileProvider provider, in FortranFileRequest request)
     {
         if (request.Status == FortranFileStatus.Scratch)
         {
             // It has no name, and goes when its one unit is closed.
-            var scratch = new SharedFile(this, string.Empty, key: null, isThere: false, in treatment);
+            var scratch = new SharedFile(this, provider, in request, key: null, isThere: false);
             scratch.Connect();
             return new SharedUnit(this, scratch) { ByteOrder = scratch.ByteOrder };
         }
 
-        var key = Identify(in request);
+        var key = new FileKey(provider, provider.Identify(in request));
         lock (_sharedLock)
         {
             if (_names.TryAdd(key, request.Name))
@@ -153,28 +154,28 @@ sealed unsafe partial class DiskFileProvider
                     case FortranFileStatus.New:
                         throw new IOException($"The file {request.Name} exists, and was to be opened as new.");
                     case FortranFileStatus.Replace:
-                        // The same file made empty, as on a disk, so that a
-                        // unit still connected to it sees what is written
-                        // from here on.
+                        // The same file made empty, as anywhere else, so
+                        // that a unit still connected to it sees what is
+                        // written from here on.
                         file.Truncate(0);
                         break;
                 }
             }
             else
             {
-                var isOnDisk = !_hidden.Contains(key) && File.Exists(request.Name);
+                var isThere = !_hidden.Contains(key) && provider.Exists(in request);
                 switch (request.Status)
                 {
-                    case FortranFileStatus.Old when !isOnDisk:
+                    case FortranFileStatus.Old when !isThere:
                         throw new FileNotFoundException($"There is no file {request.Name}.", request.Name);
-                    case FortranFileStatus.New when isOnDisk:
+                    case FortranFileStatus.New when isThere:
                         throw new IOException($"The file {request.Name} exists, and was to be opened as new.");
                 }
 
                 // One that is replaced is made empty, and needs nothing of
-                // what the one on the disk holds.
-                var isRead = isOnDisk && request.Status != FortranFileStatus.Replace;
-                file = new SharedFile(this, request.Name, key, isThere: isRead, in treatment);
+                // what the one where it is holds.
+                var isRead = isThere && request.Status != FortranFileStatus.Replace;
+                file = new SharedFile(this, provider, in request, key, isThere: isRead);
                 _shared[key] = file;
             }
 
@@ -183,15 +184,15 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    private void DeletePrivately(in FortranFileRequest request, in FortranFileTreatment treatment)
+    private void DeletePrivately(IFortranFileProvider provider, in FortranFileRequest request)
     {
-        var key = Identify(in request);
+        var key = new FileKey(provider, provider.Identify(in request));
         lock (_sharedLock)
         {
-            // The file of the disk stays, and is not found again where
-            // the provider keeps what a program did; where it does not,
-            // the next to ask finds the disk as it is.
-            if (treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared && File.Exists(request.Name))
+            // The file where it is stays, and is not found again where
+            // what a program did is kept; where it is not, the next to ask
+            // finds the file as it is.
+            if (request.Treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared && provider.Exists(in request))
             {
                 _hidden.Add(key);
             }

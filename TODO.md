@@ -143,6 +143,13 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO`, over providers that only give bytes*; a context, its
       heap and what it holds are still to be gone through, and whether
       `Register` on a context stays beside a provider of streams.
+- [ ] **The shared services are given interfaces once what they offer
+      has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
+      put a stand-in in their place in its own tests and register them
+      as a container expects. Not before: an interface fixes what it
+      offers, and both are still changing with the plan in `PENDING.md`.
+      Close by: both interfaces, the classes implementing them, and the
+      runtime taking the interface wherever it is given one.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which

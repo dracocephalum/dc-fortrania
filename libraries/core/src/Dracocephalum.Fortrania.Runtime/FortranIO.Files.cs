@@ -10,36 +10,159 @@ using System.IO;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Threading;
-using Microsoft.Win32.SafeHandles;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
-/// <content>A file of the disk held in memory that is written as well as read.</content>
+/// <content>
+/// How a file is opened, asked for and deleted as its treatment says, and
+/// the files held in memory that are written as well as read, of which
+/// every unit on a file has the one copy.
+/// </content>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-sealed unsafe partial class DiskFileProvider
+sealed unsafe partial class FortranIO
 {
     // The files held in memory that units are connected to and may write,
     // and under CopyOnWrite those that were written or made and are kept
-    // for whoever opens them next, by the path that is each one's
-    // identity. Read and changed under the lock.
+    // for whoever opens them next, by provider and identity. Read and
+    // changed under the lock.
     private readonly Lock _sharedLock = new();
-    private readonly Dictionary<string, SharedFile> _shared = new(StringComparer.Ordinal);
+    private readonly Dictionary<FileKey, SharedFile> _shared = [];
+
+    // Whether a file is there: one held here that a program made is,
+    // though its provider has none; one a program deleted under
+    // CopyOnWrite is not, though its provider has it; and any other is as
+    // its provider says.
+    internal bool Exists(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        // A file's identity is worked out only where something is held
+        // that it could be.
+        bool isAnyHeld;
+        lock (_sharedLock)
+        {
+            isAnyHeld = _shared.Count > 0 || _hidden.Count > 0;
+        }
+
+        if (isAnyHeld && request.Name.Length > 0)
+        {
+            var key = new FileKey(provider, provider.Identify(in request));
+            lock (_sharedLock)
+            {
+                if (_shared.ContainsKey(key))
+                {
+                    return true;
+                }
+
+                if (_hidden.Contains(key))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return provider.Exists(in request);
+    }
+
+    // Opens a file as the request's treatment says. With nothing held in
+    // memory and nothing kept from where it is, the file is the
+    // provider's own, handed to the unit with nothing put around it.
+    internal FortranFile Open(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        var treatment = request.Treatment;
+        if (treatment.Access == FortranFileAccess.CopyOnWrite)
+        {
+            return OpenPrivately(provider, in request);
+        }
+
+        var isThere = request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown && provider.Exists(in request);
+        if (treatment.Access == FortranFileAccess.Read)
+        {
+            // Only a file that is there is read; any other would have to
+            // be made.
+            if (!isThere && request.Status != FortranFileStatus.Old)
+            {
+                throw new UnauthorizedAccessException($"The file {request.Name} is not there, and is one of those only read.");
+            }
+
+            return treatment.MemoryMode switch
+            {
+                FortranFileMemoryMode.Snapshot when isThere => OpenSnapshot(provider, in request),
+                FortranFileMemoryMode.Mapped when isThere => OpenMapped(provider, in request),
+                _ => OnlyToRead(provider.Open(in request)),
+            };
+        }
+
+        if (request.Status != FortranFileStatus.Scratch && treatment.MemoryMode != FortranFileMemoryMode.None && isThere)
+        {
+            return OpenShared(provider, in request);
+        }
+
+        return provider.Open(in request);
+    }
+
+    // Deletes a file as the treatment it was opened with says.
+    internal void Delete(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        var treatment = request.Treatment;
+        if (treatment.Access == FortranFileAccess.Read)
+        {
+            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: it is one of those only read.");
+        }
+
+        if (treatment.Access == FortranFileAccess.CopyOnWrite)
+        {
+            DeletePrivately(provider, in request);
+            return;
+        }
+
+        provider.Delete(in request);
+    }
+
+    // A provider that gives a file to be written where it was asked for
+    // one to be read has it put inside one that says it is not.
+    private static FortranFile OnlyToRead(FortranFile file) => file.CanWrite ? new ReadOnlyFile(file) : file;
+
+    // The request for a file as it is to be read, or written, by the
+    // FortranIO itself: one that is there, with nothing held and no
+    // buffer.
+    private static FortranFileRequest ForReading(in FortranFileRequest request) =>
+        request with { Status = FortranFileStatus.Old, Treatment = Plainly(FortranFileAccess.Read, request.Treatment.ByteOrder) };
+
+    private static FortranFileRequest ForWriting(in FortranFileRequest request) =>
+        request with { Status = FortranFileStatus.Old, Treatment = Plainly(FortranFileAccess.ReadWrite, request.Treatment.ByteOrder) };
+
+    private static FortranFileTreatment Plainly(FortranFileAccess access, FortranByteOrder order) =>
+        new(FortranFileMemoryMode.None, access, FortranFileMemoryRetention.UntilClosed, BufferSize: 0, order);
+
+    // The file to write what is held of it back to, refused where the
+    // provider can give it only to be read.
+    private static FortranFile OpenToWriteBack(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        var file = provider.Open(ForWriting(in request));
+        if (!file.CanWrite)
+        {
+            file.Dispose();
+            throw new UnauthorizedAccessException($"The file {request.Name} may only be read where it is, and what was written to it is not written back.");
+        }
+
+        return file;
+    }
 
     // A unit of the one copy in memory of the file, which every unit on
     // that file has, so that each reads what another wrote and it is
     // written back once.
-    private SharedUnit OpenShared(in FortranFileRequest request, in FortranFileTreatment treatment)
+    private SharedUnit OpenShared(IFortranFileProvider provider, in FortranFileRequest request)
     {
-        var key = Identify(in request);
+        var key = new FileKey(provider, provider.Identify(in request));
         lock (_sharedLock)
         {
             if (!_shared.TryGetValue(key, out var file))
             {
-                file = new SharedFile(this, request.Name, key, isThere: true, in treatment);
+                file = new SharedFile(this, provider, in request, key, isThere: true);
                 _shared[key] = file;
             }
 
@@ -48,9 +171,9 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    // A unit is closed: what it wrote goes to the disk, where it goes
-    // there at all, and with the last unit the memory goes back, unless
-    // the file is one that is kept.
+    // A unit is closed: what it wrote goes to where the file is, where it
+    // goes there at all, and with the last unit the memory goes back,
+    // unless the file is one that is kept.
     private void Release(SharedFile file)
     {
         lock (_sharedLock)
@@ -74,6 +197,21 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
+    // A file that says it cannot be written, over one that can.
+    private sealed class ReadOnlyFile(FortranFile inner) : DelegatingFortranFile(inner)
+    {
+        public override bool CanWrite => false;
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer) =>
+            throw new UnauthorizedAccessException("The file is one of those only read.");
+
+        public override void Truncate(long length) =>
+            throw new UnauthorizedAccessException("The file is one of those only read.");
+    }
+
+    // One file of one provider, as the provider names it.
+    private readonly record struct FileKey(IFortranFileProvider Provider, string Identity);
+
     // A file's memory of a fixed length: where it is, how long, and what
     // keeps it there. One that is never changed, so that a reader that has
     // it has an address and a length that belong together.
@@ -88,14 +226,14 @@ sealed unsafe partial class DiskFileProvider
         public IDisposable? Owner { get; } = owner;
     }
 
-    // A file of the disk as every unit on it has it: the file as it was
-    // when it was opened, in memory of a fixed length, a snapshot or a
-    // mapping, and after that whatever was written past its end, in
-    // pieces that grow. A read or a write is sent to the one or the other
-    // by its position. Nothing is moved to make room, so a read takes no
-    // lock, as with a file kept in memory: it takes the length, then the
-    // memory, and every byte below that length is where it was before the
-    // length was made known.
+    // A file as every unit on it has it: the file as it was when it was
+    // opened, in memory of a fixed length, a snapshot or a mapping, and
+    // after that whatever was written past its end, in pieces that grow.
+    // A read or a write is sent to the one or the other by its position.
+    // Nothing is moved to make room, so a read takes no lock, as with a
+    // file kept in memory: it takes the length, then the memory, and every
+    // byte below that length is where it was before the length was made
+    // known.
     //
     // The memory of a fixed length is one to read until something is
     // written. A snapshot is then written where it lies. A mapping is
@@ -103,18 +241,19 @@ sealed unsafe partial class DiskFileProvider
     // another unit may be reading it; both are of the same file, so that
     // what is written through either is the file's.
     //
-    // Where what is written is the file's on the disk, it goes there when
-    // the file is flushed and when a unit is closed: of a snapshot the
-    // megabytes that were written, of a mapping what the system holds, and
-    // of both what lies behind.
+    // Where what is written is the file's where it is, it goes there when
+    // the file is flushed and when a unit is closed, through a file of the
+    // provider's opened for it: of a snapshot the megabytes that were
+    // written, of a mapping what the system holds, and of both what lies
+    // behind.
     //
-    // Under CopyOnWrite nothing goes to the disk. A file read from the
-    // disk with nothing held in memory is read there until something is
-    // written, and a snapshot taken of it then; a mapping is taken anew as
-    // one of the program's own, where the system copies a page when it is
-    // first written; and a file the program makes is in pieces alone. Such
-    // a file, written or made, is kept by the provider when its last unit
-    // is closed, for whoever opens it next.
+    // Under CopyOnWrite nothing goes back. A file read with nothing held
+    // in memory is read where it is until something is written, and a
+    // snapshot taken of it then; a mapping is taken anew as one of the
+    // program's own, where the system copies a page when it is first
+    // written; and a file the program makes is in pieces alone. Such a
+    // file, written or made, is kept when its last unit is closed, for
+    // whoever opens it next, where that is said.
     private sealed class SharedFile : IDisposable
     {
         // A snapshot is written back a megabyte at a time, those that
@@ -122,8 +261,9 @@ sealed unsafe partial class DiskFileProvider
         private const int ChunkShift = 20;
         private const int ChunkBytes = 1 << ChunkShift;
 
-        private readonly DiskFileProvider _provider;
-        private readonly string _path;
+        private readonly FortranIO _io;
+        private readonly IFortranFileProvider _provider;
+        private readonly FortranFileRequest _request;
         private readonly bool _isPrivate;
         private readonly bool _isRetained;
         private readonly Lock _gate = new();
@@ -133,9 +273,9 @@ sealed unsafe partial class DiskFileProvider
         private FixedMemory _fixed;
         private long _length;
 
-        // The file on the disk, read there while nothing is held in memory
+        // The provider's file, read there while nothing is held in memory
         // and nothing has been written; none otherwise.
-        private FortranFile? _disk;
+        private FortranFile? _source;
 
         // Changed under the gate.
         private int _users;
@@ -151,18 +291,20 @@ sealed unsafe partial class DiskFileProvider
         private volatile bool _isWritten;
         private volatile bool _isWrittenBehind;
 
-        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere, in FortranFileTreatment treatment)
+        public SharedFile(FortranIO io, IFortranFileProvider provider, in FortranFileRequest request, FileKey? key, bool isThere)
         {
+            _io = io;
             _provider = provider;
-            _path = path;
+            _request = request;
+            var treatment = request.Treatment;
             _isPrivate = treatment.Access == FortranFileAccess.CopyOnWrite;
             _isRetained = treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
             Key = key;
             ByteOrder = treatment.ByteOrder;
 
             // A file that is kept may be left to a finalizer, with its
-            // provider.
-            _behind = new SegmentedMemory(provider._heap, isLeftToAFinalizer: _isPrivate);
+            // FortranIO.
+            _behind = new SegmentedMemory(io.Heap, isLeftToAFinalizer: _isPrivate);
             _fixed = FixedMemory.None;
             if (!isThere)
             {
@@ -176,13 +318,13 @@ sealed unsafe partial class DiskFileProvider
             }
             else if (treatment.MemoryMode == FortranFileMemoryMode.Mapped)
             {
-                _fixed = Map(path, MemoryMappedFileAccess.Read);
+                _fixed = Map(provider, in request, MemoryMappedFileAccess.Read);
             }
             else
             {
-                // By its handle, which is read at any position by several
-                // threads at once, as a buffered stream is not.
-                _disk = new DiskFile(File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite), canWrite: false);
+                // The provider's own, which is read at any position by
+                // several threads at once.
+                _source = provider.Open(ForReading(in request));
             }
 
             _length = _fixed.Length;
@@ -202,23 +344,23 @@ sealed unsafe partial class DiskFileProvider
             }
         }
 
-        public string? Key { get; }
+        public FileKey? Key { get; }
 
         public FortranByteOrder ByteOrder { get; }
 
-        // Whether the program made the file, where no file is made on the
-        // disk; and whether the provider keeps the file when no unit is
+        // Whether the program made the file, where nothing is made where
+        // the file would be; and whether the file is kept when no unit is
         // connected to it, which is so of one that is nowhere but here
-        // where the provider was told to keep such files.
+        // where it was said to keep such files.
         public bool IsMade { get; private set; }
 
         public bool IsKept => _isPrivate && _isRetained && Key is not null && (IsMade || _isWritable) && !IsDeleted;
 
-        // Set under the provider's lock, when the program deletes the
+        // Set under the FortranIO's lock, when the program deletes the
         // file while a unit still has it.
         public bool IsDeleted { get; set; }
 
-        public long Length => Volatile.Read(ref _disk) is { } disk ? disk.Length : Volatile.Read(ref _length);
+        public long Length => Volatile.Read(ref _source) is { } source ? source.Length : Volatile.Read(ref _length);
 
         public int Users
         {
@@ -258,9 +400,9 @@ sealed unsafe partial class DiskFileProvider
 
         public int Read(long offset, Span<byte> buffer)
         {
-            if (Volatile.Read(ref _disk) is { } disk)
+            if (Volatile.Read(ref _source) is { } source)
             {
-                return disk.Read(offset, buffer);
+                return source.Read(offset, buffer);
             }
 
             var length = Volatile.Read(ref _length);
@@ -352,15 +494,15 @@ sealed unsafe partial class DiskFileProvider
                     Volatile.Write(ref _length, length);
                 }
 
-                // The file on the disk is given its length when it is next
-                // written back.
+                // The file where it is is given its length when it is
+                // next written back.
                 _isLengthToSet = true;
                 _isWritten = true;
             }
         }
 
-        // Writes to the disk what was written since it was last done,
-        // where what is written is the file's on the disk at all.
+        // Writes back what was written since it was last done, where what
+        // is written is the file's where it is at all.
         public void Flush()
         {
             if (_isPrivate)
@@ -380,10 +522,10 @@ sealed unsafe partial class DiskFileProvider
                 _isWritten = false;
                 var length = _length;
                 var memory = _fixed;
-                using var handle = File.OpenHandle(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                using var file = OpenToWriteBack(_provider, in _request);
                 if (_snapshot is not null)
                 {
-                    WriteBackChunks(handle, memory, Math.Min(length, memory.Length));
+                    WriteBackChunks(file, memory, Math.Min(length, memory.Length));
                 }
                 else
                 {
@@ -393,22 +535,22 @@ sealed unsafe partial class DiskFileProvider
                 if (_isWrittenBehind && length > memory.Length)
                 {
                     _isWrittenBehind = false;
-                    WriteBackBehind(handle, memory.Length, length - memory.Length);
+                    WriteBackBehind(file, memory.Length, length - memory.Length);
                 }
 
                 // A file that is mapped is not made shorter while it is:
                 // some systems refuse it. It is when the mapping is gone.
-                var onDisk = RandomAccess.GetLength(handle);
-                if (onDisk < length || (onDisk > length && _snapshot is not null))
+                var there = file.Length;
+                if (there < length || (there > length && _snapshot is not null))
                 {
-                    RandomAccess.SetLength(handle, length);
+                    file.Truncate(length);
                     _isLengthToSet = false;
                 }
             }
         }
 
-        // Gives the memory back, with what was written on the disk where
-        // it goes there. Nobody may be reading: the provider calls it when
+        // Gives the memory back, with what was written written back where
+        // it goes back. Nobody may be reading: the FortranIO calls it when
         // the last unit is closed, or when a file it kept is let go.
         public void Dispose()
         {
@@ -430,8 +572,8 @@ sealed unsafe partial class DiskFileProvider
                     FreeMemory();
                     if (isLengthToSet)
                     {
-                        using var handle = File.OpenHandle(_path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
-                        RandomAccess.SetLength(handle, length);
+                        using var file = OpenToWriteBack(_provider, in _request);
+                        file.Truncate(length);
                     }
                 }
             }
@@ -447,14 +589,15 @@ sealed unsafe partial class DiskFileProvider
                 return;
             }
 
-            if (_disk is { } disk)
+            if (_source is { } source)
             {
-                // Read from the disk until now: a snapshot of it is what
-                // is written from here on, and the disk is read no more.
+                // Read where it is until now: a snapshot of it is what is
+                // written from here on, and the provider's file is read no
+                // more.
                 TakeSnapshot();
                 Volatile.Write(ref _length, _fixed.Length);
-                Volatile.Write(ref _disk, null);
-                Retire(disk);
+                Volatile.Write(ref _source, null);
+                Retire(source);
             }
             else if (_snapshot is not null)
             {
@@ -470,7 +613,7 @@ sealed unsafe partial class DiskFileProvider
                 // what was read through the one it takes the place of; or
                 // as the program's own, where the system copies a page
                 // when it is first written and the file stays as it is.
-                var writable = Map(_path, _isPrivate ? MemoryMappedFileAccess.CopyOnWrite : MemoryMappedFileAccess.ReadWrite);
+                var writable = Map(_provider, in _request, _isPrivate ? MemoryMappedFileAccess.CopyOnWrite : MemoryMappedFileAccess.ReadWrite);
                 var left = _fixed.Owner;
                 Volatile.Write(ref _fixed, writable);
                 if (left is not null)
@@ -500,11 +643,11 @@ sealed unsafe partial class DiskFileProvider
         // Called under the gate, or where nobody else has the file yet.
         private void TakeSnapshot()
         {
-            _snapshot = _provider.TakeSnapshot(_path, out var length);
+            _snapshot = _io.ReadWhole(_provider, in _request, out var length);
             _fixed = new FixedMemory(_snapshot.Address, length, null);
-            if (_isPrivate && !_provider._heap.IsManaged && _snapshot.Length > 0)
+            if (_isPrivate && !_io.Heap.IsManaged && _snapshot.Length > 0)
             {
-                // Kept, and so left to a finalizer where its provider is
+                // Kept, and so left to a finalizer where its FortranIO is
                 // dropped: the collector is told of it.
                 _pressure = _snapshot.Length;
                 GC.AddMemoryPressure(_pressure);
@@ -561,9 +704,13 @@ sealed unsafe partial class DiskFileProvider
             _isWritten = true;
         }
 
-        private void WriteBackChunks(SafeFileHandle handle, FixedMemory memory, long length)
+        private void WriteBackChunks(FortranFile file, FixedMemory memory, long length)
         {
-            var chunks = _writtenChunks!;
+            if (_writtenChunks is not { } chunks)
+            {
+                return;
+            }
+
             for (var chunk = 0; chunk < chunks.Length; chunk++)
             {
                 if (chunks[chunk] == 0)
@@ -576,12 +723,12 @@ sealed unsafe partial class DiskFileProvider
                 var count = (int)Math.Min(ChunkBytes, length - start);
                 if (count > 0)
                 {
-                    RandomAccess.Write(handle, new ReadOnlySpan<byte>(memory.Address + start, count), start);
+                    file.Write(start, new ReadOnlySpan<byte>(memory.Address + start, count));
                 }
             }
         }
 
-        private void WriteBackBehind(SafeFileHandle handle, long start, long length)
+        private void WriteBackBehind(FortranFile file, long start, long length)
         {
             var buffer = ArrayPool<byte>.Shared.Rent(ChunkBytes);
             try
@@ -595,7 +742,7 @@ sealed unsafe partial class DiskFileProvider
                         break;
                     }
 
-                    RandomAccess.Write(handle, buffer.AsSpan(0, read), start + done);
+                    file.Write(start + done, buffer.AsSpan(0, read));
                     done += read;
                 }
             }
@@ -606,7 +753,7 @@ sealed unsafe partial class DiskFileProvider
         }
 
         // Gives back everything the file holds, and writes nothing. Also
-        // the collector's to call, for a file kept by a provider that was
+        // the collector's to call, for a file kept by a FortranIO that was
         // dropped.
         private void FreeMemory()
         {
@@ -620,8 +767,8 @@ sealed unsafe partial class DiskFileProvider
                 _isDisposed = true;
                 Volatile.Write(ref _length, 0);
                 DisposeRetired();
-                _disk?.Dispose();
-                _disk = null;
+                _source?.Dispose();
+                _source = null;
                 _fixed.Owner?.Dispose();
                 _snapshot?.Dispose();
                 _behind.Dispose();
@@ -650,7 +797,7 @@ sealed unsafe partial class DiskFileProvider
     }
 
     // One connection to a file held in memory that may be written.
-    private sealed class SharedUnit(DiskFileProvider provider, SharedFile file) : FortranFile
+    private sealed class SharedUnit(FortranIO io, SharedFile file) : FortranFile
     {
         private int _isReleased;
 
@@ -672,7 +819,7 @@ sealed unsafe partial class DiskFileProvider
         {
             if (disposing && Interlocked.Exchange(ref _isReleased, 1) == 0)
             {
-                provider.Release(file);
+                io.Release(file);
             }
         }
     }

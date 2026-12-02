@@ -51,9 +51,9 @@ sealed partial class FortranContext : IDisposable
     private nint _handle;
     private bool _isDisposed;
 
-    /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class, for files on disk.</summary>
+    /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class, for files on disk, with input and output of its own.</summary>
     public FortranContext()
-        : this(new FortranIO())
+        : this(io: null, heap: null, BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth)
     {
     }
 
@@ -68,7 +68,7 @@ sealed partial class FortranContext : IDisposable
     /// <param name="options">What the program is given.</param>
     public FortranContext(FortranContextOptions options)
         : this(
-            (options ?? throw new ArgumentNullException(nameof(options))).IO ?? new FortranIO(),
+            (options ?? throw new ArgumentNullException(nameof(options))).IO,
             options.Heap,
             options.BufferPlacement,
             options.CallbackDepth)
@@ -98,10 +98,12 @@ sealed partial class FortranContext : IDisposable
         Clock = options.Clock ?? TimeProvider.System;
     }
 
-    private FortranContext(FortranIO io, FortranHeap? heap, BufferPlacement buffers, int callbackDepth)
+    // Given no FortranIO, its input and output makes one of its own for
+    // files on disk, and disposes it with the context.
+    private FortranContext(FortranIO? io, FortranHeap? heap, BufferPlacement buffers, int callbackDepth)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(callbackDepth);
-        IO = new FortranIOContext(io) { Context = this };
+        IO = io is null ? new FortranIOContext { Context = this } : new FortranIOContext(io) { Context = this };
         Heap = new FortranHeapContext(heap);
         StateMemory = new StateMemory(Heap);
         Arena = new BufferArena(Heap, buffers, callbackDepth);

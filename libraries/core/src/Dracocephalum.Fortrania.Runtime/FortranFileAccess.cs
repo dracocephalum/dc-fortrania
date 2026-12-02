@@ -39,9 +39,9 @@ enum FortranFileAccess
     /// A file is read and written, and nothing a program does reaches the
     /// disk: what it writes is in memory, a file it makes is there alone,
     /// and one it deletes is gone for the program and stays on the disk.
-    /// The provider keeps what was written and made for whoever opens it
-    /// next, until it is told to let go,
-    /// <see cref="DiskFileProvider.Clear"/>. The platform's own word for a
+    /// What was written and made is kept for whoever opens it next where
+    /// that is said, until the <see cref="FortranIO"/> is told to let go,
+    /// <see cref="FortranIO.Clear"/>. The platform's own word for a
     /// file mapped so.
     /// </summary>
     CopyOnWrite,
