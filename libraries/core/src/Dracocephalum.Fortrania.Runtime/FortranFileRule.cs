@@ -75,6 +75,9 @@ sealed record FortranFileRule
     /// <summary>Gets how long what is held of a file in memory is kept.</summary>
     public FortranFileMemoryRetention? MemoryRetention { get; init; }
 
+    /// <summary>Gets who else may have a file while a unit has it.</summary>
+    public FortranFileShare? Share { get; init; }
+
     /// <summary>Gets the bytes of the buffer a file read from the disk with nothing held in memory is given; zero for none.</summary>
     public int? BufferSize { get; init; }
 

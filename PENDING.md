@@ -482,9 +482,9 @@ nothing it does reaches the disk*. Left of it:
   `CopyOnWrite` where the provider holds nothing in memory: a snapshot
   is taken at the first write. A host that would have a page copied in
   place of the file says `Mapped`.
-- **What a `FortranIO` is told to keep it keeps until `Clear`**, every
-  file together. Nothing lets go of one file, or of those not opened for
-  a time.
+- **What a `FortranIO` is told to keep it keeps until it is let go**,
+  one file at a time, `Files.Release`, or all at once, `Files.Clear`.
+  Nothing lets go of those not opened for a time.
 - **A rule is found by asking each in turn**, at every `OPEN`. A
   provider of many rules for single files would want them found by
   name.
@@ -562,7 +562,7 @@ What is shared between contexts is a `FortranIO`, so the policy is the
 | its `MemoryMode`, `Access`, `MemoryRetention`, `Rules`, the files it shares and keeps | the policy of a `FortranIO` |
 | `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider |
 | `MemoryFileProvider` | a `FortranIO` whose files are made in memory, with no provider behind them; how such a file is laid out is one more setting |
-| `GetNames`, `TryOpenRead`, `Clear`, three times | once, on `FortranIO` |
+| `GetNames`, `TryOpenRead`, `Clear`, three times | once, the `FortranIO`'s `Files` |
 | a heap for each provider | one, the `FortranIO`'s |
 | `ConsoleFileProvider` | a provider still; the units a program starts with are its by a rule that is always there |
 
@@ -615,7 +615,8 @@ values, so that it binds from a settings file as it stands:
   the table when a file is opened, and handed to the operating system
   for a file read from the disk with nothing held, where it holds
   against other programs too. FORTRAN 77 has a file connected to one
-  unit at a time; `None` is that.
+  unit at a time; `None` is that. Built: `DESIGN.md`, *Who else may have
+  a file is a setting, `Share`*.
 - **What does not fit is refused when the `FortranIO` is made**, and not
   at the first `OPEN` hours into a run: a name of a provider or a
   condition that is not there, and a file to be mapped from a provider
@@ -625,8 +626,8 @@ values, so that it binds from a settings file as it stands:
 `FortranFileMemoryMode`, `FortranFileAccess` and
 `FortranFileMemoryRetention` are so named already, `DESIGN.md`, *What a
 file's settings are called*, and a rule is a `FortranFileRule`, which
-takes files by what FORTRAN's `ACCESS=` says as its `AccessMethod`.
-Left: who else may have a file is a `FortranFileShare`, beside
+takes files by what FORTRAN's `ACCESS=` says as its `AccessMethod`, and
+who else may have a file is a `FortranFileShare`, beside
 `FortranFileAccess` as the platform's `FileShare` is beside its
 `FileAccess`.
 
@@ -771,7 +772,11 @@ program, as it registers a stream today:
    2. Built: what is held and kept, the table of files and the heap,
       moved to `FortranIO`, which is then disposed; `DiskFileProvider`
       is what gives a disk's files, and says that it can map.
-   3. Tags and `Share`.
+   3. Built: `Share`, and the `FortranIO`'s `Files` over the table of
+      every file open, `DESIGN.md`, *A `FortranIO` knows every file a
+      unit has open through it*.
+   4. Tags, and a file treated in two ways held as two entries, a file
+      kept from changes being its rule's.
 2. `MemoryFileProvider` and `OverlayFileProvider` taken into it.
 3. `StreamFileProvider`, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.

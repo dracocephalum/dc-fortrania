@@ -365,6 +365,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // provider gives the file and how it is treated, and that provider
         // answers everything about it.
         IFortranFileProvider? provider = null;
+        FortranIO.Opening? opening = null;
         string identity;
         FortranFile opened;
         try
@@ -438,10 +439,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     }
                 }
 
-                opened = _io.Open(provider, in request);
+                opened = _io.Open(provider, in request, identity, out opening);
                 if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
                 {
                     opened.Dispose();
+                    _io.Close(opening);
                     return Fail(OptionConflict, $"The file {name} takes bytes only in the order they come, and cannot be opened for direct access or unformatted.");
                 }
             }
@@ -470,7 +472,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
-        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment });
+        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment, Opening = opening });
         return 0;
     }
 
@@ -782,6 +784,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         unit.File.Dispose();
+        if (unit.Opening is { } opening)
+        {
+            _io.Close(opening);
+        }
+
         return thrown;
     }
 
@@ -920,6 +927,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
         finally
         {
             unit.File.Dispose();
+            if (unit.Opening is { } opening)
+            {
+                _io.Close(opening);
+            }
         }
 
         if (!delete || unit.IsScratch)
@@ -1007,6 +1018,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // How the file was treated when it was opened, which a CLOSE that
         // deletes it says again: the rules are not asked a second time.
         public FortranFileTreatment Treatment { get; init; }
+
+        // Its place among the units that have the file, given up when it
+        // lets go of the file; none for a file a host registered.
+        public FortranIO.Opening? Opening { get; init; }
 
         public string Name { get; } = name;
 

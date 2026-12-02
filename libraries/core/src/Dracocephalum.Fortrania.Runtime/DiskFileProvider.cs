@@ -55,9 +55,15 @@ sealed class DiskFileProvider : IFortranFileHandleProvider
     public FortranFile Open(in FortranFileRequest request)
     {
         var treatment = request.Treatment;
+        var share = treatment.Share switch
+        {
+            FortranFileShare.None => FileShare.None,
+            FortranFileShare.Read => FileShare.Read,
+            _ => FileShare.ReadWrite,
+        };
         if (treatment.Access != FortranFileAccess.ReadWrite)
         {
-            return OpenFile(request.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.None, in treatment);
+            return OpenFile(request.Name, FileMode.Open, FileAccess.Read, share, FileOptions.None, in treatment);
         }
 
         if (request.Status == FortranFileStatus.Scratch)
@@ -76,12 +82,12 @@ sealed class DiskFileProvider : IFortranFileHandleProvider
 
         try
         {
-            return OpenFile(request.Name, mode, FileAccess.ReadWrite, FileShare.ReadWrite, FileOptions.None, in treatment);
+            return OpenFile(request.Name, mode, FileAccess.ReadWrite, share, FileOptions.None, in treatment);
         }
         catch (UnauthorizedAccessException) when (mode == FileMode.Open)
         {
             // A file that may only be read is still a file to read from.
-            return OpenFile(request.Name, mode, FileAccess.Read, FileShare.ReadWrite, FileOptions.None, in treatment);
+            return OpenFile(request.Name, mode, FileAccess.Read, share, FileOptions.None, in treatment);
         }
     }
 

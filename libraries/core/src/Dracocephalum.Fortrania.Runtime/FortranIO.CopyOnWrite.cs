@@ -5,7 +5,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.IO;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -31,42 +30,8 @@ sealed unsafe partial class FortranIO
     private readonly Dictionary<FileKey, string> _names = [];
     private readonly Dictionary<string, FileKey> _keys = new(StringComparer.Ordinal);
 
-    // What FortranRetainedFiles gives: the files programs changed that are
-    // kept, by the names they gave.
-    internal IReadOnlyList<string> GetRetainedNames()
-    {
-        lock (_sharedLock)
-        {
-            var names = new List<string>();
-            foreach (var (key, file) in _shared)
-            {
-                if (file.IsKept)
-                {
-                    names.Add(_names.GetValueOrDefault(key, key.Identity));
-                }
-            }
-
-            return names;
-        }
-    }
-
-    internal bool TryOpenRetained(string name, [NotNullWhen(true)] out Stream? stream)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        lock (_sharedLock)
-        {
-            if (_keys.TryGetValue(name, out var key) && _shared.TryGetValue(key, out var file) && file.IsKept)
-            {
-                file.Connect();
-                stream = new FortranFileStream(new SharedUnit(this, file));
-                return true;
-            }
-        }
-
-        stream = null;
-        return false;
-    }
-
+    // What the files' Clear does: everything kept with no unit on it let
+    // go, and the files programs deleted found again.
     internal void ClearRetained()
     {
         lock (_sharedLock)

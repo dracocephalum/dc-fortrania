@@ -41,13 +41,13 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             io.Flush();
             io.Close(Caller, 11).ShouldBe(0);
             other.Close(Caller, 11).ShouldBe(0);
-            var kept = sut.RetainedFiles.GetNames();
+            var kept = KeptFiles.NamesOf(sut);
             io.Open(Caller, 11, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
             Read(io, 2, &again).ShouldBe(0);
             Read(io, 6, &last).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
-            sut.RetainedFiles.Clear();
-            var afterClear = (sut.RetainedFiles.GetNames().Count, heap.Live);
+            sut.Files.Clear();
+            var afterClear = (KeptFiles.NamesOf(sut).Count, heap.Live);
             io.Open(Caller, 11, file: name, access: "DIRECT"u8, recl: 8).ShouldBe(0);
             var pristine = Read(io, 6, &last);
             io.Close(Caller, 11).ShouldBe(0);
@@ -106,8 +106,8 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             var asOld = io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(there), status: "OLD"u8, access: "DIRECT"u8, recl: 8);
             var madeAgain = io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(there), status: "NEW"u8, access: "DIRECT"u8, recl: 8);
             io.Close(Caller, 11).ShouldBe(0);
-            var names = sut.RetainedFiles.GetNames();
-            sut.RetainedFiles.Clear();
+            var names = KeptFiles.NamesOf(sut);
+            sut.Files.Clear();
 
             // Assert
             (asNew, existsMade, madeTwice, read).ShouldBe((17, 1, 17, 77L));
@@ -150,16 +150,16 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             }
 
             // Act: only the file that was written is kept.
-            var name = sut.RetainedFiles.GetNames().ShouldHaveSingleItem();
-            sut.RetainedFiles.TryOpenRead(name, out var stream).ShouldBeTrue();
+            var name = KeptFiles.NamesOf(sut).ShouldHaveSingleItem();
+            KeptFiles.TryOpenRead(sut, name, out var stream).ShouldBeTrue();
             using var saved = new MemoryStream();
             using (stream)
             {
                 stream.CopyTo(saved);
             }
 
-            var missing = sut.RetainedFiles.TryOpenRead(unread, out var none);
-            sut.RetainedFiles.Clear();
+            var missing = KeptFiles.TryOpenRead(sut, unread, out var none);
+            sut.Files.Clear();
 
             // Assert
             var expected = new byte[200_008];
@@ -185,10 +185,10 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         using var written = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot });
 
         // Act & Assert
-        written.RetainedFiles.GetNames().ShouldBeEmpty();
-        written.RetainedFiles.TryOpenRead("nothing", out var none).ShouldBeFalse();
+        KeptFiles.NamesOf(written).ShouldBeEmpty();
+        KeptFiles.TryOpenRead(written, "nothing", out var none).ShouldBeFalse();
         none.ShouldBeNull();
-        written.RetainedFiles.Clear();
+        written.Files.Clear();
     }
 
     private static string NewFile(byte[] contents)

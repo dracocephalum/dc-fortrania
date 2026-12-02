@@ -29,7 +29,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// every unit on it, of whichever context, and what is kept after the last
 /// unit is closed. That memory comes from its <see cref="Heap"/>, and is
 /// given back when the last unit is closed, when what is kept is let go,
-/// <see cref="RetainedFiles"/>, or when it is disposed.
+/// <see cref="Files"/>, or when it is disposed.
 /// </para>
 /// <para>
 /// It is as it was made: its providers and rules are given once, and
@@ -52,7 +52,10 @@ sealed partial class FortranIO : IDisposable
     private readonly Rule[] _rules;
     private readonly FortranFileTreatment _treatment;
     private readonly IFortranFileProvider? _console;
-    private bool _isDisposed;
+
+    // Set under the lock of the shared files, and read with none by an
+    // OPEN, which a host is not to run while it disposes this.
+    private volatile bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
     /// <param name="options">How files are treated, and the rules; every setting as it is unless set, when left <see langword="null"/>. It is read now and not again.</param>
@@ -78,7 +81,7 @@ sealed partial class FortranIO : IDisposable
     {
         options ??= new FortranIOOptions();
         Heap = heap ?? FortranHeap.Native;
-        RetainedFiles = new FortranRetainedFiles(this);
+        Files = new EntryCollection(this);
         IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
@@ -112,7 +115,7 @@ sealed partial class FortranIO : IDisposable
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
-        _treatment = new FortranFileTreatment(options.MemoryMode, options.Access, options.MemoryRetention, options.BufferSize, FortranByteOrder.Default);
+        _treatment = new FortranFileTreatment(options.MemoryMode, options.Access, options.MemoryRetention, options.BufferSize, FortranByteOrder.Default, options.Share);
         ByteOrder = options.ByteOrder;
         if (!CanHold(DefaultProvider, in _treatment))
         {
@@ -151,8 +154,12 @@ sealed partial class FortranIO : IDisposable
     /// <summary>Gets where the memory of what is held of a file comes from.</summary>
     public FortranHeap Heap { get; }
 
-    /// <summary>Gets what is kept in memory after the last unit on a file is closed, which a host takes and lets go of.</summary>
-    public FortranRetainedFiles RetainedFiles { get; }
+    /// <summary>
+    /// Gets the files: every file a unit of any context has open through
+    /// this, however it is held, and what is kept in memory after the last
+    /// unit on a file is closed, which a host reads and lets go of.
+    /// </summary>
+    public FortranFileEntryCollection Files { get; }
 
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers
@@ -290,7 +297,8 @@ sealed partial class FortranIO : IDisposable
                 rule.Access ?? _treatment.Access,
                 rule.MemoryRetention ?? _treatment.MemoryRetention,
                 rule.BufferSize ?? _treatment.BufferSize,
-                rule.ByteOrder ?? FortranByteOrder.Default));
+                rule.ByteOrder ?? FortranByteOrder.Default,
+                rule.Share ?? _treatment.Share));
     }
 
     // A rule as it is asked: its pattern taken apart, its condition and

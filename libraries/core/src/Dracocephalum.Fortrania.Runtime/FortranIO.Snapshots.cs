@@ -57,19 +57,26 @@ sealed unsafe partial class FortranIO
                     block.Dispose();
                 }
 
-                block = new SnapshotBlock(ReadWhole(provider, in request, out var read), read, stamp, isCounted: !Heap.IsManaged);
+                block = new SnapshotBlock(key, request.Name, ReadWhole(provider, in request, out var read), read, stamp, isCounted: !Heap.IsManaged);
                 _snapshots[key] = block;
                 _liveBlocks.Add(block);
             }
 
-            block.Users++;
             block.IsRetained |= treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
-            var use = new SnapshotUse(this, key, block);
-            var file = new MemoryRegionFile(block.Address, block.Length, canWrite: false, use) { ByteOrder = treatment.ByteOrder };
-            use.File = file;
-            block.Files.Add(file);
-            return file;
+            return UseSnapshot(block, treatment.ByteOrder);
         }
+    }
+
+    // Called under the lock of the snapshots: one more file over a
+    // snapshot, counted among its units until it is disposed.
+    private MemoryRegionFile UseSnapshot(SnapshotBlock block, FortranByteOrder order)
+    {
+        block.Users++;
+        var use = new SnapshotUse(this, block.Key, block);
+        var file = new MemoryRegionFile(block.Address, block.Length, canWrite: false, use) { ByteOrder = order };
+        use.File = file;
+        block.Files.Add(file);
+        return file;
     }
 
     // When the file was last written and how long it is, by which a
@@ -208,8 +215,10 @@ sealed unsafe partial class FortranIO
         private readonly bool _isCounted;
         private int _isDisposed;
 
-        public SnapshotBlock(FortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
+        public SnapshotBlock(FileKey key, string name, FortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
         {
+            Key = key;
+            Name = name;
             Memory = memory;
             Length = length;
             Stamp = stamp;
@@ -236,6 +245,11 @@ sealed unsafe partial class FortranIO
             {
             }
         }
+
+        public FileKey Key { get; }
+
+        // The file's name as the program that took the snapshot gave it.
+        public string Name { get; }
 
         public FortranHeapBlock Memory { get; }
 

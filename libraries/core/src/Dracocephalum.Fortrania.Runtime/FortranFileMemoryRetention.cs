@@ -36,7 +36,7 @@ enum FortranFileMemoryRetention
 
     /// <summary>
     /// Until the <see cref="FortranIO"/> is told to let go,
-    /// <see cref="FortranRetainedFiles.Clear"/>. A snapshot that is only read
+    /// <see cref="FortranFileEntryCollection.Clear"/>. A snapshot that is only read
     /// stays for the next <c>OPEN</c>, which takes another only where the
     /// file has changed on the disk. Under
     /// <see cref="FortranFileAccess.CopyOnWrite"/> what a program wrote, made

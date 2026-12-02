@@ -1773,11 +1773,11 @@ do, and for files that lie where nothing may be written.
   every way of holding a file, and the price of nothing being held that
   a host did not ask to have held.
 - **A host that keeps what programs did takes it afterwards, and says
-  when it is done with it.** `GetNames` and `TryOpenRead` give the files
-  kept, each as a stream to read, by the names the program gave; `Clear`
-  lets go of them all and has the deleted files found again. All three
-  are the `FortranIO`'s `RetainedFiles`, which is everything kept after
-  a file's last unit, under one name. One dropped without being cleared or disposed
+  when it is done with it.** The `FortranIO`'s `Files` has an entry for
+  every file kept, saying what a program did to it, written, made or
+  deleted, which the host opens to read; it lets go of one, `Release`,
+  or of all, `Clear`, which has the deleted files found again. One
+  dropped without being cleared or disposed
   gives its memory back when the collector comes to it, which is told of
   what is held. A host that keeps nothing takes a file when it is
   closed, `FortranIOContext.FileClosing`.
@@ -1850,6 +1850,70 @@ deletes it.
 - **A file is looked for in the table only where the table holds
   something**, so a `FortranIO` that holds nothing asks a provider what
   it asked before, and no more.
+
+**A `FortranIO` knows every file a unit has open through it, and a host
+sees them as its `Files`.** Every `OPEN` takes the unit's place among
+those that have the file, of any context, and every `CLOSE` gives it up,
+whether the file is held in memory or is the provider's own handed to
+the unit. That is what lets an `OPEN` be refused for who else has the
+file, and what lets a host see what is open.
+
+- **`Files` lists every file open and every file kept**: one entry for
+  the units that have a provider's own file, one for each file held in
+  memory, and one for each file a program deleted that is kept from
+  being found. A file treated in two ways is two entries. The screen
+  and keyboard, and what a context registered under a name, are no file
+  of the `FortranIO`'s and are not among them.
+- **An entry says which file, how it is held, what a program did to it,
+  how many units have it, and whether it is kept**, as of the moment it
+  was given. It keeps nothing alive.
+- **An entry is opened to be read**, `TryOpen`, as a `FortranFile` that
+  cannot be written, as the platform's archive gives a stream for each
+  of its entries. One held in memory is counted among its file's units
+  until it is disposed, so what it reads is not given back under it;
+  one that is the provider's own is read through a file the provider
+  opens for it, which holds nothing.
+- **What is kept is let go through it**: `Release` lets go of one file
+  no unit has, and is refused for one a unit has; `Clear` lets go of
+  everything no unit has.
+- **An enumeration walks a copy** taken when it begins, so it never sees
+  a list half changed. An entry may be out of date by the time it is
+  used, and one let go meanwhile is opened no more. Reading a file a
+  program writes at the same moment gives what is there, which is the
+  host's to see to.
+- **Both are abstract classes**, `FortranFileEntryCollection` and
+  `FortranFileEntry`, as the platform's `TimeProvider` is and
+  `FortranHeap` is: a host derives a stand-in for its own tests, and a
+  member can be added later without breaking one.
+- **A unit's place is taken first and given up where the file cannot be
+  opened**, so two `OPEN`s at once cannot both pass a check that only
+  one of them should, and one that fails holds nothing against the next.
+
+**Who else may have a file is a setting, `Share`.** `FortranFileShare`
+is beside `FortranFileAccess` as the platform's `FileShare` is beside
+its `FileAccess`, in the options or a rule:
+
+| `Share` | While a unit has the file |
+|---|---|
+| `ReadWrite`, unless set | anyone may have it, to read and to write |
+| `Read` | others may have it only where they do not write it, and the unit has it only where nobody else writes it |
+| `None` | nobody else may have it, and the unit has it only where nobody else does |
+
+- **It is asked of every unit, of every context, given one
+  `FortranIO`**, both ways: an `OPEN` is refused where a unit that has
+  the file forbids it, and where it forbids a unit that has the file. It
+  fails with 13, as a file another program holds that way does on
+  Windows.
+- **A unit writes the file where what it writes reaches it.** One under
+  `CopyOnWrite` writes nothing there, and is a reader to `Share`.
+- **A file read from the disk with nothing held is opened so by the
+  operating system too**, which holds it against other programs; a file
+  held in memory is held against the units of the `FortranIO` alone.
+- **A scratch file is no file another unit can ask for**, and holds
+  nothing against another.
+- **FORTRAN 77 has a file connected to one unit at a time**, and `None`
+  is that. The runtime lets several units have a file unless told, as
+  the reference compiler does.
 
 **One provider of the disk is one account of it.** Two disk providers in
 one `FortranIO`, each given some of a disk's files by the rules, would
@@ -2085,6 +2149,7 @@ built, since nothing that shares a file so has been met.
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |
+| The files of a `FortranIO`, `Files`, and who has each | holds: an `OPEN` takes its unit's place under its file's own lock, and a list is a copy taken under them | reading a file a unit writes gives what is there |
 | Disposing a `FortranIO` | excluded: no statement of a context given it may run meanwhile | a unit left connected fails at its next statement |
 | A `FortranHeap` | holds: it is called from several threads at once | |
 
