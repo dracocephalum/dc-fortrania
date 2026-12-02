@@ -33,6 +33,10 @@ sealed unsafe partial class FortranIO
     private readonly Lock _snapshotsLock = new();
     private readonly Dictionary<FileKey, SnapshotBlock> _snapshots = [];
 
+    // Every snapshot that has not been given back, those out of date that
+    // a unit still has among them.
+    private readonly HashSet<SnapshotBlock> _liveBlocks = [];
+
     // A file over the snapshot of the file, which is taken where no unit
     // has one or the file has changed since.
     private MemoryRegionFile OpenSnapshot(IFortranFileProvider provider, in FortranFileRequest request)
@@ -49,16 +53,22 @@ sealed unsafe partial class FortranIO
                 // one that was only kept goes now.
                 if (block is { Users: 0 })
                 {
+                    _liveBlocks.Remove(block);
                     block.Dispose();
                 }
 
                 block = new SnapshotBlock(ReadWhole(provider, in request, out var read), read, stamp, isCounted: !Heap.IsManaged);
                 _snapshots[key] = block;
+                _liveBlocks.Add(block);
             }
 
             block.Users++;
             block.IsRetained |= treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
-            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = treatment.ByteOrder };
+            var use = new SnapshotUse(this, key, block);
+            var file = new MemoryRegionFile(block.Address, block.Length, canWrite: false, use) { ByteOrder = treatment.ByteOrder };
+            use.File = file;
+            block.Files.Add(file);
+            return file;
         }
     }
 
@@ -114,10 +124,15 @@ sealed unsafe partial class FortranIO
         }
     }
 
-    private void Release(FileKey key, SnapshotBlock block)
+    private void Release(FileKey key, SnapshotBlock block, MemoryRegionFile? file)
     {
         lock (_snapshotsLock)
         {
+            if (file is not null)
+            {
+                block.Files.Remove(file);
+            }
+
             if (--block.Users > 0)
             {
                 return;
@@ -135,6 +150,7 @@ sealed unsafe partial class FortranIO
                 _snapshots.Remove(key);
             }
 
+            _liveBlocks.Remove(block);
             block.Dispose();
         }
     }
@@ -235,6 +251,11 @@ sealed unsafe partial class FortranIO
 
         public int Users { get; set; }
 
+        // The files of the units over it, read and changed under the lock
+        // of the snapshots, so that they can be told when it is given back
+        // under them.
+        public List<MemoryRegionFile> Files { get; } = [];
+
         // Whether the snapshot stays when no unit is connected to it,
         // which a rule or the options say.
         public bool IsRetained { get; set; }
@@ -264,7 +285,9 @@ sealed unsafe partial class FortranIO
     // One unit's hold on a snapshot, let go when its file is disposed.
     private sealed class SnapshotUse(FortranIO io, FileKey key, SnapshotBlock block) : IDisposable
     {
-        public void Dispose() => io.Release(key, block);
+        public MemoryRegionFile? File { get; set; }
+
+        public void Dispose() => io.Release(key, block, File);
     }
 
     // A file mapped into memory: the mapping, the view of the whole of it,

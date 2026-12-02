@@ -5,6 +5,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Runtime.ExceptionServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
@@ -13,8 +15,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// providers that give files, by name, and the rules that say which
 /// provider gives a file and how it is treated. A host makes one once and
 /// may give it to any number of contexts, which then find the same files
-/// under the same names; a context given none makes one of its own, for
-/// files on disk.
+/// under the same names, and disposes it after them.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -162,20 +163,74 @@ sealed partial class FortranIO : IDisposable
     public FortranByteOrder ByteOrder { get; }
 
     /// <summary>
-    /// Lets go of everything kept in memory, as
-    /// <see cref="FortranRetainedFiles.Clear"/> does,
-    /// and opens nothing more. What a unit is still connected to goes when
-    /// that unit is closed: its memory is never given back under it.
+    /// Gives back everything held in memory, with what was written written
+    /// back first where it goes back, and opens nothing more.
     /// </summary>
+    /// <remarks>
+    /// No statement of a context given this may run meanwhile, as with
+    /// any object that is disposed: a host disposes its contexts first. A
+    /// unit still connected to a file held here is left with no memory
+    /// under it, and its next statement fails with a status; it is never
+    /// read from memory given back. A file a unit has with nothing held,
+    /// its own handle on the disk say, is that unit's and is closed with
+    /// it.
+    /// </remarks>
+    /// <exception cref="IOException">What was written could not be written back to a file; everything is given back all the same.</exception>
     public void Dispose()
     {
-        if (_isDisposed)
+        SharedFile[] files;
+        lock (_sharedLock)
         {
-            return;
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            files = [.. _live];
+            _live.Clear();
+            _shared.Clear();
+            _hidden.Clear();
+            _names.Clear();
+            _keys.Clear();
         }
 
-        _isDisposed = true;
-        ClearRetained();
+        SnapshotBlock[] blocks;
+        lock (_snapshotsLock)
+        {
+            blocks = [.. _liveBlocks];
+            _liveBlocks.Clear();
+            _snapshots.Clear();
+            foreach (var block in blocks)
+            {
+                foreach (var file in block.Files)
+                {
+                    file.Revoke();
+                }
+            }
+        }
+
+        // Every file is given back, whatever one of them throws; the first
+        // that threw is thrown when all are.
+        ExceptionDispatchInfo? thrown = null;
+        foreach (var file in files)
+        {
+            try
+            {
+                file.Dispose();
+            }
+            catch (Exception exception)
+            {
+                thrown ??= ExceptionDispatchInfo.Capture(exception);
+            }
+        }
+
+        foreach (var block in blocks)
+        {
+            block.Dispose();
+        }
+
+        thrown?.Throw();
     }
 
     // Which provider gives the file a request is for, and how it is

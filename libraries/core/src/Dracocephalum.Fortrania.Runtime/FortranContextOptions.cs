@@ -37,13 +37,6 @@ sealed class FortranContextOptions
     };
 
     /// <summary>
-    /// Gets or sets what decides what a file name stands for, which may be
-    /// given to several contexts; left <see langword="null"/>, the context
-    /// makes its own, for paths on disk.
-    /// </summary>
-    public FortranIO? IO { get; set; }
-
-    /// <summary>
     /// Gets or sets where the context's memory comes from, which may be
     /// given to several contexts; native memory when left
     /// <see langword="null"/>.
@@ -83,8 +76,8 @@ sealed class FortranContextOptions
     /// Gets or sets the order the program's unformatted files hold the
     /// bytes of their numbers in, where neither a file nor its
     /// <c>OPEN</c> says one. Left <see cref="FortranByteOrder.Default"/>,
-    /// it is what <see cref="IO"/> says, and the machine's where that says
-    /// none.
+    /// it is what the context's <see cref="FortranIO.ByteOrder"/> says,
+    /// and the machine's where that says none.
     /// </summary>
     public FortranByteOrder ByteOrder { get; set; }
 

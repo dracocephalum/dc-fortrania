@@ -819,8 +819,8 @@ as the program runs, serves one caller at a time and takes no lock.
   [`docs/rules/performance.md`](docs/rules/performance.md) keeps a call
   through an interface off that path. What a host writes is a provider or
   a store, called once for a file or a record.
-- **A context given neither makes its own** and disposes them with
-  itself. One a host gives is the host's to dispose.
+- **A context is given its `FortranIO`**, and makes none of its own:
+  the host that made one disposes it, after the contexts. Built.
 - **A stream or bytes registered under a name stay the context's**, and
   are asked before any provider. A stream has one position and so is
   one context's, and what a host gives one program it need not give

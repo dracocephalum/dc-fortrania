@@ -50,7 +50,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var context = new FortranContext(new FortranContextOptions { IO = new FortranIO(providers: [provider]), Name = "left", RecordLengthUnit = 4 });
+        using var context = new FortranContext(new FortranIO(providers: [provider]), new FortranContextOptions { Name = "left", RecordLengthUnit = 4 });
 
         // Act
         context.IO.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "records  "u8, status: "new"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);

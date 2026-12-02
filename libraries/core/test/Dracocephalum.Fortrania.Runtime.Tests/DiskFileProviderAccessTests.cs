@@ -192,10 +192,7 @@ public unsafe class DiskFileProviderAccessTests
     {
         // Arrange
         var path = NewFile(Records(2));
-        using var context = new FortranContext(new FortranContextOptions
-        {
-            IO = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider()]),
-        });
+        using var context = new FortranContext(new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider()]));
         var io = context.IO;
         try
         {

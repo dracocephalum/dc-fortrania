@@ -16,7 +16,7 @@ public unsafe class FortranIOContextTextTests
     public void ReadFormatted_WhenLinesEndInAnyOfTheThreeEndings_ShouldTakeEachAsOneRecord()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
         io.Register("text", Encoding.ASCII.GetBytes("one\ntwo\r\nthree\rfour\r\r\nsix"));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
@@ -40,7 +40,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         var text = new string('x', length) + "\r\n" + "next" + "\n";
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
         io.Register("text", Encoding.ASCII.GetBytes(text));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
@@ -59,7 +59,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         var text = new string('x', 4095) + "\r\nnext\n";
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
         io.Register("text", Encoding.ASCII.GetBytes(text));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
@@ -73,7 +73,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { NewLine = "\n" };
         io.Register("text", stream);
         io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
@@ -91,7 +91,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var stream = new MemoryStream(Encoding.ASCII.GetBytes("one\ntwo\nthree\n"));
-        using var io = new FortranIOContext { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { NewLine = "\n" };
         io.Register("text", stream);
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
         ReadLine(io, 11, 8).ShouldBe("one");
@@ -110,7 +110,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var output = new StringWriter();
         using var error = new StringWriter();
-        using var io = new FortranIOContext { Output = output, Error = error, NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { Output = output, Error = error, NewLine = "\n" };
 
         // Act
         WriteLine(io, 6, "(1X,A)", "to the screen");
@@ -127,7 +127,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var input = new StringReader("first\nsecond");
-        using var io = new FortranIOContext { Input = input };
+        using var io = new FortranIOContext(new FortranIO()) { Input = input };
 
         // Act & Assert
         ReadLine(io, 5, 8).ShouldBe("first");
@@ -139,7 +139,7 @@ public unsafe class FortranIOContextTextTests
     public void WriteFormatted_WhenNothingIsSetForTheScreenAndKeyboard_ShouldDropWhatIsWrittenAndFindNothingToRead()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
 
         // Act
         WriteLine(io, 6, "(A)", "dropped");
@@ -157,7 +157,7 @@ public unsafe class FortranIOContextTextTests
     public void UseConsole_WhenCalled_ShouldSetTheScreenAndKeyboardToTheConsoles()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
 
         // Act
         io.UseConsole();
@@ -174,7 +174,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var output = new StringWriter();
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext { Output = output, NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { Output = output, NewLine = "\n" };
         io.Register("log", stream);
 
         // Act
@@ -195,7 +195,7 @@ public unsafe class FortranIOContextTextTests
     public void WriteFormatted_WhenTheUnitCannotBeUsedSo_ShouldGiveTheStatus(int unit, bool reads, int expected)
     {
         // Arrange
-        using var io = new FortranIOContext { Output = TextWriter.Null, Input = TextReader.Null };
+        using var io = new FortranIOContext(new FortranIO()) { Output = TextWriter.Null, Input = TextReader.Null };
 
         // Act
         int status;
@@ -218,7 +218,7 @@ public unsafe class FortranIOContextTextTests
     public void WriteFormatted_WhenTheFileCannotBeWritten_ShouldGiveTheStatusOfAFileNotPermitted()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
         io.Register("text", new byte[4]);
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
@@ -235,7 +235,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var output = new StringWriter();
-        using var io = new FortranIOContext { Output = output, NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { Output = output, NewLine = "\n" };
 
         // Act
         io.WriteFormatted(Caller, 6, "(A)"u8);
@@ -254,7 +254,7 @@ public unsafe class FortranIOContextTextTests
     public void Write_WhenTheFormatHasNothingThatTakesAValue_ShouldGiveAFormatErrorAndNotGoRoundForEver(string format)
     {
         // Arrange
-        using var io = new FortranIOContext { Output = TextWriter.Null };
+        using var io = new FortranIOContext(new FortranIO()) { Output = TextWriter.Null };
 
         // Act
         io.WriteFormatted(Caller, 6, Encoding.ASCII.GetBytes(format));
@@ -277,7 +277,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var output = new StringWriter();
-        using var io = new FortranIOContext { Output = output, NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { Output = output, NewLine = "\n" };
 
         // Act
         io.WriteFormatted(Caller, 6, Encoding.ASCII.GetBytes(format));
@@ -294,7 +294,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var output = new StringWriter();
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext { Output = output, NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO()) { Output = output, NewLine = "\n" };
         io.Register("text", stream);
         io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
@@ -312,7 +312,7 @@ public unsafe class FortranIOContextTextTests
     public void NewLine_WhenNothingIsSet_ShouldBeThePlatformsOwn()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
 
         // Act & Assert
         io.NewLine.ShouldBe(Environment.NewLine);

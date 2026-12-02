@@ -82,6 +82,7 @@ sealed unsafe partial class FortranIO
                 file.IsDeleted = true;
                 if (file.Users == 0)
                 {
+                    _live.Remove(file);
                     file.Dispose();
                 }
             }
@@ -101,6 +102,7 @@ sealed unsafe partial class FortranIO
                 if (block.Users == 0)
                 {
                     _snapshots.Remove(key);
+                    _liveBlocks.Remove(block);
                     block.Dispose();
                 }
             }
@@ -113,6 +115,11 @@ sealed unsafe partial class FortranIO
         {
             // It has no name, and goes when its one unit is closed.
             var scratch = new SharedFile(this, provider, in request, key: null, isThere: false);
+            lock (_sharedLock)
+            {
+                _live.Add(scratch);
+            }
+
             scratch.Connect();
             return new SharedUnit(this, scratch) { ByteOrder = scratch.ByteOrder };
         }
@@ -155,6 +162,7 @@ sealed unsafe partial class FortranIO
                 var isRead = isThere && request.Status != FortranFileStatus.Replace;
                 file = new SharedFile(this, provider, in request, key, isThere: isRead);
                 _shared[key] = file;
+                _live.Add(file);
             }
 
             file.Connect();
@@ -180,6 +188,7 @@ sealed unsafe partial class FortranIO
                 file.IsDeleted = true;
                 if (file.Users == 0)
                 {
+                    _live.Remove(file);
                     file.Dispose();
                 }
             }

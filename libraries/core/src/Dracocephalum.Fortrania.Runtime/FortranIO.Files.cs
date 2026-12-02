@@ -32,6 +32,11 @@ sealed unsafe partial class FortranIO
     private readonly Lock _sharedLock = new();
     private readonly Dictionary<FileKey, SharedFile> _shared = [];
 
+    // Every file held here that has not been given back, those the table
+    // no longer names among them: one deleted while a unit has it, and a
+    // scratch file. Disposing the FortranIO gives back each of them.
+    private readonly HashSet<SharedFile> _live = [];
+
     // Whether a file is there: one held here that a program made is,
     // though its provider has none; one a program deleted under
     // CopyOnWrite is not, though its provider has it; and any other is as
@@ -164,6 +169,7 @@ sealed unsafe partial class FortranIO
             {
                 file = new SharedFile(this, provider, in request, key, isThere: true);
                 _shared[key] = file;
+                _live.Add(file);
             }
 
             file.Connect();
@@ -191,6 +197,7 @@ sealed unsafe partial class FortranIO
                         _shared.Remove(key);
                     }
 
+                    _live.Remove(file);
                     file.Dispose();
                 }
             }
@@ -283,7 +290,10 @@ sealed unsafe partial class FortranIO
         private byte[]? _writtenChunks;
         private long _pressure;
         private bool _isLengthToSet;
-        private bool _isDisposed;
+
+        // Set under the gate; read with none by a read that finds itself
+        // past the end.
+        private volatile bool _isDisposed;
 
         // Set by a write, which may be under no lock, and looked at under
         // the gate.
@@ -408,7 +418,9 @@ sealed unsafe partial class FortranIO
             var length = Volatile.Read(ref _length);
             if (offset >= length)
             {
-                return 0;
+                // A file given back has no length, and is no file at an
+                // end: looked at only here, so a read costs nothing more.
+                return _isDisposed ? throw GivenBack() : 0;
             }
 
             var count = (int)Math.Min(buffer.Length, length - offset);
@@ -445,7 +457,7 @@ sealed unsafe partial class FortranIO
 
             lock (_gate)
             {
-                ObjectDisposedException.ThrowIf(_isDisposed, this);
+                ThrowIfGivenBack();
                 MakeWritable();
                 if (buffer.IsEmpty && end <= _length)
                 {
@@ -471,7 +483,7 @@ sealed unsafe partial class FortranIO
         {
             lock (_gate)
             {
-                ObjectDisposedException.ThrowIf(_isDisposed, this);
+                ThrowIfGivenBack();
                 if (length == Length)
                 {
                     return;
@@ -579,6 +591,17 @@ sealed unsafe partial class FortranIO
             }
 
             GC.SuppressFinalize(this);
+        }
+
+        private static IOException GivenBack() =>
+            new("The memory the file was held in was given back, with the FortranIO it was opened through.");
+
+        private void ThrowIfGivenBack()
+        {
+            if (_isDisposed)
+            {
+                throw GivenBack();
+            }
         }
 
         // Called under the gate, before the first thing is written.

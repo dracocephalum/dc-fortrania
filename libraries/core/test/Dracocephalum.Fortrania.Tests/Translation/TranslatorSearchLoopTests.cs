@@ -17,7 +17,7 @@ public sealed class TranslatorSearchLoopTests : IDisposable
         {
             public static int[] Run()
             {
-                using var context = new FortranContext();
+                using var context = new FortranContext(new FortranIO());
                 var core = context.Get<Example.Toolkit.Core>();
                 var array = stackalloc int[40];
                 for (var index = 0; index < 40; index++)

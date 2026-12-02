@@ -192,7 +192,7 @@ public unsafe class DiskFileProviderMemoryModeTests
     {
         // Arrange
         var path = NewFile(Records(4));
-        using var onDisk = new FortranIOContext();
+        using var onDisk = new FortranIOContext(new FortranIO());
         using var inMemory = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider()]));
         try
         {

@@ -265,7 +265,7 @@ public class CSharpEmitterInputOutputTests
             """
                 public static string[] Origins()
                 {
-                    using var context = new FortranContext();
+                    using var context = new FortranContext(new FortranIO());
                     var library = new Library(context);
                     var unit = 11;
                     library.SIDE(&unit);

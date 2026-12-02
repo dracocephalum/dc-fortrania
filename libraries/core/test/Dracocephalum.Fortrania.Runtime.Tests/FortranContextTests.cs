@@ -10,7 +10,7 @@ public class FortranContextTests
     public void Get_WhenALibraryIsAskedForTheFirstTime_ShouldMakeItAndGiveTheSameOneFromThenOn()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
 
         // Act
         var first = context.Get<FirstLibrary>();
@@ -26,7 +26,7 @@ public class FortranContextTests
     public void Get_WhenALibraryWasMadeByHand_ShouldGiveThatOne()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
         var made = new FirstLibrary(context);
 
         // Act & Assert
@@ -37,7 +37,7 @@ public class FortranContextTests
     public void Get_WhenALibraryDoesNotAddItselfWhenMade_ShouldAddIt()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
 
         // Act
         var library = context.Get<Forgetful>();
@@ -50,7 +50,7 @@ public class FortranContextTests
     public void Add_WhenTheProgramHasALibraryOfThatClass_ShouldThrow()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
         _ = new FirstLibrary(context);
 
         // Act & Assert
@@ -61,8 +61,8 @@ public class FortranContextTests
     public void Get_WhenThereAreTwoPrograms_ShouldGiveEachItsOwnLibrary()
     {
         // Arrange
-        using var one = new FortranContext();
-        using var other = new FortranContext();
+        using var one = new FortranContext(new FortranIO());
+        using var other = new FortranContext(new FortranIO());
 
         // Act
         var first = one.Get<FirstLibrary>();
@@ -78,7 +78,7 @@ public class FortranContextTests
     public void Get_WhenManyClassesOfLibraryAreAskedFor_ShouldFindRoomForAll()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
 
         // Act
         context.Get<FirstLibrary>();
@@ -97,8 +97,8 @@ public class FortranContextTests
     public void Handle_WhenAskedFor_ShouldStandForTheContextUntilItIsDisposed()
     {
         // Arrange
-        var context = new FortranContext();
-        using var other = new FortranContext();
+        var context = new FortranContext(new FortranIO());
+        using var other = new FortranContext(new FortranIO());
 
         // Act
         var handle = context.Handle;
@@ -118,7 +118,7 @@ public class FortranContextTests
     public void FromHandle_WhenAnotherContextHasTakenThePlaceOfOneThatIsGone_ShouldStillRefuseTheOldHandle()
     {
         // Arrange
-        var gone = new FortranContext();
+        var gone = new FortranContext(new FortranIO());
         var old = gone.Handle;
         gone.Dispose();
 
@@ -127,7 +127,7 @@ public class FortranContextTests
         var contexts = new List<FortranContext>();
         for (var index = 0; index < 40; index++)
         {
-            contexts.Add(new FortranContext());
+            contexts.Add(new FortranContext(new FortranIO()));
             handles.Add(contexts[^1].Handle);
         }
 
@@ -152,7 +152,7 @@ public class FortranContextTests
     public void Constructor_WhenGivenWhatAProgramRunOnItsOwnHas_ShouldGiveItTheConsoleItsCommandLineAndLeaveToRunCommands()
     {
         // Act
-        using var context = new FortranContext(FortranContextOptions.Standalone);
+        using var context = new FortranContext(new FortranIO(), FortranContextOptions.Standalone);
 
         // Assert
         context.IO.Output.ShouldBeSameAs(Console.Out);
@@ -177,7 +177,7 @@ public class FortranContextTests
         };
 
         // Act
-        using var context = new FortranContext(options);
+        using var context = new FortranContext(new FortranIO(), options);
 
         // Assert
         context.CommandLine.ShouldBe(["tool", "argument"]);
@@ -196,7 +196,7 @@ public class FortranContextTests
         var options = new FortranContextOptions { Name = "left", Properties = { ["tenant"] = tenant } };
 
         // Act
-        using var context = new FortranContext(options);
+        using var context = new FortranContext(new FortranIO(), options);
         options.Properties["later"] = 1;
         options.Name = "right";
 
@@ -210,7 +210,7 @@ public class FortranContextTests
     public void Constructor_WhenTheOptionsNameNothing_ShouldLeaveTheContextWithoutANameOrProperties()
     {
         // Act
-        using var context = new FortranContext();
+        using var context = new FortranContext(new FortranIO());
 
         // Assert
         context.Name.ShouldBeEmpty();
@@ -221,8 +221,8 @@ public class FortranContextTests
     public void IO_WhenItIsAContexts_ShouldSayWhichContextItIsOf()
     {
         // Act
-        using var context = new FortranContext();
-        using var alone = new FortranIOContext();
+        using var context = new FortranContext(new FortranIO());
+        using var alone = new FortranIOContext(new FortranIO());
 
         // Assert
         context.IO.Context.ShouldBeSameAs(context);
@@ -233,7 +233,7 @@ public class FortranContextTests
     public void Constructor_WhenTheOptionsAreLeftAsMade_ShouldGiveTheProgramNothingButFilesOnDisk()
     {
         // Act
-        using var context = new FortranContext(new FortranContextOptions());
+        using var context = new FortranContext(new FortranIO(), new FortranContextOptions());
 
         // Assert
         context.CommandLine.ShouldBeEmpty();
@@ -257,7 +257,7 @@ public class FortranContextTests
     public void IsOSPlatform_WhenNoSystemIsGiven_ShouldAnswerAsTheMachineDoes(string name)
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions());
+        using var context = new FortranContext(new FortranIO(), new FortranContextOptions());
 
         // Act & Assert
         context.IsOSPlatform(name).ShouldBe(OperatingSystem.IsOSPlatform(name));
@@ -275,7 +275,7 @@ public class FortranContextTests
     public void IsOSPlatform_WhenASystemIsGiven_ShouldAnswerByItsNameAlone(string given, string asked, bool expected)
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(given) });
+        using var context = new FortranContext(new FortranIO(), new FortranContextOptions { OSPlatform = OSPlatform.Create(given) });
 
         // Act & Assert
         context.IsOSPlatform(asked).ShouldBe(expected);
@@ -292,7 +292,7 @@ public class FortranContextTests
     public void Constructor_WhenASystemIsGiven_ShouldEndRecordsAsItsLinesEndUnlessTheOptionsSayOtherwise(string system, string? newLine, string expected)
     {
         // Act
-        using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), NewLine = newLine });
+        using var context = new FortranContext(new FortranIO(), new FortranContextOptions { OSPlatform = OSPlatform.Create(system), NewLine = newLine });
 
         // Assert
         context.IO.NewLine.ShouldBe(expected);
@@ -302,7 +302,7 @@ public class FortranContextTests
     public unsafe void Dispose_WhenCalled_ShouldCloseTheFilesFreeTheMemoryAndRefuseWhatComesAfter()
     {
         // Arrange
-        var context = new FortranContext();
+        var context = new FortranContext(new FortranIO());
         context.Get<FirstLibrary>();
         context.StateMemory.Allocate(16);
 
