@@ -61,7 +61,7 @@ public unsafe class FortranIOContextFileClosingTests
         // Arrange: nothing reaches the disk, and nothing is kept.
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, [1, 2, 3, 4, 5, 6, 7, 8]);
-        var files = new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Mapped, Access = DiskFileAccess.CopyOnWrite };
+        var files = new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Mapped, Access = FortranFileAccess.CopyOnWrite };
         var shared = new FortranIO(files);
         using var io = new FortranIOContext(shared);
         using var other = new FortranIOContext(shared);

@@ -152,7 +152,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// moment the program is done with it: to save it, send it on, or
     /// note that it was written. That is the last moment for a file whose
     /// provider lets go of it when it is closed, a scratch file and what a
-    /// program wrote under <see cref="DiskFileAccess.CopyOnWrite"/> among
+    /// program wrote under <see cref="FortranFileAccess.CopyOnWrite"/> among
     /// them.
     /// </para>
     /// <para>
@@ -360,7 +360,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Unit = unit,
             Name = name,
             Status = wanted.Value,
-            Access = isDirect.Value ? FortranFileAccess.Direct : FortranFileAccess.Sequential,
+            AccessMethod = isDirect.Value ? FortranFileAccessMethod.Direct : FortranFileAccessMethod.Sequential,
             Form = isFormatted.Value ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
             RecordLength = length,
             ByteOrder = said.Value,
@@ -945,7 +945,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             ProgramUnit = programUnit,
             Unit = unit.Number,
             Name = unit.Name,
-            Access = unit.IsDirect ? FortranFileAccess.Direct : FortranFileAccess.Sequential,
+            AccessMethod = unit.IsDirect ? FortranFileAccessMethod.Direct : FortranFileAccessMethod.Sequential,
             Form = unit.IsFormatted ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
             RecordLength = unit.RecordLength,
         };

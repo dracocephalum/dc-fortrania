@@ -41,13 +41,13 @@ sealed record DiskFileRule
     public FortranFileRequestPredicate Condition { get; }
 
     /// <summary>Gets what a file has in memory while a program reads it; nothing unless set.</summary>
-    public DiskFileMemoryMode MemoryMode { get; init; }
+    public FortranFileMemoryMode MemoryMode { get; init; }
 
     /// <summary>Gets what a program may do to a file; read and write it unless set.</summary>
-    public DiskFileAccess Access { get; init; }
+    public FortranFileAccess Access { get; init; }
 
     /// <summary>Gets how long what is held of a file in memory is kept; until its last unit is closed unless set.</summary>
-    public DiskFileMemoryRetention MemoryRetention { get; init; }
+    public FortranFileMemoryRetention MemoryRetention { get; init; }
 
     /// <summary>Gets the bytes of the buffer a file read from the disk is given; none unless set.</summary>
     public int BufferSize { get; init; }

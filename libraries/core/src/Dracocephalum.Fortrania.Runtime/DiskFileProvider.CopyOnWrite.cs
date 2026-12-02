@@ -11,7 +11,7 @@ using System.IO;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <content>
-/// What the provider does under <see cref="DiskFileAccess.CopyOnWrite"/>,
+/// What the provider does under <see cref="FortranFileAccess.CopyOnWrite"/>,
 /// where nothing a program does reaches the disk: where it is told to, it
 /// keeps what was written and made, and knows what was deleted.
 /// </content>
@@ -32,8 +32,8 @@ sealed unsafe partial class DiskFileProvider
 
     /// <summary>
     /// Gives the names of the files the provider keeps in memory under
-    /// <see cref="DiskFileAccess.CopyOnWrite"/> and
-    /// <see cref="DiskFileMemoryRetention.UntilCleared"/>: those a program
+    /// <see cref="FortranFileAccess.CopyOnWrite"/> and
+    /// <see cref="FortranFileMemoryRetention.UntilCleared"/>: those a program
     /// wrote to or made and did not delete, each as the program first gave
     /// it.
     /// </summary>
@@ -81,9 +81,9 @@ sealed unsafe partial class DiskFileProvider
 
     /// <summary>
     /// Lets go of everything the provider keeps in memory with no unit
-    /// connected to it, <see cref="DiskFileMemoryRetention.UntilCleared"/>:
+    /// connected to it, <see cref="FortranFileMemoryRetention.UntilCleared"/>:
     /// the snapshots kept for the next <c>OPEN</c>, and under
-    /// <see cref="DiskFileAccess.CopyOnWrite"/> what programs wrote and
+    /// <see cref="FortranFileAccess.CopyOnWrite"/> what programs wrote and
     /// made, with the files they deleted found again, so that the next
     /// program finds the disk as it is. What a unit is still connected to
     /// goes when that unit is closed.
@@ -191,7 +191,7 @@ sealed unsafe partial class DiskFileProvider
             // The file of the disk stays, and is not found again where
             // the provider keeps what a program did; where it does not,
             // the next to ask finds the disk as it is.
-            if (treatment.Retention == DiskFileMemoryRetention.UntilCleared && File.Exists(request.Name))
+            if (treatment.Retention == FortranFileMemoryRetention.UntilCleared && File.Exists(request.Name))
             {
                 _hidden.Add(key);
             }

@@ -24,8 +24,8 @@ public unsafe class DiskFileRuleTests
         var sut = new DiskFileProvider();
         sut.Rules.Add(DiskFileRule.ForDirectory(Path.Combine(folder, "data")) with
         {
-            MemoryMode = DiskFileMemoryMode.Mapped,
-            Access = DiskFileAccess.CopyOnWrite,
+            MemoryMode = FortranFileMemoryMode.Mapped,
+            Access = FortranFileAccess.CopyOnWrite,
         });
         using var io = new FortranIOContext(new FortranIO(sut));
         try
@@ -58,9 +58,9 @@ public unsafe class DiskFileRuleTests
     {
         // Arrange
         var path = NewFile(Records(2));
-        var sut = new DiskFileProvider { Access = DiskFileAccess.Read };
+        var sut = new DiskFileProvider { Access = FortranFileAccess.Read };
         var byRoutine = new DiskFileRule((in FortranFileRequest request) => request.ProgramUnit == Caller && request.Unit == 12);
-        var all = new DiskFileRule((in FortranFileRequest _) => true) { Access = DiskFileAccess.Read };
+        var all = new DiskFileRule((in FortranFileRequest _) => true) { Access = FortranFileAccess.Read };
         sut.Rules.Add(all);
         sut.Rules.Insert(0, byRoutine);
         using var io = new FortranIOContext(new FortranIO(sut));
@@ -92,16 +92,16 @@ public unsafe class DiskFileRuleTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.None)]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void MemoryRetention_WhenNothingIsSaid_ShouldLetGoOfWhatAProgramWroteWhenTheFileIsClosed(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.None)]
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void MemoryRetention_WhenNothingIsSaid_ShouldLetGoOfWhatAProgramWroteWhenTheFileIsClosed(FortranFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, Heap = heap };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, Heap = heap };
         using var io = new FortranIOContext(new FortranIO(sut));
         try
         {
@@ -143,9 +143,9 @@ public unsafe class DiskFileRuleTests
         var heap = new CountingHeap();
         var sut = new DiskFileProvider
         {
-            MemoryMode = DiskFileMemoryMode.Snapshot,
-            Access = DiskFileAccess.Read,
-            MemoryRetention = DiskFileMemoryRetention.UntilCleared,
+            MemoryMode = FortranFileMemoryMode.Snapshot,
+            Access = FortranFileAccess.Read,
+            MemoryRetention = FortranFileMemoryRetention.UntilCleared,
             Heap = heap,
         };
         using var io = new FortranIOContext(new FortranIO(sut));
@@ -187,7 +187,7 @@ public unsafe class DiskFileRuleTests
     {
         // Arrange
         var first = DiskFileRule.ForDirectory("one");
-        var second = DiskFileRule.ForDirectory("two") with { Access = DiskFileAccess.Read };
+        var second = DiskFileRule.ForDirectory("two") with { Access = FortranFileAccess.Read };
         var third = DiskFileRule.ForDirectory("three");
 
         // Act: one after another, as a list, and where the provider is made.
@@ -197,7 +197,7 @@ public unsafe class DiskFileRuleTests
 
         // Assert
         sut.Rules.ShouldBe([first, second, third, first]);
-        sut.Rules[1].Access.ShouldBe(DiskFileAccess.Read);
+        sut.Rules[1].Access.ShouldBe(FortranFileAccess.Read);
         Should.Throw<ArgumentNullException>(() => sut.Rules.AddRange(first, null!));
         sut.Rules.Count.ShouldBe(4);
     }
@@ -207,7 +207,7 @@ public unsafe class DiskFileRuleTests
     {
         // Arrange
         var first = DiskFileRule.ForDirectory("one");
-        var second = DiskFileRule.ForDirectory("two") with { Access = DiskFileAccess.Read };
+        var second = DiskFileRule.ForDirectory("two") with { Access = FortranFileAccess.Read };
         var third = DiskFileRule.ForDirectory("three");
 
         // Act: where the provider is made, one after another, and as a list.
@@ -217,7 +217,7 @@ public unsafe class DiskFileRuleTests
 
         // Assert
         sut.Rules.ShouldBe([first, second, third, first]);
-        sut.Rules[1].Access.ShouldBe(DiskFileAccess.Read);
+        sut.Rules[1].Access.ShouldBe(FortranFileAccess.Read);
         Should.Throw<ArgumentNullException>(() => sut.Rules.AddRange(null!));
     }
 

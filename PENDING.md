@@ -620,22 +620,14 @@ values, so that it binds from a settings file as it stands:
   condition that is not there, and a file to be mapped from a provider
   that cannot map.
 
-**The settings are no longer the disk's, and are named for a file:**
-
-| Today | Becomes |
-|---|---|
-| `DiskFileRule` | `FortranFileRule` |
-| `DiskFileMemoryMode` | `FortranFileMemoryMode` |
-| `DiskFileMemoryRetention` | `FortranFileMemoryRetention` |
-| `DiskFileAccess`: read and written, read, changed in memory alone | `FortranFileAccess` |
-| `FortranFileAccess`: sequential or direct | `FortranFileAccessMethod` |
-| | `FortranFileShare`, new |
-
-`FortranFileAccess` is then what the platform's `FileAccess` is, beside
-a `FortranFileShare` as that is beside `FileShare`, which is what a
-host looks for. What FORTRAN's `ACCESS=` says is the access method, the
-standard's own words for it, and a rule that takes files by it says
-`AccessMethod`.
+**The settings are no longer the disk's, and are named for a file.**
+`FortranFileMemoryMode`, `FortranFileAccess` and
+`FortranFileMemoryRetention` are so named already, `DESIGN.md`, *What a
+file's settings are called*. Left: `DiskFileRule` becomes
+`FortranFileRule`, and who else may have a file is a `FortranFileShare`,
+beside `FortranFileAccess` as the platform's `FileShare` is beside its
+`FileAccess`. A rule that takes files by what FORTRAN's `ACCESS=` says
+calls it `AccessMethod`.
 
 **It has one constructor**, which is what a host's container of
 services wants:

@@ -5,24 +5,24 @@ using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
-/// A disk provider under <see cref="DiskFileAccess.CopyOnWrite"/>, in each
+/// A disk provider under <see cref="FortranFileAccess.CopyOnWrite"/>, in each
 /// way it has of holding a file: a program reads and writes, and nothing
 /// it does reaches the disk.
 /// </summary>
 public unsafe class DiskFileProviderCopyOnWriteTests
 {
     [Theory]
-    [InlineData(DiskFileMemoryMode.None)]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Write_WhenNothingIsToReachTheDisk_ShouldKeepWhatWasWrittenForWhoeverOpensTheFileNext(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.None)]
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Write_WhenNothingIsToReachTheDisk_ShouldKeepWhatWasWrittenForWhoeverOpensTheFileNext(FortranFileMemoryMode mode)
     {
         // Arrange: a file that may not be written on the disk either.
         var path = NewFile(Records(4));
         File.SetAttributes(path, FileAttributes.ReadOnly);
         var name = Encoding.UTF8.GetBytes(path);
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared, Heap = heap };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared, Heap = heap };
         using var io = new FortranIOContext(new FortranIO(sut));
         using var other = new FortranIOContext(new FortranIO(sut));
         try
@@ -66,16 +66,16 @@ public unsafe class DiskFileProviderCopyOnWriteTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.None)]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Open_WhenAFileIsMadeReplacedOrDeleted_ShouldDoItInMemoryAndLeaveTheDiskAlone(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.None)]
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Open_WhenAFileIsMadeReplacedOrDeleted_ShouldDoItInMemoryAndLeaveTheDiskAlone(FortranFileMemoryMode mode)
     {
         // Arrange
         var there = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared, Heap = heap };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared, Heap = heap };
         using var io = new FortranIOContext(new FortranIO(sut));
         try
         {
@@ -123,17 +123,17 @@ public unsafe class DiskFileProviderCopyOnWriteTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.None)]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void TryOpenRead_WhenAProgramHasEnded_ShouldGiveTheHostWhatItLeftToSave(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.None)]
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void TryOpenRead_WhenAProgramHasEnded_ShouldGiveTheHostWhatItLeftToSave(FortranFileMemoryMode mode)
     {
         // Arrange
         var contents = new byte[200_000];
         Random.Shared.NextBytes(contents);
         var path = NewFile(contents);
         var unread = NewFile(Records(1));
-        var sut = new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.CopyOnWrite, MemoryRetention = DiskFileMemoryRetention.UntilCleared };
+        var sut = new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         try
         {
             using (var io = new FortranIOContext(new FortranIO(sut)))
@@ -179,7 +179,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
     public void GetNames_WhenNothingIsKept_ShouldGiveNone()
     {
         // Arrange
-        var written = new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot };
+        var written = new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot };
 
         // Act & Assert
         written.GetNames().ShouldBeEmpty();
