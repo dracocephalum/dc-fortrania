@@ -68,7 +68,7 @@ sealed partial class FortranContext : IDisposable
         ArgumentNullException.ThrowIfNull(io);
         options ??= new FortranContextOptions();
         ArgumentOutOfRangeException.ThrowIfNegative(options.CallbackDepth, nameof(options));
-        IO = new FortranIOContext(io) { Context = this };
+        IO = new FortranIOContext(io) { Context = this, Tag = options.Tag };
         Heap = new FortranHeapContext(options.Heap);
         StateMemory = new StateMemory(Heap);
         Arena = new BufferArena(Heap, options.BufferPlacement, options.CallbackDepth);

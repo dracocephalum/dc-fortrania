@@ -1606,6 +1606,33 @@ they stand:
   context says; the options' is for every context that says none, after
   both, as it was on `FortranIO` before there were options.
 
+**A context has a tag, and a rule may say which tags it is for.** Contexts
+given one `FortranIO` are treated as groups so, and still share what is
+held of a large file between them, where a `FortranIO` for each group
+would hold it once for each.
+
+- **A context's tag is given when it is made**, `FortranContextOptions.Tag`,
+  and a rule's `Tags` are those of the contexts it takes. A rule with
+  none takes every context, tagged or not; one with some never takes a
+  context with none.
+- **The rules of a tag are found once**, the first time a context of it
+  opens a file, and an `OPEN` goes through those alone: what a tag costs
+  an `OPEN` is finding them again by the tag, one lookup, and a context
+  with none costs nothing.
+- **A request says the tag, and so does a file's closing**, through the
+  context's input and output, for a condition or a handler to use.
+
+**A file is held for the rule that took it.** Two rules that take one
+file hold it each on its own, as each says: one as a snapshot and one
+mapped, or each kept from changes. A file changed in memory alone is
+then its rule's: two groups kept from changes by two rules each have
+their own copy, and the contexts of one rule share one. A file a program
+made, or deleted, is so for the contexts of its rule, and as it is
+where it is for the rest. What two rules' holdings of one file do to it
+is the system's to order, as for any two handles on one file. Who has a
+file is still counted once for the file, whatever rule took it, so
+`Share` holds across rules.
+
 **A disk file may be given a buffer, and is given none unless asked.**
 `BufferSize`, in the options or a rule, opens a file read from the disk
 with nothing held in memory as a buffered stream in place of the bare

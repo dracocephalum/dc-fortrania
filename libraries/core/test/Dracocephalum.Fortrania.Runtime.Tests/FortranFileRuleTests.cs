@@ -120,7 +120,7 @@ public unsafe class FortranFileRuleTests
 
         // Assert: the options' byte order is the last to be asked, so it
         // is no file's.
-        ofLog.ShouldBe(new FortranFileTreatment(FortranFileMemoryMode.Snapshot, FortranFileAccess.Read, FortranFileMemoryRetention.UntilCleared, 0, FortranByteOrder.Default));
+        ofLog.ShouldBe(new FortranFileTreatment(FortranFileMemoryMode.Snapshot, FortranFileAccess.Read, FortranFileMemoryRetention.UntilCleared, 0, FortranByteOrder.Default, RuleIndex: 0));
         ofOther.ShouldBe(new FortranFileTreatment(FortranFileMemoryMode.Snapshot, FortranFileAccess.ReadWrite, FortranFileMemoryRetention.UntilCleared, 64, FortranByteOrder.Default));
     }
 

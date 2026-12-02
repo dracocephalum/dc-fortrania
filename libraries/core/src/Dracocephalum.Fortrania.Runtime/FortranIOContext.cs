@@ -106,6 +106,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
     public FortranContext? Context { get; internal set; }
 
     /// <summary>
+    /// Gets the tag the rules of the <see cref="FortranIO"/> take this
+    /// context's files by, <see cref="FortranFileRule.Tags"/>; none unless
+    /// given when it is made.
+    /// </summary>
+    public string? Tag { get; init; }
+
+    /// <summary>
     /// Gets or sets the number of bytes the unit of <c>RECL</c> stands for
     /// in a file opened for unformatted direct access. The language leaves
     /// it to the compiler: the reference compiler counts bytes, which is
@@ -557,10 +564,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     connected = FindByIdentity(asked, provider: null);
                     exists = true;
                 }
-                else if (_io.Resolve(in request, out _) is { } provider)
+                else if (_io.Resolve(in request, out var treatment) is { } provider)
                 {
-                    connected = FindByIdentity(provider.Identify(in request), provider);
-                    exists = connected is not null || _io.Exists(provider, in request);
+                    // Asked of the file as the rule that takes it holds
+                    // it, which may have one of its own a program made.
+                    var held = request with { Treatment = treatment };
+                    connected = FindByIdentity(provider.Identify(in held), provider);
+                    exists = connected is not null || _io.Exists(provider, in held);
                 }
             }
         }

@@ -41,7 +41,7 @@ sealed unsafe partial class FortranIO
     // has one or the file has changed since.
     private MemoryRegionFile OpenSnapshot(IFortranFileProvider provider, in FortranFileRequest request)
     {
-        var key = new FileKey(provider, provider.Identify(in request));
+        var key = new FileKey(provider, provider.Identify(in request), request.Treatment.RuleIndex);
         var treatment = request.Treatment;
         lock (_snapshotsLock)
         {

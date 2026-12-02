@@ -560,6 +560,7 @@ What is shared between contexts is a `FortranIO`, so the policy is the
   its rule has it, by the units that came by that rule. A file changed
   in memory alone is its rule's: two rules that take a file so have a
   copy each, and one rule has one copy for every context it takes.
+  Built: `DESIGN.md`, *A file is held for the rule that took it*.
 - **What two entries of one file do to it is the system's to order.**
   Nothing is refused and nothing looked for: a snapshot written back
   over what a mapped unit wrote is the last write holding, as it is for
@@ -620,7 +621,9 @@ values, so that it binds from a settings file as it stands:
   `FortranIO`, which still holds a large file once for all of them. The
   tag is given once, so the rules a tag leaves are found once for each
   tag and an `OPEN` goes through those alone. A request and a file's
-  closing say the tag, for a condition or a handler to use.
+  closing say the tag, for a condition or a handler to use. Built:
+  `DESIGN.md`, *A context has a tag, and a rule may say which tags it is
+  for*.
 - **What cannot be written down has a name too.** A rule's `Condition`
   names a function a host gives in code under that name, as a rule's
   `Provider` names a provider. So nothing a function can decide today is
@@ -793,8 +796,8 @@ program, as it registers a stream today:
    3. Built: `Share`, and the `FortranIO`'s `FileEntries` over the table of
       every file open, `DESIGN.md`, *A `FortranIO` knows every file a
       unit has open through it*.
-   4. Tags, and a file treated in two ways held as two entries, a file
-      kept from changes being its rule's.
+   4. Built: tags, and a file held for the rule that took it, so that a
+      file kept from changes is its rule's.
 2. `MemoryFileProvider` and `OverlayFileProvider` taken into it.
 3. `StreamFileProvider`, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.

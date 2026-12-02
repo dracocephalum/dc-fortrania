@@ -15,7 +15,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// </summary>
 /// <remarks>
 /// What it says is of the moment it was given. A file treated in two
-/// ways, held in memory for some units and not for others, is two entries.
+/// ways is two entries: held in memory for some units and not for
+/// others, or taken by two rules, each of which holds it on its own.
 /// Holding one keeps nothing alive; a file opened from it is read only,
 /// and keeps what it reads from being given back until it is disposed.
 /// </remarks>
@@ -36,6 +37,13 @@ abstract class FortranFileEntry
 
     /// <summary>Gets the name of the provider the file is from.</summary>
     public abstract string ProviderName { get; }
+
+    /// <summary>
+    /// Gets the rule that took the file, by which it is held as it is;
+    /// none where no rule took it and the options say. A file two rules
+    /// take is two entries, one for each.
+    /// </summary>
+    public abstract FortranFileRule? Rule { get; }
 
     /// <summary>Gets what is held of the file in memory: nothing, a snapshot, or the file mapped.</summary>
     public abstract FortranFileMemoryMode MemoryMode { get; }

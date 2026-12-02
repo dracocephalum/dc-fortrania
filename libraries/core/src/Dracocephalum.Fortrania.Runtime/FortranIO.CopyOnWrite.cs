@@ -89,7 +89,7 @@ sealed unsafe partial class FortranIO
             return new SharedUnit(this, scratch) { ByteOrder = scratch.ByteOrder };
         }
 
-        var key = new FileKey(provider, provider.Identify(in request));
+        var key = new FileKey(provider, provider.Identify(in request), request.Treatment.RuleIndex);
         lock (_sharedLock)
         {
             if (_names.TryAdd(key, request.Name))
@@ -137,7 +137,7 @@ sealed unsafe partial class FortranIO
 
     private void DeletePrivately(IFortranFileProvider provider, in FortranFileRequest request)
     {
-        var key = new FileKey(provider, provider.Identify(in request));
+        var key = new FileKey(provider, provider.Identify(in request), request.Treatment.RuleIndex);
         lock (_sharedLock)
         {
             // The file where it is stays, and is not found again where

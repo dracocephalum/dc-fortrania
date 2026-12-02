@@ -53,7 +53,7 @@ sealed unsafe partial class FortranIO
 
         if (isAnyHeld && request.Name.Length > 0)
         {
-            var key = new FileKey(provider, provider.Identify(in request));
+            var key = new FileKey(provider, provider.Identify(in request), request.Treatment.RuleIndex);
             lock (_sharedLock)
             {
                 if (_shared.ContainsKey(key))
@@ -175,7 +175,7 @@ sealed unsafe partial class FortranIO
     // written back once.
     private SharedUnit OpenShared(IFortranFileProvider provider, in FortranFileRequest request)
     {
-        var key = new FileKey(provider, provider.Identify(in request));
+        var key = new FileKey(provider, provider.Identify(in request), request.Treatment.RuleIndex);
         lock (_sharedLock)
         {
             if (!_shared.TryGetValue(key, out var file))
@@ -230,7 +230,11 @@ sealed unsafe partial class FortranIO
     }
 
     // One file of one provider, as the provider names it.
-    internal readonly record struct FileKey(IFortranFileProvider Provider, string Identity);
+    // Where a file is held, as it is for the rule that took it: a file two
+    // rules take is held twice, and one rule holds it once for every
+    // context it takes. Who has a file, of any rule, is counted under the
+    // key with no rule.
+    internal readonly record struct FileKey(IFortranFileProvider Provider, string Identity, int RuleIndex = -1);
 
     // A file's memory of a fixed length: where it is, how long, and what
     // keeps it there. One that is never changed, so that a reader that has
@@ -374,6 +378,8 @@ sealed unsafe partial class FortranIO
         public IFortranFileProvider Provider => _provider;
 
         public string Name => _request.Name;
+
+        public int RuleIndex => _request.Treatment.RuleIndex;
 
         // What is held of it: nothing of a file the program made, which
         // is in pieces alone.
