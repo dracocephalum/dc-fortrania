@@ -51,6 +51,14 @@ sealed class FortranContextOptions
     public string? Name { get; set; }
 
     /// <summary>
+    /// Gets or sets the context's tag, which the rules of its
+    /// <see cref="FortranIO"/> may take files by, <see cref="FortranFileRule.Tags"/>,
+    /// so that contexts given one <see cref="FortranIO"/> are treated as
+    /// groups; none unless set, which a rule that names tags never takes.
+    /// </summary>
+    public string? Tag { get; set; }
+
+    /// <summary>
     /// Gets what else a host gives the context to be told apart by, each
     /// under a name of the host's choosing. The context takes a copy when
     /// it is made, so what is changed here afterwards changes no context.

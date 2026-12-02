@@ -4,8 +4,10 @@
 #nullable enable
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -52,6 +54,11 @@ sealed partial class FortranIO : IDisposable
     private readonly Rule[] _rules;
     private readonly FortranFileTreatment _treatment;
     private readonly IFortranFileProvider? _console;
+
+    // The rules a context with no tag is asked by, and those of each tag,
+    // found once for each tag the first time a context of it opens a file.
+    private readonly Rule[] _untagged;
+    private readonly ConcurrentDictionary<string, Rule[]> _tagged = new(StringComparer.Ordinal);
 
     // Whether the options or a rule say who else may have a file, without
     // which no OPEN is ever refused for it and none is counted.
@@ -135,7 +142,7 @@ sealed partial class FortranIO : IDisposable
                 throw new ArgumentException($"Rule {index + 1}: {refusal}", nameof(options));
             }
 
-            _rules[index] = Make(rules[index], byName, conditions);
+            _rules[index] = Make(rules[index], index, byName, conditions);
             var provider = _rules[index].Provider ?? DefaultProvider;
             if (!CanHold(provider, _rules[index].Treatment))
             {
@@ -144,6 +151,7 @@ sealed partial class FortranIO : IDisposable
         }
 
         Rules = [.. rules];
+        _untagged = Array.FindAll(_rules, rule => rule.Tags is null);
         _isShareSaid = _treatment.Share != FortranFileShare.ReadWrite || Array.Exists(_rules, rule => rule.Treatment.Share != FortranFileShare.ReadWrite);
     }
 
@@ -258,7 +266,8 @@ sealed partial class FortranIO : IDisposable
             return _console;
         }
 
-        foreach (var rule in _rules)
+        var rules = request.Tag is { } tag ? _tagged.GetOrAdd(tag, RulesOf, _rules) : _untagged;
+        foreach (var rule in rules)
         {
             if (rule.Takes(in request))
             {
@@ -269,6 +278,14 @@ sealed partial class FortranIO : IDisposable
 
         return DefaultProvider;
     }
+
+    // The rule a file was taken by, where one was.
+    internal FortranFileRule? RuleAt(int index) => index < 0 ? null : Rules[index];
+
+    // The rules a context of a tag is asked by, in their order: those that
+    // name no tag and those that name it.
+    private static Rule[] RulesOf(string tag, Rule[] rules) =>
+        Array.FindAll(rules, rule => rule.Tags is null || rule.Tags.Contains(tag));
 
     // Whether a provider can give its files as a treatment says: any can
     // be read whole into memory, and only one whose files are the
@@ -287,13 +304,15 @@ sealed partial class FortranIO : IDisposable
             { BufferSize: < 0 } => "its buffer is of no bytes or more.",
             { Provider: { } named } when !byName.ContainsKey(named) => $"its provider is named \"{named}\", and no provider has that name.",
             { Condition: { } named } when conditions is null || !conditions.ContainsKey(named) => $"its condition is named \"{named}\", and no condition was given under that name.",
+            { Tags: { } tags } when tags.Count == 0 || tags.Any(string.IsNullOrEmpty) => "its tags are one or more, none of them empty, or are left out.",
             _ => null,
         };
 
-    private Rule Make(FortranFileRule rule, Dictionary<string, IFortranFileProvider> byName, IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions)
+    private Rule Make(FortranFileRule rule, int index, Dictionary<string, IFortranFileProvider> byName, IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions)
     {
         return new Rule(
             rule,
+            rule.Tags is null ? null : new HashSet<string>(rule.Tags, StringComparer.Ordinal),
             rule.Path is null ? null : new FortranFilePathPattern(rule.Path),
             rule.Condition is null || conditions is null ? null : conditions[rule.Condition],
             rule.Provider is null ? null : byName[rule.Provider],
@@ -303,7 +322,8 @@ sealed partial class FortranIO : IDisposable
                 rule.MemoryRetention ?? _treatment.MemoryRetention,
                 rule.BufferSize ?? _treatment.BufferSize,
                 rule.ByteOrder ?? FortranByteOrder.Default,
-                rule.Share ?? _treatment.Share));
+                rule.Share ?? _treatment.Share,
+                index));
     }
 
     // A rule as it is asked: its pattern taken apart, its condition and
@@ -311,6 +331,7 @@ sealed partial class FortranIO : IDisposable
     // what it leaves out taken from the options.
     private sealed class Rule(
         FortranFileRule said,
+        HashSet<string>? tags,
         FortranFilePathPattern? path,
         FortranFileRequestPredicate? condition,
         IFortranFileProvider? provider,
@@ -319,6 +340,10 @@ sealed partial class FortranIO : IDisposable
         public IFortranFileProvider? Provider => provider;
 
         public FortranFileTreatment Treatment => treatment;
+
+        // The tags of the contexts it takes, which are asked once for each
+        // tag and not at an OPEN; every context where none.
+        public HashSet<string>? Tags => tags;
 
         public bool Takes(in FortranFileRequest request)
         {

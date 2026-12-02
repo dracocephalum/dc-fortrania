@@ -46,6 +46,9 @@ readonly struct FortranFileRequest
     /// </summary>
     public FortranContext? Context => IO.Context;
 
+    /// <summary>Gets the tag of the context the statement is run for, which the rules may take files by; none where it has none.</summary>
+    public string? Tag => IO.Tag;
+
     /// <summary>Gets the program unit the statement is in, which is the same for every context.</summary>
     public required FortranProgramUnit ProgramUnit { get; init; }
 

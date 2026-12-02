@@ -3,6 +3,8 @@
 
 #nullable enable
 
+using System.Collections.Generic;
+
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
@@ -59,6 +61,13 @@ sealed record FortranFileRule
 
     /// <summary>Gets whether the unit's records have to be text or bytes.</summary>
     public FortranFileForm? Form { get; init; }
+
+    /// <summary>
+    /// Gets the tags of the contexts the rule takes, of which a context's
+    /// <see cref="FortranContextOptions.Tag"/> has to be one; every context,
+    /// tagged or not, where left out.
+    /// </summary>
+    public IReadOnlyList<string>? Tags { get; init; }
 
     /// <summary>Gets the name of a condition given to the <see cref="FortranIO"/>, which the request has to meet.</summary>
     public string? Condition { get; init; }

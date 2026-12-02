@@ -43,7 +43,10 @@ sealed unsafe partial class FortranIO
             list.CopyTo(openings);
         }
 
+        // By the file as each rule holds it; and every file a unit has,
+        // of any rule, whose count is to be kept.
         var units = new Dictionary<(FileKey Key, Holding Holding), int>();
+        var inUse = new HashSet<FileKey>();
         foreach (var opening in openings)
         {
             var isOwn = opening.Holding is Holding.Plain or Holding.Mapped;
@@ -53,7 +56,8 @@ sealed unsafe partial class FortranIO
                 continue;
             }
 
-            var key = (opening.Key, opening.Holding);
+            inUse.Add(opening.Key);
+            var key = (opening.Key with { RuleIndex = opening.Request.Treatment.RuleIndex }, opening.Holding);
             var count = units.GetValueOrDefault(key);
             units[key] = count + 1;
             if (isOwn && count == 0)
@@ -74,8 +78,7 @@ sealed unsafe partial class FortranIO
         // is opened again.
         foreach (var (key, use) in _uses)
         {
-            if (!units.ContainsKey((key, Holding.Plain)) && !units.ContainsKey((key, Holding.Mapped))
-                && !units.ContainsKey((key, Holding.Shared)) && !units.ContainsKey((key, Holding.Snapshot)))
+            if (!inUse.Contains(key))
             {
                 TryRetire(key, use);
             }
@@ -134,13 +137,15 @@ sealed unsafe partial class FortranIO
     {
         public int Units { get; set; }
 
-        public FileKey Key => first.Key;
+        public FileKey Key => first.Key with { RuleIndex = first.Request.Treatment.RuleIndex };
 
         public Holding Holding => first.Holding;
 
         public override string Name => first.Request.Name;
 
         public override string ProviderName => first.Key.Provider.Name;
+
+        public override FortranFileRule? Rule => IO.RuleAt(first.Request.Treatment.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => mode;
 
@@ -194,6 +199,8 @@ sealed unsafe partial class FortranIO
         public override string Name => _file.Name;
 
         public override string ProviderName => _file.Provider.Name;
+
+        public override FortranFileRule? Rule => IO.RuleAt(_file.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => _file.MemoryMode;
 
@@ -261,6 +268,8 @@ sealed unsafe partial class FortranIO
 
         public override string ProviderName => _block.Key.Provider.Name;
 
+        public override FortranFileRule? Rule => IO.RuleAt(_block.Key.RuleIndex);
+
         public override FortranFileMemoryMode MemoryMode => FortranFileMemoryMode.Snapshot;
 
         public override FortranFileAccess Access => FortranFileAccess.Read;
@@ -310,6 +319,8 @@ sealed unsafe partial class FortranIO
         public override string Name => name;
 
         public override string ProviderName => key.Provider.Name;
+
+        public override FortranFileRule? Rule => IO.RuleAt(key.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => FortranFileMemoryMode.None;
 
