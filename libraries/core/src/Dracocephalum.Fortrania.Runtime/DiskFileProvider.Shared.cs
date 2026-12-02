@@ -155,8 +155,8 @@ sealed unsafe partial class DiskFileProvider
         {
             _provider = provider;
             _path = path;
-            _isPrivate = treatment.Access == DiskFileAccess.CopyOnWrite;
-            _isRetained = treatment.Retention == DiskFileMemoryRetention.UntilCleared;
+            _isPrivate = treatment.Access == FortranFileAccess.CopyOnWrite;
+            _isRetained = treatment.Retention == FortranFileMemoryRetention.UntilCleared;
             Key = key;
             ByteOrder = treatment.ByteOrder;
 
@@ -170,11 +170,11 @@ sealed unsafe partial class DiskFileProvider
                 _isWritable = true;
                 IsMade = true;
             }
-            else if (treatment.MemoryMode == DiskFileMemoryMode.Snapshot)
+            else if (treatment.MemoryMode == FortranFileMemoryMode.Snapshot)
             {
                 TakeSnapshot();
             }
-            else if (treatment.MemoryMode == DiskFileMemoryMode.Mapped)
+            else if (treatment.MemoryMode == FortranFileMemoryMode.Mapped)
             {
                 _fixed = Map(path, MemoryMappedFileAccess.Read);
             }

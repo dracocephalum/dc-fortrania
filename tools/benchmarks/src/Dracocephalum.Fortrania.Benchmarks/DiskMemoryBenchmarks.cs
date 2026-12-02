@@ -51,14 +51,14 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
         new Span<byte>(_record, RecordLength).Fill((byte)'x');
 
-        _onDisk = Open(DiskFileMemoryMode.None, DiskFileAccess.ReadWrite, "disk");
-        _snapshot = Open(DiskFileMemoryMode.Snapshot, DiskFileAccess.ReadWrite, "snapshot");
-        _mapped = Open(DiskFileMemoryMode.Mapped, DiskFileAccess.ReadWrite, "mapped");
-        _snapshotOnlyRead = Open(DiskFileMemoryMode.Snapshot, DiskFileAccess.Read, "snapshot-read");
-        _mappedOnlyRead = Open(DiskFileMemoryMode.Mapped, DiskFileAccess.Read, "mapped-read");
+        _onDisk = Open(FortranFileMemoryMode.None, FortranFileAccess.ReadWrite, "disk");
+        _snapshot = Open(FortranFileMemoryMode.Snapshot, FortranFileAccess.ReadWrite, "snapshot");
+        _mapped = Open(FortranFileMemoryMode.Mapped, FortranFileAccess.ReadWrite, "mapped");
+        _snapshotOnlyRead = Open(FortranFileMemoryMode.Snapshot, FortranFileAccess.Read, "snapshot-read");
+        _mappedOnlyRead = Open(FortranFileMemoryMode.Mapped, FortranFileAccess.Read, "mapped-read");
 
-        _onDiskUntilWritten = Open(DiskFileMemoryMode.None, DiskFileAccess.CopyOnWrite, "until-written");
-        _copiedWhenWritten = Open(DiskFileMemoryMode.None, DiskFileAccess.CopyOnWrite, "copied");
+        _onDiskUntilWritten = Open(FortranFileMemoryMode.None, FortranFileAccess.CopyOnWrite, "until-written");
+        _copiedWhenWritten = Open(FortranFileMemoryMode.None, FortranFileAccess.CopyOnWrite, "copied");
 
         // Written once, so that what is read is a file that has been.
         WriteRecords(_snapshot);
@@ -147,7 +147,7 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
 
     // A file of its own for each way of holding it, written on the disk
     // and then opened as told.
-    private FortranIOContext Open(DiskFileMemoryMode mode, DiskFileAccess access, string kind)
+    private FortranIOContext Open(FortranFileMemoryMode mode, FortranFileAccess access, string kind)
     {
         var name = Encoding.UTF8.GetBytes(Path.Combine(_folder!, kind + ".bin"));
         using (var writer = new FortranIOContext())

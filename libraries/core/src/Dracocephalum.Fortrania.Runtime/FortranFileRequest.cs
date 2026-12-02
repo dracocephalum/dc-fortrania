@@ -14,7 +14,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="Status"/>, <see cref="Access"/>, <see cref="Form"/> and
+/// <see cref="Status"/>, <see cref="AccessMethod"/>, <see cref="Form"/> and
 /// <see cref="RecordLength"/> are what an <c>OPEN</c> said. An
 /// <c>INQUIRE</c> says none of them and leaves each as it is made; a
 /// <c>CLOSE</c> that deletes gives the access, form and record length the
@@ -68,7 +68,7 @@ readonly struct FortranFileRequest
     public FortranFileStatus Status { get; init; }
 
     /// <summary>Gets how the unit's records are to be reached.</summary>
-    public FortranFileAccess Access { get; init; }
+    public FortranFileAccessMethod AccessMethod { get; init; }
 
     /// <summary>Gets whether the unit's records are text or bytes.</summary>
     public FortranFileForm Form { get; init; }

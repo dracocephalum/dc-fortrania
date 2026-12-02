@@ -17,7 +17,7 @@ public class DiskFileProviderThreadTests
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, new byte[8]);
         using var heap = new PoisoningHeap();
-        var provider = new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot, Heap = heap };
+        var provider = new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot, Heap = heap };
         const int Count = 60_000;
         var failures = 0;
         var reads = 0L;

@@ -62,7 +62,7 @@ public unsafe class FortranIOTests
         request.Unit.ShouldBe(11);
         request.Name.ShouldBe("records");
         request.Status.ShouldBe(FortranFileStatus.New);
-        request.Access.ShouldBe(FortranFileAccess.Direct);
+        request.AccessMethod.ShouldBe(FortranFileAccessMethod.Direct);
         request.Form.ShouldBe(FortranFileForm.Unformatted);
         request.RecordLength.ShouldBe(32);
         request.Encoding.ShouldBe(FortranFileEncoding.Default);
@@ -85,7 +85,7 @@ public unsafe class FortranIOTests
         // Assert
         scratch.Status.ShouldBe(FortranFileStatus.Scratch);
         scratch.Name.ShouldBeEmpty();
-        scratch.Access.ShouldBe(FortranFileAccess.Sequential);
+        scratch.AccessMethod.ShouldBe(FortranFileAccessMethod.Sequential);
         scratch.Form.ShouldBe(FortranFileForm.Formatted);
         scratch.RecordLength.ShouldBe(0);
         unnamed.Status.ShouldBe(FortranFileStatus.Unknown);

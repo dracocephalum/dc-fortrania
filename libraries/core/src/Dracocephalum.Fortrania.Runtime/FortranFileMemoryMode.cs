@@ -21,7 +21,7 @@ internal
 #else
 public
 #endif
-enum DiskFileMemoryMode
+enum FortranFileMemoryMode
 {
     /// <summary>Nothing: each record read or written is a call to the system, or goes through the provider's buffer where it has one.</summary>
     None,

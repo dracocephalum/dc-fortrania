@@ -13,9 +13,9 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public unsafe class DiskFileProviderAccessTests
 {
     [Theory]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Write_WhenAFileIsHeldInMemory_ShouldChangeItGrowItAndPutItOnTheDiskWhenFlushedAndClosed(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Write_WhenAFileIsHeldInMemory_ShouldChangeItGrowItAndPutItOnTheDiskWhenFlushedAndClosed(FortranFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(4));
@@ -56,9 +56,9 @@ public unsafe class DiskFileProviderAccessTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Write_WhenATextFileIsWrittenFromItsStart_ShouldCutItOffAfterWhatWasWritten(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Write_WhenATextFileIsWrittenFromItsStart_ShouldCutItOffAfterWhatWasWritten(FortranFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Encoding.ASCII.GetBytes("first line\nsecond line\nthird line\n"));
@@ -87,9 +87,9 @@ public unsafe class DiskFileProviderAccessTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Write_WhenTheFileIsEmpty_ShouldGrowItFromNothing(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Write_WhenTheFileIsEmpty_ShouldGrowItFromNothing(FortranFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile([]);
@@ -113,15 +113,15 @@ public unsafe class DiskFileProviderAccessTests
     }
 
     [Theory]
-    [InlineData(DiskFileMemoryMode.None)]
-    [InlineData(DiskFileMemoryMode.Snapshot)]
-    [InlineData(DiskFileMemoryMode.Mapped)]
-    public void Access_WhenFilesAreOnlyRead_ShouldRefuseEveryWriteAndEveryFileThatWouldBeMade(DiskFileMemoryMode mode)
+    [InlineData(FortranFileMemoryMode.None)]
+    [InlineData(FortranFileMemoryMode.Snapshot)]
+    [InlineData(FortranFileMemoryMode.Mapped)]
+    public void Access_WhenFilesAreOnlyRead_ShouldRefuseEveryWriteAndEveryFileThatWouldBeMade(FortranFileMemoryMode mode)
     {
         // Arrange
         var path = NewFile(Records(2));
         var missing = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = DiskFileAccess.Read }));
+        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.Read }));
         try
         {
             long value = 5, read = 0;
@@ -158,8 +158,8 @@ public unsafe class DiskFileProviderAccessTests
         var taken = NewFile(Records(2));
         File.SetAttributes(mapped, FileAttributes.ReadOnly);
         File.SetAttributes(taken, FileAttributes.ReadOnly);
-        using var onMap = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Mapped }));
-        using var onSnapshot = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot }));
+        using var onMap = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Mapped }));
+        using var onSnapshot = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }));
         try
         {
             long value = 5, read = 0;
@@ -194,7 +194,7 @@ public unsafe class DiskFileProviderAccessTests
         var path = NewFile(Records(2));
         using var context = new FortranContext(new FortranContextOptions
         {
-            IO = new FortranIO(new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot }),
+            IO = new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }),
         });
         var io = context.IO;
         try

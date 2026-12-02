@@ -121,19 +121,19 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// then takes the place of that. A file mapped is kept open, and must
     /// not be made shorter by anyone while it is: on some systems a read
     /// of a page that is no longer there stops the process. Under
-    /// <see cref="DiskFileAccess.Read"/> a snapshot is one copy for every
+    /// <see cref="FortranFileAccess.Read"/> a snapshot is one copy for every
     /// context, taken anew by the next <c>OPEN</c> that finds the file
     /// changed.
     /// </para>
     /// </remarks>
-    public DiskFileMemoryMode MemoryMode { get; init; }
+    public FortranFileMemoryMode MemoryMode { get; init; }
 
     /// <summary>
     /// Gets what a program may do to the provider's files: read and write
     /// them, which it may unless this is set, only read them, or read and
     /// write them with nothing reaching the disk.
     /// </summary>
-    public DiskFileAccess Access { get; init; }
+    public FortranFileAccess Access { get; init; }
 
     /// <summary>
     /// Gets how long what is held of a file in memory is kept: until the
@@ -143,12 +143,12 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// <remarks>
     /// It is for a snapshot that is only read, which then stays for the
     /// next <c>OPEN</c>, and for what a program wrote, made and deleted
-    /// under <see cref="DiskFileAccess.CopyOnWrite"/>, which is otherwise
+    /// under <see cref="FortranFileAccess.CopyOnWrite"/>, which is otherwise
     /// gone when the file is closed. A file that is written back to the
     /// disk is let go with its last unit whatever this says, and so is a
     /// mapping, which costs nothing to take again.
     /// </remarks>
-    public DiskFileMemoryRetention MemoryRetention { get; init; }
+    public FortranFileMemoryRetention MemoryRetention { get; init; }
 
     /// <summary>
     /// Gets the rules for some of the provider's files, in the order they
@@ -217,13 +217,13 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     public FortranFile Open(in FortranFileRequest request)
     {
         var treatment = TreatmentOf(in request);
-        if (treatment.Access == DiskFileAccess.CopyOnWrite)
+        if (treatment.Access == FortranFileAccess.CopyOnWrite)
         {
             return OpenPrivately(in request, in treatment);
         }
 
         var isThere = request.Status is FortranFileStatus.Old or FortranFileStatus.Unknown && File.Exists(request.Name);
-        if (treatment.Access == DiskFileAccess.Read)
+        if (treatment.Access == FortranFileAccess.Read)
         {
             // Only a file that is there is read; any other would have to
             // be made.
@@ -234,8 +234,8 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 
             return treatment.MemoryMode switch
             {
-                DiskFileMemoryMode.Snapshot when isThere => OpenSnapshot(in request, in treatment),
-                DiskFileMemoryMode.Mapped when isThere => OpenMapped(request.Name, in treatment),
+                FortranFileMemoryMode.Snapshot when isThere => OpenSnapshot(in request, in treatment),
+                FortranFileMemoryMode.Mapped when isThere => OpenMapped(request.Name, in treatment),
                 _ => OpenFile(request.Name, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, FileOptions.None, in treatment),
             };
         }
@@ -246,7 +246,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             return OpenFile(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, FileOptions.DeleteOnClose, in treatment);
         }
 
-        if (treatment.MemoryMode != DiskFileMemoryMode.None && isThere)
+        if (treatment.MemoryMode != FortranFileMemoryMode.None && isThere)
         {
             return OpenShared(in request, in treatment);
         }
@@ -283,12 +283,12 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     public void Delete(in FortranFileRequest request)
     {
         var treatment = TreatmentOf(in request);
-        if (treatment.Access == DiskFileAccess.Read)
+        if (treatment.Access == FortranFileAccess.Read)
         {
             throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: it is one of those this provider only reads.");
         }
 
-        if (treatment.Access == DiskFileAccess.CopyOnWrite)
+        if (treatment.Access == FortranFileAccess.CopyOnWrite)
         {
             DeletePrivately(in request, in treatment);
             return;
@@ -334,7 +334,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             }
 
             block.Users++;
-            block.IsRetained |= treatment.Retention == DiskFileMemoryRetention.UntilCleared;
+            block.IsRetained |= treatment.Retention == FortranFileMemoryRetention.UntilCleared;
             return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = treatment.ByteOrder };
         }
     }
@@ -446,9 +446,9 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     // How one file is treated, as a rule or the provider's own properties
     // said when it was opened.
     private readonly record struct Treatment(
-        DiskFileMemoryMode MemoryMode,
-        DiskFileAccess Access,
-        DiskFileMemoryRetention Retention,
+        FortranFileMemoryMode MemoryMode,
+        FortranFileAccess Access,
+        FortranFileMemoryRetention Retention,
         int BufferSize,
         FortranByteOrder ByteOrder);
 

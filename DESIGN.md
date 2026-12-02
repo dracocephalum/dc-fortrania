@@ -897,6 +897,24 @@ and leave to run commands that nobody granted. The one thing that needs a
 default, a library that stands in for a native one under that one's own
 function names, keeps one for itself.
 
+**What a file's settings are called follows the platform, and FORTRAN's
+word gives way once.** How a file is treated is said by
+`FortranFileMemoryMode`, what it has in memory, `FortranFileAccess`,
+what a program may do to it, and `FortranFileMemoryRetention`, how long
+what is held is kept. They began as the disk provider's and are named
+for a file, since the plan in `PENDING.md` has them said once for every
+provider.
+
+- **`FortranFileAccess` is what the platform's `FileAccess` is**: read
+  and written, read, or changed in memory alone, which the platform's
+  mapped files call by the same three names. It is where a host looks.
+- **What `ACCESS=` says is `FortranFileAccessMethod`**, sequential or
+  direct, and a request's `AccessMethod`. FORTRAN's keyword is
+  `ACCESS`, so the name a FORTRAN programmer would look for is the one
+  that gave way; the standard's own words for what the keyword says are
+  the access method. A call the translation emits still says `access:`,
+  as the statement does.
+
 **A context's memory comes from one heap.** Two parts of the runtime hold
 memory that never moves: `StateMemory`, what program units keep between
 calls, and `BufferArena`, the copies of the working buffers. Both take it
@@ -1574,11 +1592,11 @@ files, three runs each:
 **A file on disk may be held in memory while it is read, as a snapshot
 or mapped.** A record read from disk is a call to the system, several
 microseconds; from memory it is a copy. `DiskFileProvider` is told what a
-file is to have in memory by its `MemoryMode`, a `DiskFileMemoryMode`, and which
+file is to have in memory by its `MemoryMode`, a `FortranFileMemoryMode`, and which
 files that goes for is a matter of where such a provider stands among the
 others and of its condition, as for a buffer:
 
-    io.Providers.Insert(0, new DiskFileProvider { MemoryMode = DiskFileMemoryMode.Snapshot }, request => request.Name.EndsWith(".dat"));
+    io.Providers.Insert(0, new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }, request => request.Name.EndsWith(".dat"));
 
 - **`None`, which it is unless set, is nothing held by the provider**:
   each record is a call to the system, or goes through the provider's
@@ -1626,7 +1644,7 @@ mapping can hold.
 
 **What a program may do to a file on disk is a setting of its own.**
 `MemoryMode` says how a file is read. `DiskFileProvider.Access`, a
-`DiskFileAccess`, says what a program may do to it, and the two are
+`FortranFileAccess`, says what a program may do to it, and the two are
 chosen apart:
 
 | | `ReadWrite`, unless set | `Read` | `CopyOnWrite` |
@@ -1752,9 +1770,9 @@ properties for every file, and `Rules` has those for some:
     var disk = new DiskFileProvider();
     disk.Rules.Add(DiskFileRule.ForDirectory("data") with
     {
-        MemoryMode = DiskFileMemoryMode.Mapped,
-        Access = DiskFileAccess.CopyOnWrite,
-        MemoryRetention = DiskFileMemoryRetention.UntilCleared,
+        MemoryMode = FortranFileMemoryMode.Mapped,
+        Access = FortranFileAccess.CopyOnWrite,
+        MemoryRetention = FortranFileMemoryRetention.UntilCleared,
     });
 
 - **A rule is a condition and the settings of a file it takes**: the
