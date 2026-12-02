@@ -17,9 +17,9 @@ public unsafe class OverlayFileProviderTests
         var path = NewFile(Records(4));
         var name = Encoding.UTF8.GetBytes(path);
         var sut = new OverlayFileProvider(new DiskFileProvider());
-        using var io = new FortranIOContext(new FortranIO(sut));
-        using var other = new FortranIOContext(new FortranIO(sut));
-        using var apart = new FortranIOContext(new FortranIO(new OverlayFileProvider(new DiskFileProvider())));
+        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var other = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var apart = new FortranIOContext(new FortranIO(providers: [new OverlayFileProvider(new DiskFileProvider())]));
         try
         {
             long changed = -5, appended = 6000, read = 0, seen = 0, pristine = 0;
@@ -54,7 +54,7 @@ public unsafe class OverlayFileProviderTests
         var there = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         var sut = new OverlayFileProvider(new DiskFileProvider());
-        using var io = new FortranIOContext(new FortranIO(sut));
+        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
         try
         {
             long value = 77, read = 0;
@@ -101,7 +101,7 @@ public unsafe class OverlayFileProviderTests
         var sut = new OverlayFileProvider(new DiskFileProvider());
         try
         {
-            using (var io = new FortranIOContext(new FortranIO(sut)))
+            using (var io = new FortranIOContext(new FortranIO(providers: [sut])))
             {
                 long value = 42;
                 io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -142,7 +142,7 @@ public unsafe class OverlayFileProviderTests
         lower.Add("given.dat", Records(3));
         var upper = new MemoryFileProvider { Layout = MemoryFileLayout.Contiguous };
         var sut = new OverlayFileProvider(lower, upper);
-        using var io = new FortranIOContext(new FortranIO(sut));
+        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
         long value = 9, read = 0;
 
         // Act
@@ -158,7 +158,6 @@ public unsafe class OverlayFileProviderTests
         below.ShouldBe(Records(3));
         upper.TryGetContents("given.dat", out var above).ShouldBeTrue();
         above[16].ShouldBe((byte)9);
-        sut.CanProvide(FileRequests.Request("given.dat")).ShouldBeTrue();
     }
 
     private static string NewFile(byte[] contents)

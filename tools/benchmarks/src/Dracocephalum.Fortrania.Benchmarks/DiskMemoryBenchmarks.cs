@@ -8,8 +8,8 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// What having a file in memory is worth to a program that reads it and
-/// writes it: <c>DiskFileProvider</c> with its <c>MemoryMode</c> set to a
-/// snapshot of the file or to map it, against the same provider reading
+/// writes it: a disk's file with <c>MemoryMode</c> set to a
+/// snapshot of the file or to map it, against the same file reading
 /// and writing every record on the disk with a call to the system; and
 /// what a file in memory that may be written costs to read against one
 /// that may only be read. Records of 1024 bytes go by number.
@@ -156,7 +156,7 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
             WriteRecords(writer);
         }
 
-        var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = access }));
+        var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = access }, [new DiskFileProvider()]));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }

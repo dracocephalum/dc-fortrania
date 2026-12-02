@@ -4,30 +4,34 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
 /// What a file name stands for, to every context it is given to: the
-/// providers a statement that names a file is answered by. A host sets one
-/// up once and may give it to any number of contexts, which then find the
-/// same files under the same names; a context given none makes one of its
-/// own, for files on disk.
+/// providers that give files, by name, and the rules that say which
+/// provider gives a file and how it is treated. A host makes one once and
+/// may give it to any number of contexts, which then find the same files
+/// under the same names; a context given none makes one of its own, for
+/// files on disk.
 /// </summary>
 /// <remarks>
 /// <para>
 /// It is the shared half of a program's input and output. The other half,
 /// <see cref="FortranIOContext"/>, is one context's: its units, and the
 /// streams and bytes its host registered under a name, which are asked
-/// before any provider here.
+/// before anything here.
 /// </para>
 /// <para>
-/// It may be used and changed from several threads at once. What the
-/// contexts given one may do at once to the files they share through it
-/// is one boundary for every provider, which the design has under <i>What
-/// several threads may do at once is one boundary</i>: nothing is unsafe,
-/// a read is exact while nobody writes that file, and keeping two
-/// contexts from writing the same bytes is the host's.
+/// It is as it was made: its providers and rules are given once, and
+/// what does not fit is refused then, not at the first <c>OPEN</c>. It is
+/// then safe to use from several threads at once with nothing to guard.
+/// What the contexts given one may do at once to the files they share
+/// through it is one boundary for every provider, which the design has
+/// under <i>What several threads may do at once is one boundary</i>:
+/// nothing is unsafe, a read is exact while nobody writes that file, and
+/// keeping two contexts from writing the same bytes is the host's.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
@@ -37,34 +41,185 @@ public
 #endif
 sealed class FortranIO
 {
-    /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class, for files on disk.</summary>
-    public FortranIO()
-        : this(new DiskFileProvider())
-    {
-    }
+    private readonly Rule[] _rules;
+    private readonly FortranFileTreatment _treatment;
+    private readonly IFortranFileProvider? _console;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
-    /// <param name="providers">The providers, in the order they are asked. With none, no file can be opened until one is added.</param>
-    public FortranIO(params IFortranFileProvider[] providers)
+    /// <param name="options">How files are treated, and the rules; every setting as it is unless set, when left <see langword="null"/>. It is read now and not again.</param>
+    /// <param name="providers">
+    /// The providers, each under its <see cref="IFortranFileProvider.Name"/>,
+    /// which is one of a kind among them. A provider of the disk's files,
+    /// when left <see langword="null"/>; with none, no file can be opened.
+    /// </param>
+    /// <param name="conditions">What a rule's <see cref="FortranFileRule.Condition"/> names, by name.</param>
+    /// <exception cref="ArgumentException">
+    /// Two providers have one name, or a name in the options is not
+    /// there: of the default provider, or a rule's provider or condition;
+    /// or a rule is none, has an empty pattern or a buffer of fewer bytes
+    /// than none.
+    /// </exception>
+    public FortranIO(
+        FortranIOOptions? options = null,
+        IEnumerable<IFortranFileProvider>? providers = null,
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
     {
-        ArgumentNullException.ThrowIfNull(providers);
-        foreach (var provider in providers)
+        options ??= new FortranIOOptions();
+        IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
+        var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
+        foreach (var provider in given)
         {
             ArgumentNullException.ThrowIfNull(provider, nameof(providers));
+            if (string.IsNullOrEmpty(provider.Name) || !byName.TryAdd(provider.Name, provider))
+            {
+                throw new ArgumentException($"Two providers are named \"{provider.Name}\", or one has no name; a name is one of a kind.", nameof(providers));
+            }
         }
 
-        Providers = new FortranFileProviderCollection([.. providers]);
+        Providers = given;
+        if (options.ConsoleProvider is { } console)
+        {
+            _console = byName.GetValueOrDefault(console)
+                ?? throw new ArgumentException($"The console's provider is named \"{console}\", and no provider has that name.", nameof(options));
+        }
+        else
+        {
+            _console = byName.GetValueOrDefault(nameof(ConsoleFileProvider));
+        }
+
+        if (options.DefaultProvider is { } name)
+        {
+            DefaultProvider = byName.GetValueOrDefault(name)
+                ?? throw new ArgumentException($"The default provider is named \"{name}\", and no provider has that name.", nameof(options));
+        }
+        else
+        {
+            DefaultProvider = Array.Find(given, provider => provider != _console);
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
+        _treatment = new FortranFileTreatment(options.MemoryMode, options.Access, options.MemoryRetention, options.BufferSize, FortranByteOrder.Default);
+        ByteOrder = options.ByteOrder;
+
+        var rules = options.Rules ?? [];
+        _rules = new Rule[rules.Count];
+        for (var index = 0; index < rules.Count; index++)
+        {
+            if (Check(rules[index], byName, conditions) is { } refusal)
+            {
+                throw new ArgumentException($"Rule {index + 1}: {refusal}", nameof(options));
+            }
+
+            _rules[index] = Make(rules[index], byName, conditions);
+        }
+
+        Rules = [.. rules];
     }
 
-    /// <summary>Gets the providers, in the order they are asked.</summary>
-    public FortranFileProviderCollection Providers { get; }
+    /// <summary>Gets the providers, in the order they were given.</summary>
+    public IReadOnlyList<IFortranFileProvider> Providers { get; }
+
+    /// <summary>Gets the provider that takes every file no rule gives to another; none where no provider was given but the console's.</summary>
+    public IFortranFileProvider? DefaultProvider { get; }
+
+    /// <summary>Gets the rules, in the order they are asked.</summary>
+    public IReadOnlyList<FortranFileRule> Rules { get; }
 
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers
     /// in, for every context given this that says none of its own, where
-    /// neither a file nor its <c>OPEN</c> says one;
-    /// <see cref="FortranByteOrder.Default"/>, which it is unless set, is
-    /// the order of the machine.
+    /// neither a file, a rule nor an <c>OPEN</c> says one;
+    /// <see cref="FortranByteOrder.Default"/> is the order of the machine.
     /// </summary>
-    public FortranByteOrder ByteOrder { get; init; }
+    public FortranByteOrder ByteOrder { get; }
+
+    // Which provider gives the file a request is for, and how it is
+    // treated: as the first rule that takes it says, or the options. The
+    // units a program starts with are the console's provider's where
+    // there is one, whatever the rules say, and nobody's where there is
+    // none.
+    internal IFortranFileProvider? Resolve(in FortranFileRequest request, out FortranFileTreatment treatment)
+    {
+        treatment = _treatment;
+        if (request.StandardUnit != FortranStandardUnit.None)
+        {
+            return _console;
+        }
+
+        foreach (var rule in _rules)
+        {
+            if (rule.Takes(in request))
+            {
+                treatment = rule.Treatment;
+                return rule.Provider ?? DefaultProvider;
+            }
+        }
+
+        return DefaultProvider;
+    }
+
+    // What is wrong with a rule, in words; nothing where it can be made.
+    private static string? Check(
+        FortranFileRule? rule,
+        Dictionary<string, IFortranFileProvider> byName,
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions) => rule switch
+        {
+            null => "it is none.",
+            { Path.Length: 0 } => "its path is a pattern, or is left out.",
+            { BufferSize: < 0 } => "its buffer is of no bytes or more.",
+            { Provider: { } named } when !byName.ContainsKey(named) => $"its provider is named \"{named}\", and no provider has that name.",
+            { Condition: { } named } when conditions is null || !conditions.ContainsKey(named) => $"its condition is named \"{named}\", and no condition was given under that name.",
+            _ => null,
+        };
+
+    private Rule Make(FortranFileRule rule, Dictionary<string, IFortranFileProvider> byName, IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions)
+    {
+        return new Rule(
+            rule,
+            rule.Path is null ? null : new FortranFilePathPattern(rule.Path),
+            rule.Condition is null || conditions is null ? null : conditions[rule.Condition],
+            rule.Provider is null ? null : byName[rule.Provider],
+            new FortranFileTreatment(
+                rule.MemoryMode ?? _treatment.MemoryMode,
+                rule.Access ?? _treatment.Access,
+                rule.MemoryRetention ?? _treatment.MemoryRetention,
+                rule.BufferSize ?? _treatment.BufferSize,
+                rule.ByteOrder ?? FortranByteOrder.Default));
+    }
+
+    // A rule as it is asked: its pattern taken apart, its condition and
+    // provider found by name, and what it says of a file's treatment with
+    // what it leaves out taken from the options.
+    private sealed class Rule(
+        FortranFileRule said,
+        FortranFilePathPattern? path,
+        FortranFileRequestPredicate? condition,
+        IFortranFileProvider? provider,
+        FortranFileTreatment treatment)
+    {
+        public IFortranFileProvider? Provider => provider;
+
+        public FortranFileTreatment Treatment => treatment;
+
+        public bool Takes(in FortranFileRequest request)
+        {
+            // An INQUIRE by file names no unit, and says nothing of the
+            // rest an OPEN says either.
+            var isInquiry = request.Unit is null;
+            if ((said.Status is { } status && (isInquiry || request.Status != status))
+                || (said.AccessMethod is { } method && (isInquiry || request.AccessMethod != method))
+                || (said.Form is { } form && (isInquiry || request.Form != form))
+                || (said.Unit is { } unit && request.Unit != unit))
+            {
+                return false;
+            }
+
+            if (said.ProgramUnit is { } name && !string.Equals(request.ProgramUnit.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return (path is null || path.IsMatch(request.Name)) && (condition is null || condition(in request));
+        }
+    }
 }

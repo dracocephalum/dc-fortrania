@@ -13,30 +13,18 @@ using Microsoft.Win32.SafeHandles;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// Takes a name for a path on disk. Unless it is given a buffer,
-/// <see cref="BufferSize"/>, a file is read and written through the
-/// operating system's own handle, a record at a time with nothing in
-/// between, and may be open in other units and other programs at once. It
-/// takes every request for a file it is asked about, and none for the
-/// screen or keyboard, so it stands last among the
-/// providers of a <see cref="FortranIO"/>. One may serve any number of
-/// contexts on any threads.
+/// Takes a name for a path on disk. A file is treated as the
+/// <see cref="FortranIO"/> that asks says, by its rules and options: read
+/// and written through the operating system's own handle a record at a
+/// time, or through a buffer, or held in memory as a snapshot or mapped,
+/// and read and written, only read, or changed in memory alone. One may
+/// serve any number of contexts on any threads.
 /// </summary>
 /// <remarks>
-/// <para>
-/// How a file is read, what a program may do to it and how long it is
-/// kept in memory are three settings: <see cref="MemoryMode"/>,
-/// <see cref="Access"/> and <see cref="MemoryRetention"/>. The provider's
-/// own are for every file no rule takes, and <see cref="Rules"/> has
-/// those for some files only, by their names or by anything a request
-/// says.
-/// </para>
-/// <para>
 /// It is one account of the disk: a file is one file however a program
 /// spells its name, every unit on it of whichever context has the one copy
-/// of what is held of it in memory, and it is treated as the first rule
-/// said that took it when it was first opened.
-/// </para>
+/// of what is held of it in memory, and it is treated as it was when it
+/// was first opened.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
@@ -54,108 +42,12 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     // and macOS and the exception elsewhere.
     private static readonly bool IgnoresCase = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
-    private readonly int _bufferSize;
     private readonly FortranHeap _heap = FortranHeap.Native;
 
     // The snapshots that a unit is connected to, by the
     // path that is each one's identity. Read and changed under the lock.
     private readonly Lock _snapshotsLock = new();
     private readonly Dictionary<string, SnapshotBlock> _snapshots = new(StringComparer.Ordinal);
-
-    /// <summary>
-    /// Gets the bytes of the buffer each file is given; zero, which it is
-    /// unless set, for none. With a buffer a file is opened as a buffered
-    /// stream: several short records then cost one call to the system
-    /// between them, which suits a file written in sequence, a log say.
-    /// </summary>
-    /// <remarks>
-    /// What is written reaches the file when the buffer fills, when the
-    /// unit is closed, and at <see cref="FortranIOContext.Flush()"/>, so
-    /// until then no other program sees it and a program that stops
-    /// without closing loses it. Each opening has a buffer of its own, so
-    /// a file must not be open twice while one of the two writes it.
-    /// Which files get one is a matter of where a provider with a buffer
-    /// stands among the others, and of the condition it was added with.
-    /// </remarks>
-    public int BufferSize
-    {
-        get
-        {
-            return _bufferSize;
-        }
-
-        init
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(value);
-            _bufferSize = value;
-        }
-    }
-
-    /// <summary>
-    /// Gets what a file has in memory while a program reads it: nothing,
-    /// which it is unless this is set, a snapshot of the whole file, or
-    /// the file mapped. It says how a file is read and no more: what a
-    /// program may do to the file is what <see cref="Access"/> says, and a
-    /// file held in memory does what one on the disk does, only faster.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Memory is for a file that is there already and is asked for as old,
-    /// or with no status. A file that is made, replaced or scratch is on
-    /// the disk whatever this says. Which files are held so is a matter of
-    /// where a provider that says it stands among the others, and of the
-    /// condition it was added with, as for a buffer.
-    /// </para>
-    /// <para>
-    /// Every unit on a file has the one copy of it, of whichever context,
-    /// so each reads what another wrote. What is written is in memory
-    /// first. It is the file's on the disk when the file is flushed,
-    /// <see cref="FortranIOContext.Flush()"/> or the program's own call,
-    /// and when a unit on it is closed; a program that stops before that
-    /// loses it, as with a buffer. A file that grows keeps what it gains
-    /// in memory besides, until its last unit is closed.
-    /// </para>
-    /// <para>
-    /// A snapshot is read once and the file then closed, so the file may
-    /// be changed on the disk while it is in use, and what is written back
-    /// then takes the place of that. A file mapped is kept open, and must
-    /// not be made shorter by anyone while it is: on some systems a read
-    /// of a page that is no longer there stops the process. Under
-    /// <see cref="FortranFileAccess.Read"/> a snapshot is one copy for every
-    /// context, taken anew by the next <c>OPEN</c> that finds the file
-    /// changed.
-    /// </para>
-    /// </remarks>
-    public FortranFileMemoryMode MemoryMode { get; init; }
-
-    /// <summary>
-    /// Gets what a program may do to the provider's files: read and write
-    /// them, which it may unless this is set, only read them, or read and
-    /// write them with nothing reaching the disk.
-    /// </summary>
-    public FortranFileAccess Access { get; init; }
-
-    /// <summary>
-    /// Gets how long what is held of a file in memory is kept: until the
-    /// last unit connected to it is closed, which it is unless this is
-    /// set, or until the provider is told to let go, <see cref="Clear"/>.
-    /// </summary>
-    /// <remarks>
-    /// It is for a snapshot that is only read, which then stays for the
-    /// next <c>OPEN</c>, and for what a program wrote, made and deleted
-    /// under <see cref="FortranFileAccess.CopyOnWrite"/>, which is otherwise
-    /// gone when the file is closed. A file that is written back to the
-    /// disk is let go with its last unit whatever this says, and so is a
-    /// mapping, which costs nothing to take again.
-    /// </remarks>
-    public FortranFileMemoryRetention MemoryRetention { get; init; }
-
-    /// <summary>
-    /// Gets the rules for some of the provider's files, in the order they
-    /// are asked: a file is treated as the first that takes it says, and as
-    /// the provider's own properties say where none does.
-    /// </summary>
-    public DiskFileRuleCollection Rules { get; } = new();
 
     /// <summary>
     /// Gets where the memory of a snapshot comes from; the
@@ -174,9 +66,6 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             _heap = value;
         }
     }
-
-    /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
 
     /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request)
@@ -216,7 +105,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     /// <inheritdoc/>
     public FortranFile Open(in FortranFileRequest request)
     {
-        var treatment = TreatmentOf(in request);
+        var treatment = request.Treatment;
         if (treatment.Access == FortranFileAccess.CopyOnWrite)
         {
             return OpenPrivately(in request, in treatment);
@@ -229,7 +118,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             // be made.
             if (!isThere && request.Status != FortranFileStatus.Old)
             {
-                throw new UnauthorizedAccessException($"The file {request.Name} is not there, and the files of this provider are only read.");
+                throw new UnauthorizedAccessException($"The file {request.Name} is not there, and the files of the files are only read.");
             }
 
             return treatment.MemoryMode switch
@@ -270,22 +159,13 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
         }
     }
 
-    /// <summary>
-    /// Gets the order every file this provider gives holds the bytes of
-    /// its numbers in; <see cref="FortranByteOrder.Default"/>, which it is
-    /// unless set, leaves it to the <c>OPEN</c> and the context. Which
-    /// files are of an order is a matter of where a provider that says one
-    /// stands among the others, and of the condition it was added with.
-    /// </summary>
-    public FortranByteOrder ByteOrder { get; init; }
-
     /// <inheritdoc/>
     public void Delete(in FortranFileRequest request)
     {
-        var treatment = TreatmentOf(in request);
+        var treatment = request.Treatment;
         if (treatment.Access == FortranFileAccess.Read)
         {
-            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: it is one of those this provider only reads.");
+            throw new UnauthorizedAccessException($"The file {request.Name} is not deleted: it is one of those only read.");
         }
 
         if (treatment.Access == FortranFileAccess.CopyOnWrite)
@@ -299,21 +179,14 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
 
     // The bare handle where there is no buffer, and a buffered stream over
     // it where there is one.
-    private static FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options, in Treatment treatment) =>
+    private static FortranFile OpenFile(string path, FileMode mode, FileAccess access, FileShare share, FileOptions options, in FortranFileTreatment treatment) =>
         treatment.BufferSize == 0
             ? new DiskFile(File.OpenHandle(path, mode, access, share, options), canWrite: access != FileAccess.Read) { ByteOrder = treatment.ByteOrder }
             : new StreamFile(new FileStream(path, mode, access, share, treatment.BufferSize, options)) { ByteOrder = treatment.ByteOrder };
 
-    // How a file is treated: as the first rule says that takes the
-    // request, or as the provider's own properties say.
-    private Treatment TreatmentOf(in FortranFileRequest request) =>
-        Rules.Find(in request) is { } rule
-            ? new Treatment(rule.MemoryMode, rule.Access, rule.MemoryRetention, rule.BufferSize, rule.ByteOrder)
-            : new Treatment(MemoryMode, Access, MemoryRetention, _bufferSize, ByteOrder);
-
     // A file over the snapshot of the path, which is taken where no unit
     // has one or the file has changed since.
-    private MemoryRegionFile OpenSnapshot(in FortranFileRequest request, in Treatment treatment)
+    private MemoryRegionFile OpenSnapshot(in FortranFileRequest request, in FortranFileTreatment treatment)
     {
         var key = Identify(in request);
         lock (_snapshotsLock)
@@ -334,7 +207,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
             }
 
             block.Users++;
-            block.IsRetained |= treatment.Retention == FortranFileMemoryRetention.UntilCleared;
+            block.IsRetained |= treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
             return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = treatment.ByteOrder };
         }
     }
@@ -400,7 +273,7 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
         }
     }
 
-    private static MemoryRegionFile OpenMapped(string path, in Treatment treatment)
+    private static MemoryRegionFile OpenMapped(string path, in FortranFileTreatment treatment)
     {
         var mapped = Map(path, MemoryMappedFileAccess.Read);
         return new MemoryRegionFile(mapped.Address, mapped.Length, canWrite: false, mapped.Owner) { ByteOrder = treatment.ByteOrder };
@@ -443,15 +316,6 @@ sealed unsafe partial class DiskFileProvider : IFortranFileProvider
     // A file's bytes in memory, and how many units of how many contexts
     // are connected to them. The count is read and changed under the
     // provider's lock.
-    // How one file is treated, as a rule or the provider's own properties
-    // said when it was opened.
-    private readonly record struct Treatment(
-        FortranFileMemoryMode MemoryMode,
-        FortranFileAccess Access,
-        FortranFileMemoryRetention Retention,
-        int BufferSize,
-        FortranByteOrder ByteOrder);
-
     private sealed class SnapshotBlock : IDisposable
     {
         private readonly bool _isCounted;

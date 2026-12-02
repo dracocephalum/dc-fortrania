@@ -11,7 +11,7 @@ public unsafe class DiskFileProviderTests
     {
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".txt");
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { BufferSize = 4096 })) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 4096 }, [new DiskFileProvider()])) { NewLine = "\n" };
         try
         {
             io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), status: "NEW"u8).ShouldBe(0);
@@ -40,7 +40,7 @@ public unsafe class DiskFileProviderTests
     {
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { BufferSize = 64 }));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 64 }, [new DiskFileProvider()]));
         try
         {
             io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -76,7 +76,7 @@ public unsafe class DiskFileProviderTests
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".txt");
         var sut = new DiskFileProvider();
-        using var io = new FortranIOContext(new FortranIO(sut)) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(providers: [sut])) { NewLine = "\n" };
         try
         {
             io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), status: "NEW"u8).ShouldBe(0);
@@ -87,7 +87,6 @@ public unsafe class DiskFileProviderTests
             io.Close(Caller, 11).ShouldBe(0);
 
             // Assert
-            sut.BufferSize.ShouldBe(0);
             written.ShouldBe(6);
         }
         finally
@@ -97,8 +96,8 @@ public unsafe class DiskFileProviderTests
     }
 
     [Fact]
-    public void BufferSize_WhenNegative_ShouldBeRefused() =>
-        Should.Throw<ArgumentOutOfRangeException>(() => new DiskFileProvider { BufferSize = -1 });
+    public void BufferSize_WhenNegative_ShouldBeRefusedWhenTheFortranIOIsMade() =>
+        Should.Throw<ArgumentOutOfRangeException>(() => new FortranIO(new FortranIOOptions { BufferSize = -1 }));
 
     private static void WriteLine(FortranIOContext io, string text)
     {

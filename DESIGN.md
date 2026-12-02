@@ -1424,7 +1424,7 @@ for an item that does not fit is a method apart. What that did to it was
 not measured, the benchmark tool having no way to set one build against
 another.
 
-**A file name goes to the first provider that takes it, and a stream can be
+**A file name goes to the provider a rule names, and a stream can be
 given a name.** What a name stands for is asked in two places, the
 context's own first.
 
@@ -1436,10 +1436,10 @@ context's own first.
   where it reads, nothing is kept between reads, and so one copy of a
   large file in memory can be registered with any number of contexts and
   read by all of them at once.
-- **The providers of the context's `FortranIO`**, in their order. The
-  first whose `CanProvide` takes the request answers everything about
-  that file: whether it exists, under what name it is the same file as
-  another, opening it and deleting it.
+- **The context's `FortranIO`**, whose rules say which of its providers
+  gives the file and how it is treated. That provider answers everything
+  about the file: whether it exists, under what name it is the same file
+  as another, opening it and deleting it.
 
 `FortranIO` is the shared half of a program's input and output, as
 `FortranIOContext` is one context's. A host makes one and may give it to
@@ -1458,28 +1458,36 @@ its way:
   other sees. A file there is pieces of the heap and may be of any
   length: *A file kept in memory is pieces of the heap, and is never
   moved*, below.
-- **Both take every request**, so either stands last, and a host's own
-  provider goes before it and says in `CanProvide` which requests are its
-  own. That is the platform's shape for one of several being chosen, as a
-  JSON converter's `CanConvert` is, and with it the other members are
-  called only on the provider that took the request and never ask again
-  whether the file is theirs.
+- **A provider has a name, and a rule names the provider it means.** The
+  name is the provider's type's unless it says another, `Name`, and is
+  one of a kind among a `FortranIO`'s providers. A provider is never asked
+  whether a file is its own: what it is asked about, it answers.
+- **One provider is the default** and takes every file no rule gives to
+  another: the one `DefaultProvider` names, or the first given that is
+  not the console's.
+- **One gives the units a program starts with**, the screen and the
+  keyboard: the one `ConsoleProvider` names, or the one named
+  `ConsoleFileProvider`. No rule takes those units, and where there is no
+  such provider what a program writes to them goes nowhere unless its
+  context is given a writer.
 - **A file is routed once.** A unit keeps the provider that opened its
-  file, and a `CLOSE` that deletes goes to that one, whatever the
-  providers are by then.
+  file and how the file was treated, and a `CLOSE` that deletes goes to
+  that one as it was, whatever the rules would say of the `CLOSE`.
 - **Two names are one file when one provider says so**, which for the
   disk is the full path, compared without regard to case where the file
   system has none. Names of two providers are never compared.
-- **Where no provider takes a request** an `OPEN` fails with status 2, as
-  for a file that is not there, and an `INQUIRE` says the file does not
-  exist.
-- **The providers may be changed while contexts run**, from any thread:
-  a change puts a whole new list in place of the old, and a statement
-  that is asking reads the one it began with. A provider is then asked
-  by several contexts at once. `DiskFileProvider` keeps the snapshots
-  that units are connected to, under a lock. `MemoryFileProvider` guards
-  which files there are, and what one holds may be read while another
-  context writes it.
+- **Where there is no provider for a request**, none given or none but
+  the console's, an `OPEN` fails with status 2, as for a file that is not
+  there, and an `INQUIRE` says the file does not exist.
+- **A `FortranIO` is as it was made.** Its providers, its rules and its
+  options are given once, to its one constructor, and what does not fit
+  is refused then and not at the first `OPEN` hours into a run: two
+  providers of one name, a name of a provider or a condition that is not
+  there. It is then safe to share between contexts on several threads
+  with nothing to guard. A provider is asked by several contexts at
+  once: `DiskFileProvider` keeps the snapshots that units are connected
+  to under a lock, and `MemoryFileProvider` guards which files there are,
+  and what one holds may be read while another context writes it.
 
 **A provider is handed one request, by reference.** `FortranFileRequest`
 says which file and who asks:
@@ -1541,29 +1549,69 @@ derives from one and overrides what it wants done before or after:
   checked. It adds a call for a record or a block, never for an item.
 - **A wrapped provider and the bare one are two to the runtime**, which
   takes two names for one file only where the same provider opened both.
-  `Providers.Replace` puts one in the other's place in one step.
+  A host gives a `FortranIO` the one it means.
 
-**A provider or a registered name can be given a condition**, a function
-of the request, for the common case of one that is to answer for some
-files only: the files of one library, of one context, with one ending.
+**How a file is treated is said once, by the `FortranIO`'s options and
+rules.** `FortranIOOptions` says which provider is the default, how a
+file is read, what may be done to it, how long it is kept, a buffer, and
+the rules that say otherwise for some files. It holds nothing but text,
+numbers and names of values, so that a host's settings bind to it as
+they stand:
 
-- **A provider added with one** is asked only about the requests the
-  condition takes. What the collection then holds is a provider around
-  it, which is how the condition is kept without a second list.
-- **A stream or bytes registered with one** are that file only to those
-  requests, and to any other the name is as if nothing were registered.
+    "FortranIO": {
+      "MemoryMode": "Snapshot",
+      "Rules": [
+        { "Path": "data/**", "MemoryMode": "Mapped", "Access": "CopyOnWrite", "MemoryRetention": "UntilCleared" },
+        { "Status": "Scratch", "Provider": "MemoryFileProvider" },
+        { "Condition": "LoaderOnly", "Access": "Read" }
+      ]
+    }
+
+- **A rule says which files by what can be written down**: a pattern of
+  the name, the status, the program unit's name, the unit number, the
+  access method and the form. Each is left out or has to hold, so a rule
+  that says none takes every file.
+- **A pattern has `*` within a folder's name, `**` for any number of
+  folders and `?` for one character**, and `/` and `\` are one. One from
+  the root is matched against the name made full, so that a file is
+  taken however a program spells its path; any other against the name as
+  given. Case counts as it does to the file system of the machine. The
+  matching is the runtime's own few lines and refers to no package.
+- **What cannot be written down has a name**: a rule's `Condition` names
+  a function of the request a host gives the `FortranIO` in code, under
+  that name. So a settings file still holds every rule, and nothing a
+  function could decide is lost.
+- **A rule then says how its files are treated**: the provider, where it
+  is not the default, how a file is read, what may be done to it, how
+  long it is kept, a buffer, and the order of the bytes of its numbers.
+  What it leaves out is as the options say, so a rule says only what is
+  different.
+- **The first rule that takes a file decides**, and the options where
+  none does. A file is treated as it was when it was opened.
+- **An `INQUIRE` by file says nothing but the name**, so a rule that asks
+  for a status, an access method, a form or a unit does not take it, and
+  it goes where the other rules send it. A rule that sends files to
+  another provider by what only an `OPEN` says sends an `INQUIRE` of the
+  same file elsewhere.
 - **Who opens a file is often not who the host has in mind:** in the
   reference sources a few routines open nearly every file for all the
   others. A condition on the library or on the context tells more than
-  one on the program unit.
+  the program unit.
+- **A stream or bytes registered with a condition** are that file only to
+  the requests it takes, and to any other the name is as if nothing were
+  registered.
+- **The byte order of the options is the last asked, and a rule's the
+  first.** A rule's says what the file holds, before what an `OPEN` or the
+  context says; the options' is for every context that says none, after
+  both, as it was on `FortranIO` before there were options.
 
 **A disk file may be given a buffer, and is given none unless asked.**
-`DiskFileProvider.BufferSize` opens each file as a buffered stream in
-place of the bare handle. The runtime keeps no buffer of its own, since
-one is safe only for a file nothing else has open, which a host knows
-and the runtime does not; which files get one is a matter of where such
-a provider stands and of its condition. `DiskBufferBenchmarks`, on real
-files, three runs each:
+`BufferSize`, in the options or a rule, opens a file read from the disk
+with nothing held in memory as a buffered stream in place of the bare
+handle. The runtime keeps no buffer of its own, since one is safe only
+for a file nothing else has open, which a host knows and the runtime
+does not; which files get one is the rules'. `DiskBufferBenchmarks`, on
+real files, three runs each:
 
 | | Ratio to no buffer | A call without, with |
 |---|---|---|
@@ -1591,15 +1639,13 @@ files, three runs each:
 
 **A file on disk may be held in memory while it is read, as a snapshot
 or mapped.** A record read from disk is a call to the system, several
-microseconds; from memory it is a copy. `DiskFileProvider` is told what a
-file is to have in memory by its `MemoryMode`, a `FortranFileMemoryMode`, and which
-files that goes for is a matter of where such a provider stands among the
-others and of its condition, as for a buffer:
+microseconds; from memory it is a copy. What a file is to have in memory
+is its `MemoryMode`, a `FortranFileMemoryMode`, in the options or a rule:
 
-    io.Providers.Insert(0, new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }, request => request.Name.EndsWith(".dat"));
+    new FortranFileRule { Path = "*.dat", MemoryMode = FortranFileMemoryMode.Snapshot }
 
 - **`None`, which it is unless set, is nothing held by the provider**:
-  each record is a call to the system, or goes through the provider's
+  each record is a call to the system, or goes through the file's
   buffer. The operating system keeps what it reads of any file in a cache
   of its own whatever this says, which is not what is named here.
 - **`Snapshot` is a copy of the whole file, taken once.** The file is
@@ -1619,7 +1665,7 @@ others and of its condition, as for a buffer:
   process, where a read from disk would have failed a statement.
 - **Either is for a file that is there already**, asked for as old or
   with no status. A file that is made, replaced or scratch is on the
-  disk whatever the provider says.
+  disk whatever the rules say.
 - **How a file is read is all this says.** What a program may do to the
   file is another setting, below, and a file held in memory does what
   one on the disk does, only faster.
@@ -1643,9 +1689,8 @@ it is flushed, nor a file larger than the machine's memory, which only a
 mapping can hold.
 
 **What a program may do to a file on disk is a setting of its own.**
-`MemoryMode` says how a file is read. `DiskFileProvider.Access`, a
-`FortranFileAccess`, says what a program may do to it, and the two are
-chosen apart:
+`MemoryMode` says how a file is read. `Access`, a `FortranFileAccess`,
+says what a program may do to it, and the two are chosen apart:
 
 | | `ReadWrite`, unless set | `Read` | `CopyOnWrite` |
 |---|---|---|---|
@@ -1654,8 +1699,8 @@ chosen apart:
 | `Mapped` | memory the system shares with the disk and writes when it will, and at once when the file is flushed | mapped to be read; a write fails with 13 | mapped to be read until the first write, then mapped as the program's own |
 
 - **A program reads and writes unless a host says otherwise.** FORTRAN
-  77 has no file that is only read, so `OPEN` cannot say it and a
-  provider does not assume it: a snapshot and a mapped file are written
+  77 has no file that is only read, so `OPEN` cannot say it and the
+  runtime does not assume it: a snapshot and a mapped file are written
   as a file on the disk is.
 - **`Read` is a host's to say**, for files a program is not to change.
   A write then fails with 13, and so does making a file, replacing one,
@@ -1763,37 +1808,15 @@ context is done, the code says `UntilCleared`. A file written back to
 the disk is let go with its last unit whatever is said, being on the
 disk, and so is a mapping, which costs nothing to take again.
 
-**A provider has rules for some of its files.** How a file is read, what
-may be done to it and how long it is kept are a provider's own
-properties for every file, and `Rules` has those for some:
-
-    var disk = new DiskFileProvider();
-    disk.Rules.Add(DiskFileRule.ForDirectory("data") with
-    {
-        MemoryMode = FortranFileMemoryMode.Mapped,
-        Access = FortranFileAccess.CopyOnWrite,
-        MemoryRetention = FortranFileMemoryRetention.UntilCleared,
-    });
-
-- **A rule is a condition and the settings of a file it takes**: the
-  three above, a buffer and a byte order. The condition is the kind a
-  provider is added to a `FortranIO` with, and sees the whole request,
-  the name, the status, the program unit. `ForDirectory` makes one for a
-  folder and those under it, by full paths, so that a file is taken
-  however a program spells it.
-- **The first rule that takes a file decides**, and the provider's own
-  properties where none does. The list may be changed while contexts
-  run, as the list of providers may.
-- **One provider with rules is one account of the disk.** Two providers,
-  each given some of a disk's files by a condition, each keep their own
-  files in memory and know nothing of the other's: a file that reached
-  both, by two spellings say, would be two files, one written in memory
-  and one on the disk. Here a file is one file, every unit on it has the
-  one copy, and it is treated as the rule said that took it when it was
-  first opened.
-- **Providers are still chosen by condition**, where they are of
-  different kinds: a disk, memory, a host's own. A rule says how the disk
-  treats a file; a provider's condition, whether the disk is asked.
+**One provider of the disk is one account of it.** Two disk providers in
+one `FortranIO`, each given some of a disk's files by the rules, would
+each keep their own files in memory and know nothing of the other's: a
+file that reached both, by two spellings say, would be two files, one
+written in memory and one on the disk. With one, a file is one file,
+every unit on it has the one copy, and it is treated as it was when it
+was first opened. The rules say how the one provider treats a file, and
+which provider a file is from where they are of different kinds: a
+disk, memory, a host's own.
 
 **A host is told when a unit is closed, and has the file to read.**
 `FortranIOContext.FileClosing` is raised for every unit that is closed,
@@ -2018,10 +2041,9 @@ built, since nothing that shares a file so has been met.
 | The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
-| The providers of a `FortranIO` | holds | changed from any thread |
+| The providers and rules of a `FortranIO` | holds | fixed when it is made |
 | A `FortranHeap` | holds: it is called from several threads at once | |
 
-**A statement notes its unit and its record beside its program unit.**
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime
@@ -2072,12 +2094,11 @@ of it and each compiler has an extension. Four places can say it, and the
 first that says one decides:
 
 1. *The file a provider gives*, `FortranFile.ByteOrder`, set when the
-   file is made. The providers of the runtime have a `ByteOrder` of
-   their own and give it to every file, so which files are of an order
-   is a matter of where such a provider stands among the others and of
-   the condition it was added with: the name, the program unit, anything
-   the request holds. The request has what the statement asked for, to
-   be seen and not obeyed.
+   file is made. A rule of the `FortranIO` may say one, `ByteOrder`,
+   which the disk's provider gives every file the rule takes, so which
+   files are of an order is a matter of the rules: the name, the program
+   unit, anything the request holds. The request has what the statement
+   asked for, to be seen and not obeyed.
 2. *`CONVERT=` on the `OPEN`*, `NATIVE`, `SWAP`, `LITTLE_ENDIAN` or
    `BIG_ENDIAN`, which the translator passes as one more argument given
    by name. It is outside FORTRAN 77, and is taken because the reference

@@ -6,30 +6,33 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public unsafe class FortranIOTests
 {
     [Fact]
-    public void Open_WhenSeveralProvidersAreHeld_ShouldGoToTheFirstThatCanProvide()
+    public void Open_WhenARuleGivesAFileToAProviderByName_ShouldGoThereAndTheRestToTheDefault()
     {
         // Arrange
-        var first = new RecordingFileProvider { Filter = request => request.Name.StartsWith("first:", StringComparison.Ordinal) };
-        var second = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(first, second));
+        var logs = new RecordingFileProvider { Name = "logs" };
+        var rest = new RecordingFileProvider { Name = "rest" };
+        var options = new FortranIOOptions
+        {
+            DefaultProvider = "rest",
+            Rules = [new FortranFileRule { Path = "logs/**", Provider = "logs" }],
+        };
+        using var io = new FortranIOContext(new FortranIO(options, [logs, rest]));
 
         // Act
-        io.Open(Caller, 11, file: "first:a"u8, status: "NEW"u8).ShouldBe(0);
-        io.Open(Caller, 12, file: "b"u8, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 11, file: "logs/run.log"u8, status: "NEW"u8).ShouldBe(0);
+        io.Open(Caller, 12, file: "data"u8, status: "NEW"u8).ShouldBe(0);
 
         // Assert
-        first.Opened?.Name.ShouldBe("first:a");
-        second.Opened?.Name.ShouldBe("b");
-        first.Count.ShouldBe(1);
-        second.Count.ShouldBe(1);
+        logs.Opened?.Name.ShouldBe("logs/run.log");
+        rest.Opened?.Name.ShouldBe("data");
+        (logs.Count, rest.Count).ShouldBe((1, 1));
     }
 
     [Fact]
-    public void Open_WhenNoProviderCanProvide_ShouldFailAsForAFileThatIsNotThere()
+    public void Open_WhenNoProviderIsGiven_ShouldFailAsForAFileThatIsNotThere()
     {
         // Arrange
-        var provider = new RecordingFileProvider { Filter = _ => false };
-        using var io = new FortranIOContext(new FortranIO(provider));
+        using var io = new FortranIOContext(new FortranIO(providers: []));
 
         // Act
         var named = io.Open(Caller, 11, file: "a"u8);
@@ -40,7 +43,6 @@ public unsafe class FortranIOTests
         named.ShouldBe(2);
         namedError.ShouldBe("No provider takes the file a.");
         scratch.ShouldBe(2);
-        provider.Opened.ShouldBeNull();
     }
 
     [Fact]
@@ -48,7 +50,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var context = new FortranContext(new FortranContextOptions { IO = new FortranIO(provider), Name = "left", RecordLengthUnit = 4 });
+        using var context = new FortranContext(new FortranContextOptions { IO = new FortranIO(providers: [provider]), Name = "left", RecordLengthUnit = 4 });
 
         // Act
         context.IO.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "records  "u8, status: "new"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -74,7 +76,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(provider));
+        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
 
         // Act
         io.Open(Caller, 11, status: "SCRATCH"u8).ShouldBe(0);
@@ -97,7 +99,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(provider));
+        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
         io.Register("kernel", new byte[8]);
         int exist;
 
@@ -114,7 +116,7 @@ public unsafe class FortranIOTests
     public void Open_WhenTwoContextsAreGivenOneFortranIO_ShouldLetTheSecondFindWhatTheFirstWrote()
     {
         // Arrange
-        var io = new FortranIO(new MemoryFileProvider());
+        var io = new FortranIO(providers: [new MemoryFileProvider()]);
         using var first = new FortranContext(io);
         using var second = new FortranContext(io);
         var written = 42;
@@ -136,15 +138,19 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
-    public void Close_WhenItDeletesAfterTheProvidersChanged_ShouldGoToTheProviderThatOpenedTheFile()
+    public void Close_WhenItDeletesWhereTheRulesNowSayAnotherProvider_ShouldGoToTheProviderThatOpenedTheFile()
     {
-        // Arrange
-        var opener = new RecordingFileProvider();
-        var later = new RecordingFileProvider();
-        var shared = new FortranIO(opener);
-        using var io = new FortranIOContext(shared);
+        // Arrange: what the opener opens goes to one provider, and what
+        // any other program unit asks for to the other.
+        var opener = new RecordingFileProvider { Name = "opener" };
+        var other = new RecordingFileProvider { Name = "other" };
+        var options = new FortranIOOptions
+        {
+            DefaultProvider = "other",
+            Rules = [new FortranFileRule { ProgramUnit = "opener", Provider = "opener" }],
+        };
+        using var io = new FortranIOContext(new FortranIO(options, [opener, other]));
         io.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "a"u8, status: "NEW"u8).ShouldBe(0);
-        shared.Providers.Insert(0, later);
 
         // Act
         io.Close(TestLibrary.ProgramUnits.WRITER.Value, 11, status: "DELETE"u8).ShouldBe(0);
@@ -155,18 +161,23 @@ public unsafe class FortranIOTests
         request.Unit.ShouldBe(11);
         request.ProgramUnit.ShouldBeSameAs(TestLibrary.ProgramUnits.WRITER.Value);
         opener.Count.ShouldBe(0);
-        later.Deleted.ShouldBeNull();
-        later.Asked.ShouldBe(0);
+        other.Asked.ShouldBe(0);
     }
 
     [Fact]
     public void InquireFile_WhenTheNameNowGoesToAnotherProvider_ShouldNotTakeItForTheFileThatIsConnected()
     {
-        // Arrange
+        // Arrange: a condition a test turns off sends the name elsewhere.
         var takes = true;
-        var first = new RecordingFileProvider { Filter = _ => takes };
-        var second = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(first, second));
+        var first = new RecordingFileProvider { Name = "first" };
+        var second = new RecordingFileProvider { Name = "second" };
+        var options = new FortranIOOptions
+        {
+            DefaultProvider = "second",
+            Rules = [new FortranFileRule { Condition = "taken", Provider = "first" }],
+        };
+        var conditions = new Dictionary<string, FortranFileRequestPredicate> { ["taken"] = (in FortranFileRequest _) => takes };
+        using var io = new FortranIOContext(new FortranIO(options, [first, second], conditions));
         io.Open(Caller, 11, file: "a"u8, status: "NEW"u8).ShouldBe(0);
         int connectedBefore;
         int connectedAfter;
@@ -184,10 +195,10 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
-    public void InquireFile_WhenNoProviderCanProvide_ShouldSayTheFileIsNotThere()
+    public void InquireFile_WhenNoProviderIsGiven_ShouldSayTheFileIsNotThere()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO([]));
+        using var io = new FortranIOContext(new FortranIO(providers: []));
         int exist = 1;
 
         // Act
@@ -203,7 +214,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(provider));
+        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
         io.Open(Caller, 11, file: "a"u8).ShouldBe(0);
         io.Open(Caller, 500, file: "b"u8).ShouldBe(0);
 
@@ -218,7 +229,7 @@ public unsafe class FortranIOTests
     public void CurrentUnit_AfterAStatement_ShouldBeItsUnitAndTheRecordItNamed()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO(new MemoryFileProvider()));
+        using var io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider()]));
         var unitBefore = io.CurrentUnit;
         var recordBefore = io.CurrentRecord;
         var value = 7;
@@ -245,78 +256,11 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
-    public void Providers_WhenChanged_ShouldKeepTheOrderTheyAreAskedIn()
-    {
-        // Arrange
-        var disk = new DiskFileProvider();
-        var first = new RecordingFileProvider();
-        var last = new RecordingFileProvider();
-        var sut = new FortranIO(disk).Providers;
-
-        // Act
-        sut.Insert(0, first);
-        sut.Insert(100, last);
-        var all = sut.ToArray();
-        var removed = sut.Remove(disk);
-        var removedAgain = sut.Remove(disk);
-
-        // Assert
-        all.ShouldBe([first, disk, last]);
-        removed.ShouldBeTrue();
-        removedAgain.ShouldBeFalse();
-        sut.Count.ShouldBe(2);
-        sut[0].ShouldBeSameAs(first);
-        sut[1].ShouldBeSameAs(last);
-    }
-
-    [Fact]
-    public void Providers_WhenOneIsAddedWithACondition_ShouldAskItOnlyAboutTheRequestsTheConditionTakes()
-    {
-        // Arrange
-        var logs = new RecordingFileProvider();
-        var rest = new RecordingFileProvider();
-        var shared = new FortranIO(rest);
-        shared.Providers.Insert(0, logs, (in FortranFileRequest request) => request.Name.EndsWith(".log", StringComparison.Ordinal));
-        using var io = new FortranIOContext(shared);
-
-        // Act
-        io.Open(Caller, 11, file: "run.log"u8, status: "NEW"u8).ShouldBe(0);
-        io.Open(Caller, 12, file: "data"u8, status: "NEW"u8).ShouldBe(0);
-        var removed = shared.Providers.Remove(logs);
-
-        // Assert
-        logs.Opened?.Name.ShouldBe("run.log");
-        logs.Asked.ShouldBe(1);
-        rest.Opened?.Name.ShouldBe("data");
-        removed.ShouldBeTrue();
-        shared.Providers.ShouldHaveSingleItem().ShouldBeSameAs(rest);
-    }
-
-    [Fact]
-    public void Providers_WhenOneIsReplaced_ShouldKeepItsPlaceAndSayWhetherItWasThere()
-    {
-        // Arrange
-        var first = new RecordingFileProvider();
-        var second = new RecordingFileProvider();
-        var other = new RecordingFileProvider();
-        var sut = new FortranIO(first, second).Providers;
-
-        // Act
-        var replaced = sut.Replace(second, other);
-        var replacedAgain = sut.Replace(second, other);
-
-        // Assert
-        replaced.ShouldBeTrue();
-        replacedAgain.ShouldBeFalse();
-        sut.ToArray().ShouldBe([first, other]);
-    }
-
-    [Fact]
     public void Register_WhenGivenACondition_ShouldBeTheFileOnlyToTheRequestsItTakes()
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(provider));
+        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
         io.Register(
             "kernel",
             new byte[8],
@@ -340,20 +284,80 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
-    public void Providers_WhenAddedToFromManyThreads_ShouldKeepEveryOne()
+    public void Constructor_WhenGivenNothing_ShouldBeForFilesOnDiskAsEverySettingIsUnlessSet()
     {
-        // Arrange
-        var sut = new FortranIO().Providers;
-
         // Act
-        Parallel.For(0, 200, _ => sut.Add(new MemoryFileProvider()));
+        var sut = new FortranIO();
 
         // Assert
-        sut.Count.ShouldBe(201);
-        sut[0].ShouldBeOfType<DiskFileProvider>();
+        sut.Providers.ShouldHaveSingleItem().ShouldBeOfType<DiskFileProvider>();
+        sut.DefaultProvider.ShouldBeSameAs(sut.Providers[0]);
+        sut.Rules.ShouldBeEmpty();
+        sut.ByteOrder.ShouldBe(FortranByteOrder.Default);
     }
 
     [Fact]
-    public void Constructor_WhenGivenNoProvider_ShouldBeForFilesOnDisk() =>
-        new FortranIO().Providers.ShouldHaveSingleItem().ShouldBeOfType<DiskFileProvider>();
+    public void Constructor_WhenGivenProviders_ShouldKeepTheirOrderAndMakeTheFirstThatIsNotTheConsolesTheDefault()
+    {
+        // Arrange
+        var console = new ConsoleFileProvider();
+        var memory = new MemoryFileProvider();
+        var disk = new DiskFileProvider();
+
+        // Act
+        var sut = new FortranIO(providers: [console, memory, disk]);
+        var named = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, [console, memory, disk]);
+
+        // Assert
+        sut.Providers.ShouldBe([console, memory, disk]);
+        sut.DefaultProvider.ShouldBeSameAs(memory);
+        named.DefaultProvider.ShouldBeSameAs(disk);
+        new FortranIO(providers: [console]).DefaultProvider.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Constructor_WhenTheOptionsAreChangedAfterwards_ShouldKeepWhatTheySaidWhenItWasMade()
+    {
+        // Arrange
+        var rule = new FortranFileRule { Path = "a" };
+        var options = new FortranIOOptions { ByteOrder = FortranByteOrder.BigEndian, Rules = [rule] };
+        var sut = new FortranIO(options);
+
+        // Act
+        options.ByteOrder = FortranByteOrder.LittleEndian;
+        options.Rules = [];
+
+        // Assert
+        sut.ByteOrder.ShouldBe(FortranByteOrder.BigEndian);
+        sut.Rules.ShouldHaveSingleItem().ShouldBeSameAs(rule);
+    }
+
+    [Fact]
+    public void Constructor_WhenANameIsGivenTwiceOrIsNotThere_ShouldRefuseAtOnce()
+    {
+        // Arrange
+        RecordingFileProvider[] twice = [new() { Name = "same" }, new() { Name = "same" }];
+        var conditions = new Dictionary<string, FortranFileRequestPredicate> { ["known"] = (in FortranFileRequest _) => true };
+
+        // Act & Assert
+        Should.Throw<ArgumentException>(() => new FortranIO(providers: twice)).ParamName.ShouldBe("providers");
+        Should.Throw<ArgumentException>(() => new FortranIO(providers: [new RecordingFileProvider { Name = string.Empty }]));
+        Should.Throw<ArgumentNullException>(() => new FortranIO(providers: [null!]));
+        Refuse(new FortranIOOptions { DefaultProvider = "missing" }).Message.ShouldContain("missing");
+        Refuse(new FortranIOOptions { ConsoleProvider = "missing" }).Message.ShouldContain("missing");
+        Refuse(new FortranIOOptions { Rules = [new FortranFileRule { Provider = "missing" }] }).Message.ShouldStartWith("Rule 1:");
+        Refuse(new FortranIOOptions { Rules = [new FortranFileRule(), new FortranFileRule { Condition = "missing" }] }, conditions).Message.ShouldStartWith("Rule 2:");
+        Refuse(new FortranIOOptions { Rules = [new FortranFileRule { Condition = "known" }] }).Message.ShouldContain("known");
+        Refuse(new FortranIOOptions { Rules = [new FortranFileRule { Path = string.Empty }] });
+        Refuse(new FortranIOOptions { Rules = [new FortranFileRule { BufferSize = -1 }] });
+        Refuse(new FortranIOOptions { Rules = [null!] });
+        new FortranIO(new FortranIOOptions { Rules = [new FortranFileRule { Condition = "known" }] }, conditions: conditions).Rules.Count.ShouldBe(1);
+    }
+
+    private static ArgumentException Refuse(FortranIOOptions options, IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
+    {
+        var refusal = Should.Throw<ArgumentException>(() => new FortranIO(options, conditions: conditions));
+        refusal.ParamName.ShouldBe("options");
+        return refusal;
+    }
 }

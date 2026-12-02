@@ -35,9 +35,6 @@ sealed class ConsoleFileProvider : IFortranFileProvider
     public Encoding Encoding { get; init; } = Encoding.UTF8;
 
     /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit != FortranStandardUnit.None;
-
-    /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request) => true;
 
     /// <inheritdoc/>

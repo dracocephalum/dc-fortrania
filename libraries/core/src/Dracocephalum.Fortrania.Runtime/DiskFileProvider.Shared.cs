@@ -32,7 +32,7 @@ sealed unsafe partial class DiskFileProvider
     // A unit of the one copy in memory of the file, which every unit on
     // that file has, so that each reads what another wrote and it is
     // written back once.
-    private SharedUnit OpenShared(in FortranFileRequest request, in Treatment treatment)
+    private SharedUnit OpenShared(in FortranFileRequest request, in FortranFileTreatment treatment)
     {
         var key = Identify(in request);
         lock (_sharedLock)
@@ -151,12 +151,12 @@ sealed unsafe partial class DiskFileProvider
         private volatile bool _isWritten;
         private volatile bool _isWrittenBehind;
 
-        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere, in Treatment treatment)
+        public SharedFile(DiskFileProvider provider, string path, string? key, bool isThere, in FortranFileTreatment treatment)
         {
             _provider = provider;
             _path = path;
             _isPrivate = treatment.Access == FortranFileAccess.CopyOnWrite;
-            _isRetained = treatment.Retention == FortranFileMemoryRetention.UntilCleared;
+            _isRetained = treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
             Key = key;
             ByteOrder = treatment.ByteOrder;
 

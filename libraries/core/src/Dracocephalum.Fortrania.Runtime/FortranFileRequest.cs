@@ -83,6 +83,13 @@ readonly struct FortranFileRequest
     public FortranStandardUnit StandardUnit { get; init; }
 
     /// <summary>
+    /// Gets how the file is treated, as the <see cref="FortranIO"/> worked
+    /// it out from its rules and options before the request was handed to
+    /// a provider.
+    /// </summary>
+    internal FortranFileTreatment Treatment { get; init; }
+
+    /// <summary>
     /// Gets the byte order the statement asked for by <c>CONVERT=</c>;
     /// <see cref="FortranByteOrder.Default"/> where it asked for none. The
     /// file a provider gives may say another, and is then believed.

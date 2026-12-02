@@ -14,7 +14,7 @@ public unsafe class FortranIOContextFileClosingTests
     public void FileClosing_WhenAUnitIsClosed_ShouldSayWhichAndGiveItsFileToRead()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO(new MemoryFileProvider()));
+        using var io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider()]));
         var told = new List<string>();
         io.FileClosing += (in FortranFileClosing closing) =>
         {
@@ -61,8 +61,8 @@ public unsafe class FortranIOContextFileClosingTests
         // Arrange: nothing reaches the disk, and nothing is kept.
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, [1, 2, 3, 4, 5, 6, 7, 8]);
-        var files = new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Mapped, Access = FortranFileAccess.CopyOnWrite };
-        var shared = new FortranIO(files);
+        var files = new DiskFileProvider();
+        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped, Access = FortranFileAccess.CopyOnWrite }, [files]);
         using var io = new FortranIOContext(shared);
         using var other = new FortranIOContext(shared);
         var saved = new List<(bool IsLast, byte[] Bytes)>();
@@ -110,7 +110,7 @@ public unsafe class FortranIOContextFileClosingTests
         // Arrange
         var heap = new CountingHeap();
         var files = new MemoryFileProvider { Heap = heap };
-        var io = new FortranIOContext(new FortranIO(files));
+        var io = new FortranIOContext(new FortranIO(providers: [files]));
         var told = new List<string>();
         io.FileClosing += (in FortranFileClosing closing) =>
         {
@@ -141,7 +141,7 @@ public unsafe class FortranIOContextFileClosingTests
     {
         // Arrange
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(new MemoryFileProvider { Heap = heap }));
+        using var io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider { Heap = heap }]));
         FortranFileClosingHandler handler = (in FortranFileClosing _) => throw new InvalidOperationException("The host's own.");
         io.FileClosing += handler;
         io.Open(Caller, 11, status: "SCRATCH"u8).ShouldBe(0);

@@ -17,20 +17,21 @@ public class DiskFileProviderThreadTests
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, new byte[8]);
         using var heap = new PoisoningHeap();
-        var provider = new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot, Heap = heap };
+        var provider = new DiskFileProvider { Heap = heap };
+        var snapshot = new FortranFileTreatment(FortranFileMemoryMode.Snapshot, FortranFileAccess.ReadWrite, FortranFileMemoryRetention.UntilClosed, 0, FortranByteOrder.Default);
         const int Count = 60_000;
         var failures = 0;
         var reads = 0L;
         using var stop = new CancellationTokenSource();
         try
         {
-            using var writer = provider.Open(Request(path, FortranFileStatus.Old));
+            using var writer = provider.Open(Request(path, FortranFileStatus.Old) with { Treatment = snapshot });
 
             // Act
             var readers = Enumerable.Range(0, 3).Select(index => Task.Factory.StartNew(
                 () =>
                 {
-                    using var reader = provider.Open(Request(path, FortranFileStatus.Old));
+                    using var reader = provider.Open(Request(path, FortranFileStatus.Old) with { Treatment = snapshot });
                     Span<byte> record = stackalloc byte[8];
                     var random = new Random(index);
                     while (!stop.IsCancellationRequested)

@@ -36,7 +36,7 @@ public unsafe class ByteOrderBenchmarks : IDisposable
     {
         _values = (double*)NativeMemory.AlignedAlloc(Values * sizeof(double), 64);
         new Span<double>(_values, Values).Fill(1.5);
-        _io = new FortranIOContext(new FortranIO(new MemoryFileProvider()));
+        _io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider()]));
         _io.Require(_io.Open(Caller, Native, file: "native"u8, form: "UNFORMATTED"u8));
         _io.Require(_io.Open(Caller, Other, file: "other"u8, form: "UNFORMATTED"u8, convert: "SWAP"u8));
         WriteRecords();

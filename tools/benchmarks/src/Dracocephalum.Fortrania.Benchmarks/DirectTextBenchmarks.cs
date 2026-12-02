@@ -34,7 +34,7 @@ public unsafe class DirectTextBenchmarks : IDisposable
     {
         _text = (byte*)NativeMemory.AlignedAlloc(Length, 64);
         new Span<byte>(_text, Length).Fill((byte)'x');
-        _io = new FortranIOContext(new FortranIO(new MemoryFileProvider()));
+        _io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider()]));
         _io.Require(_io.Open(Caller, InSequence, file: "lines"u8));
         _io.Require(_io.Open(Caller, ByNumber, file: "records"u8, access: "DIRECT"u8, form: "FORMATTED"u8, recl: Length));
         WriteLinesInSequence();

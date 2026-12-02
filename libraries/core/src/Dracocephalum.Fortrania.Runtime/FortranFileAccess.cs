@@ -6,14 +6,14 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// What a program may do to the files of a <see cref="DiskFileProvider"/>,
-/// as its <see cref="DiskFileProvider.Access"/> says. How a file is read,
-/// from the disk or from memory, is another matter, and the provider's
-/// <see cref="DiskFileProvider.MemoryMode"/> says it.
+/// What a program may do to a file, as the options of a
+/// <see cref="FortranIO"/> say, <see cref="FortranIOOptions.Access"/>, or
+/// a rule's. How a file is read, from where it is or from memory, is
+/// another matter, which <see cref="FortranIOOptions.MemoryMode"/> says.
 /// </summary>
 /// <remarks>
 /// FORTRAN 77 has no way for a program to say a file is only to be read,
-/// so a host says it here, for the files it gives the provider.
+/// so a host says it here.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal

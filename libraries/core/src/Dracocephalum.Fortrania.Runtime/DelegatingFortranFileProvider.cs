@@ -38,9 +38,6 @@ abstract class DelegatingFortranFileProvider : IFortranFileProvider
     public IFortranFileProvider Inner { get; }
 
     /// <inheritdoc/>
-    public virtual bool CanProvide(in FortranFileRequest request) => Inner.CanProvide(in request);
-
-    /// <inheritdoc/>
     public virtual bool Exists(in FortranFileRequest request) => Inner.Exists(in request);
 
     /// <inheritdoc/>

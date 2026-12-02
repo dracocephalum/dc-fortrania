@@ -128,7 +128,7 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    private SharedUnit OpenPrivately(in FortranFileRequest request, in Treatment treatment)
+    private SharedUnit OpenPrivately(in FortranFileRequest request, in FortranFileTreatment treatment)
     {
         if (request.Status == FortranFileStatus.Scratch)
         {
@@ -183,7 +183,7 @@ sealed unsafe partial class DiskFileProvider
         }
     }
 
-    private void DeletePrivately(in FortranFileRequest request, in Treatment treatment)
+    private void DeletePrivately(in FortranFileRequest request, in FortranFileTreatment treatment)
     {
         var key = Identify(in request);
         lock (_sharedLock)
@@ -191,7 +191,7 @@ sealed unsafe partial class DiskFileProvider
             // The file of the disk stays, and is not found again where
             // the provider keeps what a program did; where it does not,
             // the next to ask finds the disk as it is.
-            if (treatment.Retention == FortranFileMemoryRetention.UntilCleared && File.Exists(request.Name))
+            if (treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared && File.Exists(request.Name))
             {
                 _hidden.Add(key);
             }

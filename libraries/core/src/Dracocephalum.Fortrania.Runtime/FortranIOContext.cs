@@ -367,8 +367,9 @@ sealed unsafe partial class FortranIOContext : IDisposable
         };
 
         // What the host registered here under the name comes before any
-        // provider. Otherwise the providers are asked once, and the one
-        // that takes the request answers everything about this file.
+        // provider. Otherwise the shared input and output says once which
+        // provider gives the file and how it is treated, and that provider
+        // answers everything about it.
         IFortranFileProvider? provider = null;
         string identity;
         FortranFile opened;
@@ -377,7 +378,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
             var isRegistered = !isScratch && IsRegistered(in request);
             if (!isRegistered)
             {
-                provider = _io.Providers.Find(in request);
+                provider = _io.Resolve(in request, out var treatment);
+                request = request with { Treatment = treatment };
             }
 
             identity = provider is null || isScratch ? name : provider.Identify(in request);
@@ -474,7 +476,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
-        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps });
+        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment });
         return 0;
     }
 
@@ -554,7 +556,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     connected = FindByIdentity(asked, provider: null);
                     exists = true;
                 }
-                else if (_io.Providers.Find(in request) is { } provider)
+                else if (_io.Resolve(in request, out _) is { } provider)
                 {
                     connected = FindByIdentity(provider.Identify(in request), provider);
                     exists = connected is not null || provider.Exists(in request);
@@ -948,6 +950,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             AccessMethod = unit.IsDirect ? FortranFileAccessMethod.Direct : FortranFileAccessMethod.Sequential,
             Form = unit.IsFormatted ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
             RecordLength = unit.RecordLength,
+            Treatment = unit.Treatment,
         };
         unit.Provider.Delete(in request);
     }
@@ -1006,6 +1009,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // Who opened the file; none where it is a stream or bytes the
         // host registered here.
         public IFortranFileProvider? Provider { get; } = provider;
+
+        // How the file was treated when it was opened, which a CLOSE that
+        // deletes it says again: the rules are not asked a second time.
+        public FortranFileTreatment Treatment { get; init; }
 
         public string Name { get; } = name;
 

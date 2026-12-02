@@ -116,11 +116,7 @@ sealed class OverlayFileProvider : IFortranFileProvider
     }
 
     /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
-
-    /// <inheritdoc/>
-    public string Identify(in FortranFileRequest request) =>
-        Lower.CanProvide(in request) ? Lower.Identify(in request) : request.Name;
+    public string Identify(in FortranFileRequest request) => Lower.Identify(in request);
 
     /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request)
@@ -177,7 +173,7 @@ sealed class OverlayFileProvider : IFortranFileProvider
         lock (_gate)
         {
             // The file below stays, and is not found again.
-            if (Lower.CanProvide(in request) && Lower.Exists(in request))
+            if (Lower.Exists(in request))
             {
                 _hidden.Add(key);
             }
@@ -189,7 +185,7 @@ sealed class OverlayFileProvider : IFortranFileProvider
     // Called under the gate: whether the provider below has the file, and
     // the program has not deleted it.
     private bool IsBelow(in FortranFileRequest request, string key) =>
-        !_hidden.Contains(key) && Lower.CanProvide(in request) && Lower.Exists(in request);
+        !_hidden.Contains(key) && Lower.Exists(in request);
 
     // Called under the gate. Takes a copy of the file below into memory, a
     // part at a time, so that a file of any length is copied without being

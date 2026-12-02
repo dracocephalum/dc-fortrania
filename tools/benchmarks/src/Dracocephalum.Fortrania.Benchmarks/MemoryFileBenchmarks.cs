@@ -99,7 +99,7 @@ public unsafe class MemoryFileBenchmarks : IDisposable
     {
         var provider = new MemoryFileProvider { Layout = layout };
         provider.Add("records", bytes);
-        var io = new FortranIOContext(new FortranIO(provider));
+        var io = new FortranIOContext(new FortranIO(providers: [provider]));
         io.Require(io.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }
