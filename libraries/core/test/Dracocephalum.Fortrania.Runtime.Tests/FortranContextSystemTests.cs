@@ -9,7 +9,7 @@ public unsafe class FortranContextSystemTests
     public void Exit_WhenCalled_ShouldThrowWithTheStatus()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO());
+        using var context = new FortranContext(null, new FortranIO());
 
         // Act & Assert
         Should.Throw<FortranStopException>(() => ExitWith(context, 7)).ExitCode.ShouldBe(7);
@@ -22,7 +22,7 @@ public unsafe class FortranContextSystemTests
     public void GetArgument_WhenTheCommandLineIsSet_ShouldGiveEachPartAndBlanksPastTheLast()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO()) { CommandLine = ["tool", "first", "the second one"] };
+        using var context = new FortranContext(null, new FortranIO()) { CommandLine = ["tool", "first", "the second one"] };
 
         // Act & Assert
         context.ArgumentCount().ShouldBe(2);
@@ -37,7 +37,7 @@ public unsafe class FortranContextSystemTests
     public void ArgumentCount_WhenNoCommandLineIsSet_ShouldBeZero()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO());
+        using var context = new FortranContext(null, new FortranIO());
 
         // Act & Assert
         context.ArgumentCount().ShouldBe(0);
@@ -48,7 +48,7 @@ public unsafe class FortranContextSystemTests
     public void GetEnvironment_WhenAVariableIsSetOrNot_ShouldGiveItsValueOrBlanks()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO());
+        using var context = new FortranContext(null, new FortranIO());
         Environment.SetEnvironmentVariable("FORTRANIA_RUNTIME_TEST", "värde");
 
         // Act & Assert
@@ -62,7 +62,7 @@ public unsafe class FortranContextSystemTests
     {
         // Arrange
         var moment = new DateTimeOffset(2026, 11, 19, 13, 16, 31, 882, TimeSpan.FromHours(13));
-        using var context = new FortranContext(new FortranIO()) { Clock = new FixedClock(moment) };
+        using var context = new FortranContext(null, new FortranIO()) { Clock = new FixedClock(moment) };
         byte* date = stackalloc byte[8];
         byte* time = stackalloc byte[10];
         byte* zone = stackalloc byte[5];
@@ -83,7 +83,7 @@ public unsafe class FortranContextSystemTests
     {
         // Arrange
         var moment = new DateTimeOffset(2001, 2, 3, 4, 5, 6, 7, new TimeSpan(-9, -30, 0));
-        using var context = new FortranContext(new FortranIO()) { Clock = new FixedClock(moment) };
+        using var context = new FortranContext(null, new FortranIO()) { Clock = new FixedClock(moment) };
         byte* date = stackalloc byte[8];
         byte* time = stackalloc byte[10];
         byte* zone = stackalloc byte[5];
@@ -103,7 +103,7 @@ public unsafe class FortranContextSystemTests
     public void RunCommand_WhenCommandsAreNotAllowed_ShouldRunNothingAndSaySo()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO());
+        using var context = new FortranContext(null, new FortranIO());
 
         // Act & Assert
         context.AllowsCommands.ShouldBeFalse();
@@ -114,7 +114,7 @@ public unsafe class FortranContextSystemTests
     public void RunCommand_WhenCommandsAreAllowed_ShouldRunTheCommandAndGiveItsStatus()
     {
         // Arrange
-        using var context = new FortranContext(new FortranIO()) { AllowsCommands = true };
+        using var context = new FortranContext(null, new FortranIO()) { AllowsCommands = true };
 
         // Act & Assert
         Run(context, "exit 3   ").ShouldBe(3);

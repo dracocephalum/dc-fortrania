@@ -23,7 +23,7 @@ A translated library is reached through a context, which is given what
 decides what a file name stands for, files on disk unless told:
 
     using var io = new FortranIO();
-    using var context = new FortranContext(io);
+    using var context = new FortranContext(null, io);
     var core = context.Get<Example.Library.Core>();
 
 It is written in managed C# with no native code, and depends on nothing

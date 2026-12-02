@@ -1413,7 +1413,7 @@ public static partial class Translator
                 private static int Main()
                 {
                     using var io = new FortranIO();
-                    using var context = new FortranContext(io, FortranContextOptions.Standalone);
+                    using var context = new FortranContext(FortranContextOptions.Standalone, io);
                     try
                     {
                         {{entry}}

@@ -52,13 +52,18 @@ sealed partial class FortranContext : IDisposable
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
+    /// <param name="options">What the program is given; everything as it is unless set, where <see langword="null"/>.</param>
     /// <param name="io">
     /// What decides what a file name stands for, which other contexts may
     /// be given too. It is its maker's to dispose, after the contexts it
     /// was given to.
     /// </param>
-    /// <param name="options">What the program is given; everything as it is unless set, when left <see langword="null"/>.</param>
-    public FortranContext(FortranIO io, FortranContextOptions? options = null)
+    /// <remarks>
+    /// The options come first and the services the context is given after
+    /// them, so the options are not optional: what is given after them is
+    /// not. A host with none passes <see langword="null"/>.
+    /// </remarks>
+    public FortranContext(FortranContextOptions? options, FortranIO io)
     {
         ArgumentNullException.ThrowIfNull(io);
         options ??= new FortranContextOptions();

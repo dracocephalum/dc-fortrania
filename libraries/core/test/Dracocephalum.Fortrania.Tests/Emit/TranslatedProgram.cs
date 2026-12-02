@@ -84,7 +84,7 @@ internal sealed class TranslatedProgram
                 private readonly FortranContext _own;
 
                 public Standalone()
-                    : this(new FortranContext(new FortranIO()))
+                    : this(new FortranContext(null, new FortranIO()))
                 {
                 }
 

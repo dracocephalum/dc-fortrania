@@ -156,7 +156,7 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
             WriteRecords(writer);
         }
 
-        var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = access }, [new DiskFileProvider()]));
+        var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = access }, providers: [new DiskFileProvider()]));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }

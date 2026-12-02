@@ -110,7 +110,7 @@ public unsafe class FortranFileRuleTests
             ByteOrder = FortranByteOrder.BigEndian,
             Rules = [new FortranFileRule { Path = "*.log", Access = FortranFileAccess.Read, BufferSize = 0 }],
         };
-        var sut = new FortranIO(options, [new MemoryFileProvider()]);
+        var sut = new FortranIO(options, providers: [new MemoryFileProvider()]);
         var log = Request("run.log");
         var other = Request("run.dat");
 
@@ -147,10 +147,7 @@ public unsafe class FortranFileRuleTests
         var conditions = new Dictionary<string, FortranFileRequestPredicate> { ["unit 12"] = (in FortranFileRequest request) => request.Unit == 12 };
         var taken = new RecordingFileProvider { Name = "taken" };
         var rest = new RecordingFileProvider { Name = "rest" };
-        var sut = new FortranIO(
-            new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] },
-            [taken, rest],
-            conditions);
+        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest], conditions: conditions);
         var says = Request("a") with
         {
             Unit = 12,
@@ -192,7 +189,7 @@ public unsafe class FortranFileRuleTests
         };
         var taken = new RecordingFileProvider { Name = "taken" };
         var rest = new RecordingFileProvider { Name = "rest" };
-        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, [taken, rest]);
+        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest]);
         var inquiry = Request("a") with { Unit = null };
 
         // Act
@@ -228,7 +225,7 @@ public unsafe class FortranFileRuleTests
 
         // Act
         var options = settings.GetSection("FortranIO").Get<FortranIOOptions>().ShouldNotBeNull();
-        var sut = new FortranIO(options, [new DiskFileProvider(), new MemoryFileProvider()], conditions);
+        var sut = new FortranIO(options, providers: [new DiskFileProvider(), new MemoryFileProvider()], conditions: conditions);
 
         // Assert
         (options.MemoryMode, options.BufferSize, options.ByteOrder).ShouldBe((FortranFileMemoryMode.Snapshot, 4096, FortranByteOrder.BigEndian));
@@ -251,7 +248,7 @@ public unsafe class FortranFileRuleTests
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite };
-        using var sut = new FortranIO(options, [new DiskFileProvider()], heap: heap);
+        using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
         {
@@ -297,7 +294,7 @@ public unsafe class FortranFileRuleTests
             Access = FortranFileAccess.Read,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,
         };
-        using var sut = new FortranIO(options, [new DiskFileProvider()], heap: heap);
+        using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
         {

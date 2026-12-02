@@ -56,13 +56,13 @@ sealed partial class FortranIO : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
     /// <param name="options">How files are treated, and the rules; every setting as it is unless set, when left <see langword="null"/>. It is read now and not again.</param>
+    /// <param name="heap">Where the memory of what is held of a file comes from; the system's own, when left <see langword="null"/>.</param>
     /// <param name="providers">
     /// The providers, each under its <see cref="IFortranFileProvider.Name"/>,
     /// which is one of a kind among them. A provider of the disk's files,
     /// when left <see langword="null"/>; with none, no file can be opened.
     /// </param>
     /// <param name="conditions">What a rule's <see cref="FortranFileRule.Condition"/> names, by name.</param>
-    /// <param name="heap">Where the memory of what is held of a file comes from; the system's own, when left <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">
     /// Two providers have one name, or a name in the options is not
     /// there: of the default provider, or a rule's provider or condition;
@@ -72,9 +72,9 @@ sealed partial class FortranIO : IDisposable
     /// </exception>
     public FortranIO(
         FortranIOOptions? options = null,
+        FortranHeap? heap = null,
         IEnumerable<IFortranFileProvider>? providers = null,
-        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null,
-        FortranHeap? heap = null)
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
     {
         options ??= new FortranIOOptions();
         Heap = heap ?? FortranHeap.Native;

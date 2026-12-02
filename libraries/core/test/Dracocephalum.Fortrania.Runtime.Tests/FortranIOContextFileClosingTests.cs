@@ -62,7 +62,7 @@ public unsafe class FortranIOContextFileClosingTests
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, [1, 2, 3, 4, 5, 6, 7, 8]);
         var files = new DiskFileProvider();
-        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped, Access = FortranFileAccess.CopyOnWrite }, [files]);
+        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped, Access = FortranFileAccess.CopyOnWrite }, providers: [files]);
         using var io = new FortranIOContext(shared);
         using var other = new FortranIOContext(shared);
         var saved = new List<(bool IsLast, byte[] Bytes)>();

@@ -631,12 +631,18 @@ Left: who else may have a file is a `FortranFileShare`, beside
 `FileAccess`.
 
 **It has one constructor**, which is what a host's container of
-services wants:
+services wants, with the options first and the services after them:
 
-    public FortranIO(FortranIOOptions options, IEnumerable<IFortranFileProvider> providers)
+    public FortranIO(
+        FortranIOOptions? options = null,
+        FortranHeap? heap = null,
+        IEnumerable<IFortranFileProvider>? providers = null,
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
 
-with the named conditions and the heap after them, for whoever has
-either. The runtime refers to no package, the platform's for settings
+A context's is in the same order, `FortranContext(options, io)`, where
+the heap is to come between the two once it is a service of its own;
+its options are not optional, since what comes after them is not. Built.
+The runtime refers to no package, the platform's for settings
 and for services among them, so the options are a plain object; what
 binds them from a host's settings and registers the rest is the hosting
 package's, which is where the pool of contexts is to be.
@@ -672,7 +678,7 @@ files to it as to any provider:
 
     var streams = new StreamFileProvider();
     streams.Add("kernels/planets.bsp", () => OpenFromTheStore());
-    var io = new FortranIO(options, [new DiskFileProvider(), streams]);
+    var io = new FortranIO(options, providers: [new DiskFileProvider(), streams]);
 
 - **It is the one provider that holds something**, and what it holds
   may change while contexts run: a `FortranIO` is fixed in its rules and
@@ -697,7 +703,7 @@ unless set, which a host sets and sets back between calls into a
 program, as it registers a stream today:
 
     var streams = new StreamFileProvider();
-    context.IO.Local = new FortranIO(options, [streams]);
+    context.IO.Local = new FortranIO(options, providers: [streams]);
     streams.Add("input.txt", stream);
 
 - **It is asked first, and takes only what it has.** It has no default

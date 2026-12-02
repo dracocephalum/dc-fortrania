@@ -16,7 +16,7 @@ public unsafe class FortranIOTests
             DefaultProvider = "rest",
             Rules = [new FortranFileRule { Path = "logs/**", Provider = "logs" }],
         };
-        using var io = new FortranIOContext(new FortranIO(options, [logs, rest]));
+        using var io = new FortranIOContext(new FortranIO(options, providers: [logs, rest]));
 
         // Act
         io.Open(Caller, 11, file: "logs/run.log"u8, status: "NEW"u8).ShouldBe(0);
@@ -50,7 +50,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var context = new FortranContext(new FortranIO(providers: [provider]), new FortranContextOptions { Name = "left", RecordLengthUnit = 4 });
+        using var context = new FortranContext(new FortranContextOptions { Name = "left", RecordLengthUnit = 4 }, new FortranIO(providers: [provider]));
 
         // Act
         context.IO.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "records  "u8, status: "new"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -117,8 +117,8 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var io = new FortranIO(providers: [new MemoryFileProvider()]);
-        using var first = new FortranContext(io);
-        using var second = new FortranContext(io);
+        using var first = new FortranContext(null, io);
+        using var second = new FortranContext(null, io);
         var written = 42;
         int read;
 
@@ -149,7 +149,7 @@ public unsafe class FortranIOTests
             DefaultProvider = "other",
             Rules = [new FortranFileRule { ProgramUnit = "opener", Provider = "opener" }],
         };
-        using var io = new FortranIOContext(new FortranIO(options, [opener, other]));
+        using var io = new FortranIOContext(new FortranIO(options, providers: [opener, other]));
         io.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "a"u8, status: "NEW"u8).ShouldBe(0);
 
         // Act
@@ -177,7 +177,7 @@ public unsafe class FortranIOTests
             Rules = [new FortranFileRule { Condition = "taken", Provider = "first" }],
         };
         var conditions = new Dictionary<string, FortranFileRequestPredicate> { ["taken"] = (in FortranFileRequest _) => takes };
-        using var io = new FortranIOContext(new FortranIO(options, [first, second], conditions));
+        using var io = new FortranIOContext(new FortranIO(options, providers: [first, second], conditions: conditions));
         io.Open(Caller, 11, file: "a"u8, status: "NEW"u8).ShouldBe(0);
         int connectedBefore;
         int connectedAfter;
@@ -306,7 +306,7 @@ public unsafe class FortranIOTests
 
         // Act
         var sut = new FortranIO(providers: [console, memory, disk]);
-        var named = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, [console, memory, disk]);
+        var named = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, providers: [console, memory, disk]);
 
         // Assert
         sut.Providers.ShouldBe([console, memory, disk]);
