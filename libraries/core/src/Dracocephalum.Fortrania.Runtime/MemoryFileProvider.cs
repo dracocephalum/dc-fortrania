@@ -178,9 +178,6 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     }
 
     /// <inheritdoc/>
-    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit == FortranStandardUnit.None;
-
-    /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request)
     {
         lock (_naming)

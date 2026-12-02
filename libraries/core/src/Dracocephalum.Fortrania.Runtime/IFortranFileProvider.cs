@@ -12,12 +12,11 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A <see cref="FortranIO"/> holds providers in an order, and a request
-/// goes to the first whose <see cref="CanProvide"/> takes it. The other
-/// members are called only on that one, for that request, so they need not
-/// ask again whether the file is theirs. A unit keeps the provider that
-/// opened its file, and a <c>CLOSE</c> that deletes goes to that one
-/// whatever the list holds by then.
+/// A <see cref="FortranIO"/> holds providers by name, and its rules say
+/// which gives a file; one is the default, which takes every file no rule
+/// gives to another. A provider is never asked whether a file is its own:
+/// what it is asked about, it answers. A unit keeps the provider that
+/// opened its file, and a <c>CLOSE</c> that deletes goes to that one.
 /// </para>
 /// <para>
 /// A provider may be asked by several contexts at once, on several
@@ -32,10 +31,12 @@ public
 #endif
 interface IFortranFileProvider
 {
-    /// <summary>Tells whether the file a request is for is this provider's to give.</summary>
-    /// <param name="request">Which file, and which statement of which program asks.</param>
-    /// <returns>Whether the request is to be answered here; where it is not, the next provider is asked.</returns>
-    bool CanProvide(in FortranFileRequest request);
+    /// <summary>
+    /// Gets the name a rule gives files to the provider by, one of a kind
+    /// among the providers of a <see cref="FortranIO"/>: the name of the
+    /// provider's type unless it says another.
+    /// </summary>
+    string Name => GetType().Name;
 
     /// <summary>Tells whether the file exists.</summary>
     /// <param name="request">Which file, and which statement of which program asks.</param>

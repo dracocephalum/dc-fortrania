@@ -106,6 +106,13 @@
          tools/benchmarks only. Nothing that is published refers to it. -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
 
+    <!-- A host's settings read as a host reads them, for the runtime's tests
+         of options that bind from them; the runtime itself refers to no
+         package. Tracks the TFM's major, net10.0 -> 10.0.x, and is not
+         below what the test stack brings in already. -->
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
+
     <!-- Version tracks the TFM's ASP.NET Core major. net10.0 -> 10.0.x -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.11" />
 

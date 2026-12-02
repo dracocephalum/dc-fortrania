@@ -6,8 +6,8 @@ using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
-/// What a program may do to the files of a disk provider, as its
-/// <see cref="DiskFileProvider.Access"/> says, in each way the provider
+/// What a program may do to the files of a disk provider, as the
+/// <see cref="FortranIOOptions.Access"/> says, in each way the provider
 /// has of holding a file.
 /// </summary>
 public unsafe class DiskFileProviderAccessTests
@@ -20,7 +20,7 @@ public unsafe class DiskFileProviderAccessTests
         // Arrange
         var path = NewFile(Records(4));
         var name = Encoding.UTF8.GetBytes(path);
-        var shared = new FortranIO(new DiskFileProvider { MemoryMode = mode });
+        var shared = new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider()]);
         using var io = new FortranIOContext(shared);
         using var other = new FortranIOContext(shared);
         try
@@ -62,7 +62,7 @@ public unsafe class DiskFileProviderAccessTests
     {
         // Arrange
         var path = NewFile(Encoding.ASCII.GetBytes("first line\nsecond line\nthird line\n"));
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode })) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider()])) { NewLine = "\n" };
         try
         {
             // Act: a line read, one written in place of the second, and
@@ -93,7 +93,7 @@ public unsafe class DiskFileProviderAccessTests
     {
         // Arrange
         var path = NewFile([]);
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode }));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider()]));
         try
         {
             long value = 7;
@@ -121,7 +121,7 @@ public unsafe class DiskFileProviderAccessTests
         // Arrange
         var path = NewFile(Records(2));
         var missing = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
-        using var io = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = mode, Access = FortranFileAccess.Read }));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.Read }, [new DiskFileProvider()]));
         try
         {
             long value = 5, read = 0;
@@ -158,8 +158,8 @@ public unsafe class DiskFileProviderAccessTests
         var taken = NewFile(Records(2));
         File.SetAttributes(mapped, FileAttributes.ReadOnly);
         File.SetAttributes(taken, FileAttributes.ReadOnly);
-        using var onMap = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Mapped }));
-        using var onSnapshot = new FortranIOContext(new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }));
+        using var onMap = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped }, [new DiskFileProvider()]));
+        using var onSnapshot = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider()]));
         try
         {
             long value = 5, read = 0;
@@ -194,7 +194,7 @@ public unsafe class DiskFileProviderAccessTests
         var path = NewFile(Records(2));
         using var context = new FortranContext(new FortranContextOptions
         {
-            IO = new FortranIO(new DiskFileProvider { MemoryMode = FortranFileMemoryMode.Snapshot }),
+            IO = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider()]),
         });
         var io = context.IO;
         try

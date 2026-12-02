@@ -7,8 +7,8 @@ using Dracocephalum.Fortrania.Runtime;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// What a buffer is worth to a file on disk: <c>DiskFileProvider</c> with
-/// its <c>BufferSize</c> set, against the same provider with none, which
+/// What a buffer is worth to a file on disk: a <c>FortranIO</c> with
+/// <c>BufferSize</c> set in its options, against the same with none, which
 /// reads and writes every record with a call to the system. Two uses are
 /// measured, the one a buffer is for and the one it is not: short lines
 /// written in sequence, and records read by number.
@@ -44,8 +44,8 @@ public unsafe class DiskBufferBenchmarks : IDisposable
         Directory.CreateDirectory(_folder);
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
         new Span<byte>(_record, RecordLength).Fill((byte)'x');
-        _plain = Open(new DiskFileProvider(), "plain");
-        _buffered = Open(new DiskFileProvider { BufferSize = Buffer }, "buffered");
+        _plain = Open(new FortranIOOptions(), "plain");
+        _buffered = Open(new FortranIOOptions { BufferSize = Buffer }, "buffered");
     }
 
     [GlobalCleanup]
@@ -81,9 +81,9 @@ public unsafe class DiskBufferBenchmarks : IDisposable
     [Benchmark(OperationsPerInvoke = BenchmarkConfig.Repeats)]
     public int ReadRecordsWithBuffer() => ReadRecords(_buffered!);
 
-    private FortranIOContext Open(DiskFileProvider provider, string name)
+    private FortranIOContext Open(FortranIOOptions options, string name)
     {
-        var io = new FortranIOContext(new FortranIO(provider));
+        var io = new FortranIOContext(new FortranIO(options));
         io.Require(io.Open(Caller, Lines, file: Encoding.UTF8.GetBytes(Path.Combine(_folder!, name + ".txt"))));
         io.Require(io.Open(Caller, Records, file: Encoding.UTF8.GetBytes(Path.Combine(_folder!, name + ".bin")), access: "DIRECT"u8, recl: RecordLength));
         for (var record = 1; record <= RecordCount; record++)

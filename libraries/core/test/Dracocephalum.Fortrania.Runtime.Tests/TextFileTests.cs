@@ -137,16 +137,24 @@ public class TextFileTests
     [InlineData(FortranStandardUnit.Input, true, false)]
     [InlineData(FortranStandardUnit.Output, true, false)]
     [InlineData(FortranStandardUnit.Error, true, false)]
-    public void CanProvide_WhenARequestIsForTheScreenOrKeyboard_ShouldBeTheConsolesAndNoFileProviders(
+    public void Resolve_WhenARequestIsForTheScreenOrKeyboard_ShouldBeTheConsolesWhateverTheRulesSay(
         FortranStandardUnit unit, bool console, bool files)
     {
-        // Arrange
-        var request = FileRequests.Request("a") with { StandardUnit = unit };
+        // Arrange: a rule that takes every file, to the files' provider.
+        var consoles = new ConsoleFileProvider();
+        var memory = new MemoryFileProvider();
+        var sut = new FortranIO(
+            new FortranIOOptions { Rules = [new FortranFileRule { Provider = nameof(MemoryFileProvider) }] },
+            [consoles, memory]);
+        var request = FileRequests.Request("a") with { StandardUnit = unit, Unit = 6 };
 
-        // Act & Assert
-        new ConsoleFileProvider().CanProvide(in request).ShouldBe(console);
-        new DiskFileProvider().CanProvide(in request).ShouldBe(files);
-        new MemoryFileProvider().CanProvide(in request).ShouldBe(files);
+        // Act
+        var provider = sut.Resolve(in request, out _);
+
+        // Assert
+        (provider == consoles).ShouldBe(console);
+        (provider == memory).ShouldBe(files);
+        sut.DefaultProvider.ShouldBeSameAs(memory);
     }
 
     [Fact]

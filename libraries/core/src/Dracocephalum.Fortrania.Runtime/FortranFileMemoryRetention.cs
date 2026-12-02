@@ -7,8 +7,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
 /// How long a <see cref="DiskFileProvider"/> keeps in memory what it holds
-/// of a file, as its <see cref="DiskFileProvider.MemoryRetention"/> or a
-/// rule's says.
+/// of a file, as the options of a <see cref="FortranIO"/> say,
+/// <see cref="FortranIOOptions.MemoryRetention"/>, or a rule's.
 /// </summary>
 /// <remarks>
 /// Nothing held in memory outlives the units that use it unless a host

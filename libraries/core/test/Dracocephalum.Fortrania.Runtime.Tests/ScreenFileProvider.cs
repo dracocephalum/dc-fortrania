@@ -2,8 +2,8 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
 /// A provider that gives a writer and a reader of a test's for the screen
-/// and keyboard, takes no request for a file, and remembers what it was
-/// asked for.
+/// and keyboard, and remembers what it was asked for. It is the console's
+/// provider where the options say so, <see cref="Options"/>.
 /// </summary>
 internal sealed class ScreenFileProvider(TextWriter output, TextReader? input = null) : IFortranFileProvider
 {
@@ -13,7 +13,8 @@ internal sealed class ScreenFileProvider(TextWriter output, TextReader? input = 
 
     public int Flushes { get; private set; }
 
-    public bool CanProvide(in FortranFileRequest request) => request.StandardUnit != FortranStandardUnit.None;
+    /// <summary>Gets options that make it the console's provider.</summary>
+    public static FortranIOOptions Options => new() { ConsoleProvider = nameof(ScreenFileProvider) };
 
     public bool Exists(in FortranFileRequest request) => true;
 

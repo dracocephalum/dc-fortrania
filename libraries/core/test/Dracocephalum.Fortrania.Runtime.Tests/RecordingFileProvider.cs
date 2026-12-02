@@ -1,17 +1,18 @@
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
-/// A provider that keeps its files in memory, takes only the names a test
-/// lets it, and remembers what it was asked, for tests of how a request
-/// finds its provider and what it carries.
+/// A provider that keeps its files in memory, under a name a test gives
+/// it, and remembers what it was asked, for tests of how a request finds
+/// its provider and what it carries.
 /// </summary>
 internal sealed class RecordingFileProvider : IFortranFileProvider
 {
     private readonly MemoryFileProvider _files = new();
 
-    /// <summary>Gets or sets what decides whether a request is taken; every request is, unless a test says otherwise.</summary>
-    public Func<FortranFileRequest, bool> Filter { get; set; } = _ => true;
+    /// <summary>Gets the name rules give it files by; its type's unless a test says another.</summary>
+    public string Name { get; init; } = nameof(RecordingFileProvider);
 
+    /// <summary>Gets how many times it was asked anything.</summary>
     public int Asked { get; private set; }
 
     public FortranFileRequest? Opened { get; private set; }
@@ -22,24 +23,28 @@ internal sealed class RecordingFileProvider : IFortranFileProvider
 
     public int Count => _files.Count;
 
-    public bool CanProvide(in FortranFileRequest request)
+    public bool Exists(in FortranFileRequest request)
     {
         Asked++;
-        return Filter(request);
+        return _files.Exists(in request);
     }
 
-    public bool Exists(in FortranFileRequest request) => _files.Exists(in request);
-
-    public string Identify(in FortranFileRequest request) => _files.Identify(in request);
+    public string Identify(in FortranFileRequest request)
+    {
+        Asked++;
+        return _files.Identify(in request);
+    }
 
     public FortranFile Open(in FortranFileRequest request)
     {
+        Asked++;
         Opened = request;
         return new OpenedFile(this, _files.Open(in request));
     }
 
     public void Delete(in FortranFileRequest request)
     {
+        Asked++;
         Deleted = request;
         _files.Delete(in request);
     }

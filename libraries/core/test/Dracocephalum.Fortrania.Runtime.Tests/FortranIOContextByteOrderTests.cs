@@ -152,7 +152,7 @@ public unsafe class FortranIOContextByteOrderTests
     {
         // Arrange
         var provider = new OrderedFileProvider(ofFile);
-        using var io = new FortranIOContext(new FortranIO(provider) { ByteOrder = ofShared }) { ByteOrder = ofContext };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { ByteOrder = ofShared }, [provider])) { ByteOrder = ofContext };
         io.Open(Caller, 11, file: "file"u8, form: "UNFORMATTED"u8, convert: System.Text.Encoding.ASCII.GetBytes(convert)).ShouldBe(0);
         var number = 1;
 
@@ -257,7 +257,7 @@ public unsafe class FortranIOContextByteOrderTests
         // Assert
         outer.ByteOrder.ShouldBe(FortranByteOrder.BigEndian);
         context.IO.ByteOrder.ShouldBe(FortranByteOrder.BigEndian);
-        new DiskFileProvider().ByteOrder.ShouldBe(FortranByteOrder.Default);
+        new FortranIO().ByteOrder.ShouldBe(FortranByteOrder.Default);
     }
 
     private static FortranIOContext Open(MemoryStream stream, string convert)
@@ -277,8 +277,6 @@ public unsafe class FortranIOContextByteOrderTests
         public MemoryStream Stream { get; } = new();
 
         public FortranByteOrder Asked { get; private set; }
-
-        public bool CanProvide(in FortranFileRequest request) => true;
 
         public bool Exists(in FortranFileRequest request) => true;
 

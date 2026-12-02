@@ -6,15 +6,15 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// What a file on disk has in memory while a program reads it, as a
-/// <see cref="DiskFileProvider"/> is told by its
-/// <see cref="DiskFileProvider.MemoryMode"/>.
+/// What a file on disk has in memory while a program reads it, as the
+/// options of a <see cref="FortranIO"/> say,
+/// <see cref="FortranIOOptions.MemoryMode"/>, or a rule's.
 /// </summary>
 /// <remarks>
 /// It is what the provider holds of the file and no more: the operating
 /// system keeps what it reads of any file in a cache of its own, whatever
-/// this says, and a provider may give a file a buffer besides,
-/// <see cref="DiskFileProvider.BufferSize"/>.
+/// this says, and a file may be given a buffer besides,
+/// <see cref="FortranIOOptions.BufferSize"/>.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal

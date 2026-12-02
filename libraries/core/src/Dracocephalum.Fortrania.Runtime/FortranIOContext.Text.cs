@@ -1170,7 +1170,7 @@ sealed unsafe partial class FortranIOContext
                     break;
                 default:
                     var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Unit = unit, StandardUnit = which };
-                    provider = _io.Providers.Find(in request);
+                    provider = _io.Resolve(in request, out _);
                     file = provider?.Open(in request) ?? FortranFile.Null;
                     break;
             }

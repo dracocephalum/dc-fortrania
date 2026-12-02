@@ -569,9 +569,10 @@ What is shared between contexts is a `FortranIO`, so the policy is the
 **A provider has a name, and a rule names the provider it means.** The
 name is the provider's type's unless the provider says another, and is
 one of a kind in a `FortranIO`, which is refused where two have the
-same. One provider is the default, the disk's unless told, and takes
-every file no rule gives to another. Nothing asks each provider in turn
-whether a file is its own.
+same. One provider is the default, the first given that is not the
+console's unless told, and takes every file no rule gives to another.
+Nothing asks each provider in turn whether a file is its own. Built:
+`DESIGN.md`, *A file name goes to the provider a rule names*.
 
 **What a `FortranIO` is told is one object that a host's settings can
 fill.** `FortranIOOptions` holds nothing but text, numbers and names of
@@ -623,11 +624,11 @@ values, so that it binds from a settings file as it stands:
 **The settings are no longer the disk's, and are named for a file.**
 `FortranFileMemoryMode`, `FortranFileAccess` and
 `FortranFileMemoryRetention` are so named already, `DESIGN.md`, *What a
-file's settings are called*. Left: `DiskFileRule` becomes
-`FortranFileRule`, and who else may have a file is a `FortranFileShare`,
-beside `FortranFileAccess` as the platform's `FileShare` is beside its
-`FileAccess`. A rule that takes files by what FORTRAN's `ACCESS=` says
-calls it `AccessMethod`.
+file's settings are called*, and a rule is a `FortranFileRule`, which
+takes files by what FORTRAN's `ACCESS=` says as its `AccessMethod`.
+Left: who else may have a file is a `FortranFileShare`, beside
+`FortranFileAccess` as the platform's `FileShare` is beside its
+`FileAccess`.
 
 **It has one constructor**, which is what a host's container of
 services wants:
@@ -690,6 +691,36 @@ files to it as to any provider:
 - **What a context is given by `Register`** stays, for the one run that
   reads the one stream, and goes through the policy too.
 
+**A context may have a `FortranIO` of its own, asked before the shared
+one.** It is a plain property of the context's input and output, none
+unless set, which a host sets and sets back between calls into a
+program, as it registers a stream today:
+
+    var streams = new StreamFileProvider();
+    context.IO.Local = new FortranIO(options, [streams]);
+    streams.Add("input.txt", stream);
+
+- **It is asked first, and takes only what it has.** It has no default
+  provider, so a file no rule of its gives to a provider that has it goes
+  on to the shared `FortranIO`, as a file not registered goes on today.
+- **A unit keeps the `FortranIO` that opened its file**, as it keeps the
+  provider, so a unit opened from the context's own is read, written,
+  closed and deleted through it after the property is set to another or
+  to none, and keeps it from the collector until then. Setting it says
+  where the next `OPEN` goes, and nothing more.
+- **Whoever sets it owns it**, and the context never disposes it. One
+  disposed under a unit that still has a file of it fails that unit's
+  statements with a status, and never reads memory that is gone.
+- **Two files of one name** can then be open at once, one from each, as
+  with a name registered and taken back today; that is said, not
+  refused.
+- **It is what `Register` becomes**, once `StreamFileProvider` is built:
+  everything `Register` does, a provider of streams in a context's own
+  `FortranIO` does too, with snapshots, `CopyOnWrite`, `Share` and
+  `FileClosing` besides. Bytes registered today are read where they lie
+  by any number of contexts at once, and `StreamFileProvider` keeps that.
+  Whether `Register` then goes is the review in `TODO.md`.
+
 **Three things follow, and are meant:**
 
 - **A `FortranIO` is as it was made.** Its providers and its rules are
@@ -698,8 +729,9 @@ files to it as to any provider:
   does not fit can be refused at the start. A host that wants other
   rules makes another.
 - **A provider is not asked whether it can take a file.** The rules say
-  which provider a file is from, so `CanProvide` goes, and a provider a
-  host writes is four calls.
+  which provider a file is from, so `CanProvide` is gone, and a provider
+  a host writes is four calls. The units a program starts with are the
+  one provider's the options name for the console, which no rule takes.
 - **Mapping is the one thing not every provider can do.** A snapshot is
   taken of any provider's file by reading it, and written back by
   writing it, where today the disk's file is opened again by its path.
@@ -725,18 +757,16 @@ files to it as to any provider:
 
 1. The policy moved from `DiskFileProvider` to `FortranIO`, in three
    parts:
-   1. The options, the rules that can be written down, providers and
-      conditions by name, and the one constructor, over providers as
-      they are; `DiskFileProvider` keeps what it does for the files a
-      rule gives it.
+   1. Built: the options, the rules that can be written down, providers
+      and conditions by name, and the one constructor, over providers
+      as they are, with `CanProvide` gone; `DiskFileProvider` does what
+      the `FortranIO` worked out for each file.
    2. What is held and kept, the table of files and the heap, moved to
       `FortranIO`, which is then disposed; `DiskFileProvider` is what
       gives a disk's files, and says that it can map.
    3. Tags and `Share`.
-2. `MemoryFileProvider` and `OverlayFileProvider` taken into it, and
-   `CanProvide` gone.
-3. `StreamFileProvider`, and what a context registers through the
-   policy.
+2. `MemoryFileProvider` and `OverlayFileProvider` taken into it.
+3. `StreamFileProvider`, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.
 5. The hosting package's two calls, when that package is begun.
 
