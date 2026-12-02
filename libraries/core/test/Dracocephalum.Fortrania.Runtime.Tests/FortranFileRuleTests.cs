@@ -250,9 +250,9 @@ public unsafe class FortranFileRuleTests
         var path = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var sut = new DiskFileProvider { Heap = heap };
         var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite };
-        using var io = new FortranIOContext(new FortranIO(options, [sut]));
+        using var sut = new FortranIO(options, [new DiskFileProvider()], heap: heap);
+        using var io = new FortranIOContext(sut);
         try
         {
             long value = -1, during = 0, after = 0;
@@ -276,7 +276,7 @@ public unsafe class FortranFileRuleTests
             // Assert: what the program did is gone with the file's unit,
             // and the next to ask finds the disk as it is.
             (during, after, exists, existsMade).ShouldBe((-1L, 1000L, 1, 0));
-            (held, heap.Live, sut.GetNames().Count).ShouldBe((0, 0, 0));
+            (held, heap.Live, sut.RetainedFiles.GetNames().Count).ShouldBe((0, 0, 0));
             File.ReadAllBytes(path).ShouldBe(Records(2));
         }
         finally
@@ -291,14 +291,14 @@ public unsafe class FortranFileRuleTests
         // Arrange
         var path = NewFile(Records(2));
         var heap = new CountingHeap();
-        var sut = new DiskFileProvider { Heap = heap };
         var options = new FortranIOOptions
         {
             MemoryMode = FortranFileMemoryMode.Snapshot,
             Access = FortranFileAccess.Read,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,
         };
-        using var io = new FortranIOContext(new FortranIO(options, [sut]));
+        using var sut = new FortranIO(options, [new DiskFileProvider()], heap: heap);
+        using var io = new FortranIOContext(sut);
         try
         {
             long first = 0, changed = 0;
@@ -318,7 +318,7 @@ public unsafe class FortranFileRuleTests
             Read(io, 11, 1, &changed).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
             var afterChange = (heap.Allocated, heap.Freed);
-            sut.Clear();
+            sut.RetainedFiles.Clear();
 
             // Assert
             (first, changed).ShouldBe((1000L, 7L));

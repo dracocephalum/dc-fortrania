@@ -48,7 +48,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var path = NewFile(Records(8));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider { Heap = heap }]);
+        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [new DiskFileProvider()], heap: heap);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         try
@@ -84,7 +84,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var path = NewFile(Records(4));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read }, [new DiskFileProvider { Heap = heap }]);
+        var shared = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read }, [new DiskFileProvider()], heap: heap);
         using var early = new FortranIOContext(shared);
         using var late = new FortranIOContext(shared);
         try
@@ -119,7 +119,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider { Heap = heap }]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode }, [new DiskFileProvider()], heap: heap));
         try
         {
             long value = 9000, read = 0;
@@ -215,8 +215,8 @@ public unsafe class DiskFileProviderMemoryModeTests
     }
 
     [Fact]
-    public void Heap_WhenSetToNone_ShouldRefuse() =>
-        Should.Throw<ArgumentNullException>(() => new DiskFileProvider { Heap = null! });
+    public void Heap_WhenNoneIsGiven_ShouldBeTheSystems() =>
+        new FortranIO(heap: null).Heap.ShouldBeSameAs(FortranHeap.Native);
 
     private static string NewFile(byte[] contents)
     {

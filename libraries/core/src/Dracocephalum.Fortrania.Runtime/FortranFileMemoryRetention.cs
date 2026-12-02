@@ -6,8 +6,8 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// How long a <see cref="DiskFileProvider"/> keeps in memory what it holds
-/// of a file, as the options of a <see cref="FortranIO"/> say,
+/// How long a <see cref="FortranIO"/> keeps in memory what it holds of
+/// a file, as the options of a <see cref="FortranIO"/> say,
 /// <see cref="FortranIOOptions.MemoryRetention"/>, or a rule's.
 /// </summary>
 /// <remarks>
@@ -35,8 +35,8 @@ enum FortranFileMemoryRetention
     UntilClosed,
 
     /// <summary>
-    /// Until the provider is told to let go,
-    /// <see cref="DiskFileProvider.Clear"/>. A snapshot that is only read
+    /// Until the <see cref="FortranIO"/> is told to let go,
+    /// <see cref="FortranRetainedFiles.Clear"/>. A snapshot that is only read
     /// stays for the next <c>OPEN</c>, which takes another only where the
     /// file has changed on the disk. Under
     /// <see cref="FortranFileAccess.CopyOnWrite"/> what a program wrote, made

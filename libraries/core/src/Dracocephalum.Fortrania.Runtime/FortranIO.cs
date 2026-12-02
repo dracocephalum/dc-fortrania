@@ -24,6 +24,13 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// before anything here.
 /// </para>
 /// <para>
+/// It holds in memory what its rules say is held: one copy of a file for
+/// every unit on it, of whichever context, and what is kept after the last
+/// unit is closed. That memory comes from its <see cref="Heap"/>, and is
+/// given back when the last unit is closed, when what is kept is let go,
+/// <see cref="RetainedFiles"/>, or when it is disposed.
+/// </para>
+/// <para>
 /// It is as it was made: its providers and rules are given once, and
 /// what does not fit is refused then, not at the first <c>OPEN</c>. It is
 /// then safe to use from several threads at once with nothing to guard.
@@ -39,11 +46,12 @@ internal
 #else
 public
 #endif
-sealed class FortranIO
+sealed partial class FortranIO : IDisposable
 {
     private readonly Rule[] _rules;
     private readonly FortranFileTreatment _treatment;
     private readonly IFortranFileProvider? _console;
+    private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
     /// <param name="options">How files are treated, and the rules; every setting as it is unless set, when left <see langword="null"/>. It is read now and not again.</param>
@@ -53,18 +61,23 @@ sealed class FortranIO
     /// when left <see langword="null"/>; with none, no file can be opened.
     /// </param>
     /// <param name="conditions">What a rule's <see cref="FortranFileRule.Condition"/> names, by name.</param>
+    /// <param name="heap">Where the memory of what is held of a file comes from; the system's own, when left <see langword="null"/>.</param>
     /// <exception cref="ArgumentException">
     /// Two providers have one name, or a name in the options is not
     /// there: of the default provider, or a rule's provider or condition;
     /// or a rule is none, has an empty pattern or a buffer of fewer bytes
-    /// than none.
+    /// than none; or files are to be mapped from a provider that has no
+    /// file of the system's, <see cref="IFortranFileHandleProvider"/>.
     /// </exception>
     public FortranIO(
         FortranIOOptions? options = null,
         IEnumerable<IFortranFileProvider>? providers = null,
-        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null,
+        FortranHeap? heap = null)
     {
         options ??= new FortranIOOptions();
+        Heap = heap ?? FortranHeap.Native;
+        RetainedFiles = new FortranRetainedFiles(this);
         IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
@@ -100,6 +113,10 @@ sealed class FortranIO
         ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
         _treatment = new FortranFileTreatment(options.MemoryMode, options.Access, options.MemoryRetention, options.BufferSize, FortranByteOrder.Default);
         ByteOrder = options.ByteOrder;
+        if (!CanHold(DefaultProvider, in _treatment))
+        {
+            throw new ArgumentException($"The files are to be mapped, and the default provider, {DefaultProvider?.Name}, has no file of the system's to map.", nameof(options));
+        }
 
         var rules = options.Rules ?? [];
         _rules = new Rule[rules.Count];
@@ -111,6 +128,11 @@ sealed class FortranIO
             }
 
             _rules[index] = Make(rules[index], byName, conditions);
+            var provider = _rules[index].Provider ?? DefaultProvider;
+            if (!CanHold(provider, _rules[index].Treatment))
+            {
+                throw new ArgumentException($"Rule {index + 1}: its files are to be mapped, and its provider, {provider?.Name}, has no file of the system's to map.", nameof(options));
+            }
         }
 
         Rules = [.. rules];
@@ -125,6 +147,12 @@ sealed class FortranIO
     /// <summary>Gets the rules, in the order they are asked.</summary>
     public IReadOnlyList<FortranFileRule> Rules { get; }
 
+    /// <summary>Gets where the memory of what is held of a file comes from.</summary>
+    public FortranHeap Heap { get; }
+
+    /// <summary>Gets what is kept in memory after the last unit on a file is closed, which a host takes and lets go of.</summary>
+    public FortranRetainedFiles RetainedFiles { get; }
+
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers
     /// in, for every context given this that says none of its own, where
@@ -132,6 +160,23 @@ sealed class FortranIO
     /// <see cref="FortranByteOrder.Default"/> is the order of the machine.
     /// </summary>
     public FortranByteOrder ByteOrder { get; }
+
+    /// <summary>
+    /// Lets go of everything kept in memory, as
+    /// <see cref="FortranRetainedFiles.Clear"/> does,
+    /// and opens nothing more. What a unit is still connected to goes when
+    /// that unit is closed: its memory is never given back under it.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        ClearRetained();
+    }
 
     // Which provider gives the file a request is for, and how it is
     // treated: as the first rule that takes it says, or the options. The
@@ -157,6 +202,12 @@ sealed class FortranIO
 
         return DefaultProvider;
     }
+
+    // Whether a provider can give its files as a treatment says: any can
+    // be read whole into memory, and only one whose files are the
+    // system's can be mapped.
+    private static bool CanHold(IFortranFileProvider? provider, in FortranFileTreatment treatment) =>
+        treatment.MemoryMode != FortranFileMemoryMode.Mapped || provider is null or IFortranFileHandleProvider;
 
     // What is wrong with a rule, in words; nothing where it can be made.
     private static string? Check(

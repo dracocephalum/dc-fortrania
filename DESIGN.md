@@ -1649,13 +1649,13 @@ is its `MemoryMode`, a `FortranFileMemoryMode`, in the options or a rule:
   buffer. The operating system keeps what it reads of any file in a cache
   of its own whatever this says, which is not what is named here.
 - **`Snapshot` is a copy of the whole file, taken once.** The file is
-  read into a block of its size from the provider's `Heap`, the system's
-  unless set, aligned to a page, and closed. After that nothing is read
-  from disk and every read takes the same time, which suits a program
-  that uses most of a file. Contexts that open the file through one
-  provider get one snapshot between them, counted, and given back when
-  the last unit is closed. What is done to the file on disk meanwhile is
-  not seen through it.
+  read into a block of its size from the `FortranIO`'s `Heap`, the
+  system's unless given, aligned to a page, and closed. After that
+  nothing is read from disk and every read takes the same time, which
+  suits a program that uses most of a file. Contexts that open the file
+  through one `FortranIO` get one snapshot between them, counted, and
+  given back when the last unit is closed. What is done to the file on
+  disk meanwhile is not seen through it.
 - **`Mapped` has the operating system map the file**, which reads a page
   when it is first touched and shares the pages with every program that
   maps the file. Opening costs nothing by the file's size, which suits a
@@ -1761,12 +1761,12 @@ do, and for files that lie where nothing may be written.
   From there the file grows and is made shorter as one written back
   does, by pieces of the heap behind it and a length beside it.
 - **A file the program makes, replaces or takes as scratch is in memory
-  alone**, in pieces, so that such a provider writes nothing to the disk
-  at all.
+  alone**, in pieces, so that nothing at all is written where the files
+  are.
 - **A file the program deletes is gone for the program and stays on the
   disk.** It is not found again, and may be made new.
 - **What was written, made and deleted is gone when the file is closed,
-  unless the provider is told to keep it**, `MemoryRetention`, below. A
+  unless it is said to be kept**, `MemoryRetention`, below. A
   program that writes a record, closes the file and opens it again finds
   the file as the disk has it, and not the record. That is the same for
   every way of holding a file, and the price of nothing being held that
@@ -1774,17 +1774,19 @@ do, and for files that lie where nothing may be written.
 - **A host that keeps what programs did takes it afterwards, and says
   when it is done with it.** `GetNames` and `TryOpenRead` give the files
   kept, each as a stream to read, by the names the program gave; `Clear`
-  lets go of them all and has the deleted files found again. A provider
-  dropped without that gives its memory back when the collector comes to
-  it, which is told of what is held. One that keeps nothing takes a file
-  when it is closed, `FortranIOContext.FileClosing`.
+  lets go of them all and has the deleted files found again. All three
+  are the `FortranIO`'s `RetainedFiles`, which is everything kept after
+  a file's last unit, under one name. One dropped without being cleared or disposed
+  gives its memory back when the collector comes to it, which is told of
+  what is held. A host that keeps nothing takes a file when it is
+  closed, `FortranIOContext.FileClosing`.
 - **A file mapped as the program's own is kept open** for as long as a
-  unit has it or the provider keeps it, and is not to be made shorter by
-  anyone meanwhile.
+  unit has it or it is kept, and is not to be made shorter by anyone
+  meanwhile.
 
-It does for the files of a disk what `OverlayFileProvider` does for the
-files of any provider, and does it without taking a copy of a file that
-is mapped; the overlay stays for a host's own providers. Read from the
+It does for the files of any provider what `OverlayFileProvider` does,
+and does it without taking a copy of a file that is mapped; the overlay
+is to be taken into it. Read from the
 disk, a file that would be copied when written took 1.01 of a plain read
 from disk, three runs, and once written 0.02, as a snapshot.
 
@@ -1807,6 +1809,38 @@ exception, and one word to look for: wherever memory may be held after a
 context is done, the code says `UntilCleared`. A file written back to
 the disk is let go with its last unit whatever is said, being on the
 disk, and so is a mapping, which costs nothing to take again.
+
+**What is held of a file is the `FortranIO`'s, whatever provider the
+file is from.** The table of files, every snapshot and every file
+changed in memory alone, and the heap their memory comes from, are the
+`FortranIO`'s, so that a provider is a source of bytes and no more: it
+says whether a file is there and which file a name is, opens it and
+deletes it.
+
+- **A file held in memory is read and written through its provider.** A
+  snapshot is read whole through a file the provider opens to be read,
+  and written back through one it opens to be written; a file kept from
+  changes is read through the provider's own until the first write. So
+  a snapshot, `CopyOnWrite` and what is kept work for a file of any
+  provider, of memory or of a host's own, as for one on the disk.
+- **A file is mapped only from a provider whose files are the operating
+  system's**, `IFortranFileHandleProvider`, which gives the system's
+  handle of one; the disk's is one. Options or a rule that would map
+  the files of any other are refused when the `FortranIO` is made. The
+  same handle says when the file was last written, by which a snapshot
+  that is kept is known to be out of date; of a provider without one the
+  length alone tells.
+- **A file to be only read is given so by any provider.** Where a
+  provider gives one that can be written, it is put inside one that says
+  it cannot, so a write to it fails with 13 as it does on the disk.
+- **A `FortranIO` is disposed**, and lets go of everything it keeps, as
+  `RetainedFiles.Clear` does, and opens nothing more. What a unit is still connected
+  to goes when that unit is closed: memory is never given back under a
+  unit that may be reading it. A context made with no `FortranIO` makes
+  one of its own and disposes it with itself.
+- **A file is looked for in the table only where the table holds
+  something**, so a `FortranIO` that holds nothing asks a provider what
+  it asked before, and no more.
 
 **One provider of the disk is one account of it.** Two disk providers in
 one `FortranIO`, each given some of a disk's files by the rules, would
@@ -2034,8 +2068,8 @@ built, since nothing that shares a file so has been met.
 | What is shared | The first rule | Written by several |
 |---|---|---|
 | Bytes registered with a context | holds | not written |
-| A snapshot of a disk file | holds | as the third rule says; not written under `Read` |
-| A disk file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
+| A snapshot of a file | holds | as the third rule says; not written under `Read` |
+| A file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
 | The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |

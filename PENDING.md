@@ -482,7 +482,7 @@ nothing it does reaches the disk*. Left of it:
   `CopyOnWrite` where the provider holds nothing in memory: a snapshot
   is taken at the first write. A host that would have a page copied in
   place of the file says `Mapped`.
-- **What a provider is told to keep it keeps until `Clear`**, every
+- **What a `FortranIO` is told to keep it keeps until `Clear`**, every
   file together. Nothing lets go of one file, or of those not opened for
   a time.
 - **A rule is found by asking each in turn**, at every `OPEN`. A
@@ -734,9 +734,10 @@ program, as it registers a stream today:
   one provider's the options name for the console, which no rule takes.
 - **Mapping is the one thing not every provider can do.** A snapshot is
   taken of any provider's file by reading it, and written back by
-  writing it, where today the disk's file is opened again by its path.
-  A mapping wants a file of the operating system's, so a provider that
-  has one says so, by one more interface, and the disk's does.
+  writing it. A mapping wants a file of the operating system's, so a
+  provider that has one says so, `IFortranFileHandleProvider`, and the
+  disk's does. Built: `DESIGN.md`, *What is held of a file is the
+  `FortranIO`'s, whatever provider the file is from*.
 
 **Open, with what is leaned to:**
 
@@ -761,9 +762,9 @@ program, as it registers a stream today:
       and conditions by name, and the one constructor, over providers
       as they are, with `CanProvide` gone; `DiskFileProvider` does what
       the `FortranIO` worked out for each file.
-   2. What is held and kept, the table of files and the heap, moved to
-      `FortranIO`, which is then disposed; `DiskFileProvider` is what
-      gives a disk's files, and says that it can map.
+   2. Built: what is held and kept, the table of files and the heap,
+      moved to `FortranIO`, which is then disposed; `DiskFileProvider`
+      is what gives a disk's files, and says that it can map.
    3. Tags and `Share`.
 2. `MemoryFileProvider` and `OverlayFileProvider` taken into it.
 3. `StreamFileProvider`, and a context's own `FortranIO`.

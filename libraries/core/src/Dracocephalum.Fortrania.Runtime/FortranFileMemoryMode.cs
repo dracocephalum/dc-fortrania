@@ -11,7 +11,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <see cref="FortranIOOptions.MemoryMode"/>, or a rule's.
 /// </summary>
 /// <remarks>
-/// It is what the provider holds of the file and no more: the operating
+/// It is what the runtime holds of the file and no more: the operating
 /// system keeps what it reads of any file in a cache of its own, whatever
 /// this says, and a file may be given a buffer besides,
 /// <see cref="FortranIOOptions.BufferSize"/>.
@@ -23,7 +23,7 @@ public
 #endif
 enum FortranFileMemoryMode
 {
-    /// <summary>Nothing: each record read or written is a call to the system, or goes through the provider's buffer where it has one.</summary>
+    /// <summary>Nothing: each record read or written is a call to the system, or goes through the file's buffer where it has one.</summary>
     None,
 
     /// <summary>

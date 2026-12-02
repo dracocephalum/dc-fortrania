@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+// Part of the Fortrania runtime, which code translated from FORTRAN 77 calls.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.MemoryMappedFiles;
+using System.Threading;
+
+namespace Dracocephalum.Fortrania.Runtime;
+
+/// <content>
+/// Files held in memory that are only read: a snapshot, one copy for every
+/// context, taken anew where the file has changed; and a file mapped. How
+/// a file is read whole into memory, and mapped, for any of them.
+/// </content>
+#if FORTRANIA_RUNTIME_INTERNAL
+internal
+#else
+public
+#endif
+sealed unsafe partial class FortranIO
+{
+    // The most one read of a provider's file is asked for when a snapshot
+    // is taken.
+    private const int ReadAtOnce = 1 << 30;
+
+    // The snapshots that are only read and that a unit is connected to or
+    // that are kept, by provider and identity. Read and changed under the
+    // lock.
+    private readonly Lock _snapshotsLock = new();
+    private readonly Dictionary<FileKey, SnapshotBlock> _snapshots = [];
+
+    // A file over the snapshot of the file, which is taken where no unit
+    // has one or the file has changed since.
+    private MemoryRegionFile OpenSnapshot(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        var key = new FileKey(provider, provider.Identify(in request));
+        var treatment = request.Treatment;
+        lock (_snapshotsLock)
+        {
+            var (stamp, length) = StampOf(provider, in request);
+            if (!_snapshots.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != length)
+            {
+                // One that is there and out of date stays with the units
+                // that have it, and is given back when the last closes;
+                // one that was only kept goes now.
+                if (block is { Users: 0 })
+                {
+                    block.Dispose();
+                }
+
+                block = new SnapshotBlock(ReadWhole(provider, in request, out var read), read, stamp, isCounted: !Heap.IsManaged);
+                _snapshots[key] = block;
+            }
+
+            block.Users++;
+            block.IsRetained |= treatment.MemoryRetention == FortranFileMemoryRetention.UntilCleared;
+            return new MemoryRegionFile(block.Address, block.Length, canWrite: false, new SnapshotUse(this, key, block)) { ByteOrder = treatment.ByteOrder };
+        }
+    }
+
+    // When the file was last written and how long it is, by which a
+    // snapshot that is kept is known to be out of date. A provider that
+    // has no file of the system's says no time, and the length alone
+    // tells.
+    private static (DateTime Stamp, long Length) StampOf(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        if (provider is IFortranFileHandleProvider handles)
+        {
+            using var handle = handles.OpenHandle(in request, FileAccess.Read);
+            return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
+        }
+
+        using var file = provider.Open(ForReading(in request));
+        return (default, file.Length);
+    }
+
+    // A block of the heap the size of the file, with the file read into
+    // it through a file of the provider's. The length is what was read,
+    // which is the block's unless the file was made shorter meanwhile.
+    private FortranHeapBlock ReadWhole(IFortranFileProvider provider, in FortranFileRequest request, out long length)
+    {
+        using var file = provider.Open(ForReading(in request));
+        length = file.Length;
+
+        // A page's alignment, so that the block lies as a mapping would.
+        var memory = Heap.Rent(length, Environment.SystemPageSize);
+        try
+        {
+            var address = memory.Address;
+            long done = 0;
+            while (done < length)
+            {
+                var read = file.Read(done, new Span<byte>(address + done, (int)Math.Min(length - done, ReadAtOnce)));
+                if (read == 0)
+                {
+                    // Made shorter by someone while it was read.
+                    break;
+                }
+
+                done += read;
+            }
+
+            length = done;
+            return memory;
+        }
+        catch
+        {
+            memory.Dispose();
+            throw;
+        }
+    }
+
+    private void Release(FileKey key, SnapshotBlock block)
+    {
+        lock (_snapshotsLock)
+        {
+            if (--block.Users > 0)
+            {
+                return;
+            }
+
+            var isCurrent = _snapshots.TryGetValue(key, out var current) && ReferenceEquals(current, block);
+            if (isCurrent && block.IsRetained)
+            {
+                // Kept for the next OPEN, until the FortranIO is cleared.
+                return;
+            }
+
+            if (isCurrent)
+            {
+                _snapshots.Remove(key);
+            }
+
+            block.Dispose();
+        }
+    }
+
+    private static MemoryRegionFile OpenMapped(IFortranFileProvider provider, in FortranFileRequest request)
+    {
+        var mapped = Map(provider, in request, MemoryMappedFileAccess.Read);
+        return new MemoryRegionFile(mapped.Address, mapped.Length, canWrite: false, mapped.Owner) { ByteOrder = request.Treatment.ByteOrder };
+    }
+
+    // The file mapped into memory, the whole of it, to be read, or to be
+    // read and written, or as the program's own.
+    private static FixedMemory Map(IFortranFileProvider provider, in FortranFileRequest request, MemoryMappedFileAccess access)
+    {
+        if (provider is not IFortranFileHandleProvider handles)
+        {
+            throw new NotSupportedException($"The provider {provider.Name} has no file of the system's to map.");
+        }
+
+        // Shared as a file is, so that a unit connected to it with nothing
+        // held, of this program or another, does not keep it from being
+        // mapped.
+        var handle = handles.OpenHandle(in request, access == MemoryMappedFileAccess.ReadWrite ? FileAccess.ReadWrite : FileAccess.Read);
+        MemoryMappedFile? map = null;
+        MemoryMappedViewAccessor? view = null;
+        try
+        {
+            // The system maps no file that is empty.
+            var length = RandomAccess.GetLength(handle);
+            if (length == 0)
+            {
+                handle.Dispose();
+                return FixedMemory.None;
+            }
+
+            map = MemoryMappedFile.CreateFromFile(handle, null, 0, access, HandleInheritability.None, leaveOpen: false);
+            view = map.CreateViewAccessor(0, 0, access);
+            var mapped = new MappedView(map, view);
+            return new FixedMemory(mapped.Address, length, mapped);
+        }
+        catch
+        {
+            view?.Dispose();
+            map?.Dispose();
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    // A file's bytes in memory, and how many units of how many contexts
+    // are connected to them. The count is read and changed under the
+    // lock of the snapshots.
+    private sealed class SnapshotBlock : IDisposable
+    {
+        private readonly bool _isCounted;
+        private int _isDisposed;
+
+        public SnapshotBlock(FortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
+        {
+            Memory = memory;
+            Length = length;
+            Stamp = stamp;
+
+            // One that is kept may be left to a finalizer, where its
+            // FortranIO is dropped, so the collector is told of memory it
+            // does not count itself.
+            _isCounted = isCounted && memory.Length > 0;
+            if (_isCounted)
+            {
+                GC.AddMemoryPressure(memory.Length);
+            }
+        }
+
+        ~SnapshotBlock()
+        {
+            // The collector's thread has nobody to tell, and an exception
+            // it does not catch ends the process.
+            try
+            {
+                Free();
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+            }
+        }
+
+        public FortranHeapBlock Memory { get; }
+
+        public byte* Address => Memory.Address;
+
+        // What was read of the file, which is the block's length unless
+        // the file was made shorter meanwhile.
+        public long Length { get; }
+
+        // When the file was last written, as it was when the snapshot was
+        // taken; none where the provider has no file of the system's.
+        public DateTime Stamp { get; }
+
+        public int Users { get; set; }
+
+        // Whether the snapshot stays when no unit is connected to it,
+        // which a rule or the options say.
+        public bool IsRetained { get; set; }
+
+        public void Dispose()
+        {
+            Free();
+            GC.SuppressFinalize(this);
+        }
+
+        private void Free()
+        {
+            if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
+            {
+                return;
+            }
+
+            var bytes = Memory.Length;
+            Memory.Dispose();
+            if (_isCounted)
+            {
+                GC.RemoveMemoryPressure(bytes);
+            }
+        }
+    }
+
+    // One unit's hold on a snapshot, let go when its file is disposed.
+    private sealed class SnapshotUse(FortranIO io, FileKey key, SnapshotBlock block) : IDisposable
+    {
+        public void Dispose() => io.Release(key, block);
+    }
+
+    // A file mapped into memory: the mapping, the view of the whole of it,
+    // and the address the view was taken at, held until disposed.
+    private sealed class MappedView : IDisposable
+    {
+        private readonly MemoryMappedFile _map;
+        private readonly MemoryMappedViewAccessor _view;
+
+        public MappedView(MemoryMappedFile map, MemoryMappedViewAccessor view)
+        {
+            _map = map;
+            _view = view;
+            byte* start = null;
+            view.SafeMemoryMappedViewHandle.AcquirePointer(ref start);
+            Address = start + view.PointerOffset;
+        }
+
+        public byte* Address { get; }
+
+        // Has the system write to the file what was written to the view.
+        public void Flush() => _view.Flush();
+
+        public void Dispose()
+        {
+            _view.SafeMemoryMappedViewHandle.ReleasePointer();
+            _view.Dispose();
+            _map.Dispose();
+        }
+    }
+}
