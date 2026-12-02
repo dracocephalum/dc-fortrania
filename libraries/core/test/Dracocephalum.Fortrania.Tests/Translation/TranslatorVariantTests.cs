@@ -48,13 +48,13 @@ public sealed class TranslatorVariantTests : IDisposable
 
             public static int OnTheMachine()
             {
-                using var context = new FortranContext();
+                using var context = new FortranContext(null, new FortranIO());
                 return context.Get<Example.Toolkit.Core>().WHICH();
             }
 
             private static int On(string system)
             {
-                using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system) });
+                using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system) }, new FortranIO());
                 return context.Get<Example.Toolkit.Core>().WHICH();
             }
         }
@@ -205,7 +205,7 @@ public sealed class TranslatorVariantTests : IDisposable
 
                 private static int Run(string system, BufferPlacement placement)
                 {
-                    using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), BufferPlacement = placement });
+                    using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), BufferPlacement = placement }, new FortranIO());
                     return context.Get<Example.Toolkit.Core>().RUN();
                 }
             }

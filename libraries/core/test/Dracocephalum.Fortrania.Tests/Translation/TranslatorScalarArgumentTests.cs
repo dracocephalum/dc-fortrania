@@ -18,7 +18,7 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
         {
             public static double[] Run()
             {
-                using var context = new FortranContext();
+                using var context = new FortranContext(null, new FortranIO());
                 var core = context.Get<Example.Toolkit.Core>();
                 BODY
             }

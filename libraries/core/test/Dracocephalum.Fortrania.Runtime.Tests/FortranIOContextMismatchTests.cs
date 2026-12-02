@@ -77,7 +77,7 @@ public unsafe class FortranIOContextMismatchTests
 
     private static FortranIOContext Open(string access, string form)
     {
-        var io = new FortranIOContext();
+        var io = new FortranIOContext(new FortranIO());
         io.Register("memory", new MemoryStream(new byte[16]));
         var isDirect = access == "DIRECT";
         io.Open(Caller, 11, file: "memory"u8, access: System.Text.Encoding.ASCII.GetBytes(access), form: System.Text.Encoding.ASCII.GetBytes(form), recl: isDirect ? 8 : null).ShouldBe(0);

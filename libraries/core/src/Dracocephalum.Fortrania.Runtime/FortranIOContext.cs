@@ -85,25 +85,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private readonly Unit?[] _standardUnits = new Unit?[3];
     private readonly object?[] _standardSources = new object?[3];
 
-    // The FortranIO it made itself, where it was given none, which is its
-    // to dispose.
-    private readonly FortranIO? _owned;
-
     private bool _isDisposed;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FortranIOContext"/>
-    /// class, for files on disk, with a <see cref="FortranIO"/> of its own,
-    /// which it disposes when it is disposed.
-    /// </summary>
-    public FortranIOContext()
-        : this(new FortranIO())
-    {
-        _owned = _io;
-    }
-
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
-    /// <param name="io">What decides what a file name stands for, which other contexts may have been given too.</param>
+    /// <param name="io">What decides what a file name stands for, which other contexts may have been given too; its maker's to dispose.</param>
     public FortranIOContext(FortranIO io)
     {
         ArgumentNullException.ThrowIfNull(io);
@@ -764,8 +749,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
         {
             ReleaseStandard(index);
         }
-
-        _owned?.Dispose();
 
         thrown?.Throw();
     }

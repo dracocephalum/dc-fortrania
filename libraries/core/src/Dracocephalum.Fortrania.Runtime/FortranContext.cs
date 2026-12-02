@@ -51,28 +51,27 @@ sealed partial class FortranContext : IDisposable
     private nint _handle;
     private bool _isDisposed;
 
-    /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class, for files on disk, with input and output of its own.</summary>
-    public FortranContext()
-        : this(io: null, heap: null, BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth)
-    {
-    }
-
-    /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class.</summary>
-    /// <param name="io">What decides what a file name stands for, which other contexts may be given too.</param>
-    public FortranContext(FortranIO io)
-        : this(io, heap: null, BufferPlacement.Default, FortranContextOptions.DefaultCallbackDepth)
-    {
-    }
-
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
-    /// <param name="options">What the program is given.</param>
-    public FortranContext(FortranContextOptions options)
-        : this(
-            (options ?? throw new ArgumentNullException(nameof(options))).IO,
-            options.Heap,
-            options.BufferPlacement,
-            options.CallbackDepth)
+    /// <param name="options">What the program is given; everything as it is unless set, where <see langword="null"/>.</param>
+    /// <param name="io">
+    /// What decides what a file name stands for, which other contexts may
+    /// be given too. It is its maker's to dispose, after the contexts it
+    /// was given to.
+    /// </param>
+    /// <remarks>
+    /// The options come first and the services the context is given after
+    /// them, so the options are not optional: what is given after them is
+    /// not. A host with none passes <see langword="null"/>.
+    /// </remarks>
+    public FortranContext(FortranContextOptions? options, FortranIO io)
     {
+        ArgumentNullException.ThrowIfNull(io);
+        options ??= new FortranContextOptions();
+        ArgumentOutOfRangeException.ThrowIfNegative(options.CallbackDepth, nameof(options));
+        IO = new FortranIOContext(io) { Context = this };
+        Heap = new FortranHeapContext(options.Heap);
+        StateMemory = new StateMemory(Heap);
+        Arena = new BufferArena(Heap, options.BufferPlacement, options.CallbackDepth);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
@@ -96,17 +95,6 @@ sealed partial class FortranContext : IDisposable
         CommandLine = options.CommandLine;
         AllowsCommands = options.AllowsCommands;
         Clock = options.Clock ?? TimeProvider.System;
-    }
-
-    // Given no FortranIO, its input and output makes one of its own for
-    // files on disk, and disposes it with the context.
-    private FortranContext(FortranIO? io, FortranHeap? heap, BufferPlacement buffers, int callbackDepth)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(callbackDepth);
-        IO = io is null ? new FortranIOContext { Context = this } : new FortranIOContext(io) { Context = this };
-        Heap = new FortranHeapContext(heap);
-        StateMemory = new StateMemory(Heap);
-        Arena = new BufferArena(Heap, buffers, callbackDepth);
     }
 
     /// <summary>

@@ -143,9 +143,7 @@ public class TextFileTests
         // Arrange: a rule that takes every file, to the files' provider.
         var consoles = new ConsoleFileProvider();
         var memory = new MemoryFileProvider();
-        var sut = new FortranIO(
-            new FortranIOOptions { Rules = [new FortranFileRule { Provider = nameof(MemoryFileProvider) }] },
-            [consoles, memory]);
+        var sut = new FortranIO(new FortranIOOptions { Rules = [new FortranFileRule { Provider = nameof(MemoryFileProvider) }] }, providers: [consoles, memory]);
         var request = FileRequests.Request("a") with { StandardUnit = unit, Unit = 6 };
 
         // Act

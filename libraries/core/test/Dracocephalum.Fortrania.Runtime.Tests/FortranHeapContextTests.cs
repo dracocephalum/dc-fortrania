@@ -126,7 +126,7 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var context = new FortranContext(new FortranContextOptions { Heap = heap, BufferPlacement = BufferPlacement.Arena });
+        var context = new FortranContext(new FortranContextOptions { Heap = heap, BufferPlacement = BufferPlacement.Arena }, new FortranIO());
 
         // Act
         context.StateMemory.Allocate(40);
@@ -153,8 +153,8 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        using var first = new FortranContext(new FortranContextOptions { Heap = heap });
-        using var second = new FortranContext(new FortranContextOptions { Heap = heap });
+        using var first = new FortranContext(new FortranContextOptions { Heap = heap }, new FortranIO());
+        using var second = new FortranContext(new FortranContextOptions { Heap = heap }, new FortranIO());
 
         // Act
         var one = first.StateMemory.Allocate(8);

@@ -39,7 +39,7 @@ public class CSharpEmitterProgramTests
             {
                 Environment.SetEnvironmentVariable("FORTRANIA_DEMO_VALUE", "hello there");
                 using var output = new System.IO.StringWriter();
-                using var context = new FortranContext { CommandLine = ["demo", "one", "two words"] };
+                using var context = new FortranContext(null, new FortranIO()) { CommandLine = ["demo", "one", "two words"] };
                 context.IO.Output = output;
                 context.IO.NewLine = "\n";
                 try

@@ -1443,9 +1443,10 @@ context's own first.
 
 `FortranIO` is the shared half of a program's input and output, as
 `FortranIOContext` is one context's. A host makes one and may give it to
-several contexts, which then find the same files under the same names; a
-context given none makes its own. What it holds and how a request finds
-its way:
+several contexts, which then find the same files under the same names.
+Every context is given one, to its constructor, and none makes its own:
+whoever made a `FortranIO` disposes it, after the contexts it gave it
+to. What it holds and how a request finds its way:
 
 - **Left as made it has one provider, `DiskFileProvider`:** a name is a
   path on disk, opened through the operating system's own handle and read
@@ -1833,11 +1834,19 @@ deletes it.
 - **A file to be only read is given so by any provider.** Where a
   provider gives one that can be written, it is put inside one that says
   it cannot, so a write to it fails with 13 as it does on the disk.
-- **A `FortranIO` is disposed**, and lets go of everything it keeps, as
-  `RetainedFiles.Clear` does, and opens nothing more. What a unit is still connected
-  to goes when that unit is closed: memory is never given back under a
-  unit that may be reading it. A context made with no `FortranIO` makes
-  one of its own and disposes it with itself.
+- **A `FortranIO` is disposed, and gives back everything at once.** What
+  was written to a held file is written back first where it goes back,
+  then every file, snapshot and kept change is given back, and nothing
+  more is opened. No statement may run meanwhile, as with any object
+  that is disposed, so a host disposes its contexts first.
+- **A unit left connected fails, and reads nothing given back.** Its
+  file says so at its next statement, which ends with a status. Nothing
+  more is asked of a read for it: a held file that is given back has no
+  length, and finds out why only where a read finds itself past the
+  end; a snapshot only read is told it is gone, and its file already
+  looks at a flag of its own at every read. A unit's own file, a handle
+  on the disk or a mapping that is the unit's, is not held and is closed
+  with the unit.
 - **A file is looked for in the table only where the table holds
   something**, so a `FortranIO` that holds nothing asks a provider what
   it asked before, and no more.
@@ -1994,8 +2003,8 @@ moves is what the difference between 0.83 and 0.93 pays for.
 `OverlayFileProvider` puts files kept in memory over those of another
 provider, as an overlay file system puts one layer over another:
 
-    var files = new OverlayFileProvider(new DiskFileProvider());
-    using var context = new FortranContext(new FortranContextOptions { IO = new FortranIO(files) });
+    using var io = new FortranIO(providers: [new OverlayFileProvider(new DiskFileProvider())]);
+    using var context = new FortranContext(null, io);
 
 - **A file the provider below has is found**, and copied into memory
   whole when the program first opens it, a megabyte at a time. From then
@@ -2076,6 +2085,7 @@ built, since nothing that shares a file so has been met.
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |
+| Disposing a `FortranIO` | excluded: no statement of a context given it may run meanwhile | a unit left connected fails at its next statement |
 | A `FortranHeap` | holds: it is called from several threads at once | |
 
 **A statement notes its unit and its record beside its program unit.**

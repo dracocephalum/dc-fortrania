@@ -53,7 +53,7 @@ public unsafe class FortranProgramUnitTests
     public void CurrentProgramUnit_BeforeAnyStatement_ShouldBeNothing()
     {
         // Arrange
-        using var io = new FortranIOContext();
+        using var io = new FortranIOContext(new FortranIO());
 
         // Assert
         io.CurrentProgramUnit.ShouldBeNull();

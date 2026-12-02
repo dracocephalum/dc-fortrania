@@ -143,6 +143,19 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO`, over providers that only give bytes*; a context, its
       heap and what it holds are still to be gone through, and whether
       `Register` on a context stays beside a provider of streams.
+- [ ] **A heap is a service as a `FortranIO` is.** `FortranHeap` is
+      made from a `FortranHeapOptions` a host's settings bind to, as
+      `FortranIO` is from `FortranIOOptions`, and a context is given its
+      heap to its constructor, between its options and its `FortranIO`,
+      in place of `FortranContextOptions.Heap`. Close by: the options,
+      the constructor of each, and the context's order of parameters
+      `(options, heap, io)`.
+- [ ] **The constructors of the shared services and the context are
+      looked at once more at the end**: whether every parameter is to be
+      required, with nothing left to a default, so that what a host
+      gives is always what it said. Close by: one decision for all of
+      them, made with the interfaces below and the hosting package's
+      registrations in view.
 - [ ] **The shared services are given interfaces once what they offer
       has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
       put a stand-in in their place in its own tests and register them

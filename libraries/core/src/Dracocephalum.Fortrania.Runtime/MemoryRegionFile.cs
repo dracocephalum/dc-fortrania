@@ -4,6 +4,7 @@
 #nullable enable
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading;
 
@@ -36,7 +37,12 @@ sealed unsafe class MemoryRegionFile : FortranFile
     private readonly long _length;
     private readonly bool _canWrite;
     private IDisposable? _owner;
-    private bool _isDisposed;
+
+    // Open, disposed, or given back by whoever holds the memory while the
+    // file was still open, where a read or a write fails as one of the
+    // file would. One value, so that a read looks once, as it did when
+    // the file could only be disposed.
+    private State _state;
 
     /// <summary>Initializes a new instance of the <see cref="MemoryRegionFile"/> class.</summary>
     /// <param name="address">The first byte of the region; not read where <paramref name="length"/> is zero.</param>
@@ -69,7 +75,11 @@ sealed unsafe class MemoryRegionFile : FortranFile
     /// <inheritdoc/>
     public override int Read(long offset, Span<byte> buffer)
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_state != State.Open)
+        {
+            ThrowNotOpen();
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         if (offset >= _length)
         {
@@ -84,7 +94,11 @@ sealed unsafe class MemoryRegionFile : FortranFile
     /// <inheritdoc/>
     public override void Write(long offset, ReadOnlySpan<byte> buffer)
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_state != State.Open)
+        {
+            ThrowNotOpen();
+        }
+
         ArgumentOutOfRangeException.ThrowIfNegative(offset);
         if (!_canWrite)
         {
@@ -102,20 +116,51 @@ sealed unsafe class MemoryRegionFile : FortranFile
     /// <inheritdoc/>
     public override void Truncate(long length)
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_state != State.Open)
+        {
+            ThrowNotOpen();
+        }
+
         if (length != _length)
         {
             throw new NotSupportedException($"A region of memory of {_length} bytes keeps its length, and cannot be cut off at {length}.");
         }
     }
 
+    // Called by whoever holds the memory, before it gives the memory back
+    // under a unit that is still open, and while no statement runs: from
+    // here on nothing of the region is read.
+    internal void Revoke()
+    {
+        if (_state == State.Open)
+        {
+            _state = State.Revoked;
+        }
+    }
+
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        _isDisposed = true;
+        _state = State.Disposed;
         if (disposing)
         {
             Interlocked.Exchange(ref _owner, null)?.Dispose();
         }
+    }
+
+    // Kept out of the members that call it, so that they stay small
+    // enough to be inlined where they are called.
+    [DoesNotReturn]
+    private void ThrowNotOpen()
+    {
+        ObjectDisposedException.ThrowIf(_state == State.Disposed, this);
+        throw new IOException("The memory the file was held in was given back, with the FortranIO it was opened through.");
+    }
+
+    private enum State
+    {
+        Open,
+        Disposed,
+        Revoked,
     }
 }

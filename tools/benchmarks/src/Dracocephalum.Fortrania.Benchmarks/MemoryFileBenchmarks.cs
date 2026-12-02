@@ -45,7 +45,7 @@ public unsafe class MemoryFileBenchmarks : IDisposable
             bytes[record * RecordLength] = (byte)(record & 7);
         }
 
-        _array = new FortranIOContext();
+        _array = new FortranIOContext(new FortranIO());
         _array.Register("records", new ReadOnlyMemory<byte>(bytes));
         _array.Require(_array.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
 

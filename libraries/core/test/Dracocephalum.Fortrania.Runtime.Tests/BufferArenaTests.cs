@@ -8,7 +8,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheContextChoosesNothing_ShouldKeepAProjectOnTheStackUnlessItWasTranslatedForTheArena()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(null, new FortranIO());
         var sut = context.Arena;
 
         // Act
@@ -32,7 +32,7 @@ public unsafe class BufferArenaTests
     public void Push_WhenTheContextChoosesTheArena_ShouldGiveAProjectARegionItCanWriteAllOf()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var region = context.Arena.Register("Library", 4096, 4096, [], BufferPlacement.Default);
 
         // Act
@@ -49,7 +49,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenAskedAgainForAProject_ShouldGiveTheSameRegion()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var first = context.Arena.Register("Library", 64, 64, [], BufferPlacement.Default);
 
         // Act
@@ -69,7 +69,7 @@ public unsafe class BufferArenaTests
         string translatedName)
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = chosen });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = chosen }, new FortranIO());
 
         // Act
         var thrown = Should.Throw<InvalidOperationException>(() => context.Arena.Register("Library", 64, 64, [], translatedFor));
@@ -83,7 +83,7 @@ public unsafe class BufferArenaTests
     {
         // Arrange: the library is made first and alone, as when a host
         // calls it before the program that also calls it is made.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default);
         sut.Bytes.ShouldBe(300);
@@ -101,7 +101,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheProgramIsMadeFirst_ShouldHaveRoomForWhatItReachesBeforeThatIsMade()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var program = sut.Register("Program", 100, 400, ["Library"], BufferPlacement.Default);
         sut.Push();
@@ -123,7 +123,7 @@ public unsafe class BufferArenaTests
     {
         // Arrange: one library of the program made, which needs little of
         // its region, and the library the program calls into after it.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var program = sut.Register("Program", 50, 350, ["Library"], BufferPlacement.Default);
         var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default);
@@ -147,7 +147,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaMustGrowWhileACopyIsOpen_ShouldKeepTheOldCopyUntilItIsClosed()
     {
         // Arrange: a procedure running in the open copy, holding its address.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default);
         sut.Push();
@@ -175,7 +175,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaMustGrowInACallbackLevel_ShouldReplaceEveryOpenCopyEachWhenItsDepthIsOpenAgain()
     {
         // Arrange: a call from outside, and a callback inside it.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default);
         sut.Push();
@@ -208,7 +208,7 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaGrowsWhileNothingRuns_ShouldFreeTheCopiesMadeBeforeAndKeepNone()
     {
         // Arrange: copies made for two depths, and closed.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default);
         sut.Push();
@@ -230,7 +230,7 @@ public unsafe class BufferArenaTests
     public void Push_WhenAProcedureIsCalledThroughAnArgument_ShouldMoveEveryRegionToACopyOfItsOwnAndPopMoveThemBack()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         var program = sut.Register("Program", 100, 400, ["Library"], BufferPlacement.Default);
         var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default);
@@ -264,7 +264,7 @@ public unsafe class BufferArenaTests
     public void Pop_WhenTheCallEndsByAnException_ShouldStillCloseTheCopyAndFreeWhatItKept()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena });
+        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
         var sut = context.Arena;
         sut.Register("Library", 100, 100, [], BufferPlacement.Default);
 
@@ -292,7 +292,7 @@ public unsafe class BufferArenaTests
     public void Pop_WhenNoCopyIsOpen_ShouldRefuse()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(null, new FortranIO());
 
         // Act & Assert
         Should.Throw<InvalidOperationException>(context.Arena.Pop).Message.ShouldBe("No copy of the arena is open to close.");
@@ -302,7 +302,7 @@ public unsafe class BufferArenaTests
     public void Push_WhenMoreCallbacksRunInsideOneAnotherThanTheHostAllows_ShouldRefuse()
     {
         // Arrange: the call from outside, and two callbacks inside it.
-        using var context = new FortranContext(new FortranContextOptions { CallbackDepth = 2 });
+        using var context = new FortranContext(new FortranContextOptions { CallbackDepth = 2 }, new FortranIO());
         var sut = context.Arena;
         sut.Push();
         sut.Push();
@@ -320,7 +320,7 @@ public unsafe class BufferArenaTests
     public void CallbackDepth_WhenAHostLeavesItAlone_ShouldBeSixteen()
     {
         // Arrange
-        using var context = new FortranContext();
+        using var context = new FortranContext(null, new FortranIO());
         var sut = context.Arena;
 
         // Act: the call from outside, and sixteen callbacks inside it.

@@ -150,13 +150,13 @@ public unsafe class DiskMemoryBenchmarks : IDisposable
     private FortranIOContext Open(FortranFileMemoryMode mode, FortranFileAccess access, string kind)
     {
         var name = Encoding.UTF8.GetBytes(Path.Combine(_folder!, kind + ".bin"));
-        using (var writer = new FortranIOContext())
+        using (var writer = new FortranIOContext(new FortranIO()))
         {
             writer.Require(writer.Open(Caller, Unit, file: name, access: "DIRECT"u8, recl: RecordLength));
             WriteRecords(writer);
         }
 
-        var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = access }, [new DiskFileProvider()]));
+        var io = new FortranIOContext(new FortranIO(new FortranIOOptions { MemoryMode = mode, Access = access }, providers: [new DiskFileProvider()]));
         io.Require(io.Open(Caller, Unit, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }

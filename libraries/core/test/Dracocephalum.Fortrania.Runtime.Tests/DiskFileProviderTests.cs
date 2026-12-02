@@ -11,7 +11,7 @@ public unsafe class DiskFileProviderTests
     {
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".txt");
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 4096 }, [new DiskFileProvider()])) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 4096 }, providers: [new DiskFileProvider()])) { NewLine = "\n" };
         try
         {
             io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), status: "NEW"u8).ShouldBe(0);
@@ -40,7 +40,7 @@ public unsafe class DiskFileProviderTests
     {
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 64 }, [new DiskFileProvider()]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { BufferSize = 64 }, providers: [new DiskFileProvider()]));
         try
         {
             io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(path), access: "DIRECT"u8, recl: 8).ShouldBe(0);

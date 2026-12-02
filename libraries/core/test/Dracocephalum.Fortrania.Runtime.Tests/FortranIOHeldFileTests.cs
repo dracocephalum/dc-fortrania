@@ -17,7 +17,7 @@ public unsafe class FortranIOHeldFileTests
         var memory = new MemoryFileProvider();
         memory.Add("table.bin", Records(2));
         using var heap = new PoisoningHeap();
-        using var sut = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, [memory], heap: heap);
+        using var sut = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1, appended = 3000, seen = 0;
 
@@ -46,7 +46,7 @@ public unsafe class FortranIOHeldFileTests
         var memory = new MemoryFileProvider();
         memory.Add("table.bin", Records(2));
         var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
-        using var sut = new FortranIO(options, [memory]);
+        using var sut = new FortranIO(options, providers: [memory]);
         using var io = new FortranIOContext(sut);
         long value = -1, again = 0;
 
@@ -71,7 +71,7 @@ public unsafe class FortranIOHeldFileTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Add("table.bin", Records(2));
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { Access = FortranFileAccess.Read }, [memory]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { Access = FortranFileAccess.Read }, providers: [memory]));
         long value = -1, seen = 0;
 
         // Act
@@ -94,10 +94,10 @@ public unsafe class FortranIOHeldFileTests
         var byRule = new FortranIOOptions { Rules = [new FortranFileRule { Path = "*.bsp", MemoryMode = FortranFileMemoryMode.Mapped }] };
 
         // Act & Assert
-        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped }, memory)).ParamName.ShouldBe("options");
-        Should.Throw<ArgumentException>(() => new FortranIO(byRule, memory)).Message.ShouldStartWith("Rule 1:");
+        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped }, providers: memory)).ParamName.ShouldBe("options");
+        Should.Throw<ArgumentException>(() => new FortranIO(byRule, providers: memory)).Message.ShouldStartWith("Rule 1:");
         new FortranIO(byRule).Rules.Count.ShouldBe(1);
-        new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, memory).DefaultProvider.ShouldBeSameAs(memory[0]);
+        new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, providers: memory).DefaultProvider.ShouldBeSameAs(memory[0]);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public unsafe class FortranIOHeldFileTests
         memory.Add("table.bin", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
-        var sut = new FortranIO(options, [memory], heap: heap);
+        var sut = new FortranIO(options, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1;
         io.Open(Caller, 11, file: "table.bin"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -127,28 +127,44 @@ public unsafe class FortranIOHeldFileTests
         Should.Throw<ObjectDisposedException>(() => sut.Open(memory, in request));
     }
 
-    [Fact]
-    public void Dispose_WhenAUnitIsStillConnected_ShouldLeaveItsFileUntilItIsClosed()
+    [Theory]
+    [InlineData(FortranFileAccess.ReadWrite)]
+    [InlineData(FortranFileAccess.CopyOnWrite)]
+    [InlineData(FortranFileAccess.Read)]
+    public void Dispose_WhenAUnitIsStillConnected_ShouldGiveBackItsMemoryAndFailItsNextStatement(FortranFileAccess access)
     {
-        // Arrange
+        // Arrange: a snapshot written to, kept from changes, or only read,
+        // with its unit left open.
         var memory = new MemoryFileProvider();
         memory.Add("table.bin", Records(2));
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
-        var sut = new FortranIO(options, [memory], heap: heap);
+        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = access, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var sut = new FortranIO(options, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1, seen = 0;
         io.Open(Caller, 11, file: "table.bin"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
-        Write(io, 11, 1, &value).ShouldBe(0);
+        if (access != FortranFileAccess.Read)
+        {
+            Write(io, 11, 1, &value).ShouldBe(0);
+        }
+
+        var whileOpen = heap.Live;
 
         // Act
         sut.Dispose();
-        Read(io, 11, 1, &seen).ShouldBe(0);
-        var whileOpen = heap.Live;
-        io.Close(Caller, 11).ShouldBe(0);
+        var afterDispose = heap.Live;
+        var read = Read(io, 11, 1, &seen);
+        var error = io.LastError;
+        var closed = io.Close(Caller, 11);
 
-        // Assert
-        (seen, whileOpen > 0, heap.Live).ShouldBe((-1L, true, 0));
+        // Assert: given back at once, what was written written back where
+        // it goes back, and the unit failing where it would read memory.
+        (whileOpen > 0, afterDispose, heap.Live).ShouldBe((true, 0, 0));
+        read.ShouldNotBe(0);
+        error.ShouldNotBeNull().ShouldContain("given back");
+        closed.ShouldBe(0);
+        memory.TryGetContents("table.bin", out var contents).ShouldBeTrue();
+        BitConverter.ToInt64(contents).ShouldBe(access == FortranFileAccess.ReadWrite ? -1L : 1000L);
     }
 
     // Records of 8 bytes, each its own number times a thousand.
