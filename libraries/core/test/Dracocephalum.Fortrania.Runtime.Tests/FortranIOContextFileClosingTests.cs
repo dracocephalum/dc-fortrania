@@ -109,7 +109,7 @@ public unsafe class FortranIOContextFileClosingTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var files = new MemoryFileProvider { Heap = heap };
+        var files = new MemoryFileProvider(heap);
         var io = new FortranIOContext(new FortranIO(providers: [files]));
         var told = new List<string>();
         io.FileClosing += (in FortranFileClosing closing) =>
@@ -141,7 +141,7 @@ public unsafe class FortranIOContextFileClosingTests
     {
         // Arrange
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider { Heap = heap }]));
+        using var io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider(heap)]));
         FortranFileClosingHandler handler = (in FortranFileClosing _) => throw new InvalidOperationException("The host's own.");
         io.FileClosing += handler;
         io.Open(Caller, 11, status: "SCRATCH"u8).ShouldBe(0);

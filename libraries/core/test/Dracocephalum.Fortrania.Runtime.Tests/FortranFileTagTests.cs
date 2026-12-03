@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.FileRequests;
 using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
@@ -17,8 +18,8 @@ public unsafe class FortranFileTagTests
         // Arrange: files are only read by the sandbox's contexts, and logs
         // by every context.
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(1));
-        memory.Add("run.log", Records(1));
+        MakeFile(memory, "table.dat", Records(1));
+        memory.Mount("run.log", Records(1));
         var options = new FortranIOOptions
         {
             Rules =
@@ -48,7 +49,7 @@ public unsafe class FortranFileTagTests
         // Arrange: two groups kept from changes, each by a rule of its own,
         // and one context of neither.
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(1));
+        memory.Mount("table.dat", Records(1));
         var options = new FortranIOOptions
         {
             Rules =

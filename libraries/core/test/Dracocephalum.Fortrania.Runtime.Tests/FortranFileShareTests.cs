@@ -20,7 +20,7 @@ public class FortranFileShareTests
         // Arrange: the rule is for one of two program units; both read and
         // write, which Read forbids as None does.
         var memory = new MemoryFileProvider();
-        memory.Add("ledger.dat", new byte[8]);
+        memory.Mount("ledger.dat", new byte[8]);
         FortranProgramUnit opener = whose == "first" ? TestLibrary.ProgramUnits.OPENER.Value : TestLibrary.ProgramUnits.WRITER.Value;
         var options = new FortranIOOptions { Rules = [new FortranFileRule { ProgramUnit = opener.Name, Share = share }] };
         using var shared = new FortranIO(options, providers: [memory]);
@@ -45,7 +45,7 @@ public class FortranFileShareTests
         // Arrange: those who only read say Read, and a third unit would
         // write.
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", new byte[8]);
+        memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions
         {
             Rules =
@@ -73,7 +73,7 @@ public class FortranFileShareTests
     {
         // Arrange
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", new byte[8]);
+        memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions { Rules = [new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read }] };
         using var shared = new FortranIO(options, providers: [memory]);
         using var io = new FortranIOContext(shared);

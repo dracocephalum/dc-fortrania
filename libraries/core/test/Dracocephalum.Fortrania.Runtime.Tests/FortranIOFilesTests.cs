@@ -1,4 +1,5 @@
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.FileRequests;
 using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
@@ -14,7 +15,7 @@ public unsafe class FortranIOFilesTests
     {
         // Arrange
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(2));
+        memory.Mount("table.dat", Records(2));
         using var sut = new FortranIO(providers: [memory]);
         using var first = new FortranIOContext(sut);
         using var second = new FortranIOContext(sut);
@@ -44,7 +45,7 @@ public unsafe class FortranIOFilesTests
     {
         // Arrange: a snapshot written to by its unit.
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(2));
+        MakeFile(memory, "table.dat", Records(2));
         using var heap = new PoisoningHeap();
         using var sut = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, heap, [memory]);
         using var io = new FortranIOContext(sut);
@@ -77,8 +78,8 @@ public unsafe class FortranIOFilesTests
     {
         // Arrange: one file written, one made, one deleted.
         var memory = new MemoryFileProvider();
-        memory.Add("written.dat", Records(2));
-        memory.Add("deleted.dat", Records(2));
+        memory.Mount("written.dat", Records(2));
+        memory.Mount("deleted.dat", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions
         {
@@ -121,7 +122,7 @@ public unsafe class FortranIOFilesTests
     {
         // Arrange
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(2));
+        memory.Mount("table.dat", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, heap, [memory]);
@@ -146,7 +147,7 @@ public unsafe class FortranIOFilesTests
     {
         // Arrange
         var memory = new MemoryFileProvider();
-        memory.Add("table.dat", Records(1));
+        memory.Mount("table.dat", Records(1));
         var sut = new FortranIO(providers: [memory]);
         using var other = new FortranIO(providers: [memory]);
         var io = new FortranIOContext(sut);

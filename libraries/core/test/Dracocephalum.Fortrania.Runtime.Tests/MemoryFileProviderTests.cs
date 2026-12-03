@@ -44,7 +44,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        provider.Add("a.dat", [1]);
+        provider.Mount("a.dat", new byte[] { 1 });
 
         // Act & Assert
         Should.Throw<IOException>(() => provider.Open(Request("a.dat", FortranFileStatus.New)));
@@ -55,7 +55,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        provider.Add("a.dat", [1, 2, 3]);
+        MakeFile(provider, "a.dat", [1, 2, 3]);
         using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
         // Act
@@ -114,7 +114,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        provider.Add("a.dat", [4]);
+        MakeFile(provider, "a.dat", [4]);
         using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
         // Act
