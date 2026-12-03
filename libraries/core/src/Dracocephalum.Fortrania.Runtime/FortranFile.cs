@@ -31,13 +31,24 @@ public
 abstract class FortranFile : IDisposable
 {
     /// <summary>
-    /// Gets a file that drops what is written to it and is at its end when
-    /// read, as <see cref="System.IO.Stream.Null"/> is among streams. It is
-    /// what the screen and keyboard are where nothing gives them, and what
-    /// a provider gives for output nobody wants. It keeps nothing, so the
+    /// Gets the null device: a file that drops what is written to it and is
+    /// at its end when read, at any position, as
+    /// <see cref="System.IO.Stream.Null"/> is among streams. It is what a
+    /// provider gives for a file nobody wants kept,
+    /// <see cref="NullFileProvider"/>'s among them. It keeps nothing, so the
     /// one there is serves everyone.
     /// </summary>
-    public static FortranFile Null { get; } = new NullFile();
+    public static FortranFile Null { get; } = new NullFile(canSeek: true);
+
+    /// <summary>
+    /// Gets a console that is not there: what is written to it is dropped
+    /// and a read finds the end, and it takes bytes in order alone, as a
+    /// console does, <see cref="CanSeek"/>. It is what the screen and the
+    /// keyboard are where nothing gives them, so that a program does on
+    /// them what it would do on a console, and what a provider gives for
+    /// them where it wants nothing shown.
+    /// </summary>
+    public static FortranFile NullConsole { get; } = new NullFile(canSeek: false);
 
     /// <summary>
     /// Gets the order the file holds the bytes of its numbers in, where
@@ -119,13 +130,13 @@ abstract class FortranFile : IDisposable
     /// <param name="disposing">Whether it is called from <see cref="Dispose()"/>.</param>
     protected abstract void Dispose(bool disposing);
 
-    private sealed class NullFile : FortranFile
+    private sealed class NullFile(bool canSeek) : FortranFile
     {
         public override long Length => 0;
 
         public override bool CanWrite => true;
 
-        public override bool CanSeek => false;
+        public override bool CanSeek => canSeek;
 
         public override int Read(long offset, Span<byte> buffer) => 0;
 

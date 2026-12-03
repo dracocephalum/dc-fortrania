@@ -113,14 +113,33 @@ public class TextFileTests
     }
 
     [Fact]
-    public void Null_WhenWrittenAndRead_ShouldDropTheOneAndBeAtItsEndForTheOther()
+    public void Null_WhenWrittenAndRead_ShouldDropTheOneAndBeAtItsEndForTheOtherAtAnyPosition()
     {
         // Arrange
         var sut = FortranFile.Null;
 
         // Act
-        sut.Write(0, [1, 2, 3]);
+        sut.Write(4096, [1, 2, 3]);
         sut.Truncate(0);
+        sut.Flush();
+        sut.Dispose();
+
+        // Assert
+        sut.Read(4096, new byte[4]).ShouldBe(0);
+        sut.Length.ShouldBe(0);
+        sut.CanSeek.ShouldBeTrue();
+        sut.CanWrite.ShouldBeTrue();
+        FortranFile.Null.ShouldBeSameAs(sut);
+    }
+
+    [Fact]
+    public void NullConsole_WhenWrittenAndRead_ShouldDropTheOneAndBeAtItsEndForTheOtherInOrderAlone()
+    {
+        // Arrange
+        var sut = FortranFile.NullConsole;
+
+        // Act
+        sut.Write(0, [1, 2, 3]);
         sut.Flush();
         sut.Dispose();
 
@@ -129,7 +148,8 @@ public class TextFileTests
         sut.Length.ShouldBe(0);
         sut.CanSeek.ShouldBeFalse();
         sut.CanWrite.ShouldBeTrue();
-        FortranFile.Null.ShouldBeSameAs(sut);
+        FortranFile.NullConsole.ShouldBeSameAs(sut);
+        sut.ShouldNotBeSameAs(FortranFile.Null);
     }
 
     [Theory]

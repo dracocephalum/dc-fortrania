@@ -579,11 +579,40 @@ What is shared between contexts is a `FortranIO`, so the policy is the
 |---|---|
 | `DiskFileProvider` | a provider of a disk's files: a handle opened, a file found, deleted, told from another |
 | its `MemoryMode`, `Access`, `MemoryRetention`, `Rules`, the files it shares and keeps | the policy of a `FortranIO` |
-| `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider |
-| `MemoryFileProvider` | a `FortranIO` whose files are made in memory, with no provider behind them; how such a file is laid out is one more setting |
-| `GetNames`, `TryOpenRead`, `Clear`, three times | once, the `FortranIO`'s `FileEntries` |
-| a heap for each provider | one, the `FortranIO`'s |
+| `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider. Built |
+| `MemoryFileProvider` | a provider of memory, as the disk's is of a disk; a `FortranIO` with no provider behind its files is `CopyOnWrite` over `NullFileProvider`. Built |
+| `GetNames`, `TryOpenRead`, `Clear`, three times | twice: the `FortranIO`'s `FileEntries` for what it holds, and the memory provider's own for what is on it, as a disk is listed by itself |
+| a heap for each provider | the `FortranIO`'s for what it holds, and the memory provider's for its files |
 | `ConsoleFileProvider` | a provider still; the units a program starts with are its by a rule that is always there |
+
+**A provider is a medium, and what is on it at the start is the
+medium's.** A disk, memory, streams: each provider says where bytes
+lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
+`FortranIO` can have no files but those its programs make*.
+
+- **What is there before a program runs is put there by whoever made
+  the provider.** A disk's files are there already. Memory and streams
+  are filled by the host in code, `Add` on the provider, when it starts
+  or while programs run; where a provider is made from settings, a
+  folder or an archive named there, that is the hosting package's, which
+  makes a provider from a section of a host's settings by a name of its
+  type. Nothing that fills a medium is the `FortranIO`'s.
+- **The policy says whether what is there is the file or where it
+  starts.** Under `ReadWrite` a program writes the medium, where it can
+  be written; under `CopyOnWrite` what is there is where each
+  `FortranIO` starts, and the host's bytes are never changed; under
+  `Read` they are as they were.
+- **Memory a host has, lent where it lies.** `MemoryFileProvider.Add`
+  copies, and the file then grows. Lent, a host's `ReadOnlyMemory<byte>`
+  would be read where it lies by every context, which is what
+  registering bytes with a context does for one; an array of numbers or
+  native memory would be lent through a `MemoryManager` that reads it as
+  bytes. Lending is a call of another name than `Add`, since an array
+  converts to a span and to memory alike. Built when a host wants it.
+- **A provider that refuses every file**, for a rule that keeps a
+  program from some files, `{ "Path": "secrets/**", "Provider": ... }`,
+  and for a host's tests of what fails. Four calls, built when a host
+  wants either.
 
 **A provider has a name, and a rule names the provider it means.** The
 name is the provider's type's unless the provider says another, and is
@@ -776,9 +805,9 @@ program, as it registers a stream today:
   provider of streams.* It stays for now, through the policy, and is
   looked at again: `TODO.md`.
 - *Whether what a `FortranIO` keeps is kept until its last unit is
-  closed for every file*, as a disk's are, where a file made in memory
-  with no provider behind it has nowhere else to be. Such a file is kept
-  until it is deleted or the `FortranIO` cleared, whatever is said.
+  closed for every file*, where a file made in memory with no provider
+  behind it has nowhere else to be. Decided: as the settings say, for
+  that file as for any, and a host that wants it kept says so. Built.
 - *What the things are called*: a provider or a source; the options or
   the settings.
 
@@ -798,7 +827,8 @@ program, as it registers a stream today:
       unit has open through it*.
    4. Built: tags, and a file held for the rule that took it, so that a
       file kept from changes is its rule's.
-2. `MemoryFileProvider` and `OverlayFileProvider` taken into it.
+2. Built: `NullFileProvider`, `OverlayFileProvider` gone into
+   `CopyOnWrite`, and `MemoryFileProvider` kept as a provider of memory.
 3. `StreamFileProvider`, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.
 5. The hosting package's two calls, when that package is begun.

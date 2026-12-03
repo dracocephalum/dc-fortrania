@@ -1812,9 +1812,8 @@ do, and for files that lie where nothing may be written.
   unit has it or it is kept, and is not to be made shorter by anyone
   meanwhile.
 
-It does for the files of any provider what `OverlayFileProvider` does,
-and does it without taking a copy of a file that is mapped; the overlay
-is to be taken into it. Read from the
+It is the layer above of an overlay file system, over the files of any
+provider, and takes no copy of a file that is mapped. Read from the
 disk, a file that would be copied when written took 1.01 of a plain read
 from disk, three runs, and once written 0.02, as a snapshot.
 
@@ -2125,34 +2124,52 @@ under the file's lock, which is how it was first built, took 1.37 to
 1.43 of a write to pieces, and with no check at all 0.83; counting the
 moves is what the difference between 0.83 and 0.93 pays for.
 
-**A program can be run on real files without changing them.**
-`OverlayFileProvider` puts files kept in memory over those of another
-provider, as an overlay file system puts one layer over another:
+**A program can be run on real files without changing them**, by
+`CopyOnWrite` over the provider the files are in, with what a program
+did kept until the host lets go of it:
 
-    using var io = new FortranIO(providers: [new OverlayFileProvider(new DiskFileProvider())]);
+    var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+    using var io = new FortranIO(options);
     using var context = new FortranContext(null, io);
 
-- **A file the provider below has is found**, and copied into memory
-  whole when the program first opens it, a megabyte at a time. From then
-  on it is a file of the provider above, a `MemoryFileProvider`, written
-  and made longer as any file there, in the layout that provider has.
-- **A file the program makes, replaces or takes as scratch is in memory
-  alone.** One made new where the provider below has one of that name
-  fails as it would on the disk.
-- **A file the program deletes is gone for the program**, and stays
-  where it was below; it is not found again, and may be made new.
-- **Nothing is written below, ever.**
+It is not a snapshot that can be written: a snapshot is one copy every
+context reads, and what is written is somebody's own. Whose, the host
+says by how it shares the `FortranIO`: contexts given one share what it
+holds, and a `FortranIO` of their own has copies no other sees. Two
+names are one file where the provider says so, so a file is kept under
+what makes it one file there, a full path for a disk, and under the name
+a program first gave it for the host, `FortranFileEntry.Name`.
 
-It is for a program that writes to what it was only meant to read,
-FORTRAN 77 having no way to say a file is to be read; for one run to see
-what it would do; and for one whose files lie where nothing may be
-written. It is not a snapshot that can be written: a snapshot is one
-copy every context reads, and what is written is somebody's own. Whose,
-the host says by how it shares the overlay: contexts given one share
-what it holds, and a context given one of its own has copies no other
-sees. Two names are one file where the provider below says so, so a file
-is kept above under what makes it one file below, a full path for a
-disk, and the overlay keeps the name the program gave it for the host.
+**A `FortranIO` can have no files but those its programs make.**
+`NullFileProvider` has none, as the null device is a file with nothing
+in it:
+
+    var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+    using var io = new FortranIO(options, providers: [new NullFileProvider()]);
+
+- **Under `CopyOnWrite` a file a program makes is the `FortranIO`'s**,
+  held in its memory and never asked of the provider, as anything a
+  program makes is there. It is for running a program without leaving
+  files behind, and many at once without their files meeting, a
+  `FortranIO` for each group.
+- **It is kept as the settings say, and no longer.** Under
+  `UntilClosed` a file made, closed and opened again is not there, since
+  nothing is anywhere else. The settings are not overruled for one
+  provider: a host that wants the files kept says so.
+- **Under anything else it is the null device.** An `OPEN` of a file
+  that has to be there fails, and one that makes a file gets
+  `FortranFile.Null`, which drops what is written and is at its end when
+  read, at any position, as the null device is for the reference
+  compiler and `Stream.Null` among streams. A file deleted was never
+  there.
+- **It has nothing to map**, so a rule that maps its files is refused
+  when the `FortranIO` is made, as for any provider with no file of the
+  system's.
+
+`MemoryFileProvider` is the other way to have files in memory. Its files
+are the provider's, on memory as a disk's are on a disk: a host puts
+them there before a program runs and takes them afterwards, and they
+outlive every `FortranIO` the provider is given to.
 
 **What a program left in a file, a host takes as a stream.**
 `FortranFileStream` is a `FortranFile` as a stream to read, the other
@@ -2164,8 +2181,9 @@ reads a stream, where `TryGetContents` copies it whole into an array and
 so stops at two gigabytes.
 
 - **`MemoryFileProvider.GetNames` and `TryOpenRead`** say which files
-  there are and give one as such a stream, and `OverlayFileProvider` has
-  both, by the names the program gave.
+  there are and give one as such a stream, and a `FortranIO`'s
+  `FileEntries` does as much for what it holds, by the names the
+  programs gave.
 - **The stream counts as a unit connected to the file**, so a file
   deleted while a host is saving it keeps its memory until the stream is
   disposed.
@@ -2207,7 +2225,6 @@ built, since nothing that shares a file so has been met.
 | A file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
-| The files of an overlay | holds: they are files kept in memory, and one is copied from below under the overlay's lock | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |
@@ -2379,7 +2396,9 @@ used, in the two places a file name is asked in:
   of the three it is for. `ConsoleFileProvider` takes those requests and
   gives the process's console; the providers for files take none of them.
 - **Where nothing gives one**, what is written is dropped and a read
-  finds the end of the file, `FortranFile.Null`. That is what a context
+  finds the end of the file, `FortranFile.NullConsole`: a console that
+  is not there, which takes bytes in order alone as a console does, so
+  that a program does on it what it would do on one. That is what a context
   gets without asking: it is one of perhaps many in a process, on as
   many threads, and the console belongs to the process and not to any of
   them.
