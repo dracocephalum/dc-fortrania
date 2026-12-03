@@ -192,10 +192,22 @@ public unsafe class MemoryFileProviderMountTests
         WriteLine(io, "ONE"u8).ShouldBe(0);
         io.Close(Caller, 11).ShouldBe(0);
 
-        // Assert
         sut.TryGetContents("log.txt", out var contents).ShouldBeTrue();
+        sut.TryOpenRead("log.txt", out var stream).ShouldBeTrue();
+        long streamLength;
+        int streamRead;
+        using (stream)
+        {
+            streamLength = stream.Length;
+            streamRead = stream.ReadAtLeast(new byte[64], 64, throwOnEndOfStream: false);
+        }
+
+        // Assert: the copy and the stream both end where the file does,
+        // though the memory past it still holds what was written before.
         System.Text.Encoding.ASCII.GetString(contents).TrimEnd().ShouldBe("ONE");
         contents.Length.ShouldBeLessThan(64);
+        (streamLength, streamRead).ShouldBe((contents.LongLength, contents.Length));
+        bytes.AsSpan(contents.Length).ToArray().ShouldContain(b => b != 0);
     }
 
     // Records of 8 bytes, each its own number times a thousand.
