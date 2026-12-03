@@ -40,6 +40,17 @@ sealed class FortranIOOptions
     public string? DefaultProvider { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether there is a provider that
+    /// takes every file no rule gives to another, which there is unless
+    /// set otherwise. Without one a file no rule takes has no provider: a
+    /// context's own <see cref="FortranIO"/>,
+    /// <see cref="FortranIOContext.Local"/>, then leaves it to the shared
+    /// one, and an <c>OPEN</c> of it through the shared one fails. It may
+    /// not be set otherwise where <see cref="DefaultProvider"/> names one.
+    /// </summary>
+    public bool UseDefaultProvider { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the name of the provider that gives the units a
     /// program starts with, the screen and the keyboard, which no rule
     /// takes; the one named <c>ConsoleFileProvider</c>, when left

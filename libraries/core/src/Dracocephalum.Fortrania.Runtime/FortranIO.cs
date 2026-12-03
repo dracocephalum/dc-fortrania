@@ -80,6 +80,8 @@ sealed partial class FortranIO : IDisposable
     /// <exception cref="ArgumentException">
     /// Two providers have one name, or a name in the options is not
     /// there: of the default provider, or a rule's provider or condition;
+    /// or a default provider is named where there is to be none, or a rule
+    /// names no provider there;
     /// or a rule is none, has an empty pattern or a buffer of fewer bytes
     /// than none; or files are to be mapped from a provider that has no
     /// file of the system's, <see cref="IFortranFileHandleProvider"/>.
@@ -115,7 +117,16 @@ sealed partial class FortranIO : IDisposable
             _console = byName.GetValueOrDefault(nameof(ConsoleFileProvider));
         }
 
-        if (options.DefaultProvider is { } name)
+        if (!options.UseDefaultProvider)
+        {
+            if (options.DefaultProvider is { } named)
+            {
+                throw new ArgumentException($"The default provider is named \"{named}\", and there is to be none.", nameof(options));
+            }
+
+            DefaultProvider = null;
+        }
+        else if (options.DefaultProvider is { } name)
         {
             DefaultProvider = byName.GetValueOrDefault(name)
                 ?? throw new ArgumentException($"The default provider is named \"{name}\", and no provider has that name.", nameof(options));
@@ -142,6 +153,13 @@ sealed partial class FortranIO : IDisposable
                 throw new ArgumentException($"Rule {index + 1}: {refusal}", nameof(options));
             }
 
+            // Where there is to be no default provider, a rule that names
+            // none would give the files it takes to nobody.
+            if (!options.UseDefaultProvider && rules[index] is { Provider: null })
+            {
+                throw new ArgumentException($"Rule {index + 1}: it names no provider, and there is to be no default provider to give its files.", nameof(options));
+            }
+
             _rules[index] = Make(rules[index], index, byName, conditions);
             var provider = _rules[index].Provider ?? DefaultProvider;
             if (!CanHold(provider, _rules[index].Treatment))
@@ -158,7 +176,7 @@ sealed partial class FortranIO : IDisposable
     /// <summary>Gets the providers, in the order they were given.</summary>
     public IReadOnlyList<IFortranFileProvider> Providers { get; }
 
-    /// <summary>Gets the provider that takes every file no rule gives to another; none where no provider was given but the console's.</summary>
+    /// <summary>Gets the provider that takes every file no rule gives to another; none where there is to be none, <see cref="FortranIOOptions.UseDefaultProvider"/>, or no provider was given but the console's.</summary>
     public IFortranFileProvider? DefaultProvider { get; }
 
     /// <summary>Gets the rules, in the order they are asked.</summary>

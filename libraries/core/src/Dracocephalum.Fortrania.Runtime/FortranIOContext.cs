@@ -86,9 +86,16 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private readonly Unit?[] _standardUnits = new Unit?[3];
     private readonly object?[] _standardSources = new object?[3];
 
-    // This context's units of files of the FortranIO, which it lists to a
-    // host; made at the first OPEN, and forgotten when this is disposed.
+    // This context's units of files of the shared FortranIO, which it
+    // lists to a host; made at the first OPEN, and forgotten when this is
+    // disposed.
     private FortranIO.UnitList? _units;
+
+    // The same of each FortranIO of the context's own it opened a file
+    // through, Local: made at the first OPEN through each, and forgotten
+    // when one more is made where no unit has a file of it any longer, or
+    // when this is disposed. Setting Local touches none of them.
+    private List<(FortranIO IO, FortranIO.UnitList Units)>? _localUnits;
 
     private bool _isDisposed;
 
@@ -105,6 +112,32 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <see langword="null"/> where it was made by itself, with none.
     /// </summary>
     public FortranContext? Context { get; internal set; }
+
+    /// <summary>
+    /// Gets or sets a <see cref="FortranIO"/> of this context's own, which
+    /// an <c>OPEN</c> and an <c>INQUIRE</c> by file ask before the shared
+    /// one; none unless set.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It takes what its rules give a provider, and leaves the rest to the
+    /// shared one: all of it, where it has a default provider, and only
+    /// what a rule takes where it has none,
+    /// <see cref="FortranIOOptions.UseDefaultProvider"/>. Bytes and streams
+    /// registered here come before it, and the screen and the keyboard are
+    /// the shared one's.
+    /// </para>
+    /// <para>
+    /// Setting it says where the next <c>OPEN</c> goes, and nothing more: a
+    /// unit keeps the <see cref="FortranIO"/> that opened its file, and is
+    /// read, written, closed and deleted through it after this is set to
+    /// another or to none. One may be the own of any number of contexts at
+    /// once, as the shared one is. Whoever sets it owns it, and disposes it
+    /// after the contexts that had units of it; one disposed under a unit
+    /// still open fails that unit's next statement with a status.
+    /// </para>
+    /// </remarks>
+    public FortranIO? Local { get; set; }
 
     /// <summary>
     /// Gets the tag the rules of the <see cref="FortranIO"/> take this
@@ -378,6 +411,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // answers everything about it.
         IFortranFileProvider? provider = null;
         FortranIO.Opening? opening = null;
+        var io = _io;
         string identity;
         FortranFile opened;
         try
@@ -385,8 +419,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             var isRegistered = !isScratch && IsRegistered(in request);
             if (!isRegistered)
             {
-                provider = _io.Resolve(in request, out var treatment);
-                request = request with { Treatment = treatment };
+                io = Resolve(ref request, out provider);
             }
 
             identity = provider is null || isScratch ? name : provider.Identify(in request);
@@ -439,7 +472,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             {
                 if (wanted is FortranFileStatus.Old or FortranFileStatus.New)
                 {
-                    var exists = _io.Exists(provider, in request);
+                    var exists = io.Exists(provider, in request);
                     if (wanted == FortranFileStatus.Old && !exists)
                     {
                         return Fail(NoSuchFile, $"The file {name} does not exist.");
@@ -451,8 +484,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     }
                 }
 
-                _units ??= _io.MakeUnitList();
-                opened = _io.Open(provider, in request, identity, _units, out opening);
+                opened = io.Open(provider, in request, identity, GetUnits(io), out opening);
                 if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
                 {
                     opened.Dispose();
@@ -467,7 +499,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         // The first that says an order decides: the file, the statement,
-        // this context, the shared service. Text has none to turn round.
+        // this context, the FortranIO it was opened through. Text has none
+        // to turn round.
         var order = opened.ByteOrder;
         if (order == FortranByteOrder.Default)
         {
@@ -481,11 +514,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         if (order == FortranByteOrder.Default)
         {
-            order = _io.ByteOrder;
+            order = io.ByteOrder;
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
-        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment, Opening = opening });
+        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment, Opening = opening, IO = io });
         return 0;
     }
 
@@ -565,13 +598,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     connected = FindByIdentity(asked, provider: null);
                     exists = true;
                 }
-                else if (_io.Resolve(in request, out var treatment) is { } provider)
+                else if (Resolve(ref request, out var provider) is var io && provider is not null)
                 {
                     // Asked of the file as the rule that takes it holds
                     // it, which may have one of its own a program made.
-                    var held = request with { Treatment = treatment };
-                    connected = FindByIdentity(provider.Identify(in held), provider);
-                    exists = connected is not null || _io.Exists(provider, in held);
+                    connected = FindByIdentity(provider.Identify(in request), provider);
+                    exists = connected is not null || io.Exists(provider, in request);
                 }
             }
         }
@@ -773,6 +805,16 @@ sealed unsafe partial class FortranIOContext : IDisposable
             _io.Forget(units);
         }
 
+        if (_localUnits is { } lists)
+        {
+            foreach (var (io, list) in lists)
+            {
+                io.Forget(list);
+            }
+
+            lists.Clear();
+        }
+
         thrown?.Throw();
     }
 
@@ -891,6 +933,68 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     private Unit? Find(int unit) => (uint)unit < FastUnits ? _fast[unit] : _others.GetValueOrDefault(unit);
 
+    // Which FortranIO takes a request, and through which provider and how:
+    // this context's own where one is set and its rules give the file a
+    // provider, and the shared one otherwise. The request is given the
+    // treatment.
+    // A context with none of its own asks the shared one and nothing
+    // more, as it did before there were any.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private FortranIO Resolve(ref FortranFileRequest request, out IFortranFileProvider? provider)
+    {
+        FortranFileTreatment treatment;
+        if (Local is { } local && local.Resolve(in request, out treatment) is { } own)
+        {
+            provider = own;
+            request = request with { Treatment = treatment };
+            return local;
+        }
+
+        provider = _io.Resolve(in request, out treatment);
+        request = request with { Treatment = treatment };
+        return _io;
+    }
+
+    // This context's units of files of a FortranIO: of the shared one in a
+    // field of its own, so that a context with none of its own looks
+    // nothing up, and of one of its own among the few it opened through.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private FortranIO.UnitList GetUnits(FortranIO io) =>
+        io == _io && _units is { } units ? units : GetUnitsCore(io);
+
+    private FortranIO.UnitList GetUnitsCore(FortranIO io)
+    {
+        if (io == _io)
+        {
+            return _units ??= _io.MakeUnitList();
+        }
+
+        var lists = _localUnits ??= [];
+        foreach (var (known, units) in lists)
+        {
+            if (known == io)
+            {
+                return units;
+            }
+        }
+
+        // One more: those of the ones before that no unit has a file of
+        // any longer go, so that a host that gives each call into a
+        // program a FortranIO of its own leaves none of them behind.
+        for (var index = lists.Count - 1; index >= 0; index--)
+        {
+            if (lists[index].Units.IsEmpty)
+            {
+                lists[index].IO.Forget(lists[index].Units);
+                lists.RemoveAt(index);
+            }
+        }
+
+        var made = io.MakeUnitList();
+        lists.Add((io, made));
+        return made;
+    }
+
     // The unit a file is connected to: a file is the same one where the
     // same provider, or what was registered here, calls it the same.
     private Unit? FindByIdentity(string identity, IFortranFileProvider? provider)
@@ -979,7 +1083,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             RecordLength = unit.RecordLength,
             Treatment = unit.Treatment,
         };
-        _io.Delete(unit.Provider, in request);
+        (unit.IO ?? _io).Delete(unit.Provider, in request);
     }
 
     // Ends a unit's being the screen or keyboard: an OPEN or a CLOSE on it
@@ -1044,6 +1148,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // Its place among the units that have the file, given up when it
         // lets go of the file; none for a file a host registered.
         public FortranIO.Opening? Opening { get; init; }
+
+        // The FortranIO the file was opened through, which it is closed
+        // and deleted through whatever Local says by then; none for a file
+        // a host registered.
+        public FortranIO? IO { get; init; }
 
         public string Name { get; } = name;
 

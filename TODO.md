@@ -143,6 +143,13 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO`, over providers that only give bytes*; a context, its
       heap and what it holds are still to be gone through, and whether
       `Register` on a context stays beside a provider of streams.
+- [ ] **A path pattern splits the name at every match.**
+      `FortranFilePathPattern.IsMatch` makes an array of a name's
+      segments each time it is asked, some 150 bytes an `OPEN` for each
+      rule with a `Path` the name is asked of; a context's own
+      `FortranIO` that leaves a file to the shared one pays it for every
+      such rule of its. Close by: a match over the name as a span, with
+      nothing made, measured against what is there.
 - [ ] **A heap is a service as a `FortranIO` is.** `FortranHeap` is
       made from a `FortranHeapOptions` a host's settings bind to, as
       `FortranIO` is from `FortranIOOptions`, and a context is given its

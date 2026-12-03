@@ -767,9 +767,12 @@ program, as it registers a stream today:
     context.IO.Local = new FortranIO(options, providers: [streams]);
     streams.Mount("input.txt", stream);
 
-- **It is asked first, and takes only what it has.** It has no default
-  provider, so a file no rule of its gives to a provider that has it goes
-  on to the shared `FortranIO`, as a file not registered goes on today.
+- **It is asked first, and takes what its rules give a provider.** One
+  with no default provider leaves the rest to the shared `FortranIO`,
+  and one with a default takes every file; a rule with a condition that
+  asks whether a stream is mounted takes what is registered today. Built:
+  `DESIGN.md`, *A context may have a `FortranIO` of its own, asked
+  before the shared one*.
 - **A unit keeps the `FortranIO` that opened its file**, as it keeps the
   provider, so a unit opened from the context's own is read, written,
   closed and deleted through it after the property is set to another or
@@ -839,7 +842,7 @@ program, as it registers a stream today:
       file kept from changes is its rule's.
 2. Built: `NullFileProvider`, `OverlayFileProvider` gone into
    `CopyOnWrite`, and `MemoryFileProvider` kept as a provider of memory.
-3. `StreamFileProvider`, built, and a context's own `FortranIO`.
+3. Built: `StreamFileProvider`, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.
 5. The hosting package's two calls, when that package is begun.
 

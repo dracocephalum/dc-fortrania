@@ -258,6 +258,18 @@ sealed partial class FortranIO
             }
         }
 
+        // Whether no unit has a file through it, read by its context.
+        public bool IsEmpty
+        {
+            get
+            {
+                lock (_openings)
+                {
+                    return _openings.Count == 0;
+                }
+            }
+        }
+
         public void CopyTo(List<OpeningInfo> all)
         {
             lock (_openings)
