@@ -22,7 +22,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         File.SetAttributes(path, FileAttributes.ReadOnly);
         var name = Encoding.UTF8.GetBytes(path);
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         using var other = new FortranIOContext(sut);
@@ -76,7 +76,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         var there = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
@@ -135,7 +135,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         Random.Shared.NextBytes(contents);
         var path = NewFile(contents);
         var unread = NewFile(Records(1));
-        var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, providers: [new DiskFileProvider()]);
         try
         {

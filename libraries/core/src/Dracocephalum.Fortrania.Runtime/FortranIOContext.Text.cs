@@ -1187,7 +1187,7 @@ sealed unsafe partial class FortranIOContext
             FortranStandardUnit.Output => "stdout",
             _ => "stderr",
         };
-        var made = new Unit(unit, file, provider, name, string.Empty, isDirect: false, isFormatted: true, isScratch: false, recordLength: 0) { Standard = which };
+        var made = new Unit(unit, file, _io, provider, name, string.Empty, isDirect: false, isFormatted: true, isScratch: false, recordLength: 0) { Standard = which };
         _standardUnits[index] = made;
         _standardSources[index] = source;
         return made;

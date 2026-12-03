@@ -22,7 +22,7 @@ public class StreamFileProviderTests
         var sut = new StreamFileProvider();
         sut.Mount("table.dat", table);
         sut.Mount("pipe", pipe);
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]));
         int exists;
 
         // Act
@@ -49,7 +49,7 @@ public class StreamFileProviderTests
         // Arrange
         var sut = new StreamFileProvider();
         sut.Mount("table.dat", new MemoryStream(Records(3)));
-        using var shared = new FortranIO(providers: [sut]);
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         long value = -2, read = 0, other = 0;
@@ -74,7 +74,7 @@ public class StreamFileProviderTests
         var sut = new StreamFileProvider();
         sut.Mount("owned", owned);
         sut.Mount("left", left, leaveOpen: true);
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]));
 
         // Act
         io.Open(Caller, 11, file: "owned"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -104,7 +104,7 @@ public class StreamFileProviderTests
             made.Add(stream);
             return stream;
         });
-        using var shared = new FortranIO(providers: [sut]);
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         long value = -2, read = 0;
@@ -128,7 +128,7 @@ public class StreamFileProviderTests
         // Arrange
         var sut = new StreamFileProvider();
         sut.Mount("pipe", new InOrderStream(new MemoryStream("FIRST\nSECOND\n"u8.ToArray())));
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]));
 
         // Act
         var direct = io.Open(Caller, 11, file: "pipe"u8, access: "DIRECT"u8, recl: 8);
@@ -147,8 +147,8 @@ public class StreamFileProviderTests
         // as a snapshot by one FortranIO and copied on write by another.
         var sut = new StreamFileProvider();
         sut.Mount("records", () => new InOrderStream(new MemoryStream(Records(20_000))));
-        var snapshot = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
-        var copied = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite };
+        var snapshot = new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
+        var copied = new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider), Access = FortranFileAccess.CopyOnWrite };
         using var reader = new FortranIOContext(new FortranIO(snapshot, providers: [sut]));
         using var writer = new FortranIOContext(new FortranIO(copied, providers: [sut]));
         long last = 0, first = 0, written = -7, back = 0;
@@ -180,7 +180,7 @@ public class StreamFileProviderTests
             var stream = new MemoryStream(Records(2));
             return canSeek ? stream : new InOrderStream(stream);
         });
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
+        var options = new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
         using var io = new FortranIOContext(new FortranIO(options, providers: [sut]));
         long read = 0;
 
@@ -206,7 +206,7 @@ public class StreamFileProviderTests
         var server = AnswerOnce(listener, token);
         var sut = new StreamFileProvider();
         sut.Mount("server", () => Connect(port));
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]));
 
         // Act
         io.Open(Caller, 11, file: "server"u8).ShouldBe(0);
@@ -232,7 +232,7 @@ public class StreamFileProviderTests
         var socket = new InOrderStream(Connect(port));
         var sut = new StreamFileProvider();
         sut.Mount("server", socket);
-        using var shared = new FortranIO(providers: [sut]);
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]);
         using var waiting = new FortranIOContext(shared);
         using var asking = new FortranIOContext(shared);
         waiting.Open(Caller, 11, file: "server"u8).ShouldBe(0);

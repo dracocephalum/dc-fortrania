@@ -1465,9 +1465,12 @@ to. What it holds and how a request finds its way:
   name is the provider's type's unless it says another, `Name`, and is
   one of a kind among a `FortranIO`'s providers. A provider is never asked
   whether a file is its own: what it is asked about, it answers.
-- **One provider is the default** and takes every file no rule gives to
-  another: the one `DefaultProvider` names, or the first given that is
-  not the console's.
+- **One provider may be the default**, and takes every file no rule
+  gives to another: the one `DefaultProvider` names. Where it names
+  none there is none, and every rule names its provider; which provider
+  was given first says nothing, so the providers are in no order. A
+  `FortranIO` given no providers makes one of the disk's files, which is
+  then the default, there being no other.
 - **One gives the units a program starts with**, the screen and the
   keyboard: the one `ConsoleProvider` names, or the one named
   `ConsoleFileProvider`. No rule takes those units, and where there is no
@@ -2271,6 +2274,51 @@ holds names, and for each one stream or what makes one:
   socket does; a host that wants it given up sets that on the socket,
   and the read then fails with a status.
 
+**A context may have a `FortranIO` of its own, asked before the shared
+one.** `FortranIOContext.Local` is none unless a host sets it, between
+calls into a program, as it registers a stream:
+
+    var streams = new StreamFileProvider();
+    streams.Mount("input.txt", stream);
+    var options = new FortranIOOptions
+    {
+        Rules = [new FortranFileRule { Condition = "Mounted", Provider = nameof(StreamFileProvider) }],
+    };
+    context.IO.Local = new FortranIO(options, providers: [streams], conditions: mounted);
+
+- **It takes what its rules give a provider, and the shared one takes
+  the rest.** With a default provider it takes every file, and the shared
+  one is asked nothing. With none, `DefaultProvider` left unset, it takes
+  what one of its rules takes, and each of those rules names its
+  provider, or the `FortranIO` is refused when it is made. A condition
+  that asks the provider whether it has the file, as above, makes it what
+  registering a stream is: what is mounted is its own, and the rest goes
+  on.
+- **Registered bytes and streams come before it, and the screen and the
+  keyboard are the shared one's.**
+- **A unit keeps the `FortranIO` that opened its file**, beside its
+  provider, and is read, written, closed and deleted through it after
+  `Local` is set to another or to none. Setting it is a field set, and
+  says where the next `OPEN` goes and nothing more.
+- **One may be the own of several contexts at once**, as the shared one
+  is. It counts each context's units in itself, for `FileEntries` and
+  `Share`, and the shared one counts none of them.
+- **A context keeps its units in each `FortranIO` it opened through in a
+  list of its own there**: the shared one's in a field, and those of its
+  own among the few it used, each made at the first `OPEN` through it.
+  Those whose units are all closed go when another is made, so a host
+  that gives each call a `FortranIO` of its own leaves none of them
+  behind: fifty thousand such calls on one context left nothing after a
+  collection.
+- **Whoever sets it owns it**, and the context never disposes it. One
+  disposed under a unit still open fails that unit's next statement with
+  a status, and the unit is still closed.
+- **A context with none of its own pays nothing for it.** An `OPEN` and a
+  `CLOSE` took 1089 ns at the median before it and 1112 after, beside
+  1100 for a copy of the build before, twelve rounds of each in turn, and
+  allocate 8 bytes more, the unit's reference to its `FortranIO`. One of
+  its own adds a pass over its rules.
+
 **What a program left in a file, a host takes as a stream.**
 `FortranFileStream` is a `FortranFile` as a stream to read, the other
 way round from `StreamFile`. A file keeps no position, the unit has it,
@@ -2326,6 +2374,7 @@ built, since nothing that shares a file so has been met.
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
 | A stream mounted once, shared by every unit on it | holds: each read and each write is whole under the stream's lock, one for both where it can seek and one for each way where it cannot | as the third rule says |
+| A `FortranIO` that is the own of several contexts, `Local` | holds, as the shared one does: each context keeps its units in it in a list of its own | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |

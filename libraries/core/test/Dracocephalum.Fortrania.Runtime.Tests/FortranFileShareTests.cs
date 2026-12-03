@@ -22,7 +22,7 @@ public class FortranFileShareTests
         var memory = new MemoryFileProvider();
         memory.Mount("ledger.dat", new byte[8]);
         FortranProgramUnit opener = whose == "first" ? TestLibrary.ProgramUnits.OPENER.Value : TestLibrary.ProgramUnits.WRITER.Value;
-        var options = new FortranIOOptions { Rules = [new FortranFileRule { ProgramUnit = opener.Name, Share = share }] };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = opener.Name, Share = share }] };
         using var shared = new FortranIO(options, providers: [memory]);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
@@ -48,6 +48,7 @@ public class FortranFileShareTests
         memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             Rules =
             [
                 new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read },
@@ -74,7 +75,7 @@ public class FortranFileShareTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Mount("table.dat", new byte[8]);
-        var options = new FortranIOOptions { Rules = [new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read }] };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read }] };
         using var shared = new FortranIO(options, providers: [memory]);
         using var io = new FortranIOContext(shared);
 
@@ -90,7 +91,7 @@ public class FortranFileShareTests
     public void Open_WhenFilesAreScratchOrAnOpenFails_ShouldHoldNothingAgainstAnother()
     {
         // Arrange: nobody shares anything.
-        using var shared = new FortranIO(new FortranIOOptions { Share = FortranFileShare.None }, providers: [new MemoryFileProvider()]);
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [new MemoryFileProvider()]);
         using var io = new FortranIOContext(shared);
 
         // Act: two scratch files, an OPEN of a file that is not there, and

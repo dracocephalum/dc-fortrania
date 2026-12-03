@@ -143,6 +143,13 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO`, over providers that only give bytes*; a context, its
       heap and what it holds are still to be gone through, and whether
       `Register` on a context stays beside a provider of streams.
+- [ ] **A path pattern splits the name at every match.**
+      `FortranFilePathPattern.IsMatch` makes an array of a name's
+      segments each time it is asked, some 150 bytes an `OPEN` for each
+      rule with a `Path` the name is asked of; a context's own
+      `FortranIO` that leaves a file to the shared one pays it for every
+      such rule of its. Close by: a match over the name as a span, with
+      nothing made, measured against what is there.
 - [ ] **A heap is a service as a `FortranIO` is.** `FortranHeap` is
       made from a `FortranHeapOptions` a host's settings bind to, as
       `FortranIO` is from `FortranIOOptions`, and a context is given its
@@ -150,12 +157,19 @@ undecided adds it here rather than mentioning it once in a conversation.
       in place of `FortranContextOptions.Heap`. Close by: the options,
       the constructor of each, and the context's order of parameters
       `(options, heap, io)`.
-- [ ] **The constructors of the shared services and the context are
-      looked at once more at the end**: whether every parameter is to be
-      required, with nothing left to a default, so that what a host
-      gives is always what it said. Close by: one decision for all of
-      them, made with the interfaces below and the hosting package's
-      registrations in view.
+- [ ] **The constructors of the shared services and the context take
+      no defaults, once the hosting package registers them.** Decided:
+      every parameter of `FortranIO`'s constructor is required, with
+      nothing left to a default, so that what a host gives is always
+      what it said, whether in its own code or through the hosting
+      package's calls; the heap's and the context's are looked at the
+      same way. The program a translation emits makes its `FortranIO`
+      with none given today, and then names a disk provider, a heap and
+      options of its own, or takes them from the runtime, so that it
+      needs no package of hosting. Close by: the constructors with no
+      defaults, the emitted program and the hosting package's
+      registrations changed together, with the interfaces below in
+      view.
 - [ ] **The shared services are given interfaces once what they offer
       has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
       put a stand-in in their place in its own tests and register them

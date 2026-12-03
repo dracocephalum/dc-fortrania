@@ -73,13 +73,15 @@ sealed partial class FortranIO : IDisposable
     /// <param name="heap">Where the memory of what is held of a file comes from; the system's own, when left <see langword="null"/>.</param>
     /// <param name="providers">
     /// The providers, each under its <see cref="IFortranFileProvider.Name"/>,
-    /// which is one of a kind among them. A provider of the disk's files,
-    /// when left <see langword="null"/>; with none, no file can be opened.
+    /// which is one of a kind among them, in no order that means anything.
+    /// A provider of the disk's files, which is then the default one, when
+    /// left <see langword="null"/>; with none, no file can be opened.
     /// </param>
     /// <param name="conditions">What a rule's <see cref="FortranFileRule.Condition"/> names, by name.</param>
     /// <exception cref="ArgumentException">
     /// Two providers have one name, or a name in the options is not
     /// there: of the default provider, or a rule's provider or condition;
+    /// or a rule names no provider where there is no default one;
     /// or a rule is none, has an empty pattern or a buffer of fewer bytes
     /// than none; or files are to be mapped from a provider that has no
     /// file of the system's, <see cref="IFortranFileHandleProvider"/>.
@@ -93,6 +95,7 @@ sealed partial class FortranIO : IDisposable
         options ??= new FortranIOOptions();
         Heap = heap ?? FortranHeap.Native;
         FileEntries = new EntryCollection(this);
+        var isOwn = providers is null;
         IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
@@ -115,6 +118,10 @@ sealed partial class FortranIO : IDisposable
             _console = byName.GetValueOrDefault(nameof(ConsoleFileProvider));
         }
 
+        // The default provider is the one the options name, and none where
+        // they name none: which provider was given first says nothing. One
+        // made here, where none was given, is the default, there being no
+        // other.
         if (options.DefaultProvider is { } name)
         {
             DefaultProvider = byName.GetValueOrDefault(name)
@@ -122,7 +129,7 @@ sealed partial class FortranIO : IDisposable
         }
         else
         {
-            DefaultProvider = Array.Find(given, provider => provider != _console);
+            DefaultProvider = isOwn ? given[0] : null;
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
@@ -142,6 +149,13 @@ sealed partial class FortranIO : IDisposable
                 throw new ArgumentException($"Rule {index + 1}: {refusal}", nameof(options));
             }
 
+            // Where there is no default provider, a rule that names none
+            // would give the files it takes to nobody.
+            if (DefaultProvider is null && rules[index] is { Provider: null })
+            {
+                throw new ArgumentException($"Rule {index + 1}: it names no provider, and there is no default provider to give its files.", nameof(options));
+            }
+
             _rules[index] = Make(rules[index], index, byName, conditions);
             var provider = _rules[index].Provider ?? DefaultProvider;
             if (!CanHold(provider, _rules[index].Treatment))
@@ -155,10 +169,10 @@ sealed partial class FortranIO : IDisposable
         _isShareSaid = _treatment.Share != FortranFileShare.ReadWrite || Array.Exists(_rules, rule => rule.Treatment.Share != FortranFileShare.ReadWrite);
     }
 
-    /// <summary>Gets the providers, in the order they were given.</summary>
+    /// <summary>Gets the providers, as they were given.</summary>
     public IReadOnlyList<IFortranFileProvider> Providers { get; }
 
-    /// <summary>Gets the provider that takes every file no rule gives to another; none where no provider was given but the console's.</summary>
+    /// <summary>Gets the provider that takes every file no rule gives to another; none where the options name none, <see cref="FortranIOOptions.DefaultProvider"/>.</summary>
     public IFortranFileProvider? DefaultProvider { get; }
 
     /// <summary>Gets the rules, in the order they are asked.</summary>

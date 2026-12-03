@@ -164,7 +164,7 @@ public class MemoryFileProviderTests
     {
         // Arrange
         var provider = new MemoryFileProvider();
-        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider]));
         var name = "only-in-memory.txt"u8;
 
         // Act

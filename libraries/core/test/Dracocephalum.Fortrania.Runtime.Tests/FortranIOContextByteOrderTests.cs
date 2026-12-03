@@ -152,7 +152,7 @@ public unsafe class FortranIOContextByteOrderTests
     {
         // Arrange
         var provider = new OrderedFileProvider(ofFile);
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { ByteOrder = ofShared }, providers: [provider])) { ByteOrder = ofContext };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OrderedFileProvider), ByteOrder = ofShared }, providers: [provider])) { ByteOrder = ofContext };
         io.Open(Caller, 11, file: "file"u8, form: "UNFORMATTED"u8, convert: System.Text.Encoding.ASCII.GetBytes(convert)).ShouldBe(0);
         var number = 1;
 
