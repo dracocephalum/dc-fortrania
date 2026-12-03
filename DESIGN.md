@@ -2157,9 +2157,11 @@ in it:
   nothing is anywhere else. The settings are not overruled for one
   provider: a host that wants the files kept says so.
 - **Under anything else it is the null device.** An `OPEN` of a file
-  that has to be there fails, and one that makes a file gets one that
-  drops what is written and is at its end when read, at any position.
-  A file deleted was never there.
+  that has to be there fails, and one that makes a file gets
+  `FortranFile.Null`, which drops what is written and is at its end when
+  read, at any position, as the null device is for the reference
+  compiler and `Stream.Null` among streams. A file deleted was never
+  there.
 - **It has nothing to map**, so a rule that maps its files is refused
   when the `FortranIO` is made, as for any provider with no file of the
   system's.
@@ -2394,7 +2396,9 @@ used, in the two places a file name is asked in:
   of the three it is for. `ConsoleFileProvider` takes those requests and
   gives the process's console; the providers for files take none of them.
 - **Where nothing gives one**, what is written is dropped and a read
-  finds the end of the file, `FortranFile.Null`. That is what a context
+  finds the end of the file, `FortranFile.NullConsole`: a console that
+  is not there, which takes bytes in order alone as a console does, so
+  that a program does on it what it would do on one. That is what a context
   gets without asking: it is one of perhaps many in a process, on as
   many threads, and the console belongs to the process and not to any of
   them.

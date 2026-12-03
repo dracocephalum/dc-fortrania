@@ -3,7 +3,6 @@
 
 #nullable enable
 
-using System;
 using System.IO;
 
 namespace Dracocephalum.Fortrania.Runtime;
@@ -19,8 +18,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <para>
 /// No file is ever there, so an <c>OPEN</c> of one that has to be fails as
 /// on a disk that has none, and an <c>INQUIRE</c> finds none. A file
-/// opened to be made is one that drops what is written to it and is at
-/// its end when read; under <see cref="FortranFileAccess.CopyOnWrite"/>
+/// opened to be made is <see cref="FortranFile.Null"/>, which drops what is
+/// written to it and is at its end when read; under <see cref="FortranFileAccess.CopyOnWrite"/>
 /// the <see cref="FortranIO"/> asks for none, and holds what is written
 /// itself. A name is the file's whole identity, as it is spelled.
 /// </para>
@@ -42,9 +41,6 @@ public
 #endif
 sealed class NullFileProvider : IFortranFileProvider
 {
-    // It keeps nothing, so the one there is serves every OPEN.
-    private static readonly FortranFile Discarding = new DiscardingFile();
-
     /// <inheritdoc/>
     public bool Exists(in FortranFileRequest request) => false;
 
@@ -59,37 +55,12 @@ sealed class NullFileProvider : IFortranFileProvider
             throw new FileNotFoundException($"There is no file {request.Name}: no file is ever there.", request.Name);
         }
 
-        return Discarding;
+        return FortranFile.Null;
     }
 
     /// <inheritdoc/>
     /// <remarks>There is nothing to delete, so nothing is done.</remarks>
     public void Delete(in FortranFileRequest request)
     {
-    }
-
-    // The null device as a file: what is written is dropped, a read finds
-    // the end, and it can be read and written at any position, so that a
-    // unit opened for direct access is one as well as a sequential one.
-    // The screen's, FortranFile.Null, takes bytes in order alone.
-    private sealed class DiscardingFile : FortranFile
-    {
-        public override long Length => 0;
-
-        public override bool CanWrite => true;
-
-        public override int Read(long offset, Span<byte> buffer) => 0;
-
-        public override void Write(long offset, ReadOnlySpan<byte> buffer)
-        {
-        }
-
-        public override void Truncate(long length)
-        {
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-        }
     }
 }
