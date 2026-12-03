@@ -14,7 +14,7 @@ public class MemoryFileProviderHeapTests
     {
         // Arrange: pieces of 4, 8 and 16 KB hold the first 28 KB.
         var heap = new CountingHeap();
-        var provider = new MemoryFileProvider { Heap = heap };
+        var provider = new MemoryFileProvider(heap);
         using var file = provider.Open(Request("a.dat", FortranFileStatus.New));
         var written = new byte[20_000];
         Random.Shared.NextBytes(written);
@@ -42,7 +42,7 @@ public class MemoryFileProviderHeapTests
         // Arrange: eleven pieces that double hold 8 MB less 4 KB, and
         // every piece after them is of 4 MB.
         var heap = new CountingHeap();
-        var provider = new MemoryFileProvider { Heap = heap };
+        var provider = new MemoryFileProvider(heap);
         using var file = provider.Open(Request("large.dat", FortranFileStatus.New));
         const long Far = (20L * 1024 * 1024) + 5;
         var buffer = new byte[3];
@@ -85,7 +85,7 @@ public class MemoryFileProviderHeapTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var provider = new MemoryFileProvider { Heap = heap };
+        var provider = new MemoryFileProvider(heap);
         var first = provider.Open(Request("a.dat", FortranFileStatus.New));
         var second = provider.Open(Request("a.dat", FortranFileStatus.Old));
         first.Write(0, [1]);
@@ -110,7 +110,7 @@ public class MemoryFileProviderHeapTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var provider = new MemoryFileProvider { Heap = heap };
+        var provider = new MemoryFileProvider(heap);
         MakeFile(provider, "kept.dat", [1, 2]);
         MakeFile(provider, "closed.dat", [3]);
         provider.Mount("closed.dat", new byte[] { 4, 5 });
@@ -199,8 +199,8 @@ public class MemoryFileProviderHeapTests
     }
 
     [Fact]
-    public void Heap_WhenSetToNone_ShouldRefuse() =>
-        Should.Throw<ArgumentNullException>(() => new MemoryFileProvider { Heap = null! });
+    public void Constructor_WhenNoHeapIsGiven_ShouldTakeTheSystems() =>
+        new MemoryFileProvider().Heap.ShouldBeSameAs(FortranHeap.Native);
 
     // Not from the pool of threads, which gives a new one slowly where the
     // tests beside this one have taken those it has.

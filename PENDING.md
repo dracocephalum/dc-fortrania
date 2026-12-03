@@ -603,9 +603,10 @@ lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
   `FortranIO` starts, and the host's bytes are never changed; under
   `Read` they are as they were.
 - **Memory a host has, mounted where it lies.** A host's
-  `ReadOnlyMemory<byte>` is read where it lies by every context, and a
-  program changes nothing of it; a call that copied bytes in went, since
-  a file to start from is mounted and copied on write. Built:
+  `ReadOnlyMemory<byte>` is a file only read, and its `Memory<byte>` a
+  file of a fixed size that is full past it; a program changes which
+  files there are of neither, and a call that copied bytes in went,
+  since a file to start from is mounted and copied on write. Built:
   `DESIGN.md`, *A file a host mounts is the host's*. An array of numbers
   or native memory would be mounted through a `MemoryManager` that reads
   it as bytes, built when a host wants it.

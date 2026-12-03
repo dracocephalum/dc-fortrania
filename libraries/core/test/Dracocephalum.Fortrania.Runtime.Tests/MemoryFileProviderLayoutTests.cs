@@ -18,7 +18,7 @@ public class MemoryFileProviderLayoutTests
     {
         // Arrange
         using var heap = new PoisoningHeap();
-        var provider = new MemoryFileProvider { Heap = heap, Layout = layout };
+        var provider = new MemoryFileProvider(heap) { Layout = layout };
         using var file = provider.Open(Request("a.dat", FortranFileStatus.New));
         var written = new byte[20_000];
         Random.Shared.NextBytes(written);
@@ -53,7 +53,7 @@ public class MemoryFileProviderLayoutTests
     {
         // Arrange
         using var heap = new PoisoningHeap();
-        var provider = new MemoryFileProvider { Heap = heap, Layout = MemoryFileLayout.Contiguous };
+        var provider = new MemoryFileProvider(heap) { Layout = MemoryFileLayout.Contiguous };
         using var file = provider.Open(Request("a.dat", FortranFileStatus.New));
         var most = 0;
 
@@ -77,7 +77,7 @@ public class MemoryFileProviderLayoutTests
     {
         // Arrange
         using var heap = new PoisoningHeap();
-        var provider = new MemoryFileProvider { Heap = heap, Layout = MemoryFileLayout.Contiguous };
+        var provider = new MemoryFileProvider(heap) { Layout = MemoryFileLayout.Contiguous };
         var writer = provider.Open(Request("a.dat", FortranFileStatus.New));
         var reader = provider.Open(Request("a.dat", FortranFileStatus.Old));
         var other = provider.Open(Request("a.dat", FortranFileStatus.Old));
@@ -117,7 +117,7 @@ public class MemoryFileProviderLayoutTests
         // Arrange: every record of 8 bytes holds its own number, and a
         // block given back is filled with a byte no record holds.
         using var heap = new PoisoningHeap();
-        var provider = new MemoryFileProvider { Heap = heap, Layout = layout };
+        var provider = new MemoryFileProvider(heap) { Layout = layout };
         const int Rounds = 30;
         const int Records = 20_000;
         var current = "none";
@@ -207,7 +207,7 @@ public class MemoryFileProviderLayoutTests
         // it takes is short, so many files are grown, each with a unit
         // that is writing its first records all the while.
         using var heap = new PoisoningHeap();
-        var provider = new MemoryFileProvider { Heap = heap, Layout = layout };
+        var provider = new MemoryFileProvider(heap) { Layout = layout };
         const int Rounds = 60;
         const int Rewritten = 500;
         const int Appended = 70_000;

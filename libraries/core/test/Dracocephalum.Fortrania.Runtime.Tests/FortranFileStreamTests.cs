@@ -39,7 +39,7 @@ public class FortranFileStreamTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var provider = new MemoryFileProvider { Heap = heap };
+        var provider = new MemoryFileProvider(heap);
         MakeFile(provider, "a.dat", [1, 2, 3]);
         provider.TryOpenRead("a.dat", out var owned).ShouldBeTrue();
         using var kept = provider.Open(Request("a.dat", FortranFileStatus.Old));

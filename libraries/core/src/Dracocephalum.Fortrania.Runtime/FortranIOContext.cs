@@ -42,6 +42,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     private const int NoSuchFile = 2;
     private const int NotPermitted = 13;
     private const int FileExists = 17;
+    private const int NoSpace = 28;
     private const int SystemFailure = 5;
 
     // The reference compiler library's numbers.
@@ -866,6 +867,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     {
         FileNotFoundException or DirectoryNotFoundException => NoSuchFile,
         UnauthorizedAccessException => NotPermitted,
+        IOException io when io.IsDiskFull() => NoSpace,
         _ => SystemFailure,
     };
 

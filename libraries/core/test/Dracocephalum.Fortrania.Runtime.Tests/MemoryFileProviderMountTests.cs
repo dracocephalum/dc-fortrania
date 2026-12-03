@@ -13,10 +13,10 @@ public unsafe class MemoryFileProviderMountTests
     [Fact]
     public void Mount_WhenAProgramWritesReplacesDeletesOrMakesTheFile_ShouldRefuseEachAndLeaveTheHostsBytes()
     {
-        // Arrange
+        // Arrange: memory given to be read only.
         var bytes = Records(2);
         var sut = new MemoryFileProvider();
-        sut.Mount("table.dat", bytes);
+        sut.Mount("table.dat", new ReadOnlyMemory<byte>(bytes));
         using var io = new FortranIOContext(new FortranIO(providers: [sut]));
         long value = -1, read = 0;
 
@@ -70,7 +70,7 @@ public unsafe class MemoryFileProviderMountTests
         // Arrange
         var bytes = new byte[] { 1, 2, 3 };
         var sut = new MemoryFileProvider();
-        sut.Mount("a.dat", bytes);
+        sut.Mount("a.dat", new ReadOnlyMemory<byte>(bytes));
         using var file = sut.Open(Request("a.dat", FortranFileStatus.Old));
         var buffer = new byte[3];
 
@@ -122,6 +122,82 @@ public unsafe class MemoryFileProviderMountTests
         Should.Throw<UnauthorizedAccessException>(() => sut.Delete(Request("a.dat")));
     }
 
+    [Fact]
+    public void Mount_WhenMemoryMayBeWritten_ShouldBeWrittenWhereItLiesAndBeFullPastIt()
+    {
+        // Arrange: an array, which mounts to be written.
+        var bytes = Records(3);
+        var sut = new MemoryFileProvider();
+        sut.Mount("table.dat", bytes);
+        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        long value = -2, past = -4, read = 0;
+
+        // Act
+        io.Open(Caller, 11, file: "table.dat"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        var written = Write(io, 2, &value);
+        var full = Write(io, 4, &past);
+        Read(io, 3, &read).ShouldBe(0);
+        var beyond = Read(io, 4, &read);
+        var deleted = io.Close(Caller, 11, status: "DELETE"u8);
+        var replaced = io.Open(Caller, 12, file: "table.dat"u8, status: "REPLACE"u8, access: "DIRECT"u8, recl: 8);
+
+        // Assert: the program's write is in the host's memory at once, and
+        // the record past it finds the disk full.
+        (written, full, beyond, deleted, replaced).ShouldBe((0, 28, 5002, 13, 13));
+        BitConverter.ToInt64(bytes, 8).ShouldBe(-2L);
+        read.ShouldBe(3000L);
+        sut.Exists(Request("table.dat")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Truncate_WhenAWritableMountIsMadeShorterAndLonger_ShouldKeepItsLengthWithinTheMemory()
+    {
+        // Arrange
+        var bytes = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+        var sut = new MemoryFileProvider();
+        sut.Mount("a.dat", bytes);
+        using var file = sut.Open(Request("a.dat", FortranFileStatus.Old));
+
+        // Act: cut to two bytes, grown to five, and written at seven.
+        file.Truncate(2);
+        var cut = (file.Length, file.Read(0, new byte[8]));
+        file.Truncate(5);
+        file.Write(7, [9]);
+        sut.TryGetContents("a.dat", out var contents).ShouldBeTrue();
+        var full = Should.Throw<IOException>(() => file.Truncate(9));
+        var past = Should.Throw<IOException>(() => file.Write(6, [1, 2, 3]));
+
+        // Assert: what lay past the cut is zeros when the file grows over
+        // it again, and the host's memory holds what the file does.
+        cut.ShouldBe((2L, 2));
+        contents.ShouldBe(new byte[] { 1, 2, 0, 0, 0, 0, 0, 9 });
+        bytes.ShouldBe(new byte[] { 1, 2, 0, 0, 0, 0, 0, 9 });
+        (full.HResult, past.HResult, file.Length).ShouldBe((unchecked((int)0x80070070), unchecked((int)0x80070070), 8L));
+    }
+
+    [Fact]
+    public void Write_WhenASequentialFileIsWrittenAgainShorter_ShouldTellTheHostTheLengthItEndsAt()
+    {
+        // Arrange: room for more than is written.
+        var bytes = new byte[64];
+        var sut = new MemoryFileProvider();
+        sut.Mount("log.txt", bytes);
+        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+
+        // Act: two lines, and one written over them from the start.
+        io.Open(Caller, 11, file: "log.txt"u8, status: "OLD"u8).ShouldBe(0);
+        WriteLine(io, "FIRST LINE"u8).ShouldBe(0);
+        WriteLine(io, "SECOND LINE"u8).ShouldBe(0);
+        io.Rewind(Caller, 11).ShouldBe(0);
+        WriteLine(io, "ONE"u8).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
+
+        // Assert
+        sut.TryGetContents("log.txt", out var contents).ShouldBeTrue();
+        System.Text.Encoding.ASCII.GetString(contents).TrimEnd().ShouldBe("ONE");
+        contents.Length.ShouldBeLessThan(64);
+    }
+
     // Records of 8 bytes, each its own number times a thousand.
     private static byte[] Records(int count)
     {
@@ -139,6 +215,17 @@ public unsafe class MemoryFileProviderMountTests
         io.ReadUnformatted(Caller, 11, record);
         io.Get(value, 8, 1);
         return io.EndRead();
+    }
+
+    private static int WriteLine(FortranIOContext io, ReadOnlySpan<byte> line)
+    {
+        io.WriteFormatted(Caller, 11, "(A)"u8);
+        fixed (byte* text = line)
+        {
+            io.Write(text, line.Length);
+        }
+
+        return io.EndWrite();
     }
 
     private static int Write(FortranIOContext io, int record, long* value)
