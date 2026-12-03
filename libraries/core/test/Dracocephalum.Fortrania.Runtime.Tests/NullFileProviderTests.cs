@@ -58,7 +58,7 @@ public unsafe class NullFileProviderTests
     public void Open_WhenFilesAreReadAndWrittenWhereTheyAre_ShouldDropWhatIsWrittenAsTheNullDeviceDoes()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO(providers: [new NullFileProvider()]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(NullFileProvider) }, providers: [new NullFileProvider()]));
         long value = 42, read = 0;
         int whileOpen, afterwards;
 
@@ -82,7 +82,7 @@ public unsafe class NullFileProviderTests
     public void Close_WhenWhatIsMadeIsKeptOnlyUntilClosed_ShouldLeaveNoFileToOpenAgain()
     {
         // Arrange: as the settings say, though nothing is anywhere else.
-        var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite };
+        var options = new FortranIOOptions { DefaultProvider = nameof(NullFileProvider), Access = FortranFileAccess.CopyOnWrite };
         using var heap = new PoisoningHeap();
         using var sut = new FortranIO(options, heap, [new NullFileProvider()]);
         using var io = new FortranIOContext(sut);
@@ -102,7 +102,7 @@ public unsafe class NullFileProviderTests
     public void Constructor_WhenItsFilesAreToBeMapped_ShouldRefuse()
     {
         // Arrange
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped };
+        var options = new FortranIOOptions { DefaultProvider = nameof(NullFileProvider), MemoryMode = FortranFileMemoryMode.Mapped };
 
         // Act
         var act = () => new FortranIO(options, providers: [new NullFileProvider()]);

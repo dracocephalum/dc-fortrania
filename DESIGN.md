@@ -1465,9 +1465,12 @@ to. What it holds and how a request finds its way:
   name is the provider's type's unless it says another, `Name`, and is
   one of a kind among a `FortranIO`'s providers. A provider is never asked
   whether a file is its own: what it is asked about, it answers.
-- **One provider is the default** and takes every file no rule gives to
-  another: the one `DefaultProvider` names, or the first given that is
-  not the console's.
+- **One provider may be the default**, and takes every file no rule
+  gives to another: the one `DefaultProvider` names. Where it names
+  none there is none, and every rule names its provider; which provider
+  was given first says nothing, so the providers are in no order. A
+  `FortranIO` given no providers makes one of the disk's files, which is
+  then the default, there being no other.
 - **One gives the units a program starts with**, the screen and the
   keyboard: the one `ConsoleProvider` names, or the one named
   `ConsoleFileProvider`. No rule takes those units, and where there is no
@@ -2279,15 +2282,14 @@ calls into a program, as it registers a stream:
     streams.Mount("input.txt", stream);
     var options = new FortranIOOptions
     {
-        UseDefaultProvider = false,
         Rules = [new FortranFileRule { Condition = "Mounted", Provider = nameof(StreamFileProvider) }],
     };
     context.IO.Local = new FortranIO(options, providers: [streams], conditions: mounted);
 
 - **It takes what its rules give a provider, and the shared one takes
   the rest.** With a default provider it takes every file, and the shared
-  one is asked nothing. With none, `UseDefaultProvider` set otherwise, it
-  takes what one of its rules takes, and each of those rules names its
+  one is asked nothing. With none, `DefaultProvider` left unset, it takes
+  what one of its rules takes, and each of those rules names its
   provider, or the `FortranIO` is refused when it is made. A condition
   that asks the provider whether it has the file, as above, makes it what
   registering a stream is: what is mounted is its own, and the rest goes

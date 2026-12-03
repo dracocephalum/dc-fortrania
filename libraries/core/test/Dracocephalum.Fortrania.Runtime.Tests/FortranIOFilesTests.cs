@@ -16,7 +16,7 @@ public unsafe class FortranIOFilesTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Mount("table.dat", Records(2));
-        using var sut = new FortranIO(providers: [memory]);
+        using var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);
         using var first = new FortranIOContext(sut);
         using var second = new FortranIOContext(sut);
         first.Open(Caller, 11, file: "table.dat"u8).ShouldBe(0);
@@ -47,7 +47,7 @@ public unsafe class FortranIOFilesTests
         var memory = new MemoryFileProvider();
         MakeFile(memory, "table.dat", Records(2));
         using var heap = new PoisoningHeap();
-        using var sut = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, heap, [memory]);
+        using var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, heap, [memory]);
         using var io = new FortranIOContext(sut);
         long value = -1;
         io.Open(Caller, 11, file: "table.dat"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -83,6 +83,7 @@ public unsafe class FortranIOFilesTests
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             MemoryMode = FortranFileMemoryMode.Snapshot,
             Access = FortranFileAccess.CopyOnWrite,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,
@@ -124,7 +125,7 @@ public unsafe class FortranIOFilesTests
         var memory = new MemoryFileProvider();
         memory.Mount("table.dat", Records(2));
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, heap, [memory]);
         using var io = new FortranIOContext(sut);
         io.Open(Caller, 11, file: "table.dat"u8).ShouldBe(0);
@@ -148,8 +149,8 @@ public unsafe class FortranIOFilesTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Mount("table.dat", Records(1));
-        var sut = new FortranIO(providers: [memory]);
-        using var other = new FortranIO(providers: [memory]);
+        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);
+        using var other = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);
         var io = new FortranIOContext(sut);
         io.Open(Caller, 11, file: "table.dat"u8).ShouldBe(0);
         var entry = sut.FileEntries.ShouldHaveSingleItem();

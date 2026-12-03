@@ -123,7 +123,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// It takes what its rules give a provider, and leaves the rest to the
     /// shared one: all of it, where it has a default provider, and only
     /// what a rule takes where it has none,
-    /// <see cref="FortranIOOptions.UseDefaultProvider"/>. Bytes and streams
+    /// <see cref="FortranIOOptions.DefaultProvider"/>. Bytes and streams
     /// registered here come before it, and the screen and the keyboard are
     /// the shared one's.
     /// </para>

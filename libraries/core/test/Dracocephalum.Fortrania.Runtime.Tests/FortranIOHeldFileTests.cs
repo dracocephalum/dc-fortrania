@@ -18,7 +18,7 @@ public unsafe class FortranIOHeldFileTests
         var memory = new MemoryFileProvider();
         MakeFile(memory, "table.bin", Records(2));
         using var heap = new PoisoningHeap();
-        using var sut = new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [memory], heap: heap);
+        using var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1, appended = 3000, seen = 0;
 
@@ -46,7 +46,7 @@ public unsafe class FortranIOHeldFileTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Mount("table.bin", Records(2));
-        var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = new FortranIO(options, providers: [memory]);
         using var io = new FortranIOContext(sut);
         long value = -1, again = 0;
@@ -72,7 +72,7 @@ public unsafe class FortranIOHeldFileTests
         // Arrange
         var memory = new MemoryFileProvider();
         memory.Mount("table.bin", Records(2));
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { Access = FortranFileAccess.Read }, providers: [memory]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Access = FortranFileAccess.Read }, providers: [memory]));
         long value = -1, seen = 0;
 
         // Act
@@ -92,13 +92,13 @@ public unsafe class FortranIOHeldFileTests
     {
         // Arrange
         MemoryFileProvider[] memory = [new()];
-        var byRule = new FortranIOOptions { Rules = [new FortranFileRule { Path = "*.bsp", MemoryMode = FortranFileMemoryMode.Mapped }] };
+        var byRule = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { Path = "*.bsp", MemoryMode = FortranFileMemoryMode.Mapped }] };
 
         // Act & Assert
-        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Mapped }, providers: memory)).ParamName.ShouldBe("options");
+        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Mapped }, providers: memory)).ParamName.ShouldBe("options");
         Should.Throw<ArgumentException>(() => new FortranIO(byRule, providers: memory)).Message.ShouldStartWith("Rule 1:");
-        new FortranIO(byRule).Rules.Count.ShouldBe(1);
-        new FortranIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot }, providers: memory).DefaultProvider.ShouldBeSameAs(memory[0]);
+        new FortranIO(new FortranIOOptions { Rules = byRule.Rules }).Rules.Count.ShouldBe(1);
+        new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, providers: memory).DefaultProvider.ShouldBeSameAs(memory[0]);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public unsafe class FortranIOHeldFileTests
         var memory = new MemoryFileProvider();
         memory.Mount("table.bin", Records(2));
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         var sut = new FortranIO(options, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1;
@@ -139,7 +139,7 @@ public unsafe class FortranIOHeldFileTests
         var memory = new MemoryFileProvider();
         MakeFile(memory, "table.bin", Records(2));
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = access, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = access, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         var sut = new FortranIO(options, providers: [memory], heap: heap);
         using var io = new FortranIOContext(sut);
         long value = -1, seen = 0;

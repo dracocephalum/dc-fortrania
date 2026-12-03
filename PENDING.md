@@ -618,8 +618,9 @@ lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
 **A provider has a name, and a rule names the provider it means.** The
 name is the provider's type's unless the provider says another, and is
 one of a kind in a `FortranIO`, which is refused where two have the
-same. One provider is the default, the first given that is not the
-console's unless told, and takes every file no rule gives to another.
+same. One provider may be the default, the one the options name, and
+takes every file no rule gives to another; which was given first says
+nothing.
 Nothing asks each provider in turn whether a file is its own. Built:
 `DESIGN.md`, *A file name goes to the provider a rule names*.
 

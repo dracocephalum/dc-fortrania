@@ -156,7 +156,7 @@ public unsafe class FortranIOContextConsoleTests
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen);
         var files = new MemoryFileProvider();
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider, files])) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { ConsoleProvider = nameof(ScreenFileProvider), DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider, files])) { NewLine = "\n" };
         WriteLine(io, 6, "to the screen");
 
         // Act
@@ -207,7 +207,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange: a carriage return ends one piece and its line feed
         // begins the next.
         var file = new ChunkedFile("ab", "c\r", "\nde\n", "last");
-        using var io = new FortranIOContext(new FortranIO(providers: [new OneFileProvider(file)]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
         io.Open(Caller, 11, file: "pipe"u8).ShouldBe(0);
 
         // Act
@@ -230,7 +230,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var file = new ChunkedFile();
-        using var io = new FortranIOContext(new FortranIO(providers: [new OneFileProvider(file)])) { NewLine = "\n" };
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)])) { NewLine = "\n" };
         io.Open(Caller, 11, file: "pipe"u8).ShouldBe(0);
 
         // Act
@@ -253,7 +253,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var file = new ChunkedFile();
-        using var io = new FortranIOContext(new FortranIO(providers: [new OneFileProvider(file)]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
 
         // Act
         var status = io.Open(Caller, 11, file: "pipe"u8, access: "DIRECT"u8, recl: 8);

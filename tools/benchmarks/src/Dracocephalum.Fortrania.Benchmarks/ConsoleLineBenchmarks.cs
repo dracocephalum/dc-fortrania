@@ -39,7 +39,7 @@ public unsafe class ConsoleLineBenchmarks : IDisposable
     {
         _line = (byte*)NativeMemory.AlignedAlloc(LineLength, 64);
         new Span<byte>(_line, LineLength).Fill((byte)'x');
-        _io = new FortranIOContext(new FortranIO(providers: [new MemoryFileProvider()])) { Output = _writer, NewLine = "\n" };
+        _io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()])) { Output = _writer, NewLine = "\n" };
         _io.Require(_io.Open(Caller, File, file: "lines"u8));
     }
 

@@ -157,12 +157,19 @@ undecided adds it here rather than mentioning it once in a conversation.
       in place of `FortranContextOptions.Heap`. Close by: the options,
       the constructor of each, and the context's order of parameters
       `(options, heap, io)`.
-- [ ] **The constructors of the shared services and the context are
-      looked at once more at the end**: whether every parameter is to be
-      required, with nothing left to a default, so that what a host
-      gives is always what it said. Close by: one decision for all of
-      them, made with the interfaces below and the hosting package's
-      registrations in view.
+- [ ] **The constructors of the shared services and the context take
+      no defaults, once the hosting package registers them.** Decided:
+      every parameter of `FortranIO`'s constructor is required, with
+      nothing left to a default, so that what a host gives is always
+      what it said, whether in its own code or through the hosting
+      package's calls; the heap's and the context's are looked at the
+      same way. The program a translation emits makes its `FortranIO`
+      with none given today, and then names a disk provider, a heap and
+      options of its own, or takes them from the runtime, so that it
+      needs no package of hosting. Close by: the constructors with no
+      defaults, the emitted program and the hosting package's
+      registrations changed together, with the interfaces below in
+      view.
 - [ ] **The shared services are given interfaces once what they offer
       has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
       put a stand-in in their place in its own tests and register them

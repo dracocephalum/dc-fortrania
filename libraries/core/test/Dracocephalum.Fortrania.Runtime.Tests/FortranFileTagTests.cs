@@ -22,6 +22,7 @@ public unsafe class FortranFileTagTests
         memory.Mount("run.log", Records(1));
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             Rules =
             [
                 new FortranFileRule { Tags = ["sandbox"], Access = FortranFileAccess.Read },
@@ -52,6 +53,7 @@ public unsafe class FortranFileTagTests
         memory.Mount("table.dat", Records(1));
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             Rules =
             [
                 new FortranFileRule { Tags = ["first"], Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared },
@@ -88,6 +90,7 @@ public unsafe class FortranFileTagTests
         // Arrange
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             Rules = [new FortranFileRule { Tags = ["sandbox"], Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared }],
         };
         using var shared = new FortranIO(options, providers: [new MemoryFileProvider()]);
@@ -111,7 +114,7 @@ public unsafe class FortranFileTagTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var shared = new FortranIO(providers: [provider]);
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(RecordingFileProvider) }, providers: [provider]);
         using var context = new FortranContext(new FortranContextOptions { Tag = "batch" }, shared);
         string? toldOnClosing = null;
         context.IO.FileClosing += (in FortranFileClosing closing) => toldOnClosing = closing.IO.Tag;

@@ -34,21 +34,17 @@ sealed class FortranIOOptions
 {
     /// <summary>
     /// Gets or sets the name of the provider that takes every file no rule
-    /// gives to another; the first provider given that is not the
-    /// console's, when left <see langword="null"/>.
+    /// gives to another. Left <see langword="null"/>, there is none, unless
+    /// the <see cref="FortranIO"/> is given no providers and makes its own
+    /// of the disk's files, which is then the default.
     /// </summary>
+    /// <remarks>
+    /// Without one, a file no rule takes has no provider: a context's own
+    /// <see cref="FortranIO"/>, <see cref="FortranIOContext.Local"/>, leaves
+    /// it to the shared one, and an <c>OPEN</c> of it through the shared one
+    /// fails. Every rule then names its provider.
+    /// </remarks>
     public string? DefaultProvider { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether there is a provider that
-    /// takes every file no rule gives to another, which there is unless
-    /// set otherwise. Without one a file no rule takes has no provider: a
-    /// context's own <see cref="FortranIO"/>,
-    /// <see cref="FortranIOContext.Local"/>, then leaves it to the shared
-    /// one, and an <c>OPEN</c> of it through the shared one fails. It may
-    /// not be set otherwise where <see cref="DefaultProvider"/> names one.
-    /// </summary>
-    public bool UseDefaultProvider { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the name of the provider that gives the units a

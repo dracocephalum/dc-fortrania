@@ -104,6 +104,7 @@ public unsafe class FortranFileRuleTests
         // Arrange
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(MemoryFileProvider),
             MemoryMode = FortranFileMemoryMode.Snapshot,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,
             BufferSize = 64,
@@ -247,7 +248,7 @@ public unsafe class FortranFileRuleTests
         var path = NewFile(Records(2));
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
-        var options = new FortranIOOptions { MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite };
+        var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite };
         using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
@@ -290,6 +291,7 @@ public unsafe class FortranFileRuleTests
         var heap = new CountingHeap();
         var options = new FortranIOOptions
         {
+            DefaultProvider = nameof(DiskFileProvider),
             MemoryMode = FortranFileMemoryMode.Snapshot,
             Access = FortranFileAccess.Read,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,

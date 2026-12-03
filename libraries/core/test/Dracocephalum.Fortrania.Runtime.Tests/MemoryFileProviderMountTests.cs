@@ -17,7 +17,7 @@ public unsafe class MemoryFileProviderMountTests
         var bytes = Records(2);
         var sut = new MemoryFileProvider();
         sut.Mount("table.dat", new ReadOnlyMemory<byte>(bytes));
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
         long value = -1, read = 0;
 
         // Act
@@ -42,10 +42,10 @@ public unsafe class MemoryFileProviderMountTests
         var bytes = Records(2);
         var sut = new MemoryFileProvider();
         sut.Mount("table.dat", bytes);
-        var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite };
+        var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Access = FortranFileAccess.CopyOnWrite };
         using var shared = new FortranIO(options, providers: [sut]);
         using var io = new FortranIOContext(shared);
-        using var plain = new FortranIO(providers: [sut]);
+        using var plain = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]);
         using var other = new FortranIOContext(plain);
         long value = -1, read = 0, seen = 0;
 
@@ -129,7 +129,7 @@ public unsafe class MemoryFileProviderMountTests
         var bytes = Records(3);
         var sut = new MemoryFileProvider();
         sut.Mount("table.dat", bytes);
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
         long value = -2, past = -4, read = 0;
 
         // Act
@@ -182,7 +182,7 @@ public unsafe class MemoryFileProviderMountTests
         var bytes = new byte[64];
         var sut = new MemoryFileProvider();
         sut.Mount("log.txt", bytes);
-        using var io = new FortranIOContext(new FortranIO(providers: [sut]));
+        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
 
         // Act: two lines, and one written over them from the start.
         io.Open(Caller, 11, file: "log.txt"u8, status: "OLD"u8).ShouldBe(0);
