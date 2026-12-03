@@ -85,6 +85,21 @@ sealed class FortranIOOptions
     public FortranFileShare Share { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether a read of a file sees each
+    /// write to that file whole, of whichever context, and two writes to it
+    /// come one after the other. It is not unless set, and then costs
+    /// nothing; set, a write takes the file's lock and a read is made again
+    /// where a write overlapped it.
+    /// </summary>
+    /// <remarks>
+    /// It is said of one file, through this <see cref="FortranIO"/>: two
+    /// files are not ordered with each other, and another program, or
+    /// another <see cref="FortranIO"/>, that writes the file is the
+    /// system's to order. Nothing several threads do is unsafe without it.
+    /// </remarks>
+    public bool IsSynchronized { get; set; }
+
+    /// <summary>
     /// Gets or sets the bytes of the buffer a file read from the disk with
     /// nothing held in memory is given; zero, which it is unless set, for
     /// none.

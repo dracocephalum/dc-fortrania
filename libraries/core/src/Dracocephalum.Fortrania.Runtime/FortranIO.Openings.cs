@@ -77,6 +77,15 @@ sealed partial class FortranIO
         {
             var file = Open(provider, in request, out var holding);
             opening.Holding = holding;
+
+            // Synchronized, a file that may be written is read and written
+            // under its sequence, unless it sees to that itself. A scratch
+            // file is no other unit's, and is counted nowhere.
+            if (opening.Use?.Sequence is { } sequence && request.Treatment.Access != FortranFileAccess.Read && !file.IsSynchronized)
+            {
+                file = new SynchronizedFile(file, sequence);
+            }
+
             return file;
         }
         catch
@@ -105,9 +114,9 @@ sealed partial class FortranIO
         // where neither the options nor a rule says who else may have it:
         // every unit then lets anyone have it, and nothing is refused.
         FileUse? use = null;
-        while (_isShareSaid && request.Status != FortranFileStatus.Scratch)
+        while (_isCounted && request.Status != FortranFileStatus.Scratch)
         {
-            use = _uses.GetOrAdd(key, static _ => new FileUse());
+            use = _uses.GetOrAdd(key, static (_, isSynchronized) => new FileUse(isSynchronized), IsSynchronized);
             var added = use.TryAdd(writes, treatment.Share);
             if (added == FileUse.Added)
             {
@@ -140,7 +149,7 @@ sealed partial class FortranIO
     // one number of four sixteen-bit counts, so that an OPEN looks at all
     // four and counts itself in one exchange, and a CLOSE takes itself off
     // in one addition.
-    internal sealed class FileUse
+    internal sealed class FileUse(bool isSynchronized)
     {
         public const int Added = 0;
         public const int Refused = 1;
@@ -158,6 +167,9 @@ sealed partial class FortranIO
         private const long Gone = -1;
 
         private long _state;
+
+        // The file's sequence, where the files are synchronized.
+        public FileSequence? Sequence { get; } = isSynchronized ? new FileSequence() : null;
 
         // Counts a unit in, where no unit that has the file forbids it and
         // it forbids none of them.

@@ -41,7 +41,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// through it is one boundary for every provider, which the design has
 /// under <i>What several threads may do at once is one boundary</i>:
 /// nothing is unsafe, a read is exact while nobody writes that file, and
-/// keeping two contexts from writing the same bytes is the host's.
+/// keeping two contexts from writing the same bytes is the host's, unless
+/// it is synchronized, <see cref="IsSynchronized"/>.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
@@ -61,8 +62,11 @@ sealed partial class FortranIO : IDisposable
     private readonly ConcurrentDictionary<string, Rule[]> _tagged = new(StringComparer.Ordinal);
 
     // Whether the options or a rule say who else may have a file, without
-    // which no OPEN is ever refused for it and none is counted.
+    // which no OPEN is ever refused for it; and whether units are counted
+    // by file at all, which they are where that is said or the files are
+    // synchronized, whose sequences are kept beside the counts.
     private readonly bool _isShareSaid;
+    private readonly bool _isCounted;
 
     // Set under the lock of the shared files, and read with none by an
     // OPEN, which a host is not to run while it disposes this.
@@ -135,6 +139,7 @@ sealed partial class FortranIO : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
         _treatment = new FortranFileTreatment(options.MemoryMode, options.Access, options.MemoryRetention, options.BufferSize, FortranByteOrder.Default, options.Share);
         ByteOrder = options.ByteOrder;
+        IsSynchronized = options.IsSynchronized;
         if (!CanHold(DefaultProvider, in _treatment))
         {
             throw new ArgumentException($"The files are to be mapped, and the default provider, {DefaultProvider?.Name}, has no file of the system's to map.", nameof(options));
@@ -167,6 +172,7 @@ sealed partial class FortranIO : IDisposable
         Rules = [.. rules];
         _untagged = Array.FindAll(_rules, rule => rule.Tags is null);
         _isShareSaid = _treatment.Share != FortranFileShare.ReadWrite || Array.Exists(_rules, rule => rule.Treatment.Share != FortranFileShare.ReadWrite);
+        _isCounted = _isShareSaid || IsSynchronized;
     }
 
     /// <summary>Gets the providers, as they were given.</summary>
@@ -187,6 +193,13 @@ sealed partial class FortranIO : IDisposable
     /// unit on a file is closed, which a host reads and lets go of.
     /// </summary>
     public FortranFileEntryCollection FileEntries { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether a read of a file through this sees
+    /// each write to it whole, and two writes come one after the other,
+    /// <see cref="FortranIOOptions.IsSynchronized"/>.
+    /// </summary>
+    public bool IsSynchronized { get; }
 
     /// <summary>
     /// Gets the order unformatted files hold the bytes of their numbers
