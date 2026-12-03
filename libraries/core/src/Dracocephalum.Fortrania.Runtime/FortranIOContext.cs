@@ -518,7 +518,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
-        Connect(new Unit(unit, opened, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment, Opening = opening, IO = io });
+        Connect(new Unit(unit, opened, io, provider, name, identity, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, Treatment = request.Treatment, Opening = opening });
         return 0;
     }
 
@@ -1083,7 +1083,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             RecordLength = unit.RecordLength,
             Treatment = unit.Treatment,
         };
-        (unit.IO ?? _io).Delete(unit.Provider, in request);
+        unit.IO.Delete(unit.Provider, in request);
     }
 
     // Ends a unit's being the screen or keyboard: an OPEN or a CLOSE on it
@@ -1123,7 +1123,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     // One connection of a unit to a file.
-    private sealed class Unit(int number, FortranFile file, IFortranFileProvider? provider, string name, string identity, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
+    private sealed class Unit(int number, FortranFile file, FortranIO io, IFortranFileProvider? provider, string name, string identity, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
     {
         public int Number { get; } = number;
 
@@ -1150,9 +1150,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public FortranIO.Opening? Opening { get; init; }
 
         // The FortranIO the file was opened through, which it is closed
-        // and deleted through whatever Local says by then; none for a file
-        // a host registered.
-        public FortranIO? IO { get; init; }
+        // and deleted through whatever Local says by then: the shared one
+        // for a file a host registered here, and for the screen and the
+        // keyboard, whose provider is its console's.
+        public FortranIO IO { get; } = io;
 
         public string Name { get; } = name;
 
