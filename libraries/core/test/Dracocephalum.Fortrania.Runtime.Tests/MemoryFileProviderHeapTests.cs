@@ -111,9 +111,9 @@ public class MemoryFileProviderHeapTests
         // Arrange
         var heap = new CountingHeap();
         var provider = new MemoryFileProvider { Heap = heap };
-        provider.Add("kept.dat", [1, 2]);
-        provider.Add("closed.dat", [3]);
-        provider.Add("closed.dat", [4, 5]);
+        MakeFile(provider, "kept.dat", [1, 2]);
+        MakeFile(provider, "closed.dat", [3]);
+        provider.Mount("closed.dat", new byte[] { 4, 5 });
         using (var scratch = provider.Open(Request(string.Empty, FortranFileStatus.Scratch)))
         {
             scratch.Write(0, [6]);
@@ -129,10 +129,11 @@ public class MemoryFileProviderHeapTests
         open.Read(0, buffer).ShouldBe(2);
         open.Dispose();
 
-        // Assert: the file put there twice gave the first back, and the
-        // scratch file went with its unit.
-        beforeClear.ShouldBe((4, 2));
-        (afterClear, heap.Freed, provider.Count).ShouldBe((3, 4, 0));
+        // Assert: the file mounted over gave its memory back, what is
+        // mounted takes none of the heap's, and the scratch file went with
+        // its unit.
+        beforeClear.ShouldBe((3, 2));
+        (afterClear, heap.Freed, provider.Count).ShouldBe((2, 3, 0));
         buffer.ShouldBe([1, 2]);
         provider.TryGetContents("kept.dat", out var none).ShouldBeFalse();
         none.ShouldBeEmpty();

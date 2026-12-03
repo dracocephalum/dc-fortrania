@@ -98,8 +98,15 @@ public unsafe class MemoryFileBenchmarks : IDisposable
     private static FortranIOContext Open(MemoryFileLayout layout, byte[] bytes)
     {
         var provider = new MemoryFileProvider { Layout = layout };
-        provider.Add("records", bytes);
         var io = new FortranIOContext(new FortranIO(providers: [provider]));
+
+        // Made as a program would leave it, so that it lies in the layout
+        // and may be written; a file the host mounts would be neither.
+        using (var file = provider.Open(new FortranFileRequest { IO = io, ProgramUnit = Caller, Name = "records", Status = FortranFileStatus.Replace }))
+        {
+            file.Write(0, bytes);
+        }
+
         io.Require(io.Open(Caller, Unit, file: "records"u8, access: "DIRECT"u8, recl: RecordLength));
         return io;
     }

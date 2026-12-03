@@ -12,10 +12,11 @@ using System.Threading;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// Takes a name for a file kept in memory, and never touches a disk. A
-/// program that writes files and reads them back finds each as it left it,
-/// for as long as the provider lives; nothing is there before the program
-/// or its host puts it there, and nothing is left when the provider is
+/// Takes a name for a file kept in memory, and never touches a disk: a
+/// disk made of memory, on which programs make, write and delete files,
+/// and the host mounts memory of its own under names. A program that
+/// writes files and reads them back finds each as it left it, for as long
+/// as the provider lives, and nothing is left when the provider is
 /// cleared or dropped. It is for running a program without leaving files
 /// behind, many instances at once without their files meeting, and faster
 /// than a disk allows.
@@ -24,14 +25,22 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <para>
 /// A name is the file's whole identity, as it is spelled: case counts, and
 /// a path is not resolved. It takes every request for a file it is asked
-/// about, a scratch file's among them, so a provider after it is asked
-/// only for the screen and keyboard, which it does not give.
+/// about, a scratch file's among them.
 /// </para>
 /// <para>
-/// A file's memory comes from the provider's <see cref="Heap"/> and is
-/// laid out as its <see cref="Layout"/> says, in pieces unless that is
-/// set. It is given back when the file is deleted and the last unit
-/// connected to it is closed, and never before.
+/// A file a program makes has its memory from the provider's
+/// <see cref="Heap"/>, laid out as its <see cref="Layout"/> says, in
+/// pieces unless that is set. It is given back when the file is deleted
+/// and the last unit connected to it is closed, and never before.
+/// </para>
+/// <para>
+/// A file the host mounts, <see cref="Mount"/>, is the host's memory, read
+/// where it lies and never copied, and is the host's alone to take away,
+/// <see cref="Unmount"/>: a program may read it, and may not write,
+/// replace or delete it, or make another of its name. A program that is
+/// to change such a file is given it under
+/// <see cref="FortranFileAccess.CopyOnWrite"/>, where what it does is held
+/// by the <see cref="FortranIO"/>.
 /// </para>
 /// <para>
 /// One provider may serve several contexts on several threads. Which
@@ -98,15 +107,22 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     /// </summary>
     public FortranByteOrder ByteOrder { get; init; }
 
-    /// <summary>Puts a file there, in place of any of the same name.</summary>
+    /// <summary>
+    /// Mounts memory of the host's under a name, in place of any file of
+    /// that name: a file a program reads where the memory lies, and may not
+    /// write, replace or delete.
+    /// </summary>
     /// <param name="name">The name, as the program will give it.</param>
-    /// <param name="bytes">The file's contents, which are copied.</param>
-    public void Add(string name, ReadOnlySpan<byte> bytes)
+    /// <param name="bytes">
+    /// The file's contents, which are not copied and must not change while
+    /// the file is mounted or a unit has it. The same memory may be mounted
+    /// with any number of providers, and read by any number of contexts at
+    /// once.
+    /// </param>
+    public void Mount(string name, ReadOnlyMemory<byte> bytes)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        var contents = NewContents();
-        contents.IsNamed = true;
-        contents.Write(0, bytes);
+        var contents = new MountedContents(bytes) { IsNamed = true };
         lock (_naming)
         {
             if (_files.Remove(name, out var replaced))
@@ -115,6 +131,28 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
             }
 
             _files[name] = contents;
+        }
+    }
+
+    /// <summary>
+    /// Takes away a file the host mounted. A unit connected to it keeps it
+    /// until it is closed; the next <c>OPEN</c> finds no file of that name.
+    /// </summary>
+    /// <param name="name">The name it was mounted under.</param>
+    /// <returns>Whether a file was mounted under that name; one a program made is left as it is.</returns>
+    public bool Unmount(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        lock (_naming)
+        {
+            if (!_files.TryGetValue(name, out var contents) || contents is not MountedContents)
+            {
+                return false;
+            }
+
+            _files.Remove(name);
+            Unname(contents);
+            return true;
         }
     }
 
@@ -208,6 +246,8 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
                     throw new FileNotFoundException($"There is no file {name} in memory.", name);
                 case FortranFileStatus.New when exists:
                     throw new IOException($"The file {name} is in memory already.");
+                case FortranFileStatus.Replace when contents is MountedContents:
+                    throw new UnauthorizedAccessException($"The file {name} is mounted by the host, and is not replaced.");
             }
 
             if (contents is null)
@@ -228,23 +268,30 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     }
 
     /// <inheritdoc/>
+    /// <remarks>A file the host mounted is not deleted: it is the host's to take away, <see cref="Unmount"/>.</remarks>
     public void Delete(in FortranFileRequest request)
     {
         lock (_naming)
         {
-            if (_files.Remove(request.Name, out var contents))
+            if (_files.TryGetValue(request.Name, out var contents))
             {
+                if (contents is MountedContents)
+                {
+                    throw new UnauthorizedAccessException($"The file {request.Name} is mounted by the host, and is not deleted.");
+                }
+
+                _files.Remove(request.Name);
                 Unname(contents);
             }
         }
     }
 
     /// <summary>
-    /// Deletes every file, and gives back the memory of each that no unit
-    /// is connected to; one that a unit still has goes when that unit is
-    /// closed. A provider dropped without this gives its memory back when
-    /// the collector comes to it, so it is for a host that wants it back
-    /// at once.
+    /// Deletes every file, those the host mounted among them, and gives
+    /// back the memory of each that no unit is connected to; one that a
+    /// unit still has goes when that unit is closed. A provider dropped
+    /// without this gives its memory back when the collector comes to it,
+    /// so it is for a host that wants it back at once.
     /// </summary>
     public void Clear()
     {
@@ -278,9 +325,12 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     private FortranFile Connect(Contents contents)
     {
         contents.Connect();
-        return contents is SegmentedContents segmented
-            ? new SegmentedFile(this, segmented) { ByteOrder = ByteOrder }
-            : new ContiguousFile(this, (ContiguousContents)contents) { ByteOrder = ByteOrder };
+        return contents switch
+        {
+            SegmentedContents segmented => new SegmentedFile(this, segmented) { ByteOrder = ByteOrder },
+            MountedContents mounted => new MountedFile(this, mounted) { ByteOrder = ByteOrder },
+            _ => new ContiguousFile(this, (ContiguousContents)contents) { ByteOrder = ByteOrder },
+        };
     }
 
     private void Release(Contents contents)
@@ -397,6 +447,45 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
         protected abstract void Free();
     }
 
+    // Memory of the host's, mounted under a name: read where it lies, and
+    // never written. Nothing is given back, since nothing was taken, and
+    // so it has no finalizer to run either.
+    private sealed class MountedContents : Contents
+    {
+        private readonly ReadOnlyMemory<byte> _bytes;
+
+        public MountedContents(ReadOnlyMemory<byte> bytes)
+        {
+            _bytes = bytes;
+            GC.SuppressFinalize(this);
+        }
+
+        public override long Length => _bytes.Length;
+
+        public override int Read(long offset, Span<byte> buffer)
+        {
+            if (offset >= _bytes.Length)
+            {
+                return 0;
+            }
+
+            var count = (int)Math.Min(buffer.Length, _bytes.Length - offset);
+            _bytes.Span.Slice((int)offset, count).CopyTo(buffer);
+            return count;
+        }
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer) => throw NotWritten();
+
+        public override void Truncate(long length) => throw NotWritten();
+
+        protected override void Free()
+        {
+        }
+
+        private static UnauthorizedAccessException NotWritten() =>
+            new("The file is mounted by the host, and is only read.");
+    }
+
     // One connection to a file. Closing it lets the contents go where the
     // name is gone and no other unit has them.
     private abstract class OpenFile(MemoryFileProvider provider, Contents contents) : FortranFile
@@ -419,6 +508,19 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     private sealed class SegmentedFile(MemoryFileProvider provider, SegmentedContents contents) : OpenFile(provider, contents)
     {
         public override long Length => contents.Length;
+
+        public override int Read(long offset, Span<byte> buffer) => contents.Read(offset, buffer);
+
+        public override void Write(long offset, ReadOnlySpan<byte> buffer) => contents.Write(offset, buffer);
+
+        public override void Truncate(long length) => contents.Truncate(length);
+    }
+
+    private sealed class MountedFile(MemoryFileProvider provider, MountedContents contents) : OpenFile(provider, contents)
+    {
+        public override long Length => contents.Length;
+
+        public override bool CanWrite => false;
 
         public override int Read(long offset, Span<byte> buffer) => contents.Read(offset, buffer);
 

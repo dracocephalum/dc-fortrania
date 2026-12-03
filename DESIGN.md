@@ -1458,7 +1458,9 @@ to. What it holds and how a request finds its way:
   its files, and a context given a `FortranIO` of its own has files no
   other sees. A file there is pieces of the heap and may be of any
   length: *A file kept in memory is pieces of the heap, and is never
-  moved*, below.
+  moved*, below. A host mounts memory of its own there under a name,
+  which a program reads and does not change: *A file a host mounts is
+  the host's*, below.
 - **A provider has a name, and a rule names the provider it means.** The
   name is the provider's type's unless it says another, `Name`, and is
   one of a kind among a `FortranIO`'s providers. A provider is never asked
@@ -2166,10 +2168,35 @@ in it:
   when the `FortranIO` is made, as for any provider with no file of the
   system's.
 
-`MemoryFileProvider` is the other way to have files in memory. Its files
-are the provider's, on memory as a disk's are on a disk: a host puts
-them there before a program runs and takes them afterwards, and they
-outlive every `FortranIO` the provider is given to.
+`MemoryFileProvider` is the other way to have files in memory: a disk
+made of memory, on which programs make, write and delete files as on a
+disk, and which outlives every `FortranIO` it is given to. A host takes
+what programs left there afterwards, and has a file grow in one block
+there, `Layout`, where what a `FortranIO` holds grows in pieces.
+
+**A file a host mounts is the host's.** `MemoryFileProvider.Mount` puts
+memory of the host's under a name, read where it lies and never copied:
+
+    var memory = new MemoryFileProvider();
+    memory.Mount("kernels/planets.bsp", bytes);
+
+- **A program reads it, and changes nothing of it.** A `WRITE` to it,
+  an `OPEN` that replaces it and a `CLOSE` that deletes it are refused,
+  as for a file that may only be read, and one that makes a file of its
+  name finds it there. A file's contents may change only where they can
+  be written; which files there are, a mounted file's host alone says.
+- **The host takes it away, `Unmount`.** The next `OPEN` finds no file
+  of that name, and a unit that has it keeps it until it is closed.
+  Mounting over a file a program made takes that file's place.
+- **A program that is to change it is given it under `CopyOnWrite`**,
+  where what it does is the `FortranIO`'s and the host's bytes stay as
+  they were. So a file put there to start from is mounted and copied on
+  write, and there is no call that copies bytes in.
+- **The same memory may be mounted with any number of providers**, and
+  read by any number of contexts at once, as bytes registered with one
+  context are by it.
+- **It holds for every medium whose files are the host's**, streams too
+  once there is a provider of them.
 
 **What a program left in a file, a host takes as a stream.**
 `FortranFileStream` is a `FortranFile` as a stream to read, the other

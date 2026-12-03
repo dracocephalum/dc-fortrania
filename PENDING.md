@@ -592,7 +592,7 @@ lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
 
 - **What is there before a program runs is put there by whoever made
   the provider.** A disk's files are there already. Memory and streams
-  are filled by the host in code, `Add` on the provider, when it starts
+  are filled by the host in code, `Mount` on the provider, when it starts
   or while programs run; where a provider is made from settings, a
   folder or an archive named there, that is the hosting package's, which
   makes a provider from a section of a host's settings by a name of its
@@ -602,13 +602,13 @@ lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
   be written; under `CopyOnWrite` what is there is where each
   `FortranIO` starts, and the host's bytes are never changed; under
   `Read` they are as they were.
-- **Memory a host has, lent where it lies.** `MemoryFileProvider.Add`
-  copies, and the file then grows. Lent, a host's `ReadOnlyMemory<byte>`
-  would be read where it lies by every context, which is what
-  registering bytes with a context does for one; an array of numbers or
-  native memory would be lent through a `MemoryManager` that reads it as
-  bytes. Lending is a call of another name than `Add`, since an array
-  converts to a span and to memory alike. Built when a host wants it.
+- **Memory a host has, mounted where it lies.** A host's
+  `ReadOnlyMemory<byte>` is read where it lies by every context, and a
+  program changes nothing of it; a call that copied bytes in went, since
+  a file to start from is mounted and copied on write. Built:
+  `DESIGN.md`, *A file a host mounts is the host's*. An array of numbers
+  or native memory would be mounted through a `MemoryManager` that reads
+  it as bytes, built when a host wants it.
 - **A provider that refuses every file**, for a rule that keeps a
   program from some files, `{ "Path": "secrets/**", "Provider": ... }`,
   and for a host's tests of what fails. Four calls, built when a host
@@ -728,23 +728,25 @@ holds names and, for each, a stream or what makes one, and a rule sends
 files to it as to any provider:
 
     var streams = new StreamFileProvider();
-    streams.Add("kernels/planets.bsp", () => OpenFromTheStore());
+    streams.Mount("kernels/planets.bsp", () => OpenFromTheStore());
     var io = new FortranIO(options, providers: [new DiskFileProvider(), streams]);
 
-- **It is the one provider that holds something**, and what it holds
-  may change while contexts run: a `FortranIO` is fixed in its rules and
-  in which providers it has, and what a provider holds is the
-  provider's. A name taken away is not found at the next `OPEN`; a file
-  that is open keeps its stream.
+- **Its files are the host's**, as a mounted file is: a program reads
+  and writes a stream where it can be, and makes, replaces and deletes
+  none. What it holds may change while contexts run: a `FortranIO` is
+  fixed in its rules and in which providers it has, and what a provider
+  holds is the provider's. A name unmounted is not found at the next
+  `OPEN`; a file that is open keeps its stream.
 - **It keeps to the boundary of threads.** Its names are looked up with
   no lock. What makes a stream gives each `OPEN` one of its own. One
   stream given as it is has one position, so each read and write of it
   is a move and a transfer under that stream's lock: exact, and slow
   where several contexts want it, which a rule that holds it as a
   snapshot ends.
-- **A stream that cannot be moved in is held as a snapshot**, and
-  refused where a rule says otherwise.
-- **Whether the provider disposes a stream** is said when it is added.
+- **A stream that cannot be moved in is given as it is**, a file that
+  takes bytes in order, as the console's is, and read whole where a rule
+  holds it as a snapshot.
+- **Whether the provider disposes a stream** is said when it is mounted.
 - **What a context is given by `Register`** stays, for the one run that
   reads the one stream, and goes through the policy too.
 
@@ -755,7 +757,7 @@ program, as it registers a stream today:
 
     var streams = new StreamFileProvider();
     context.IO.Local = new FortranIO(options, providers: [streams]);
-    streams.Add("input.txt", stream);
+    streams.Mount("input.txt", stream);
 
 - **It is asked first, and takes only what it has.** It has no default
   provider, so a file no rule of its gives to a provider that has it goes
