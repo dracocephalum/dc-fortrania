@@ -1852,6 +1852,13 @@ deletes it.
   changes is read through the provider's own until the first write. So
   a snapshot, `CopyOnWrite` and what is kept work for a file of any
   provider, of memory or of a host's own, as for one on the disk.
+- **A file that takes bytes in order is read to its end to be held**,
+  having no length to ask: into a block twice as long whenever it is
+  full, which then lies as any snapshot does and is read at any
+  position. A snapshot of one that is kept is never out of date, since
+  nothing tells that it is; one read with nothing held is read to its
+  end when it is opened under `CopyOnWrite`, having no position to be
+  read at by several.
 - **A file is mapped only from a provider whose files are the operating
   system's**, `IFortranFileHandleProvider`, which gives the system's
   handle of one; the disk's is one. Options or a rule that would map
@@ -2217,8 +2224,52 @@ never copied, and what the memory is says what the file is:
 - **The files programs make come from the provider's heap**, given when
   it is made, and are laid out as it says. One provider is both: memory
   the host mounted, and a disk of memory for the rest.
-- **It holds for every medium whose files are the host's**, streams too
-  once there is a provider of them.
+- **It holds for every medium whose files are the host's**, streams
+  too, below.
+
+**A stream a host mounts is the host's too.** `StreamFileProvider`
+holds names, and for each one stream or what makes one:
+
+    var streams = new StreamFileProvider();
+    streams.Mount("input.txt", stream);                           // one stream, shared by every unit on it
+    streams.Mount("kernels/planets.bsp", () => OpenFromTheStore()); // a stream of its own for each OPEN
+    var io = new FortranIO(options, providers: [new DiskFileProvider(), streams]);
+
+- **A program reads and writes a stream where the stream lets it, and
+  makes, replaces and deletes none.** An `OPEN` of a name not mounted
+  that would make a file, a scratch file's among them, is refused, 13,
+  and one that has to find it finds none, 2; one that makes a file of a
+  mounted name finds it there, 17. A stream that is replaced is the same
+  stream emptied, where it can seek and be written, and is refused
+  otherwise; one is never deleted. A program that is to make files
+  beside the streams is given them under `CopyOnWrite`.
+- **A file is what its stream is.** One that can seek is read and
+  written at any position. One that cannot, a pipe or a socket, takes
+  bytes in the order they come, as the screen and the keyboard do: it
+  is for formatted records in sequence, and a direct or unformatted
+  `OPEN` of it is refused. A `WRITE` and then a `READ` on one unit is a
+  request and its answer, since nothing marks the end of such a file
+  after a write, and a read asks for no more than a line it does not
+  have yet. The other end hanging up is the end of the file.
+- **What makes a stream gives each `OPEN` one of its own**, disposed when
+  its unit is closed: a socket is a connection for each `OPEN`.
+- **One stream is shared by every unit on it**, each read and write of it
+  whole under a lock. One that can seek has one lock, since a read and a
+  write both move it. One that cannot has a lock for reading and one for
+  writing, as a socket has two ways: a read that waits for what has not
+  been sent yet holds up no write, which would be sent the question it
+  waits on the answer to. A stream that cannot seek is read once, by
+  whoever reads first.
+- **Whether the provider disposes a stream** is said when it is mounted,
+  as a reader of a stream says, and it is disposed when it is unmounted
+  and its last unit is closed, or when the provider is disposed.
+- **Names are looked up with no lock**, and mounted and unmounted while
+  contexts run. A name unmounted is not found at the next `OPEN`, and a
+  unit that has its stream keeps it.
+- **Nothing here waits longer than the stream does.** FORTRAN has no
+  time to give up after, and a read of a socket waits for as long as the
+  socket does; a host that wants it given up sets that on the socket,
+  and the read then fails with a status.
 
 **What a program left in a file, a host takes as a stream.**
 `FortranFileStream` is a `FortranFile` as a stream to read, the other
@@ -2274,6 +2325,7 @@ built, since nothing that shares a file so has been met.
 | A file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
+| A stream mounted once, shared by every unit on it | holds: each read and each write is whole under the stream's lock, one for both where it can seek and one for each way where it cannot | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |
 | The providers and rules of a `FortranIO` | holds | fixed when it is made |

@@ -163,6 +163,16 @@ undecided adds it here rather than mentioning it once in a conversation.
       offers, and both are still changing with the plan in `PENDING.md`.
       Close by: both interfaces, the classes implementing them, and the
       runtime taking the interface wherever it is given one.
+- [ ] **A snapshot of a disk's file opens the file twice.** Whether one
+      that is kept is still the file's is asked of a handle of its own,
+      when the file was last written and how long it is, and the
+      snapshot is then read through the file the provider gives, which
+      says nothing of its handle. Every other provider's file is opened
+      once for both, `FortranIO.OpenSnapshot`. A file the provider gives
+      saying its handle, where it has one, would let the disk's be opened
+      once too; that is a member of `FortranFile`, so it waits for a
+      second reason to have one. Close by: the handle said by the disk's
+      file, and the snapshot taking the time and length from it.
 - [ ] **What a program unit's first use costs is looked at again for a
       library of thousands of units.** A program unit's class makes its
       one instance when a statement of the unit is first reached, which
