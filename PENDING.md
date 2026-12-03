@@ -726,7 +726,8 @@ it is built.
 
 **Streams a host has are a provider's, by name.** `StreamFileProvider`
 holds names and, for each, a stream or what makes one, and a rule sends
-files to it as to any provider:
+files to it as to any provider. Built: `DESIGN.md`, *A stream a host
+mounts is the host's too*.
 
     var streams = new StreamFileProvider();
     streams.Mount("kernels/planets.bsp", () => OpenFromTheStore());
@@ -743,13 +744,19 @@ files to it as to any provider:
   stream given as it is has one position, so each read and write of it
   is a move and a transfer under that stream's lock: exact, and slow
   where several contexts want it, which a rule that holds it as a
-  snapshot ends.
+  snapshot ends. One that cannot seek has a lock for each way, so that
+  a read that waits on a socket holds up no write.
 - **A stream that cannot be moved in is given as it is**, a file that
   takes bytes in order, as the console's is, and read whole where a rule
   holds it as a snapshot.
 - **Whether the provider disposes a stream** is said when it is mounted.
 - **What a context is given by `Register`** stays, for the one run that
   reads the one stream, and goes through the policy too.
+- **A name that says where to connect**, `tcp://host:port`, is a
+  provider of its own and a change to how rules read a name, since a
+  pattern takes `/` for a folder's: the platform's `Uri` reads such a
+  name as it stands, a scheme, a host and a port. Built when a host
+  wants it.
 
 **A context may have a `FortranIO` of its own, asked before the shared
 one.** It is a plain property of the context's input and output, none
@@ -832,7 +839,7 @@ program, as it registers a stream today:
       file kept from changes is its rule's.
 2. Built: `NullFileProvider`, `OverlayFileProvider` gone into
    `CopyOnWrite`, and `MemoryFileProvider` kept as a provider of memory.
-3. `StreamFileProvider`, and a context's own `FortranIO`.
+3. `StreamFileProvider`, built, and a context's own `FortranIO`.
 4. `IsSynchronized`, measured first.
 5. The hosting package's two calls, when that package is begun.
 

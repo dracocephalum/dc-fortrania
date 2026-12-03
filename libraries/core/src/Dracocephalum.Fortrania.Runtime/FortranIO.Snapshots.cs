@@ -27,6 +27,10 @@ sealed unsafe partial class FortranIO
     // is taken.
     private const int ReadAtOnce = 1 << 30;
 
+    // What a file that takes bytes in order is first read into, made twice
+    // as long whenever it is full, since it has no length to ask.
+    private const long FirstInOrderBytes = 1 << 16;
+
     // The snapshots that are only read and that a unit is connected to or
     // that are kept, by provider and identity. Read and changed under the
     // lock.
@@ -45,8 +49,10 @@ sealed unsafe partial class FortranIO
         var treatment = request.Treatment;
         lock (_snapshotsLock)
         {
+            // A file that takes bytes in order tells nothing by which to
+            // know the one there is out of date, and is read once.
             var (stamp, length) = StampOf(provider, in request);
-            if (!_snapshots.TryGetValue(key, out var block) || block.Stamp != stamp || block.Length != length)
+            if (!_snapshots.TryGetValue(key, out var block) || (length >= 0 && (block.Stamp != stamp || block.Length != length)))
             {
                 // One that is there and out of date stays with the units
                 // that have it, and is given back when the last closes;
@@ -82,7 +88,7 @@ sealed unsafe partial class FortranIO
     // When the file was last written and how long it is, by which a
     // snapshot that is kept is known to be out of date. A provider that
     // has no file of the system's says no time, and the length alone
-    // tells.
+    // tells; a file that takes bytes in order has no length, -1.
     private static (DateTime Stamp, long Length) StampOf(IFortranFileProvider provider, in FortranFileRequest request)
     {
         if (provider is IFortranFileHandleProvider handles)
@@ -92,7 +98,7 @@ sealed unsafe partial class FortranIO
         }
 
         using var file = provider.Open(ForReading(in request));
-        return (default, file.Length);
+        return (default, file.CanSeek ? file.Length : -1);
     }
 
     // A block of the heap the size of the file, with the file read into
@@ -101,6 +107,17 @@ sealed unsafe partial class FortranIO
     private FortranHeapBlock ReadWhole(IFortranFileProvider provider, in FortranFileRequest request, out long length)
     {
         using var file = provider.Open(ForReading(in request));
+        return ReadWhole(file, out length);
+    }
+
+    // The same of a file that is open already.
+    private FortranHeapBlock ReadWhole(FortranFile file, out long length)
+    {
+        if (!file.CanSeek)
+        {
+            return ReadToEnd(file, out length);
+        }
+
         length = file.Length;
 
         // A page's alignment, so that the block lies as a mapping would.
@@ -115,6 +132,41 @@ sealed unsafe partial class FortranIO
                 if (read == 0)
                 {
                     // Made shorter by someone while it was read.
+                    break;
+                }
+
+                done += read;
+            }
+
+            length = done;
+            return memory;
+        }
+        catch
+        {
+            memory.Dispose();
+            throw;
+        }
+    }
+
+    // A file that takes bytes in order, read to its end: in a block made
+    // twice as long whenever it is full, which may move it, since nobody
+    // has it yet.
+    private FortranHeapBlock ReadToEnd(FortranFile file, out long length)
+    {
+        var memory = Heap.Rent(FirstInOrderBytes, Environment.SystemPageSize);
+        try
+        {
+            long done = 0;
+            while (true)
+            {
+                if (done == memory.Length)
+                {
+                    memory.Resize(memory.Length * 2);
+                }
+
+                var read = file.Read(done, new Span<byte>(memory.Address + done, (int)Math.Min(memory.Length - done, ReadAtOnce)));
+                if (read == 0)
+                {
                     break;
                 }
 

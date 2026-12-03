@@ -350,8 +350,20 @@ sealed unsafe partial class FortranIO
             else
             {
                 // The provider's own, which is read at any position by
-                // several threads at once.
-                _source = provider.Open(ForReading(in request));
+                // several threads at once; one that takes bytes in order
+                // has no position, and is read to its end now.
+                var source = provider.Open(ForReading(in request));
+                if (source.CanSeek)
+                {
+                    _source = source;
+                }
+                else
+                {
+                    using (source)
+                    {
+                        TakeSnapshot(source);
+                    }
+                }
             }
 
             _length = _fixed.Length;
@@ -712,10 +724,12 @@ sealed unsafe partial class FortranIO
             }
         }
 
-        // Called under the gate, or where nobody else has the file yet.
-        private void TakeSnapshot()
+        // Called under the gate, or where nobody else has the file yet: of
+        // the provider's file, or of one already open.
+        private void TakeSnapshot(FortranFile? from = null)
         {
-            _snapshot = _io.ReadWhole(_provider, in _request, out var length);
+            long length;
+            _snapshot = from is null ? _io.ReadWhole(_provider, in _request, out length) : _io.ReadWhole(from, out length);
             _fixed = new FixedMemory(_snapshot.Address, length, null);
             if (_isPrivate && !_io.Heap.IsManaged && _snapshot.Length > 0)
             {
