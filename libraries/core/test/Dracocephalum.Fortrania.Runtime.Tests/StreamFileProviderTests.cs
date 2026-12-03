@@ -165,6 +165,36 @@ public class StreamFileProviderTests
         (last, first, back).ShouldBe((20_000_000L, 1000L, -7L));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public unsafe void Open_WhenAStreamIsHeldAsASnapshot_ShouldMakeOneStreamForEachSnapshotTaken(bool canSeek)
+    {
+        // Arrange: a stream for each OPEN, counted, and a snapshot that is
+        // let go of when its unit is closed.
+        var made = 0;
+        var sut = new StreamFileProvider();
+        sut.Mount("records", () =>
+        {
+            made++;
+            var stream = new MemoryStream(Records(2));
+            return canSeek ? stream : new InOrderStream(stream);
+        });
+        var options = new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
+        using var io = new FortranIOContext(new FortranIO(options, providers: [sut]));
+        long read = 0;
+
+        // Act
+        io.Open(Caller, 11, file: "records"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+        var first = made;
+        Read(io, 2, &read).ShouldBe(0);
+        io.Close(Caller, 11).ShouldBe(0);
+        io.Open(Caller, 11, file: "records"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
+
+        // Assert: one stream asked how long it is and read, each time.
+        (first, made, read).ShouldBe((1, 2, 2000L));
+    }
+
     [Fact]
     public async Task Open_WhenWhatMakesAStreamConnectsASocket_ShouldWriteARequestAndReadTheReplyOnOneUnit()
     {

@@ -49,9 +49,16 @@ sealed unsafe partial class FortranIO
         var treatment = request.Treatment;
         lock (_snapshotsLock)
         {
-            // A file that takes bytes in order tells nothing by which to
-            // know the one there is out of date, and is read once.
-            var (stamp, length) = StampOf(provider, in request);
+            // A provider with no file of the system's is asked how long
+            // the file is by a file of its own, which the snapshot is then
+            // read from where it is taken anew, so that the file is opened
+            // once: a stream made for each OPEN is one connection. A file
+            // that takes bytes in order tells nothing by which to know the
+            // one there is out of date, and is read once.
+            using var opened = provider is IFortranFileHandleProvider ? null : provider.Open(ForReading(in request));
+            var (stamp, length) = opened is null
+                ? StampOf((IFortranFileHandleProvider)provider, in request)
+                : (default, opened.CanSeek ? opened.Length : -1);
             if (!_snapshots.TryGetValue(key, out var block) || (length >= 0 && (block.Stamp != stamp || block.Length != length)))
             {
                 // One that is there and out of date stays with the units
@@ -63,7 +70,9 @@ sealed unsafe partial class FortranIO
                     block.Dispose();
                 }
 
-                block = new SnapshotBlock(key, request.Name, ReadWhole(provider, in request, out var read), read, stamp, isCounted: !Heap.IsManaged);
+                long read;
+                var memory = opened is null ? ReadWhole(provider, in request, out read) : ReadWhole(opened, out read);
+                block = new SnapshotBlock(key, request.Name, memory, read, stamp, isCounted: !Heap.IsManaged);
                 _snapshots[key] = block;
                 _liveBlocks.Add(block);
             }
@@ -85,20 +94,15 @@ sealed unsafe partial class FortranIO
         return file;
     }
 
-    // When the file was last written and how long it is, by which a
-    // snapshot that is kept is known to be out of date. A provider that
-    // has no file of the system's says no time, and the length alone
-    // tells; a file that takes bytes in order has no length, -1.
-    private static (DateTime Stamp, long Length) StampOf(IFortranFileProvider provider, in FortranFileRequest request)
+    // When a file of the system's was last written and how long it is, by
+    // which a snapshot that is kept is known to be out of date. It is
+    // asked of a handle of its own, and the snapshot read through another
+    // file: TODO.md has the file the provider gives saying its handle, by
+    // which it would be opened once here too.
+    private static (DateTime Stamp, long Length) StampOf(IFortranFileHandleProvider provider, in FortranFileRequest request)
     {
-        if (provider is IFortranFileHandleProvider handles)
-        {
-            using var handle = handles.OpenHandle(in request, FileAccess.Read);
-            return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
-        }
-
-        using var file = provider.Open(ForReading(in request));
-        return (default, file.CanSeek ? file.Length : -1);
+        using var handle = provider.OpenHandle(in request, FileAccess.Read);
+        return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
     }
 
     // A block of the heap the size of the file, with the file read into
