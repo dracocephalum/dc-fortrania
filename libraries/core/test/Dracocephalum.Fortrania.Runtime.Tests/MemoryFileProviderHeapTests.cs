@@ -106,6 +106,21 @@ public class MemoryFileProviderHeapTests
     }
 
     [Fact]
+    public void Dispose_WhenFilesAreThere_ShouldGiveTheirMemoryBackAsClearDoes()
+    {
+        // Arrange
+        var heap = new CountingHeap();
+        var sut = new MemoryFileProvider(heap);
+        MakeFile(sut, "made.dat", [1, 2]);
+
+        // Act
+        sut.Dispose();
+
+        // Assert
+        (heap.Allocated, heap.Freed, sut.Count).ShouldBe((1, 1, 0));
+    }
+
+    [Fact]
     public void Clear_WhenFilesAreThere_ShouldDeleteThemAllAndKeepWhatAUnitStillHas()
     {
         // Arrange

@@ -22,7 +22,7 @@ public unsafe class FortranContextSystemTests
     public void GetArgument_WhenTheCommandLineIsSet_ShouldGiveEachPartAndBlanksPastTheLast()
     {
         // Arrange
-        using var context = new FortranContext(null, new FortranIO()) { CommandLine = ["tool", "first", "the second one"] };
+        using var context = new FortranContext(new FortranContextOptions { CommandLine = ["tool", "first", "the second one"] }, new FortranIO());
 
         // Act & Assert
         context.ArgumentCount().ShouldBe(2);
@@ -62,7 +62,7 @@ public unsafe class FortranContextSystemTests
     {
         // Arrange
         var moment = new DateTimeOffset(2026, 11, 19, 13, 16, 31, 882, TimeSpan.FromHours(13));
-        using var context = new FortranContext(null, new FortranIO()) { Clock = new FixedClock(moment) };
+        using var context = new FortranContext(new FortranContextOptions { Clock = new FixedClock(moment) }, new FortranIO());
         byte* date = stackalloc byte[8];
         byte* time = stackalloc byte[10];
         byte* zone = stackalloc byte[5];
@@ -83,7 +83,7 @@ public unsafe class FortranContextSystemTests
     {
         // Arrange
         var moment = new DateTimeOffset(2001, 2, 3, 4, 5, 6, 7, new TimeSpan(-9, -30, 0));
-        using var context = new FortranContext(null, new FortranIO()) { Clock = new FixedClock(moment) };
+        using var context = new FortranContext(new FortranContextOptions { Clock = new FixedClock(moment) }, new FortranIO());
         byte* date = stackalloc byte[8];
         byte* time = stackalloc byte[10];
         byte* zone = stackalloc byte[5];
@@ -114,7 +114,7 @@ public unsafe class FortranContextSystemTests
     public void RunCommand_WhenCommandsAreAllowed_ShouldRunTheCommandAndGiveItsStatus()
     {
         // Arrange
-        using var context = new FortranContext(null, new FortranIO()) { AllowsCommands = true };
+        using var context = new FortranContext(new FortranContextOptions { AllowsCommands = true }, new FortranIO());
 
         // Act & Assert
         Run(context, "exit 3   ").ShouldBe(3);

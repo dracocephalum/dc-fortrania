@@ -769,6 +769,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     /// <summary>Closes every unit. Scratch files are deleted, and what was registered is left as it is.</summary>
+    /// <remarks>
+    /// Every unit is closed whatever one of them throws, a handler of
+    /// <see cref="FileClosing"/> or a file that cannot write what it still
+    /// held; the first such exception comes out when all are closed.
+    /// </remarks>
     public void Dispose()
     {
         if (_isDisposed)
@@ -846,7 +851,17 @@ sealed unsafe partial class FortranIOContext : IDisposable
             thrown = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
         }
 
-        unit.File.Dispose();
+        // A file that throws as it is closed is one unit fewer on it all
+        // the same, and the units after it are closed as well.
+        try
+        {
+            unit.File.Dispose();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            thrown ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
+        }
+
         if (unit.Opening is { } opening)
         {
             FortranIO.Close(opening);
@@ -1052,10 +1067,18 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         finally
         {
-            unit.File.Dispose();
-            if (unit.Opening is { } opening)
+            // A file that throws as it is closed is one unit fewer on it
+            // all the same.
+            try
             {
-                FortranIO.Close(opening);
+                unit.File.Dispose();
+            }
+            finally
+            {
+                if (unit.Opening is { } opening)
+                {
+                    FortranIO.Close(opening);
+                }
             }
         }
 

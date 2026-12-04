@@ -47,6 +47,24 @@ public class FortranContextTests
     }
 
     [Fact]
+    public unsafe void Dispose_WhenAHandlerOfAClosingFileThrows_ShouldGiveTheMemoryBackAllTheSame()
+    {
+        // Arrange
+        var heap = new CountingHeap();
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        var sut = new FortranContext(new FortranContextOptions { Heap = heap }, shared);
+        sut.StateMemory.Allocate(16);
+        sut.IO.FileClosing += (in FortranFileClosing _) => throw new InvalidOperationException("The host's own.");
+        sut.IO.Open(Caller, 11, status: "SCRATCH"u8).ShouldBe(0);
+
+        // Act
+        var thrown = Should.Throw<InvalidOperationException>(sut.Dispose);
+
+        // Assert
+        (thrown.Message, heap.Allocated, heap.Freed).ShouldBe(("The host's own.", 1, 1));
+    }
+
+    [Fact]
     public void Add_WhenTheProgramHasALibraryOfThatClass_ShouldThrow()
     {
         // Arrange

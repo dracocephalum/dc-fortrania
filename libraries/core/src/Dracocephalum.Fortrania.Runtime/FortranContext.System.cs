@@ -32,22 +32,23 @@ sealed unsafe partial class FortranContext
     private const byte Blank = (byte)' ';
 
     /// <summary>
-    /// Gets or sets the command line the program was started with: its own
-    /// name first, then its arguments. Empty unless set, which is how a
-    /// library hosted in another program has it.
+    /// Gets the command line the program was started with: its own name
+    /// first, then its arguments. Empty unless the context's options give
+    /// one, which is how a library hosted in another program has it.
     /// </summary>
-    public IReadOnlyList<string> CommandLine { get; set; } = [];
+    public IReadOnlyList<string> CommandLine { get; }
 
-    /// <summary>Gets or sets where the program's date and time come from; the system's clock unless set.</summary>
-    public TimeProvider Clock { get; set; } = TimeProvider.System;
+    /// <summary>Gets where the program's date and time come from; the system's clock unless the context's options give another.</summary>
+    public TimeProvider Clock { get; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the program may have the
-    /// operating system run a command. It may not unless this is set: a
-    /// library hosted in another program is not to start programs on its
-    /// host's behalf unasked.
+    /// Gets a value indicating whether the program may have the operating
+    /// system run a command. It may not unless the context's options say
+    /// so: a library hosted in another program is not to start programs on
+    /// its host's behalf unasked, and nothing that is handed the context
+    /// afterwards can give itself that leave.
     /// </summary>
-    public bool AllowsCommands { get; set; }
+    public bool AllowsCommands { get; }
 
     /// <summary>
     /// <c>CALL FLUSH</c> with no unit: has the file of every connected

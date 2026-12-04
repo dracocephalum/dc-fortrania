@@ -2446,6 +2446,85 @@ taken out, the lock or the order, but one: a stream unmounted between an
 `OPEN`'s look and its taking the stream, which the provider sees to under
 the stream's own lock, is too narrow a moment for a test to meet.
 
+**What an object of the runtime is given it leaves, and what it makes it
+disposes.** The runtime has no container of services and refers to none,
+so how its objects come by one another is written here once, and held to
+in every type. Three rules:
+
+1. **Whoever makes an object disposes it.** An object never disposes what
+   it was given through its constructor or a property, since whoever gave
+   it may have given it to others.
+2. **What is shared is as it was made.** A heap, a `FortranIO` and a
+   context say everything about themselves when they are made and change
+   nothing of it afterwards. What changes later is what a context does
+   with its files, and what a provider holds.
+3. **What was made last is disposed first:** the contexts, then the
+   `FortranIO` they were given, then its providers. A heap is not
+   disposed at all: its blocks are given back by whoever took them.
+
+| Object | Is given | Makes, and so disposes | Changes after it is made |
+|---|---|---|---|
+| A `FortranHeap` | nothing; one put around another, that other | nothing: a block is its taker's to give back | nothing |
+| `MemoryFileProvider` | a heap; memory a host mounts | the memory of the files programs make | which files there are, and what they hold |
+| `StreamFileProvider` | streams a host mounts, each to be disposed or left open as the host says | nothing but the streams it was told to dispose | which streams are mounted |
+| `DiskFileProvider`, `ConsoleFileProvider`, `NullFileProvider` | nothing | nothing they keep | nothing |
+| `FortranIO` | its options, read once; a heap; its providers; its conditions | what it holds of files in memory; the disk's provider, where it was given none, which keeps nothing | nothing; what is kept in memory is let go through `FileEntries` |
+| `FortranContext` | its options, read once; a `FortranIO`; a heap, in its options | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `BufferArena`; each library, the first time it is asked for | nothing of its own |
+| `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; streams and bytes under names; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
+| `FortranHeapContext` | the heap | every chunk and block it took | nothing |
+| `StateMemory`, `BufferArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
+| A translated library | the context | nothing: its state is the context's memory | nothing |
+
+- **A context is fixed in everything but its files.** Its name, tag,
+  properties, operating system, command line, clock and leave to run
+  commands are read from its options when it is made, and have no
+  setter: a translated library and a provider are handed the context, and
+  neither can give the program a leave its host did not. What stays
+  open to change is on its `FortranIOContext`, by the host, between
+  calls: where the screen goes, a `FortranIO` of its own, and how its
+  next file is opened.
+- **A context gives its memory back whatever closing its files throws.**
+  A host's handler of `FileClosing` may throw, and so may a file that
+  cannot write what it still held. Every unit is closed all the same,
+  each counted off its file, the memory is given back, and the first
+  exception comes out last. Nothing but `Dispose` gives a context's
+  native memory back, so it must not stop half way.
+- **A translated library takes what it needs from the context when it is
+  made:** the state memory, its region of the arena, and the input and
+  output, each kept in a field. Another library is asked of the context
+  the first time a call needs it. It is not disposable, since it holds
+  nothing that is its own.
+- **What the process holds is nothing of a context's.** The native heap,
+  the descriptions of libraries and program units, and the null files
+  are one each for the process and keep nothing. The one table that
+  names contexts is the handles', which a context leaves when it is
+  disposed.
+
+**They fit a host's container as they are, by its usual lifetimes.**
+The runtime needs no container, and nothing in it is in the way of one:
+
+- **A `FortranIO` is a service made once.** It has one public
+  constructor, and takes its providers as a sequence, which is how a
+  container hands over every provider registered. A container disposes
+  what it made in the reverse of the order it made it in, so a
+  `FortranIO` goes before the providers made for it, and both after
+  every context of a scope: the third rule, with nothing written for it.
+- **A context is made for a scope or for each use,** from its options
+  and the `FortranIO`, and disposed with the scope.
+- **A library is asked of its context,** `context.Get<T>()`, which a
+  host registers as a service of the scope where it wants a library
+  injected by its type.
+- **A provider is disposable where it holds anything:**
+  `StreamFileProvider` its streams, `MemoryFileProvider` the memory of
+  its files, so that a container gives both back when it is disposed,
+  and not the collector some time after.
+
+What registers them, and binds the options from a host's settings, is
+the hosting package's: `PENDING.md`, *One caller at a time, and a pool of
+contexts*. What is not as it will be: a heap is given in a context's
+options and not to its constructor, and the constructors have defaults;
+`TODO.md` has both.
+
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime
