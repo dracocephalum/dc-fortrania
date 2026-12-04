@@ -713,7 +713,9 @@ to order. For a file held in memory that is a count beside
 the file, which a reader looks at before and after and reads again where
 it changed; a file read from the disk is the operating system's to
 order. It is off unless set, and what it costs a read is measured before
-it is built.
+it is built. Built, for every file of the `FortranIO` and not only those
+held in memory, and of one file whatever rule took it: `DESIGN.md`, *A
+`FortranIO` that is synchronized makes the third rule exact*.
 
 - **`AddFortranIO`** registers a `FortranIO` as its options say, and
   **`AddSharedFortranIO`** does the same with `IsSynchronized` set,
@@ -844,7 +846,7 @@ program, as it registers a stream today:
 2. Built: `NullFileProvider`, `OverlayFileProvider` gone into
    `CopyOnWrite`, and `MemoryFileProvider` kept as a provider of memory.
 3. Built: `StreamFileProvider`, and a context's own `FortranIO`.
-4. `IsSynchronized`, measured first.
+4. Built: `IsSynchronized`, measured.
 5. The hosting package's two calls, when that package is begun.
 
 The repository of the reference sources was moved to the package as it

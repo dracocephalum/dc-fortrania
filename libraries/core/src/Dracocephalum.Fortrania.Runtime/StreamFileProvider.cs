@@ -328,6 +328,10 @@ sealed class StreamFileProvider : IFortranFileProvider, IDisposable
 
         public override bool CanSeek => shared.CanSeek;
 
+        // Every read and every write of the stream is whole under its
+        // locks already.
+        public override bool IsSynchronized => true;
+
         public override int Read(long offset, Span<byte> buffer)
         {
             lock (shared.Reading)

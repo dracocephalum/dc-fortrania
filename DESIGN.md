@@ -2361,10 +2361,57 @@ can share, and no more:
 
 What follows is that no read takes a lock anywhere, a write takes one
 only to make a file longer, and a read is not promised a whole record
-while that record is being written. A count of the writes beside a file,
-which a reader looks at before and after and reads again where it
-changed, would give whole records for a nanosecond or two; it is not
-built, since nothing that shares a file so has been met.
+while that record is being written, unless the `FortranIO` is
+synchronized.
+
+**A `FortranIO` that is synchronized makes the third rule exact.**
+`FortranIOOptions.IsSynchronized`, off unless set, says it of every file
+opened through it: a read sees each write to the file whole, of
+whichever context, and two writes to it come one after the other.
+
+- **Each file has a sequence**, kept beside its count of units, so that
+  every unit on it, of any context, has the same one. A write takes the
+  file's lock and makes a number odd while it is under way and even
+  after; a read takes no lock, takes the number before and after, and
+  reads again where it was odd or changed. Readers never wait on each
+  other.
+- **It is put around a unit's file**, whatever provider gave it, so a
+  disk's file, memory, a mount and a host's own provider are all
+  exact the same way, the disk's between contexts and not only as the
+  system orders it. It guards what a file holds and not where it lies:
+  that a read never reaches memory given back each kind of file sees to
+  already, as the first rule says, so the sequence only has a read that
+  overlapped a write read again.
+- **A file that sees to it itself is left as it is**,
+  `FortranFile.IsSynchronized`: a stream's unit, whose every read and
+  write is whole under the stream's lock. So is a file only read, under
+  `Read`, which nobody in its entry writes, and a scratch file, which
+  is one unit's.
+- **Off it costs nothing**: no file is put inside another, and an
+  `OPEN` asks one field it was asked before. On, a record read and
+  written costs, with nobody else on the file:
+
+  | A record of 64 bytes | Read | Written |
+  |---|---|---|
+  | of a file in memory | 1.21 to 1.23 | 1.41 to 1.51 |
+  | of a file held by the `FortranIO` | 1.22 to 1.25 | 1.41 to 1.43 |
+
+  Those are three runs each of `SynchronizedFileBenchmarks`, the same
+  file not synchronized the baseline. Full fences cost 1.35 to 1.49 a
+  read and 1.65 to 1.76 a write: on x86 and x64 loads keep their order
+  with loads and stores with stores, so there a sequence needs only
+  volatile reads and writes, and the fences are elsewhere alone.
+
+  A read while another context writes the same file waits for the
+  write, where it would have read half of it; with a record of 64 KB
+  written over two thousand times while it was read, a read that is not
+  synchronized found it torn 28 to 75 times, and one that is never.
+  The sequence is the file's, so a write to any record has a read of
+  another made again: with another context writing the file without a
+  pause, a read took 466 to 536 ns where it took 146 to 223.
+- **It is said of one file through one `FortranIO`.** Two files are not
+  ordered with each other, and another program, or another `FortranIO`,
+  that writes the file is the system's to order.
 
 | What is shared | The first rule | Written by several |
 |---|---|---|
@@ -2374,6 +2421,7 @@ built, since nothing that shares a file so has been met.
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
 | A file kept in memory, in either layout | holds | as the third rule says |
 | A stream mounted once, shared by every unit on it | holds: each read and each write is whole under the stream's lock, one for both where it can seek and one for each way where it cannot | as the third rule says |
+| Any file through a `FortranIO` that is synchronized | holds | exact: each read sees a write whole, and two writes come one after the other |
 | A `FortranIO` that is the own of several contexts, `Local` | holds, as the shared one does: each context keeps its units in it in a list of its own | as the third rule says |
 | A disk file | holds, by the operating system | as the third rule says |
 | A disk file with a buffer | holds | not to be open twice while one of the two writes it |

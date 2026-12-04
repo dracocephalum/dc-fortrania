@@ -143,6 +143,33 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO`, over providers that only give bytes*; a context, its
       heap and what it holds are still to be gone through, and whether
       `Register` on a context stays beside a provider of streams.
+- [ ] **A file's count of units is kept until a host lists the files.**
+      Where `Share` is said or the files are synchronized, a `FortranIO`
+      counts the units on each file in a table, and takes a file's
+      count out only when a host lists `FileEntries` and finds no unit
+      on it. A program that opens many files of many names keeps a count
+      of some 150 bytes for each, sequence and all, for as long as the
+      `FortranIO` lives. Close by: the count taken out when the last unit
+      on the file is closed, measured against making it again at the
+      next `OPEN` of a file opened over and over.
+- [ ] **A file synchronized has one sequence, whatever is written of it.**
+      A write to any record has a read of another, at once, made again;
+      with another context writing a file in memory without a pause, a
+      record of 64 bytes took 466 to 536 ns to read where it took 146
+      to 223 not synchronized. A sequence for each part of a file, of
+      some kilobytes, which a read looks at only where it reads, would
+      keep a read of one record from a write of another. Close by: such
+      parts measured against one sequence, alone and while written.
+- [ ] **The screen and the keyboard are found outside the rules.** A
+      unit a program starts with is the context's own writer or reader,
+      or the console's provider the options name, or the one named
+      `ConsoleFileProvider`, and nothing otherwise; no rule takes it,
+      and where nothing gives it a file it is `FortranFile.NullConsole`.
+      A rule that takes the units a program starts with, by which of
+      the three each is and by the context's tag, would make the console
+      one more thing the policy says. Close by: how a rule says the
+      screen or the keyboard, what is left of `ConsoleProvider` and of a
+      context's own writers, and the default kept as it is.
 - [ ] **A path pattern splits the name at every match.**
       `FortranFilePathPattern.IsMatch` makes an array of a name's
       segments each time it is asked, some 150 bytes an `OPEN` for each

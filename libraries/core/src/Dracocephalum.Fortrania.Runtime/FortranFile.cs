@@ -91,6 +91,19 @@ abstract class FortranFile : IDisposable
     /// </summary>
     public virtual bool HasOtherConnections => false;
 
+    /// <summary>
+    /// Gets a value indicating whether the file itself sees to it that a
+    /// read sees each write to it whole, whoever writes, and that two
+    /// writes come one after the other. It is not unless a file says so.
+    /// </summary>
+    /// <remarks>
+    /// A <see cref="FortranIO"/> that is synchronized puts a file that does
+    /// not say so inside one that does, <see cref="FortranIOOptions.IsSynchronized"/>,
+    /// and leaves one that says so as it is. One that wraps another says so
+    /// only where it does so itself: a wrapper may make one write of two.
+    /// </remarks>
+    public virtual bool IsSynchronized => false;
+
     /// <summary>Reads bytes from a position.</summary>
     /// <param name="offset">The position of the first byte, counted from zero.</param>
     /// <param name="buffer">Where the bytes go.</param>
