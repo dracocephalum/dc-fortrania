@@ -22,6 +22,14 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// and writes a disk's file through this provider, and maps one through
 /// its handle. Two names are one file where their full paths are one,
 /// without regard to case where the file system has none.
+/// <para>
+/// A file read and written through its handle is the system's to order,
+/// a read or a write at a time, between units and contexts alike. One
+/// with a buffer is its unit's alone: two units on one file have a buffer
+/// each, and one may read what its own held from before the other wrote.
+/// So a file is not to be open twice with a buffer while one of the two
+/// writes it.
+/// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal

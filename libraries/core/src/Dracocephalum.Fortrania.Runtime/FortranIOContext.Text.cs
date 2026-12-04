@@ -95,6 +95,12 @@ sealed unsafe partial class FortranIOContext
     /// is written is dropped. An instance is one of perhaps many in a
     /// program, and the console is the program's.
     /// </summary>
+    /// <remarks>
+    /// A writer given to several contexts is to be safe for several
+    /// threads, as the console's are and as <see cref="TextWriter.Synchronized"/>
+    /// makes one. A record is written to it in one call, line ending and
+    /// all, so its lines then come out whole, in no promised order.
+    /// </remarks>
     public TextWriter? Output { get; set; }
 
     /// <summary>Gets or sets where unit 0 writes while no file is opened on it; by default <see langword="null"/>, and then as <see cref="Output"/> is.</summary>

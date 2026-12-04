@@ -263,6 +263,59 @@ public unsafe class FortranIOContextConsoleTests
         file.IsDisposed.ShouldBeTrue();
     }
 
+    [Fact]
+    public void Output_WhenSeveralContextsWriteToOneSynchronizedWriter_ShouldKeepEveryLineWhole()
+    {
+        // Arrange: a host's writer, made safe for several threads as the
+        // console's are, given to four contexts of one FortranIO.
+        const int Lines = 500;
+        var output = new StringWriter();
+        var writer = TextWriter.Synchronized(output);
+        using var shared = new FortranIO();
+        var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+        var expected = new List<string>();
+        for (var index = 0; index < 4; index++)
+        {
+            for (var line = 0; line < Lines; line++)
+            {
+                expected.Add(LineOf(index, line));
+            }
+        }
+
+        // Act
+        var threads = Enumerable.Range(0, 4).Select(index => new Thread(() =>
+        {
+            try
+            {
+                using var io = new FortranIOContext(shared) { Output = writer, NewLine = "\n" };
+                for (var line = 0; line < Lines; line++)
+                {
+                    WriteLine(io, 6, LineOf(index, line));
+                }
+            }
+            catch (Exception exception)
+            {
+                failures.Enqueue(exception);
+            }
+        })).ToArray();
+        foreach (var thread in threads)
+        {
+            thread.Start();
+        }
+
+        foreach (var thread in threads)
+        {
+            thread.Join();
+        }
+
+        // Assert: every line came out whole, each once.
+        failures.ShouldBeEmpty();
+        output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal)
+            .ShouldBe(expected.Order(StringComparer.Ordinal));
+    }
+
+    private static string LineOf(int index, int line) => $"context {index} line {line:D4} {new string((char)('a' + index), 40)}";
+
     private static void WriteLine(FortranIOContext io, int unit, string text, FortranProgramUnit? from = null)
     {
         var bytes = Encoding.UTF8.GetBytes(text);

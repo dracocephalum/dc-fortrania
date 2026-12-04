@@ -168,6 +168,12 @@ sealed partial class FortranContext : IDisposable
     /// gives the context back. The value means nothing in itself, is never
     /// zero, and stops standing for the context when it is disposed.
     /// </summary>
+    /// <remarks>
+    /// The handles of every context are in one table, which contexts made
+    /// and disposed on any threads share: a handle is given under a lock,
+    /// and <see cref="FromHandle"/> looks one up without it, from any
+    /// thread.
+    /// </remarks>
     public nint Handle
     {
         get

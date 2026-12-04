@@ -211,6 +211,56 @@ public unsafe class MemoryFileProviderMountTests
     }
 
     // Records of 8 bytes, each its own number times a thousand.
+    [Fact]
+    public void Read_WhenAnotherThreadMakesAWritableMountLonger_ShouldSeeOnlyWhatWasWritten()
+    {
+        // Arrange: a mount cut to nothing, which records of 64 bytes, each
+        // all of a byte of its number, then fill in order.
+        const int Length = 64;
+        const int Count = 16_000;
+        var sut = new MemoryFileProvider();
+        sut.Mount("growing", new Memory<byte>(new byte[Length * Count]));
+        using var writer = sut.Open(Request("growing", FortranFileStatus.Old));
+        using var reader = sut.Open(Request("growing", FortranFileStatus.Old));
+        writer.Truncate(0);
+        var isReading = 0;
+        var isDone = 0;
+        var writing = new Thread(() =>
+        {
+            Span<byte> record = stackalloc byte[Length];
+            SpinWait.SpinUntil(() => Volatile.Read(ref isReading) != 0);
+            for (var number = 0; number < Count; number++)
+            {
+                record.Fill(ByteOf(number));
+                writer.Write((long)number * Length, record);
+            }
+
+            Volatile.Write(ref isDone, 1);
+        });
+
+        // Act: the reader reads the last record the file has, which is the
+        // one most lately written.
+        var wrong = 0;
+        Span<byte> seen = stackalloc byte[Length];
+        writing.Start();
+        Volatile.Write(ref isReading, 1);
+        while (Volatile.Read(ref isDone) == 0)
+        {
+            var number = (int)(reader.Length / Length) - 1;
+            if (number >= 0 && (reader.Read((long)number * Length, seen) != Length || seen.IndexOfAnyExcept(ByteOf(number)) >= 0))
+            {
+                wrong++;
+            }
+        }
+
+        writing.Join();
+
+        // Assert
+        (wrong, reader.Length).ShouldBe((0, (long)Length * Count));
+    }
+
+    private static byte ByteOf(int number) => (byte)((number % 255) + 1);
+
     private static byte[] Records(int count)
     {
         var bytes = new byte[count * 8];

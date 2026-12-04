@@ -110,27 +110,15 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
-- [ ] **What of input and output is safe on several threads is to be gone
-      through as a whole**, once the rest of it is built. A `FortranIO`
-      and its providers may now serve several contexts at once, each on
-      a thread of its own, and each piece was made safe or marked as it
-      was built: the list of providers, the names a `MemoryFileProvider`
-      holds, a buffered disk file that must not be open twice, a
-      console's file that several contexts write to. Close by: one pass
-      over every type a context can share, saying for each what may be
-      done at once and what may not, with a test for each promise and
-      the promise in its `<remarks>`. What is promised is written down,
-      `DESIGN.md`, *What several threads may do at once is one boundary*,
-      and files kept in memory are held to it by tests; the pass is every
-      other row of that section's table, and anything shared that the
-      table does not have.
 - [ ] **How the runtime's objects come by one another is to be gone
-      through as a whole**, once input and output is built, with the pass
-      over threads above. A `FortranContext` makes some of what it holds
-      and is given the rest: its options, the shared `FortranIO` and
-      `FortranHeap`, its own `FortranIOContext` and `FortranHeapContext`,
-      its `StateMemory` and `BufferArena`, and a `FortranIO` its
-      providers. Each was settled as it was built: what is passed to a
+      through as a whole**, now that input and output is built and what
+      several threads may do with it is, `DESIGN.md`, *What several
+      threads may do at once is one boundary*. A `FortranContext`
+      makes some of what it holds and is given the rest: its options,
+      the shared `FortranIO` and `FortranHeap`, its own
+      `FortranIOContext` and `FortranHeapContext`, its `StateMemory` and
+      `BufferArena`, and a `FortranIO` its providers. Each was settled
+      as it was built: what is passed to a
       constructor and what is made inside, who disposes what was given
       and what was made, what may be replaced after construction, and
       which of them a translated library reaches through the context.
@@ -203,7 +191,19 @@ undecided adds it here rather than mentioning it once in a conversation.
       as a container expects. Not before: an interface fixes what it
       offers, and both are still changing with the plan in `PENDING.md`.
       Close by: both interfaces, the classes implementing them, and the
-      runtime taking the interface wherever it is given one.
+      runtime taking the interface wherever it is given one. The heap's
+      call is to be told what the memory is for, which use, before
+      either is fixed, `PENDING.md`, *A context's native memory comes
+      from one heap*.
+- [ ] **Memory a host holds natively is mounted only as a
+      `Memory<byte>`.** `MemoryFileProvider.Mount` takes managed memory,
+      or what a `MemoryManager<byte>` of the host's makes of native
+      memory. A block of a `FortranHeap`, and an address and a length,
+      would be mounted as they are, read where they lie with no call
+      through a manager. Close by: which of the two, who frees the
+      memory, and a read of a mounted block measured against a
+      `Memory<byte>` over the same memory. A file a program makes in the
+      provider's heap, in pieces, measured against a mount, beside it.
 - [ ] **A snapshot of a disk's file opens the file twice.** Whether one
       that is kept is still the file's is asked of a handle of its own,
       when the file was last written and how long it is, and the

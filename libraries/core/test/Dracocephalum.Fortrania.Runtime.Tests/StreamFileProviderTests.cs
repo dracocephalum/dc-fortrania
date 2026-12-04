@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -249,6 +250,72 @@ public class StreamFileProviderTests
         (asked, status, text).ShouldBe((0, 0, "PONG PING"));
     }
 
+    [Fact]
+    public async Task Open_WhenTheNameIsMountedAndUnmountedMeanwhile_ShouldGiveTheStreamOrNoneAndDisposeEachOnceAfterItsLastUnit()
+    {
+        // Arrange
+        var sut = new StreamFileProvider();
+        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [sut]);
+        var mounted = new ConcurrentQueue<CountedStream>();
+        var opened = 0;
+        using var stop = new CancellationTokenSource();
+        var token = TestContext.Current.CancellationToken;
+
+        // Act: a stream is mounted under the name and taken away again, over
+        // and over, while other contexts open it, read it and close it.
+        var openers = Enumerable.Range(0, 3).Select(_ => Task.Factory.StartNew(
+            () => CountWrongOpens(shared, ref opened, stop.Token),
+            token,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default)).ToArray();
+        for (var time = 0; time < 3_000 || Volatile.Read(ref opened) == 0; time++)
+        {
+            var stream = new CountedStream(Records(1));
+            mounted.Enqueue(stream);
+            sut.Mount("churn", stream);
+            Thread.Yield();
+            sut.Unmount("churn").ShouldBeTrue();
+        }
+
+        await stop.CancelAsync();
+        var wrong = (await Task.WhenAll(openers)).Sum();
+        sut.Dispose();
+
+        // Assert
+        wrong.ShouldBe(0);
+        mounted.ShouldAllBe(stream => stream.Disposals == 1);
+    }
+
+    // Opens the name over and over, and gives how many times it was opened
+    // and then not read or closed, or not opened for any reason but that
+    // nothing was mounted under it.
+    private static unsafe int CountWrongOpens(FortranIO shared, ref int opened, CancellationToken stop)
+    {
+        using var io = new FortranIOContext(shared);
+        long value = 0;
+        var wrong = 0;
+        while (!stop.IsCancellationRequested)
+        {
+            var status = io.Open(Caller, 11, file: "churn"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 8);
+            if (status == 2)
+            {
+                continue;
+            }
+
+            if (status != 0)
+            {
+                wrong++;
+                continue;
+            }
+
+            Interlocked.Increment(ref opened);
+            wrong += Read(io, 1, &value) == 0 && value == 1000 ? 0 : 1;
+            wrong += io.Close(Caller, 11) == 0 ? 0 : 1;
+        }
+
+        return wrong;
+    }
+
     private static async Task AnswerOnce(TcpListener listener, CancellationToken token)
     {
         using var client = await listener.AcceptTcpClientAsync(token);
@@ -310,5 +377,23 @@ public class StreamFileProviderTests
         io.WriteUnformatted(Caller, 11, record);
         io.Put(value, 8, 1);
         return io.EndWrite();
+    }
+
+    // A stream that counts the times it is disposed.
+    private sealed class CountedStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        private int _disposals;
+
+        public int Disposals => Volatile.Read(ref _disposals);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Interlocked.Increment(ref _disposals);
+            }
+
+            base.Dispose(disposing);
+        }
     }
 }
