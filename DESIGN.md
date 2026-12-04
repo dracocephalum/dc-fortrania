@@ -2429,6 +2429,22 @@ whichever context, and two writes to it come one after the other.
 | The files of a `FortranIO`, `FileEntries`, and who has each | holds: an `OPEN` counts its unit in by one atomic exchange where `Share` is said, each context keeps its own units, and a list is a copy taken under their locks | reading a file a unit writes gives what is there |
 | Disposing a `FortranIO` | excluded: no statement of a context given it may run meanwhile | a unit left connected fails at its next statement |
 | A `FortranHeap` | holds: it is called from several threads at once | |
+| A block of a heap's, `FortranHeapBlock` | holds: it is given back once, whichever threads dispose it | not guarded: nobody reads it while it is made longer or given back |
+| Memory a host mounts in a `MemoryFileProvider` | holds: what makes it longer makes its length known last | as the third rule says |
+| A stream unmounted while units have it | holds: it is disposed once, when the last of them is closed | |
+| A writer or reader a host gives several contexts | holds where it is safe for several threads, as the console's are | each record whole, a line in one call, in no promised order |
+| The handles of contexts, `FortranContext.Handle` | holds: one table of every context's, given under a lock and read without one | |
+| `FortranFile.Null`, `FortranFile.NullConsole` and `NullFileProvider` | holds: they keep nothing | |
+
+Each row is held by tests that run its sharers on threads of their own.
+`FortranIOThreadTests` has any file, however given and held, read by
+many contexts at once and written by some while others read, with
+nothing read that was not written and no write lost; the rest are
+`FortranIOSynchronizedTests`, the heap's, the mounts', the streams', the
+context's and the console's. Each was shown to fail with what it holds
+taken out, the lock or the order, but one: a stream unmounted between an
+`OPEN`'s look and its taking the stream, which the provider sees to under
+the stream's own lock, is too narrow a moment for a test to meet.
 
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file

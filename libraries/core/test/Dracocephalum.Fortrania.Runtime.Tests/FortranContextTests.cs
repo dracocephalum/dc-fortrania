@@ -346,6 +346,63 @@ public class FortranContextTests
         public static Wrapped<T> Create(FortranContext context) => new(context);
     }
 
+    [Fact]
+    public async Task Handle_WhenContextsAreMadeAndDisposedOnManyThreadsAtOnce_ShouldStandEachForItsOwnUntilItIsDisposed()
+    {
+        // Arrange
+        using var io = new FortranIO();
+
+        // Act: each thread holds a few contexts at a time, so that the
+        // table of handles grows while others look in it.
+        var threads = Enumerable.Range(0, 8).Select(_ => Task.Factory.StartNew(
+            () => CountMistaken(io),
+            TestContext.Current.CancellationToken,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default)).ToArray();
+        var mistaken = (await Task.WhenAll(threads)).Sum();
+
+        // Assert
+        mistaken.ShouldBe(0);
+    }
+
+    // Makes contexts, takes their handles, and gives how many times a
+    // handle gave another context, or still gave one after it was disposed.
+    private static int CountMistaken(FortranIO io)
+    {
+        var mistaken = 0;
+        var held = new (FortranContext Context, nint Handle)[16];
+        for (var round = 0; round < 50; round++)
+        {
+            for (var index = 0; index < held.Length; index++)
+            {
+                var context = new FortranContext(null, io);
+                held[index] = (context, context.Handle);
+            }
+
+            foreach (var (context, handle) in held)
+            {
+                mistaken += ReferenceEquals(FortranContext.FromHandle(handle), context) ? 0 : 1;
+                context.Dispose();
+                mistaken += IsRefused(handle) ? 0 : 1;
+            }
+        }
+
+        return mistaken;
+    }
+
+    private static bool IsRefused(nint handle)
+    {
+        try
+        {
+            FortranContext.FromHandle(handle);
+            return false;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
     private sealed class Forgetful : IFortranLibrary<Forgetful>
     {
         public static Forgetful Create(FortranContext context) => new();

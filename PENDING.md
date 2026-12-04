@@ -157,7 +157,7 @@ it. Left of what was decided:
     data to 8 bytes, so a larger alignment is had by offsetting into it,
     and is zero unless `AllocateUninitializedArray` takes it. The heap
     holds the array for as long as an address into it may be used.
-  - *A pool of pinned chunks*, shared between contexts in a few sizes as
+  - *A pool of chunks*, shared between contexts in a few sizes as
     `ArrayPool` buckets arrays: a context disposed gives its chunks back
     and the next takes them, so that contexts made and dropped per request,
     transient or scoped, cost no allocation once the pool is warm. A chunk
@@ -168,6 +168,51 @@ it. Left of what was decided:
     project's arena, so the sizes are chosen from what translations hold.
     It belongs to the hosting package, with the pool of contexts above,
     which spares a context its kernels where this spares it its memory.
+
+  So where memory comes from and whether it is pooled are two questions,
+  native or pinned, pooled or not. The pool is a heap put around another,
+  `new PooledHeap(FortranHeap.Native)`, derived from
+  `DelegatingFortranHeap` as `CopyOnWrite` is put over any provider, and
+  not a class for each place. Pooling pays most over pinned
+  memory, where each new array is the collector's work and a piece of the
+  pinned heap; over native memory it spares the clearing and the system's
+  calls. A pinned heap gives an array back by its address, so it keeps a
+  table from the one to the other, which a pool keyed by size has anyway.
+- **A heap with a budget**, put around another as the pool is, which a
+  host can write today on `DelegatingFortranHeap`: it counts
+  what it hands out and refuses what would go past a number of bytes. A
+  context given one has that much and no more; several given the same one
+  share it, a tenant's, and each given its own has its own. A budget is
+  kept by a wrapper and not by a policy of the heap's, by the context's tag
+  say, because no memory is shared between contexts: there is no file two
+  contexts meet at, which is what makes `FortranIO` a policy, and a count
+  kept by tag would be a table the heap holds and has to know when to
+  forget. A tag still chooses, where a context is made: the hosting
+  package's factory gives each the wrapper its tag says.
+  - *What a refusal throws.* `OutOfMemoryException` stays what the system
+    throws when it has none. A budget throws
+    `InsufficientMemoryException`, which is derived from it and is what
+    `MemoryFailPoint` throws when a check before taking memory fails:
+    nothing was taken and the process is whole. Code that catches the one
+    catches the other, and a host tells them apart. It is sealed, so a
+    refusal that carries the budget's numbers, asked, allowed and held, is
+    an exception of the runtime's own derived from `OutOfMemoryException`,
+    made only if a host needs them.
+  - *What a refusal leaves.* FORTRAN 77 asks for no memory itself: it is
+    taken at a unit's first use and for a copy of the arena, and a refusal
+    there throws to the host, which is the error termination a FORTRAN
+    program would have. A unit whose state was being carved when it came is
+    left half made, so the context is taken as finished and is disposed.
+    Which of its state a refusal can leave half made is settled when the
+    wrapper is built.
+- **Which memory each use takes**, said by `FortranHeapOptions` and fixed
+  when the heap is made: the state units keep from pinned memory, say, and
+  the arena's copies from native. A context keeps a run of chunks for each
+  use, where today `SavedState` and `WorkingBuffers` are carved from the
+  same chunks, and the heap's `Allocate` is told the use, which it is not
+  now. That is a change to the heap's own call, and to
+  `DelegatingFortranHeap`'s, so it is made with `IFortranHeap`,
+  `TODO.md`, before either is fixed by a release.
 - **Which is the default is measured** when there is more than one: a
   chunk taken and given back, and a context made, used and disposed, over
   each kind.
@@ -177,7 +222,18 @@ it. Left of what was decided:
   its bytes in place of a copy and there is something to gain by it.
 - **What a later standard's `ALLOCATE` takes** is memory that lives by
   itself and is made longer, a `FortranHeapBlock` and its `Resize`,
-  which are built.
+  which are built. A failure follows the standard from Fortran 90 on:
+  with `STAT=` the status is stored and the program goes on, with
+  `ERRMSG=`, from Fortran 2003, a message beside it; without it the
+  program ends in error. A translated `ALLOCATE` with `STAT=` catches what
+  the heap throws, a budget's refusal among it, as `IOSTAT=` catches a
+  failed statement, and one without it lets it go to the host. The
+  reference compiler gives 5020, *Insufficient virtual memory*, for memory
+  it could not have; 5014, *Attempt to allocate an allocated object*; and
+  1 for a `DEALLOCATE` of what is not allocated, and ends with a status of
+  1 without `STAT=`. What is made on entry, an array sized when the
+  program runs, and what an assignment makes larger, from Fortran 2003,
+  take no `STAT=`, and a failure there always ends the program.
 - **A block of address space kept, and filled as it is needed**, for a
   file in one block that is to be very large: the operating system is
   asked for the addresses of the largest the file may become and for

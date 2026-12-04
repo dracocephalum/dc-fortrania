@@ -40,6 +40,14 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// waits longer than the stream does: a host that wants a read given up
 /// sets that on its stream, and the read then fails with a status.
 /// </para>
+/// <para>
+/// A stream needs no safety of its own for several threads, then, and
+/// what it asks of a host is two things. The host does not read or write
+/// it itself while it is mounted, since the locks are only the units'.
+/// And one that cannot seek takes a read and a write at once from two
+/// threads, as a socket and a pipe do; one that keeps what both ways
+/// share, a buffer for both, does not, and is not to be mounted so.
+/// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
