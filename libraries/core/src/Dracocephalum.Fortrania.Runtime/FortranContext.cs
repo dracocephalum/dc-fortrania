@@ -292,6 +292,13 @@ sealed partial class FortranContext : IDisposable
     }
 
     /// <summary>Closes the program's files and frees the memory its libraries keep. None of them may be used afterwards.</summary>
+    /// <remarks>
+    /// What the context was given is left as it is, its
+    /// <see cref="FortranIO"/> and the heap its memory came from: each is
+    /// its maker's, and may serve other contexts still. An exception from
+    /// closing a file, a handler's of <see cref="FortranIOContext.FileClosing"/>
+    /// say, comes out when every file is closed and the memory given back.
+    /// </remarks>
     public void Dispose()
     {
         if (_isDisposed)
@@ -308,11 +315,19 @@ sealed partial class FortranContext : IDisposable
             }
         }
 
-        IO.Dispose();
-        StateMemory.Dispose();
-        Arena.Dispose();
-        Heap.Dispose();
-        Array.Clear(_libraries);
+        // The memory is given back whatever closing a file throws, a
+        // handler of the host's say: nothing gives it back afterwards.
+        try
+        {
+            IO.Dispose();
+        }
+        finally
+        {
+            StateMemory.Dispose();
+            Arena.Dispose();
+            Heap.Dispose();
+            Array.Clear(_libraries);
+        }
     }
 
     // Two names of one system, as .NET takes them: compared without regard

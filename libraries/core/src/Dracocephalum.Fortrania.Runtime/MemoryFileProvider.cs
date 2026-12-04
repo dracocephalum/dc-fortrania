@@ -61,7 +61,7 @@ internal
 #else
 public
 #endif
-sealed partial class MemoryFileProvider : IFortranFileProvider
+sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
 {
     private readonly Lock _naming = new();
     private readonly FortranHeap _heap;
@@ -293,6 +293,11 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
     /// without this gives its memory back when the collector comes to it,
     /// so it is for a host that wants it back at once.
     /// </summary>
+    /// <remarks>
+    /// Disposing the provider does this and no more, so that whoever made
+    /// it, a host's container of services among them, gives its memory
+    /// back by disposing it. It may be used again afterwards, empty.
+    /// </remarks>
     public void Clear()
     {
         lock (_naming)
@@ -305,6 +310,9 @@ sealed partial class MemoryFileProvider : IFortranFileProvider
             _files.Clear();
         }
     }
+
+    /// <summary>Deletes every file and gives its memory back, as <see cref="Clear"/> does.</summary>
+    public void Dispose() => Clear();
 
     private void Mount(string name, MountedContents contents)
     {

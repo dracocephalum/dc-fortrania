@@ -30,33 +30,28 @@ changes is changed here first, and `PENDING.md` follows.
 - **The command and the build package**, `fortrania translate csharp` and
   translating as a step of a build, with development packages from every
   merge.
+- **Input and output as a whole.** What a file name stands for is one
+  policy of a `FortranIO`'s over providers that only give bytes, shared
+  by as many contexts as a host gives it to; what several threads may do
+  with it, and how the runtime's objects come by one another, are
+  written down and held by tests. `DESIGN.md` has each.
 
 ## A first release
 
 What stands between the code as it is and packages on nuget.org. In this
 order, since each changes what the next looks at:
 
-1. **Input and output as a whole.** It is decided, and what changed the
-   calls a translation makes to the runtime is built, so a translation
-   made now need not be made again for what is left. What a host is
-   handed and may share is built too, the screen and keyboard as files
-   among it, and so is the heap a context's memory comes from. Left:
-   how a file is treated moved from the disk's provider to the shared
-   `FortranIO`, `PENDING.md`, *One policy for a `FortranIO`, over
-   providers that only give bytes*; and a look at what is safe on
-   several threads, and at how the rest of the runtime's objects come by
-   one another, `TODO.md`.
-2. **A cleanup round**, against the C# rules, so that what it tidies is
+1. **A cleanup round**, against the C# rules, so that what it tidies is
    the code that stays. What is `public` is decided here type by type,
    the translation's settings above all, with the translator's tunables
    in one group; `TODO.md` has that entry. With it, **a file of what a run
    reported**, which a build says again: `PENDING.md`, *What a
    translation reports is written to a file, and later has codes*.
-3. **A translated library says what made it:** the build package tags
+2. **A translated library says what made it:** the build package tags
    the package of a project it translates, and a scaffold writes that
    package's page. `PENDING.md`, *A library translated with Fortrania
    says so*.
-4. **The release pipeline**, which publishes the packages and attaches
+3. **The release pipeline**, which publishes the packages and attaches
    the command, as a program that stands alone, to the release on the
    repository's host; and the check that a released version is not built
    again. `TODO.md` has each, and `PENDING.md`, *What the command does

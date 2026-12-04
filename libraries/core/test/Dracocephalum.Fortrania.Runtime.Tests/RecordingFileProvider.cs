@@ -5,7 +5,7 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// it, and remembers what it was asked, for tests of how a request finds
 /// its provider and what it carries.
 /// </summary>
-internal sealed class RecordingFileProvider : IFortranFileProvider
+internal sealed class RecordingFileProvider : IFortranFileProvider, IDisposable
 {
     private readonly MemoryFileProvider _files = new();
 
@@ -48,6 +48,8 @@ internal sealed class RecordingFileProvider : IFortranFileProvider
         Deleted = request;
         _files.Delete(in request);
     }
+
+    public void Dispose() => _files.Dispose();
 
     // Hands everything on to the file in memory, and counts the flushes.
     private sealed class OpenedFile(RecordingFileProvider owner, FortranFile file) : FortranFile
