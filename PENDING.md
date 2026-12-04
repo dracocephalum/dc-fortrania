@@ -1865,6 +1865,13 @@ the first library another packs has it.
   thing its owner is to say: what the library is, what it does not do,
   its terms and where to ask.
 - **Fortrania's `README.md` lists them**, a line each, by hand.
+- **The library's repository has the topic `fortrania`** on its host,
+  beside the topics of what the library is, so that the topic lists the
+  family there as the tag does among packages. Its owner sets it, since
+  it is a setting of the repository and no file; the scaffold's page says
+  to. Such a repository is named for the library, with no prefix of
+  Fortrania's, and each library has a repository of its own: its terms,
+  its versions and its issues are its own.
 
 Open:
 
