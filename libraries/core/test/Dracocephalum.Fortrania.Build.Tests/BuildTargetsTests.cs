@@ -73,7 +73,7 @@ public sealed class BuildTargetsTests : IDisposable
         """
         using Dracocephalum.Fortrania.Runtime;
 
-        using var context = new FortranContext(FortranContextOptions.Standalone, new FortranIO());
+        using var context = new FortranContext(FortranContextOptions.Standalone, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
         try
         {
             context.Get<Example.App.AppMain>().TOOL();

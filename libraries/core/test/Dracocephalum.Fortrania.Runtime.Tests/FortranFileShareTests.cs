@@ -23,7 +23,7 @@ public class FortranFileShareTests
         memory.Mount("ledger.dat", new byte[8]);
         FortranProgramUnit opener = whose == "first" ? TestLibrary.ProgramUnits.OPENER.Value : TestLibrary.ProgramUnits.WRITER.Value;
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = opener.Name, Share = share }] };
-        using var shared = new FortranIO(options, providers: [memory]);
+        using var shared = TestFortran.CreateIO(options, providers: [memory]);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
 
@@ -55,7 +55,7 @@ public class FortranFileShareTests
                 new FortranFileRule { ProgramUnit = Caller.Name, Access = FortranFileAccess.CopyOnWrite },
             ],
         };
-        using var shared = new FortranIO(options, providers: [memory]);
+        using var shared = TestFortran.CreateIO(options, providers: [memory]);
         using var io = new FortranIOContext(shared);
 
         // Act: two readers; one kept from changes, whose writes reach
@@ -76,7 +76,7 @@ public class FortranFileShareTests
         var memory = new MemoryFileProvider();
         memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read }] };
-        using var shared = new FortranIO(options, providers: [memory]);
+        using var shared = TestFortran.CreateIO(options, providers: [memory]);
         using var io = new FortranIOContext(shared);
 
         // Act
@@ -91,7 +91,7 @@ public class FortranFileShareTests
     public void Open_WhenFilesAreScratchOrAnOpenFails_ShouldHoldNothingAgainstAnother()
     {
         // Arrange: nobody shares anything.
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [new MemoryFileProvider()]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [new MemoryFileProvider()]);
         using var io = new FortranIOContext(shared);
 
         // Act: two scratch files, an OPEN of a file that is not there, and
@@ -110,7 +110,7 @@ public class FortranFileShareTests
         // Arrange
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".dat");
         File.WriteAllBytes(path, new byte[8]);
-        using var shared = new FortranIO(new FortranIOOptions { Share = FortranFileShare.None });
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { Share = FortranFileShare.None });
         using var io = new FortranIOContext(shared);
         try
         {

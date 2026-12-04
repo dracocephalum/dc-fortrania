@@ -52,7 +52,11 @@ sealed partial class FortranContext : IDisposable
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
-    /// <param name="options">What the program is given; everything as it is unless set, where <see langword="null"/>.</param>
+    /// <param name="options">What the program is given. It is read now and not again.</param>
+    /// <param name="heap">
+    /// Where the context's memory comes from, which other contexts may be
+    /// given too; the system's own is <see cref="FortranHeap.Native"/>.
+    /// </param>
     /// <param name="io">
     /// What decides what a file name stands for, which other contexts may
     /// be given too. It is its maker's to dispose, after the contexts it
@@ -60,16 +64,17 @@ sealed partial class FortranContext : IDisposable
     /// </param>
     /// <remarks>
     /// The options come first and the services the context is given after
-    /// them, so the options are not optional: what is given after them is
-    /// not. A host with none passes <see langword="null"/>.
+    /// them, and none has a default: what a host gives is what it said, in
+    /// its own code as through a container of services.
     /// </remarks>
-    public FortranContext(FortranContextOptions? options, FortranIO io)
+    public FortranContext(FortranContextOptions options, FortranHeap heap, FortranIO io)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(heap);
         ArgumentNullException.ThrowIfNull(io);
-        options ??= new FortranContextOptions();
         ArgumentOutOfRangeException.ThrowIfNegative(options.CallbackDepth, nameof(options));
         IO = new FortranIOContext(io) { Context = this, Tag = options.Tag };
-        Heap = new FortranHeapContext(options.Heap);
+        Heap = new FortranHeapContext(heap);
         StateMemory = new StateMemory(Heap);
         Arena = new BufferArena(Heap, options.BufferPlacement, options.CallbackDepth);
         Name = options.Name ?? string.Empty;

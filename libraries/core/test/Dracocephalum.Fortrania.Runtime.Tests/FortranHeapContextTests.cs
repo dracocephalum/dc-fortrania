@@ -115,7 +115,7 @@ public unsafe class FortranHeapContextTests
     public void Allocate_WhenTheAlignmentIsNoPowerOfTwoUpToAChunks_ShouldRefuse(int alignment)
     {
         // Arrange
-        using var sut = new FortranHeapContext();
+        using var sut = new FortranHeapContext(FortranHeap.Native);
 
         // Act & Assert
         Should.Throw<ArgumentOutOfRangeException>(() => sut.Allocate(8, alignment, FortranHeapUse.SavedState));
@@ -126,7 +126,7 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var context = new FortranContext(new FortranContextOptions { Heap = heap, BufferPlacement = BufferPlacement.Arena }, new FortranIO());
+        var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, heap, TestFortran.CreateIO());
 
         // Act
         context.StateMemory.Allocate(40);
@@ -153,8 +153,8 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        using var first = new FortranContext(new FortranContextOptions { Heap = heap }, new FortranIO());
-        using var second = new FortranContext(new FortranContextOptions { Heap = heap }, new FortranIO());
+        using var first = new FortranContext(new FortranContextOptions(), heap, TestFortran.CreateIO());
+        using var second = new FortranContext(new FortranContextOptions(), heap, TestFortran.CreateIO());
 
         // Act
         var one = first.StateMemory.Allocate(8);

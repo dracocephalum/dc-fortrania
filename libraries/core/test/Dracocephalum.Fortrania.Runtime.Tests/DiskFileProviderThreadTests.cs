@@ -18,7 +18,7 @@ public class DiskFileProviderThreadTests
         File.WriteAllBytes(path, new byte[8]);
         using var heap = new PoisoningHeap();
         var provider = new DiskFileProvider();
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, providers: [provider], heap: heap);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, providers: [provider], heap: heap);
         var snapshot = new FortranFileTreatment(FortranFileMemoryMode.Snapshot, FortranFileAccess.ReadWrite, FortranFileMemoryRetention.UntilClosed, 0, FortranByteOrder.Default);
         const int Count = 60_000;
         var failures = 0;

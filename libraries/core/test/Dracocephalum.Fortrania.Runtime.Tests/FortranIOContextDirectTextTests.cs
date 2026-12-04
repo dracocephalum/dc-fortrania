@@ -162,7 +162,7 @@ public unsafe class FortranIOContextDirectTextTests
     public void WriteFormatted_WhenTheUnitIsNotOneForTextByRecord_ShouldRefuse()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("text", new MemoryStream());
         io.Register("records", new MemoryStream(new byte[16]));
         io.Register("fixed", new ReadOnlyMemory<byte>(Encoding.ASCII.GetBytes("12      ")));
@@ -187,7 +187,7 @@ public unsafe class FortranIOContextDirectTextTests
 
     private static FortranIOContext Open(MemoryStream stream)
     {
-        var io = new FortranIOContext(new FortranIO());
+        var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, form: "FORMATTED"u8, recl: 8).ShouldBe(0);
         return io;

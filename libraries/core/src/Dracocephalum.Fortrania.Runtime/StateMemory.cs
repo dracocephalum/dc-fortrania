@@ -39,7 +39,7 @@ sealed unsafe class StateMemory : IDisposable
     /// <summary>Initializes a new instance of the <see cref="StateMemory"/> class that takes its memory from a heap of its own.</summary>
     public StateMemory()
     {
-        _heap = new FortranHeapContext();
+        _heap = new FortranHeapContext(FortranHeap.Native);
         _ownsHeap = true;
     }
 

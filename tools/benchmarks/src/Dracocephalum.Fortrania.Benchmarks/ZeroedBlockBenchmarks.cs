@@ -60,7 +60,7 @@ public unsafe class ZeroedBlockBenchmarks
     [Benchmark]
     public long TakeATableAsAUnitsState()
     {
-        using var heap = new FortranHeapContext();
+        using var heap = new FortranHeapContext(FortranHeap.Native);
         return Touch(heap.Allocate(_tableBytes, 16, FortranHeapUse.SavedState), _tableBytes, TablePagesTouched);
     }
 

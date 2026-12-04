@@ -29,10 +29,10 @@ public unsafe class FortranFileTagTests
                 new FortranFileRule { Path = "*.log", Access = FortranFileAccess.Read },
             ],
         };
-        using var shared = new FortranIO(options, providers: [memory]);
-        using var sandbox = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, shared);
-        using var other = new FortranContext(new FortranContextOptions { Tag = "other" }, shared);
-        using var untagged = new FortranContext(null, shared);
+        using var shared = TestFortran.CreateIO(options, providers: [memory]);
+        using var sandbox = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, FortranHeap.Native, shared);
+        using var other = new FortranContext(new FortranContextOptions { Tag = "other" }, FortranHeap.Native, shared);
+        using var untagged = new FortranContext(new FortranContextOptions(), FortranHeap.Native, shared);
 
         // Act
         var written = (Write(sandbox.IO, "table.dat"), Write(other.IO, "table.dat"), Write(untagged.IO, "table.dat"));
@@ -60,11 +60,11 @@ public unsafe class FortranFileTagTests
                 new FortranFileRule { Tags = ["second"], Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared },
             ],
         };
-        using var shared = new FortranIO(options, providers: [memory]);
-        using var first = new FortranContext(new FortranContextOptions { Tag = "first" }, shared);
-        using var firstAgain = new FortranContext(new FortranContextOptions { Tag = "first" }, shared);
-        using var second = new FortranContext(new FortranContextOptions { Tag = "second" }, shared);
-        using var untagged = new FortranContext(null, shared);
+        using var shared = TestFortran.CreateIO(options, providers: [memory]);
+        using var first = new FortranContext(new FortranContextOptions { Tag = "first" }, FortranHeap.Native, shared);
+        using var firstAgain = new FortranContext(new FortranContextOptions { Tag = "first" }, FortranHeap.Native, shared);
+        using var second = new FortranContext(new FortranContextOptions { Tag = "second" }, FortranHeap.Native, shared);
+        using var untagged = new FortranContext(new FortranContextOptions(), FortranHeap.Native, shared);
 
         // Act: the first group writes, and the others read; then the
         // second writes its own.
@@ -93,10 +93,10 @@ public unsafe class FortranFileTagTests
             DefaultProvider = nameof(MemoryFileProvider),
             Rules = [new FortranFileRule { Tags = ["sandbox"], Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared }],
         };
-        using var shared = new FortranIO(options, providers: [new MemoryFileProvider()]);
-        using var maker = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, shared);
-        using var another = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, shared);
-        using var outside = new FortranContext(null, shared);
+        using var shared = TestFortran.CreateIO(options, providers: [new MemoryFileProvider()]);
+        using var maker = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, FortranHeap.Native, shared);
+        using var another = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, FortranHeap.Native, shared);
+        using var outside = new FortranContext(new FortranContextOptions(), FortranHeap.Native, shared);
         maker.IO.Open(Caller, 11, file: "made.dat"u8, status: "NEW"u8).ShouldBe(0);
         maker.IO.Close(Caller, 11).ShouldBe(0);
         int inGroup = 0, outOfIt = 1;
@@ -114,8 +114,8 @@ public unsafe class FortranFileTagTests
     {
         // Arrange
         var provider = new RecordingFileProvider();
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(RecordingFileProvider) }, providers: [provider]);
-        using var context = new FortranContext(new FortranContextOptions { Tag = "batch" }, shared);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(RecordingFileProvider) }, providers: [provider]);
+        using var context = new FortranContext(new FortranContextOptions { Tag = "batch" }, FortranHeap.Native, shared);
         string? toldOnClosing = null;
         context.IO.FileClosing += (in FortranFileClosing closing) => toldOnClosing = closing.IO.Tag;
 
@@ -140,9 +140,9 @@ public unsafe class FortranFileTagTests
 
         // Assert
         options.Rules.ShouldHaveSingleItem().Tags.ShouldBe(["first", "second"]);
-        new FortranIO(options).Rules.Count.ShouldBe(1);
-        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { Rules = [new FortranFileRule { Tags = [] }] }));
-        Should.Throw<ArgumentException>(() => new FortranIO(new FortranIOOptions { Rules = [new FortranFileRule { Tags = ["first", string.Empty] }] }));
+        TestFortran.CreateIO(options).Rules.Count.ShouldBe(1);
+        Should.Throw<ArgumentException>(() => TestFortran.CreateIO(new FortranIOOptions { Rules = [new FortranFileRule { Tags = [] }] }));
+        Should.Throw<ArgumentException>(() => TestFortran.CreateIO(new FortranIOOptions { Rules = [new FortranFileRule { Tags = ["first", string.Empty] }] }));
     }
 
     // Writes a record at the first place of a file and closes it.

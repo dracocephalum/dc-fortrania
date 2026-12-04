@@ -68,7 +68,7 @@ public class FortranIOThreadTests
         // being synchronized makes it do.
         var memory = new MemoryFileProvider();
         MakeFile(memory, "records", new byte[RecordLength]);
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = true }, providers: [memory]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = true }, providers: [memory]);
         using var stop = new CancellationTokenSource();
 
         // Act
@@ -275,28 +275,28 @@ public class FortranIOThreadTests
             var memory = new MemoryFileProvider();
             MakeFile(memory, "records", bytes);
             options.DefaultProvider = nameof(MemoryFileProvider);
-            return new SharedFile(new FortranIO(options, providers: [memory]), "records");
+            return new SharedFile(TestFortran.CreateIO(options, providers: [memory]), "records");
         }
 
         private static SharedFile Mounted(byte[] bytes)
         {
             var memory = new MemoryFileProvider();
             memory.Mount("records", new Memory<byte>(bytes));
-            return new SharedFile(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]), "records");
+            return new SharedFile(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]), "records");
         }
 
         private static SharedFile Streamed(byte[] bytes)
         {
             var streams = new StreamFileProvider();
             streams.Mount("records", new MemoryStream(bytes, writable: true));
-            return new SharedFile(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [streams]), "records", streams: streams);
+            return new SharedFile(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(StreamFileProvider) }, providers: [streams]), "records", streams: streams);
         }
 
         private static SharedFile OnDisk(byte[] bytes, FortranIOOptions options)
         {
             var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
             File.WriteAllBytes(path, bytes);
-            return new SharedFile(new FortranIO(options), path, path);
+            return new SharedFile(TestFortran.CreateIO(options), path, path);
         }
     }
 }

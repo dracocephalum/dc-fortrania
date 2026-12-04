@@ -123,6 +123,11 @@ public unsafe class FortranHeapBlockTests
     {
         private readonly List<(nint Block, nuint Bytes)> _freed = [];
 
+        public KeepingHeap()
+            : base(Native)
+        {
+        }
+
         public byte* LastFreed => (byte*)_freed[^1].Block;
 
         protected internal override void Free(void* block, nuint bytes) => _freed.Add(((nint)block, bytes));

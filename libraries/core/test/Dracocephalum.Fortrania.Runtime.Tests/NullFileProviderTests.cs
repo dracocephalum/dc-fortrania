@@ -23,10 +23,10 @@ public unsafe class NullFileProviderTests
         // Arrange
         var sut = new NullFileProvider();
         using var heap = new PoisoningHeap();
-        using var io = new FortranIO(InMemory, heap, [sut]);
+        using var io = TestFortran.CreateIO(InMemory, heap, [sut]);
         using var first = new FortranIOContext(io);
         using var second = new FortranIOContext(io);
-        using var another = new FortranIO(InMemory, providers: [sut]);
+        using var another = TestFortran.CreateIO(InMemory, providers: [sut]);
         using var apart = new FortranIOContext(another);
         long value = 42, read = 0;
         int before, after, gone;
@@ -58,7 +58,7 @@ public unsafe class NullFileProviderTests
     public void Open_WhenFilesAreReadAndWrittenWhereTheyAre_ShouldDropWhatIsWrittenAsTheNullDeviceDoes()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(NullFileProvider) }, providers: [new NullFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(NullFileProvider) }, providers: [new NullFileProvider()]));
         long value = 42, read = 0;
         int whileOpen, afterwards;
 
@@ -84,7 +84,7 @@ public unsafe class NullFileProviderTests
         // Arrange: as the settings say, though nothing is anywhere else.
         var options = new FortranIOOptions { DefaultProvider = nameof(NullFileProvider), Access = FortranFileAccess.CopyOnWrite };
         using var heap = new PoisoningHeap();
-        using var sut = new FortranIO(options, heap, [new NullFileProvider()]);
+        using var sut = TestFortran.CreateIO(options, heap, [new NullFileProvider()]);
         using var io = new FortranIOContext(sut);
         long value = 42;
 
@@ -105,7 +105,7 @@ public unsafe class NullFileProviderTests
         var options = new FortranIOOptions { DefaultProvider = nameof(NullFileProvider), MemoryMode = FortranFileMemoryMode.Mapped };
 
         // Act
-        var act = () => new FortranIO(options, providers: [new NullFileProvider()]);
+        var act = () => TestFortran.CreateIO(options, providers: [new NullFileProvider()]);
 
         // Assert
         act.ShouldThrow<ArgumentException>().Message.ShouldContain(nameof(NullFileProvider));

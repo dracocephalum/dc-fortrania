@@ -34,9 +34,7 @@ sealed class FortranIOOptions
 {
     /// <summary>
     /// Gets or sets the name of the provider that takes every file no rule
-    /// gives to another. Left <see langword="null"/>, there is none, unless
-    /// the <see cref="FortranIO"/> is given no providers and makes its own
-    /// of the disk's files, which is then the default.
+    /// gives to another. Left <see langword="null"/>, there is none.
     /// </summary>
     /// <remarks>
     /// Without one, a file no rule takes has no provider: a context's own

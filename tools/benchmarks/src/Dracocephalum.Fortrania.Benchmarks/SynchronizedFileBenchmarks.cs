@@ -132,7 +132,7 @@ public unsafe class SynchronizedFileBenchmarks : IDisposable
             MemoryMode = isHeld ? FortranFileMemoryMode.Snapshot : FortranFileMemoryMode.None,
             IsSynchronized = isSynchronized,
         };
-        var shared = new FortranIO(options, providers: [provider]);
+        var shared = new FortranIO(options, FortranHeap.Native, [provider]);
         var io = new FortranIOContext(shared);
         using (var file = provider.Open(new FortranFileRequest { IO = io, ProgramUnit = Caller, Name = "records", Status = FortranFileStatus.Replace }))
         {

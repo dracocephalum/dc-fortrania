@@ -9,6 +9,11 @@ internal sealed unsafe class CountingHeap : DelegatingFortranHeap
     private int _allocated;
     private int _freed;
 
+    public CountingHeap()
+        : base(Native)
+    {
+    }
+
     public int Allocated => _allocated;
 
     public int Freed => _freed;

@@ -44,8 +44,8 @@ public unsafe class DiskBufferBenchmarks : IDisposable
         Directory.CreateDirectory(_folder);
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
         new Span<byte>(_record, RecordLength).Fill((byte)'x');
-        _plain = Open(new FortranIOOptions(), "plain");
-        _buffered = Open(new FortranIOOptions { BufferSize = Buffer }, "buffered");
+        _plain = Open(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, "plain");
+        _buffered = Open(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), BufferSize = Buffer }, "buffered");
     }
 
     [GlobalCleanup]
@@ -83,7 +83,7 @@ public unsafe class DiskBufferBenchmarks : IDisposable
 
     private FortranIOContext Open(FortranIOOptions options, string name)
     {
-        var io = new FortranIOContext(new FortranIO(options));
+        var io = new FortranIOContext(new FortranIO(options, FortranHeap.Native, [new DiskFileProvider()]));
         io.Require(io.Open(Caller, Lines, file: Encoding.UTF8.GetBytes(Path.Combine(_folder!, name + ".txt"))));
         io.Require(io.Open(Caller, Records, file: Encoding.UTF8.GetBytes(Path.Combine(_folder!, name + ".bin")), access: "DIRECT"u8, recl: RecordLength));
         for (var record = 1; record <= RecordCount; record++)

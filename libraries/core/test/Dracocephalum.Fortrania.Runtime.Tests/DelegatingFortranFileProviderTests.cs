@@ -11,7 +11,7 @@ public unsafe class DelegatingFortranFileProviderTests
         // Arrange
         var files = new MemoryFileProvider();
         var sut = new PrefixingProvider(files);
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
         int exist;
 
         // Act
@@ -31,7 +31,7 @@ public unsafe class DelegatingFortranFileProviderTests
     {
         // Arrange
         var sut = new PrefixingProvider(new MemoryFileProvider());
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
         var first = 1;
         var second = 2;
         io.Open(Caller, 11, file: "a"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
@@ -59,7 +59,7 @@ public unsafe class DelegatingFortranFileProviderTests
         // Arrange
         var inner = new RecordingFileProvider();
         var sut = new Bare(inner);
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(Bare) }, providers: [sut]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(Bare) }, providers: [sut]));
 
         // Act
         io.Open(Caller, 11, file: "a"u8, status: "NEW"u8).ShouldBe(0);

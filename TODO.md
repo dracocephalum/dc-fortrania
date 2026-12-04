@@ -164,26 +164,20 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO` that leaves a file to the shared one pays it for every
       such rule of its. Close by: a match over the name as a span, with
       nothing made, measured against what is there.
-- [ ] **A heap is a service as a `FortranIO` is.** `FortranHeap` is
-      made from a `FortranHeapOptions` a host's settings bind to, as
-      `FortranIO` is from `FortranIOOptions`, and a context is given its
-      heap to its constructor, between its options and its `FortranIO`,
-      in place of `FortranContextOptions.Heap`. Close by: the options,
-      the constructor of each, and the context's order of parameters
-      `(options, heap, io)`.
-- [ ] **The constructors of the shared services and the context take
-      no defaults, once the hosting package registers them.** Decided:
-      every parameter of `FortranIO`'s constructor is required, with
-      nothing left to a default, so that what a host gives is always
-      what it said, whether in its own code or through the hosting
-      package's calls; the heap's and the context's are looked at the
-      same way. The program a translation emits makes its `FortranIO`
-      with none given today, and then names a disk provider, a heap and
-      options of its own, or takes them from the runtime, so that it
-      needs no package of hosting. Close by: the constructors with no
-      defaults, the emitted program and the hosting package's
-      registrations changed together, with the interfaces below in
-      view.
+- [ ] **A heap has no options of its own.** A context and a `FortranIO`
+      are given their heap to their constructors, `DESIGN.md`, *A
+      constructor of theirs leaves nothing to a default*, and the one
+      heap there is, `FortranHeap.Native`, is made from nothing. Close
+      by: a `FortranHeapOptions` a host's settings bind to, as
+      `FortranIO` is made from `FortranIOOptions`, with the heaps
+      `PENDING.md` plans, *A context's native memory comes from one
+      heap*.
+- [ ] **A provider's constructor still has a default.**
+      `MemoryFileProvider(FortranHeap? heap = null)` takes the system's
+      own heap where it is given none, where `FortranIO` and
+      `FortranContext` now have every service said. Close by: its heap
+      required, and any other provider's parameter looked at the same
+      way, with the tests that make one changed.
 - [ ] **The shared services are given interfaces once what they offer
       has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
       put a stand-in in their place in its own tests and register them

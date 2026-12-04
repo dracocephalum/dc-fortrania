@@ -12,7 +12,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen);
-        using var context = new FortranContext(new FortranContextOptions { Name = "left", NewLine = "\n" }, new FortranIO(ScreenFileProvider.Options, providers: [provider]));
+        using var context = new FortranContext(new FortranContextOptions { Name = "left", NewLine = "\n" }, FortranHeap.Native, TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider]));
 
         // Act
         WriteLine(context.IO, 6, "first", TestLibrary.ProgramUnits.WRITER.Value);
@@ -34,7 +34,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen, new StringReader("one\ntwo"));
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
 
         // Act
         WriteLine(io, 0, "failed");
@@ -58,7 +58,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange
         var own = new StringWriter();
         var provider = new ScreenFileProvider(new StringWriter());
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider])) { Output = own, NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider])) { Output = own, NewLine = "\n" };
 
         // Act
         WriteLine(io, 6, "kept here");
@@ -75,7 +75,7 @@ public unsafe class FortranIOContextConsoleTests
         var shared = new StringWriter();
         var own = new StringWriter();
         var provider = new ScreenFileProvider(shared);
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
 
         // Act
         WriteLine(io, 6, "a");
@@ -96,7 +96,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange: a provider of files, and none of the console's.
         var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(new FortranIO(providers: [provider]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(providers: [provider]));
 
         // Act
         WriteLine(io, 6, "dropped");
@@ -114,7 +114,7 @@ public unsafe class FortranIOContextConsoleTests
     public void WriteFormatted_WhenTheUnitIsNotTheOneItsFileIsFor_ShouldRefuse()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [new ScreenFileProvider(new StringWriter())]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [new ScreenFileProvider(new StringWriter())]));
 
         // Act
         io.WriteFormatted(Caller, 5, "(A)"u8);
@@ -133,7 +133,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen);
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider])) { NewLine = "\n" };
         WriteLine(io, 6, "before");
 
         // Act
@@ -156,7 +156,7 @@ public unsafe class FortranIOContextConsoleTests
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen);
         var files = new MemoryFileProvider();
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { ConsoleProvider = nameof(ScreenFileProvider), DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider, files])) { NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { ConsoleProvider = nameof(ScreenFileProvider), DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider, files])) { NewLine = "\n" };
         WriteLine(io, 6, "to the screen");
 
         // Act
@@ -176,7 +176,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var provider = new ScreenFileProvider(new StringWriter());
-        using var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider]));
         WriteLine(io, 6, "a");
 
         // Act
@@ -191,7 +191,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var provider = new ScreenFileProvider(new StringWriter());
-        var io = new FortranIOContext(new FortranIO(ScreenFileProvider.Options, providers: [provider]));
+        var io = new FortranIOContext(TestFortran.CreateIO(ScreenFileProvider.Options, providers: [provider]));
         WriteLine(io, 6, "a");
 
         // Act
@@ -207,7 +207,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange: a carriage return ends one piece and its line feed
         // begins the next.
         var file = new ChunkedFile("ab", "c\r", "\nde\n", "last");
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
         io.Open(Caller, 11, file: "pipe"u8).ShouldBe(0);
 
         // Act
@@ -230,7 +230,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var file = new ChunkedFile();
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)])) { NewLine = "\n" };
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)])) { NewLine = "\n" };
         io.Open(Caller, 11, file: "pipe"u8).ShouldBe(0);
 
         // Act
@@ -253,7 +253,7 @@ public unsafe class FortranIOContextConsoleTests
     {
         // Arrange
         var file = new ChunkedFile();
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(OneFileProvider) }, providers: [new OneFileProvider(file)]));
 
         // Act
         var status = io.Open(Caller, 11, file: "pipe"u8, access: "DIRECT"u8, recl: 8);
@@ -271,7 +271,7 @@ public unsafe class FortranIOContextConsoleTests
         const int Lines = 500;
         var output = new StringWriter();
         var writer = TextWriter.Synchronized(output);
-        using var shared = new FortranIO();
+        using var shared = TestFortran.CreateIO();
         var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
         var expected = new List<string>();
         for (var index = 0; index < 4; index++)

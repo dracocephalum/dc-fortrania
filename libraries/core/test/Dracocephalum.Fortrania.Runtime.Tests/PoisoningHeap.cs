@@ -21,6 +21,11 @@ internal sealed unsafe class PoisoningHeap : DelegatingFortranHeap, IDisposable
     private readonly ConcurrentBag<(nint Block, nuint Bytes)> _kept = [];
     private volatile bool _isDisposed;
 
+    public PoisoningHeap()
+        : base(Native)
+    {
+    }
+
     /// <summary>Gets the number of blocks taken and not given back.</summary>
     public int Live => _live.Count;
 

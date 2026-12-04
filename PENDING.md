@@ -743,14 +743,15 @@ who else may have a file is a `FortranFileShare`, beside
 services wants, with the options first and the services after them:
 
     public FortranIO(
-        FortranIOOptions? options = null,
-        FortranHeap? heap = null,
-        IEnumerable<IFortranFileProvider>? providers = null,
-        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
+        FortranIOOptions options,
+        FortranHeap heap,
+        IEnumerable<IFortranFileProvider> providers,
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? ruleConditions = null)
 
-A context's is in the same order, `FortranContext(options, io)`, where
-the heap is to come between the two once it is a service of its own;
-its options are not optional, since what comes after them is not. Built.
+A context's is in the same order, `FortranContext(options, heap, io)`.
+Neither leaves anything to a default but the conditions, which are code
+and no settings hold: `DESIGN.md`, *A constructor of theirs leaves
+nothing to a default*. Built.
 The runtime refers to no package, the platform's for settings
 and for services among them, so the options are a plain object; what
 binds them from a host's settings and registers the rest is the hosting
@@ -790,7 +791,7 @@ mounts is the host's too*.
 
     var streams = new StreamFileProvider();
     streams.Mount("kernels/planets.bsp", () => OpenFromTheStore());
-    var io = new FortranIO(options, providers: [new DiskFileProvider(), streams]);
+    var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider(), streams]);
 
 - **Its files are the host's**, as a mounted file is: a program reads
   and writes a stream where it can be, and makes, replaces and deletes
@@ -823,7 +824,7 @@ unless set, which a host sets and sets back between calls into a
 program, as it registers a stream today:
 
     var streams = new StreamFileProvider();
-    context.IO.Local = new FortranIO(options, providers: [streams]);
+    context.IO.Local = new FortranIO(options, FortranHeap.Native, [streams]);
     streams.Mount("input.txt", stream);
 
 - **It is asked first, and takes what its rules give a provider.** One

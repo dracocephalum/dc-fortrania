@@ -44,7 +44,7 @@ public unsafe class ProgramUnitBenchmarks : IDisposable
     public void Open()
     {
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
-        _io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        _io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, FortranHeap.Native, [new MemoryFileProvider()]));
         _io.Require(_io.Open(Reader, Unit, file: "kernel"u8, access: "DIRECT"u8, recl: RecordLength));
         for (var record = 1; record <= Records; record++)
         {

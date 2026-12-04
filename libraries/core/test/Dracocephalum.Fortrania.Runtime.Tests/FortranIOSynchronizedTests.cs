@@ -75,8 +75,8 @@ public class FortranIOSynchronizedTests
     public void Options_WhenNotSet_ShouldLeaveTheFilesAsTheyAre()
     {
         // Act
-        using var plain = new FortranIO();
-        using var synchronized = new FortranIO(new FortranIOOptions { IsSynchronized = true });
+        using var plain = TestFortran.CreateIO();
+        using var synchronized = TestFortran.CreateIO(new FortranIOOptions { IsSynchronized = true });
 
         // Assert
         (plain.IsSynchronized, synchronized.IsSynchronized).ShouldBe((false, true));
@@ -114,13 +114,13 @@ public class FortranIOSynchronizedTests
     private static FortranIO WithFile(MemoryFileProvider memory, byte[] record, FortranIOOptions options)
     {
         MakeFile(memory, "record.bin", record);
-        return new FortranIO(options, providers: [memory]);
+        return TestFortran.CreateIO(options, providers: [memory]);
     }
 
     private static FortranIO OnDisk(string path, byte[] record, bool isSynchronized)
     {
         File.WriteAllBytes(path, record);
-        return new FortranIO(new FortranIOOptions { IsSynchronized = isSynchronized });
+        return TestFortran.CreateIO(new FortranIOOptions { IsSynchronized = isSynchronized });
     }
 
     // A context's own unit on the record.
