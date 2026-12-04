@@ -15,7 +15,7 @@ public class FortranIOContextFailingCloseTests
         // Arrange: a FortranIO that counts the units on each file, which
         // being synchronized makes it do.
         var files = new FailingProvider(new MemoryFileProvider());
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(FailingProvider), IsSynchronized = true }, providers: [files]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(FailingProvider), IsSynchronized = true }, providers: [files]);
         using var sut = new FortranIOContext(shared);
         sut.Open(Caller, 11, file: "a"u8).ShouldBe(0);
 
@@ -32,7 +32,7 @@ public class FortranIOContextFailingCloseTests
     {
         // Arrange
         var files = new FailingProvider(new MemoryFileProvider());
-        using var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(FailingProvider), IsSynchronized = true }, providers: [files]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(FailingProvider), IsSynchronized = true }, providers: [files]);
         var sut = new FortranIOContext(shared);
         sut.Open(Caller, 11, file: "a"u8).ShouldBe(0);
         sut.Open(Caller, 200, file: "b"u8).ShouldBe(0);

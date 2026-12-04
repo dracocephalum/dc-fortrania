@@ -841,7 +841,7 @@ public sealed class TranslatorTests : IDisposable
 
                 private static (double Result, long Bytes) Run(BufferPlacement place)
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
                     context.Get<Example.Toolkit.Core>().TOP(&result);
                     return (result, context.Arena.Bytes);
@@ -925,7 +925,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int Check()
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     return context.Get<Example.Toolkit.Core>().CHECK();
                 }
             }
@@ -1014,7 +1014,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int Count()
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var i = 3;
                     return context.Get<Example.Toolkit.Core>().COUNT(AddrOf("U"u8), 1, AddrOf("J2000   "u8), 8, AddrOf("J2000"u8), 5, &i);
                 }
@@ -1078,7 +1078,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static string Turn()
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var target = stackalloc byte[10];
                     var n = 3;
                     context.Get<Example.Toolkit.Core>().TURN(AddrOf("ABC"u8), 3, target, 10, &n);
@@ -1153,7 +1153,7 @@ public sealed class TranslatorTests : IDisposable
                 // then read back as one number each a digit of base 100.
                 public static string Run(string what, int count, int shift)
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var library = context.Get<Example.Toolkit.Core>();
                     var a = stackalloc double[40];
                     for (var index = 0; index < 40; index++)
@@ -1191,7 +1191,7 @@ public sealed class TranslatorTests : IDisposable
 
                 private static string RunBehind()
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var a = stackalloc double[40];
                     for (var index = 0; index < 40; index++)
                     {
@@ -1272,7 +1272,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static double Known()
                 {
-                    using var context = new FortranContext(null, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var first = 5.0;
                     return context.Get<Example.Toolkit.Core>().KNOWN(&first);
                 }
@@ -1927,7 +1927,7 @@ public sealed class TranslatorTests : IDisposable
                 // the caller is too, which makes the larger on its first call.
                 public static long[] Sizes()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
                     context.Get<Example.Kit.SmallLib>().SMALL(&x);
                     var small = context.Arena.Bytes;
@@ -2009,7 +2009,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
                     context.Get<Example.Toolkit.Core>().OUTER(&n);
                     return [n, context.Arena.Depth];
@@ -2054,7 +2054,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 1;
                     try
                     {
@@ -2109,7 +2109,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, new FortranIO());
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
                     context.Get<Example.Toolkit.FirstLib>().PLAIN(&n);
                     return [n, context.Arena.Depth];

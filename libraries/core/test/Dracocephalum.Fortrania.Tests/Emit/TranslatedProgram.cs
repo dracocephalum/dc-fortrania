@@ -84,7 +84,7 @@ internal sealed class TranslatedProgram
                 private readonly FortranContext _own;
 
                 public Standalone()
-                    : this(new FortranContext(null, new FortranIO()))
+                    : this(new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()])))
                 {
                 }
 

@@ -73,15 +73,24 @@ sealed partial class FortranIO : IDisposable
     private volatile bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranIO"/> class.</summary>
-    /// <param name="options">How files are treated, and the rules; every setting as it is unless set, when left <see langword="null"/>. It is read now and not again.</param>
-    /// <param name="heap">Where the memory of what is held of a file comes from; the system's own, when left <see langword="null"/>.</param>
+    /// <param name="options">How files are treated, and the rules. It is read now and not again.</param>
+    /// <param name="heap">Where the memory of what is held of a file comes from; the system's own is <see cref="FortranHeap.Native"/>.</param>
     /// <param name="providers">
     /// The providers, each under its <see cref="IFortranFileProvider.Name"/>,
     /// which is one of a kind among them, in no order that means anything.
-    /// A provider of the disk's files, which is then the default one, when
-    /// left <see langword="null"/>; with none, no file can be opened.
+    /// With none, no file can be opened; none of them is the default one
+    /// unless the options name it.
     /// </param>
-    /// <param name="conditions">What a rule's <see cref="FortranFileRule.Condition"/> names, by name.</param>
+    /// <param name="ruleConditions">
+    /// What a rule's <see cref="FortranFileRule.Condition"/> names, by
+    /// name; none where left <see langword="null"/>. It is the one thing
+    /// that may be left out, being code, which no settings hold: a host
+    /// with no such rule has nothing to give.
+    /// </param>
+    /// <remarks>
+    /// Nothing else has a default, so that what a host gives is what it
+    /// said, in its own code as through a container of services.
+    /// </remarks>
     /// <exception cref="ArgumentException">
     /// Two providers have one name, or a name in the options is not
     /// there: of the default provider, or a rule's provider or condition;
@@ -91,16 +100,17 @@ sealed partial class FortranIO : IDisposable
     /// file of the system's, <see cref="IFortranFileHandleProvider"/>.
     /// </exception>
     public FortranIO(
-        FortranIOOptions? options = null,
-        FortranHeap? heap = null,
-        IEnumerable<IFortranFileProvider>? providers = null,
-        IReadOnlyDictionary<string, FortranFileRequestPredicate>? conditions = null)
+        FortranIOOptions options,
+        FortranHeap heap,
+        IEnumerable<IFortranFileProvider> providers,
+        IReadOnlyDictionary<string, FortranFileRequestPredicate>? ruleConditions = null)
     {
-        options ??= new FortranIOOptions();
-        Heap = heap ?? FortranHeap.Native;
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(heap);
+        ArgumentNullException.ThrowIfNull(providers);
+        Heap = heap;
         FileEntries = new EntryCollection(this);
-        var isOwn = providers is null;
-        IFortranFileProvider[] given = providers is null ? [new DiskFileProvider()] : [.. providers];
+        IFortranFileProvider[] given = [.. providers];
         var byName = new Dictionary<string, IFortranFileProvider>(StringComparer.Ordinal);
         foreach (var provider in given)
         {
@@ -123,17 +133,11 @@ sealed partial class FortranIO : IDisposable
         }
 
         // The default provider is the one the options name, and none where
-        // they name none: which provider was given first says nothing. One
-        // made here, where none was given, is the default, there being no
-        // other.
+        // they name none: which provider was given first says nothing.
         if (options.DefaultProvider is { } name)
         {
             DefaultProvider = byName.GetValueOrDefault(name)
                 ?? throw new ArgumentException($"The default provider is named \"{name}\", and no provider has that name.", nameof(options));
-        }
-        else
-        {
-            DefaultProvider = isOwn ? given[0] : null;
         }
 
         ArgumentOutOfRangeException.ThrowIfNegative(options.BufferSize, nameof(options));
@@ -149,7 +153,7 @@ sealed partial class FortranIO : IDisposable
         _rules = new Rule[rules.Count];
         for (var index = 0; index < rules.Count; index++)
         {
-            if (Check(rules[index], byName, conditions) is { } refusal)
+            if (Check(rules[index], byName, ruleConditions) is { } refusal)
             {
                 throw new ArgumentException($"Rule {index + 1}: {refusal}", nameof(options));
             }
@@ -161,7 +165,7 @@ sealed partial class FortranIO : IDisposable
                 throw new ArgumentException($"Rule {index + 1}: it names no provider, and there is no default provider to give its files.", nameof(options));
             }
 
-            _rules[index] = Make(rules[index], index, byName, conditions);
+            _rules[index] = Make(rules[index], index, byName, ruleConditions);
             var provider = _rules[index].Provider ?? DefaultProvider;
             if (!CanHold(provider, _rules[index].Treatment))
             {

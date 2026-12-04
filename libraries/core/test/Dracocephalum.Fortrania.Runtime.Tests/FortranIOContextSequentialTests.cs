@@ -231,7 +231,7 @@ public unsafe class FortranIOContextSequentialTests
     public void ReadUnformatted_WhenTheUnitIsNotOneForRecordsInSequence_ShouldRefuse()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("direct", new MemoryStream(new byte[16]));
         io.Register("text", new MemoryStream());
         io.Register("fixed", new ReadOnlyMemory<byte>(Reference));
@@ -255,7 +255,7 @@ public unsafe class FortranIOContextSequentialTests
 
     private static FortranIOContext Open(MemoryStream stream)
     {
-        var io = new FortranIOContext(new FortranIO());
+        var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, form: "UNFORMATTED"u8).ShouldBe(0);
         return io;

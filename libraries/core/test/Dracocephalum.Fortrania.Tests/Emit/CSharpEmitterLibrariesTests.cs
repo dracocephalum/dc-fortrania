@@ -16,7 +16,7 @@ public class CSharpEmitterLibrariesTests
                 var name = System.Text.Encoding.UTF8.GetBytes(
                     System.IO.Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin"));
                 var results = new int[5];
-                using var context = new FortranContext(null, new FortranIO());
+                using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                 App app;
                 switch (made)
                 {
@@ -50,7 +50,7 @@ public class CSharpEmitterLibrariesTests
 
             public static bool[] Asked()
             {
-                using var context = new FortranContext(null, new FortranIO());
+                using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                 var made = new Core(context);
                 var app = context.Get<App>();
                 return
@@ -64,8 +64,8 @@ public class CSharpEmitterLibrariesTests
 
             public static int[] TwoPrograms()
             {
-                using var one = new FortranContext(null, new FortranIO());
-                using var other = new FortranContext(null, new FortranIO());
+                using var one = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                using var other = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                 var first = new Core(one);
                 var second = new Core(other);
                 int five = 5, seven = 7, a = 0, b = 0;

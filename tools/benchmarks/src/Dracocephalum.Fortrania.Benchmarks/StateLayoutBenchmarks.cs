@@ -53,7 +53,7 @@ public unsafe class StateLayoutBenchmarks : IDisposable
     [GlobalSetup]
     public void Allocate()
     {
-        _heap = new FortranHeapContext();
+        _heap = new FortranHeapContext(FortranHeap.Native);
         for (var unit = 0; unit < SmallUnits; unit++)
         {
             _systemSmall[unit] = (nint)NativeMemory.AllocZeroed((nuint)SmallSize(unit));

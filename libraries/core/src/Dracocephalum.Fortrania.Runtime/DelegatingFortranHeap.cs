@@ -36,8 +36,12 @@ public
 abstract unsafe class DelegatingFortranHeap : FortranHeap
 {
     /// <summary>Initializes a new instance of the <see cref="DelegatingFortranHeap"/> class.</summary>
-    /// <param name="inner">The heap everything is handed on to; the system's own where none is given.</param>
-    protected DelegatingFortranHeap(FortranHeap? inner = null) => Inner = inner ?? Native;
+    /// <param name="inner">The heap everything is handed on to; the system's own is <see cref="FortranHeap.Native"/>.</param>
+    protected DelegatingFortranHeap(FortranHeap inner)
+    {
+        ArgumentNullException.ThrowIfNull(inner);
+        Inner = inner;
+    }
 
     /// <summary>Gets the heap everything is handed on to.</summary>
     public FortranHeap Inner { get; }

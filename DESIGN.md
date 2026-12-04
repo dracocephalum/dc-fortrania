@@ -2140,9 +2140,14 @@ moves is what the difference between 0.83 and 0.93 pays for.
 `CopyOnWrite` over the provider the files are in, with what a program
 did kept until the host lets go of it:
 
-    var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
-    using var io = new FortranIO(options);
-    using var context = new FortranContext(null, io);
+    var options = new FortranIOOptions
+    {
+        DefaultProvider = nameof(DiskFileProvider),
+        Access = FortranFileAccess.CopyOnWrite,
+        MemoryRetention = FortranFileMemoryRetention.UntilCleared,
+    };
+    using var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider()]);
+    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
 
 It is not a snapshot that can be written: a snapshot is one copy every
 context reads, and what is written is somebody's own. Whose, the host
@@ -2156,8 +2161,13 @@ a program first gave it for the host, `FortranFileEntry.Name`.
 `NullFileProvider` has none, as the null device is a file with nothing
 in it:
 
-    var options = new FortranIOOptions { Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
-    using var io = new FortranIO(options, providers: [new NullFileProvider()]);
+    var options = new FortranIOOptions
+    {
+        DefaultProvider = nameof(NullFileProvider),
+        Access = FortranFileAccess.CopyOnWrite,
+        MemoryRetention = FortranFileMemoryRetention.UntilCleared,
+    };
+    using var io = new FortranIO(options, FortranHeap.Native, [new NullFileProvider()]);
 
 - **Under `CopyOnWrite` a file a program makes is the `FortranIO`'s**,
   held in its memory and never asked of the provider, as anything a
@@ -2236,7 +2246,7 @@ holds names, and for each one stream or what makes one:
     var streams = new StreamFileProvider();
     streams.Mount("input.txt", stream);                           // one stream, shared by every unit on it
     streams.Mount("kernels/planets.bsp", () => OpenFromTheStore()); // a stream of its own for each OPEN
-    var io = new FortranIO(options, providers: [new DiskFileProvider(), streams]);
+    var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider(), streams]);
 
 - **A program reads and writes a stream where the stream lets it, and
   makes, replaces and deletes none.** An `OPEN` of a name not mounted
@@ -2284,7 +2294,7 @@ calls into a program, as it registers a stream:
     {
         Rules = [new FortranFileRule { Condition = "Mounted", Provider = nameof(StreamFileProvider) }],
     };
-    context.IO.Local = new FortranIO(options, providers: [streams], conditions: mounted);
+    context.IO.Local = new FortranIO(options, FortranHeap.Native, [streams], mounted);
 
 - **It takes what its rules give a provider, and the shared one takes
   the rest.** With a default provider it takes every file, and the shared
@@ -2468,8 +2478,8 @@ in every type. Three rules:
 | `MemoryFileProvider` | a heap; memory a host mounts | the memory of the files programs make | which files there are, and what they hold |
 | `StreamFileProvider` | streams a host mounts, each to be disposed or left open as the host says | nothing but the streams it was told to dispose | which streams are mounted |
 | `DiskFileProvider`, `ConsoleFileProvider`, `NullFileProvider` | nothing | nothing they keep | nothing |
-| `FortranIO` | its options, read once; a heap; its providers; its conditions | what it holds of files in memory; the disk's provider, where it was given none, which keeps nothing | nothing; what is kept in memory is let go through `FileEntries` |
-| `FortranContext` | its options, read once; a `FortranIO`; a heap, in its options | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `BufferArena`; each library, the first time it is asked for | nothing of its own |
+| `FortranIO` | its options, read once; a heap; its providers; what its rules' conditions name | what it holds of files in memory | nothing; what is kept in memory is let go through `FileEntries` |
+| `FortranContext` | its options, read once; a heap; a `FortranIO` | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `BufferArena`; each library, the first time it is asked for | nothing of its own |
 | `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; streams and bytes under names; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
 | `FortranHeapContext` | the heap | every chunk and block it took | nothing |
 | `StateMemory`, `BufferArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
@@ -2521,9 +2531,22 @@ The runtime needs no container, and nothing in it is in the way of one:
 
 What registers them, and binds the options from a host's settings, is
 the hosting package's: `PENDING.md`, *One caller at a time, and a pool of
-contexts*. What is not as it will be: a heap is given in a context's
-options and not to its constructor, and the constructors have defaults;
-`TODO.md` has both.
+contexts*.
+
+**A constructor of theirs leaves nothing to a default.**
+`FortranIO(options, heap, providers)` and
+`FortranContext(options, heap, io)` take the options first and the
+services after them, every one of them said, and refuse one left
+`null`: what a host gives is then what it said, in its own code as
+through a container, and nothing is made behind it. A `FortranIO` given
+no providers has none, and one whose options name no default provider
+has no default one, where it once made a provider of the disk's files
+for itself. The system's own heap is said too, `FortranHeap.Native`.
+The one parameter that may be left out is the last of a `FortranIO`'s,
+`ruleConditions`, what the conditions its rules name stand for: it is
+code, which no settings hold, so a host with no such rule has nothing to
+register. The program a translation emits says all of it for itself, the
+disk's provider as the default one, and so needs no package of hosting.
 
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file

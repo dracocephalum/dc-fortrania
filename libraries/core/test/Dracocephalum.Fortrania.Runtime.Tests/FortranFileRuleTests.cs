@@ -35,7 +35,7 @@ public unsafe class FortranFileRuleTests
                 },
             ],
         };
-        using var io = new FortranIOContext(new FortranIO(options));
+        using var io = new FortranIOContext(TestFortran.CreateIO(options));
         try
         {
             long value = -1, seen = 0;
@@ -75,7 +75,7 @@ public unsafe class FortranFileRuleTests
                 new FortranFileRule { Access = FortranFileAccess.Read },
             ],
         };
-        using var io = new FortranIOContext(new FortranIO(options));
+        using var io = new FortranIOContext(TestFortran.CreateIO(options));
         try
         {
             long value = 5;
@@ -111,7 +111,7 @@ public unsafe class FortranFileRuleTests
             ByteOrder = FortranByteOrder.BigEndian,
             Rules = [new FortranFileRule { Path = "*.log", Access = FortranFileAccess.Read, BufferSize = 0 }],
         };
-        var sut = new FortranIO(options, providers: [new MemoryFileProvider()]);
+        var sut = TestFortran.CreateIO(options, providers: [new MemoryFileProvider()]);
         var log = Request("run.log");
         var other = Request("run.dat");
 
@@ -148,7 +148,7 @@ public unsafe class FortranFileRuleTests
         var conditions = new Dictionary<string, FortranFileRequestPredicate> { ["unit 12"] = (in FortranFileRequest request) => request.Unit == 12 };
         var taken = new RecordingFileProvider { Name = "taken" };
         var rest = new RecordingFileProvider { Name = "rest" };
-        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest], conditions: conditions);
+        var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest], ruleConditions: conditions);
         var says = Request("a") with
         {
             Unit = 12,
@@ -190,7 +190,7 @@ public unsafe class FortranFileRuleTests
         };
         var taken = new RecordingFileProvider { Name = "taken" };
         var rest = new RecordingFileProvider { Name = "rest" };
-        var sut = new FortranIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest]);
+        var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = "rest", Rules = [rule with { Provider = "taken" }] }, providers: [taken, rest]);
         var inquiry = Request("a") with { Unit = null };
 
         // Act
@@ -226,7 +226,7 @@ public unsafe class FortranFileRuleTests
 
         // Act
         var options = settings.GetSection("FortranIO").Get<FortranIOOptions>().ShouldNotBeNull();
-        var sut = new FortranIO(options, providers: [new DiskFileProvider(), new MemoryFileProvider()], conditions: conditions);
+        var sut = TestFortran.CreateIO(options, providers: [new DiskFileProvider(), new MemoryFileProvider()], ruleConditions: conditions);
 
         // Assert
         (options.MemoryMode, options.BufferSize, options.ByteOrder).ShouldBe((FortranFileMemoryMode.Snapshot, 4096, FortranByteOrder.BigEndian));
@@ -249,7 +249,7 @@ public unsafe class FortranFileRuleTests
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite };
-        using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
+        using var sut = TestFortran.CreateIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
         {
@@ -296,7 +296,7 @@ public unsafe class FortranFileRuleTests
             Access = FortranFileAccess.Read,
             MemoryRetention = FortranFileMemoryRetention.UntilCleared,
         };
-        using var sut = new FortranIO(options, providers: [new DiskFileProvider()], heap: heap);
+        using var sut = TestFortran.CreateIO(options, providers: [new DiskFileProvider()], heap: heap);
         using var io = new FortranIOContext(sut);
         try
         {

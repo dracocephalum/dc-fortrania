@@ -17,7 +17,7 @@ public unsafe class DiskFileProviderMemoryModeTests
     {
         // Arrange
         var path = NewFile(Records(40));
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.Read }, providers: [new DiskFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Access = FortranFileAccess.Read }, providers: [new DiskFileProvider()]));
         try
         {
             long value = 0, other = -1;
@@ -48,7 +48,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var path = NewFile(Records(8));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [new DiskFileProvider()], heap: heap);
+        var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [new DiskFileProvider()], heap: heap);
         using var first = new FortranIOContext(shared);
         using var second = new FortranIOContext(shared);
         try
@@ -84,7 +84,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var path = NewFile(Records(4));
         var heap = new CountingHeap();
-        var shared = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read }, providers: [new DiskFileProvider()], heap: heap);
+        var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read }, providers: [new DiskFileProvider()], heap: heap);
         using var early = new FortranIOContext(shared);
         using var late = new FortranIOContext(shared);
         try
@@ -119,7 +119,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var made = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         var heap = new CountingHeap();
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode }, providers: [new DiskFileProvider()], heap: heap));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode }, providers: [new DiskFileProvider()], heap: heap));
         try
         {
             long value = 9000, read = 0;
@@ -157,7 +157,7 @@ public unsafe class DiskFileProviderMemoryModeTests
         // Arrange
         var empty = NewFile([]);
         var text = NewFile(Encoding.ASCII.GetBytes("  42\n   7\n"));
-        using var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Rules = [new FortranFileRule { ByteOrder = FortranByteOrder.BigEndian }] }, providers: [new DiskFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode, Rules = [new FortranFileRule { ByteOrder = FortranByteOrder.BigEndian }] }, providers: [new DiskFileProvider()]));
         try
         {
             int first = 0, second = 0, none = 5;
@@ -192,8 +192,8 @@ public unsafe class DiskFileProviderMemoryModeTests
     {
         // Arrange
         var path = NewFile(Records(4));
-        using var onDisk = new FortranIOContext(new FortranIO());
-        using var inMemory = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode }, providers: [new DiskFileProvider()]));
+        using var onDisk = new FortranIOContext(TestFortran.CreateIO());
+        using var inMemory = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider), MemoryMode = mode }, providers: [new DiskFileProvider()]));
         try
         {
             long value = 0;
@@ -216,7 +216,7 @@ public unsafe class DiskFileProviderMemoryModeTests
 
     [Fact]
     public void Heap_WhenNoneIsGiven_ShouldBeTheSystems() =>
-        new FortranIO(heap: null).Heap.ShouldBeSameAs(FortranHeap.Native);
+        TestFortran.CreateIO(heap: null).Heap.ShouldBeSameAs(FortranHeap.Native);
 
     private static string NewFile(byte[] contents)
     {

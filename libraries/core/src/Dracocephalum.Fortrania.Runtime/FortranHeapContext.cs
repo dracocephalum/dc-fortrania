@@ -67,8 +67,12 @@ sealed unsafe class FortranHeapContext : IDisposable
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranHeapContext"/> class.</summary>
-    /// <param name="heap">Where its memory comes from; native memory when left <see langword="null"/>.</param>
-    public FortranHeapContext(FortranHeap? heap = null) => _heap = heap ?? FortranHeap.Native;
+    /// <param name="heap">Where its memory comes from; the system's own is <see cref="FortranHeap.Native"/>.</param>
+    public FortranHeapContext(FortranHeap heap)
+    {
+        ArgumentNullException.ThrowIfNull(heap);
+        _heap = heap;
+    }
 
     /// <summary>
     /// Gets the bytes taken from the heap and not given back: every chunk

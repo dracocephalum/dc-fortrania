@@ -13,7 +13,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheFileIsToBeOldAndIsNotThere_ShouldSayNoSuchFile()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
 
         // Act
         var status = io.Open(Caller, 11, file: Name(), status: "OLD"u8);
@@ -27,7 +27,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheFileIsToBeNewAndIsThere_ShouldSayItExists()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
         io.Close(Caller, 11).ShouldBe(0);
@@ -50,7 +50,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenASpecifierIsWrongOrMissing_ShouldRefuse(string status, string access, string form, int? recl, int expected)
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
 
         // Act & Assert
         io.Open(Caller, 11, Name(), Bytes(status), Bytes(access), Bytes(form), recl).ShouldBe(expected);
@@ -60,7 +60,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheUnitIsNegative_ShouldRefuse()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
 
         // Act & Assert
         io.Open(Caller, -1, file: Name()).ShouldBe(5002);
@@ -70,7 +70,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenSpecifiersAreInLowerCaseAndPadded_ShouldTakeThemAllTheSame()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
 
         // Act
@@ -88,7 +88,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheUnitIsConnectedToAnotherFile_ShouldLetTheNewFileTakeTheUnitOver()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var first = Name();
         var second = Name();
         io.Open(Caller, 11, file: first, status: "NEW"u8).ShouldBe(0);
@@ -110,7 +110,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheUnitIsConnectedToThatFile_ShouldChangeNothingAndRefuseWhatWouldChangeTheConnection()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 32).ShouldBe(0);
 
@@ -126,7 +126,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheFileIsScratch_ShouldHaveNoNameAndBeGoneWhenClosed()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
 
         // Act
         var status = io.Open(Caller, 14, status: "SCRATCH"u8, access: "DIRECT"u8, recl: 8);
@@ -146,7 +146,7 @@ public unsafe class FortranIOContextTests
     public void Open_WhenTheFileMayOnlyBeRead_ShouldConnectItForReadingAndRefuseAWrite()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var path = Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin");
         File.WriteAllBytes(path, [1, 0, 0, 0, 2, 0, 0, 0]);
         File.SetAttributes(path, FileAttributes.ReadOnly);
@@ -181,7 +181,7 @@ public unsafe class FortranIOContextTests
     public void Close_WhenTheUnitIsNotConnected_ShouldDoNothing()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
 
         // Act & Assert
         io.Close(Caller, 19).ShouldBe(0);
@@ -192,7 +192,7 @@ public unsafe class FortranIOContextTests
     public void Close_WhenAskedToDelete_ShouldLeaveNoFile()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
 
@@ -210,7 +210,7 @@ public unsafe class FortranIOContextTests
     public void InquireFile_WhenTheFileIsConnected_ShouldSayToWhichUnitAndGiveItsName()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 211, file: name, status: "NEW"u8).ShouldBe(0);
         int exist, opened, number, named;
@@ -230,7 +230,7 @@ public unsafe class FortranIOContextTests
     public void InquireFile_WhenTheFileIsNotThere_ShouldSaySoAndStillGiveTheName()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         int exist = 1, opened = 1, number = 0, named = 0;
         byte* found = stackalloc byte[200];
@@ -248,7 +248,7 @@ public unsafe class FortranIOContextTests
     public void InquireUnit_WhenTheUnitIsNotConnected_ShouldSaySoAndLeaveTheNameAlone()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         int exist = 0, opened = 1, number = 0, named = 1;
         byte* found = stackalloc byte[4];
         found[0] = (byte)'x';
@@ -272,7 +272,7 @@ public unsafe class FortranIOContextTests
     public void InquireUnit_WhenNothingHasBeenOpened_ShouldFindTheStandardUnitsConnected(int unit, int exists, int isOpened)
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         int exist, opened;
 
         // Act
@@ -286,7 +286,7 @@ public unsafe class FortranIOContextTests
     public void Rewind_WhenTheUnitIsNotSequential_ShouldRefuse()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 11, file: name, status: "NEW"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         io.Open(Caller, 12, file: Name(), status: "NEW"u8).ShouldBe(0);
@@ -304,7 +304,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
         double value = 2.5;
@@ -340,7 +340,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream(new byte[32]);
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
         io.Open(Caller, 12, file: Name(), status: "NEW"u8).ShouldBe(0);
@@ -364,7 +364,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         long* items = stackalloc long[2];
@@ -384,7 +384,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         byte* record = stackalloc byte[8];
@@ -405,7 +405,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream();
-        using var io = new FortranIOContext(new FortranIO()) { RecordLengthUnit = 4 };
+        using var io = new FortranIOContext(TestFortran.CreateIO()) { RecordLengthUnit = 4 };
         io.Register("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         long* items = stackalloc long[2];
@@ -425,7 +425,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         using var stream = new MemoryStream(new byte[8]);
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("kernel.bsp", stream);
         int exist, opened;
 
@@ -445,7 +445,7 @@ public unsafe class FortranIOContextTests
     {
         // Arrange
         byte[] bytes = [1, 2, 3, 4, 5, 6, 7, 8];
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         io.Register("kernel.bsp", bytes);
         int exist;
         byte* record = stackalloc byte[4];
@@ -481,7 +481,7 @@ public unsafe class FortranIOContextTests
         var wrong = 0;
         Parallel.For(0, 8, _ =>
         {
-            using var io = new FortranIOContext(new FortranIO());
+            using var io = new FortranIOContext(TestFortran.CreateIO());
             io.Register("shared", bytes);
             io.Open(Caller, 11, file: "shared"u8, status: "OLD"u8, access: "DIRECT"u8, recl: sizeof(int)).ShouldBe(0);
             for (var record = 1; record <= Records; record++)
@@ -502,7 +502,7 @@ public unsafe class FortranIOContextTests
     public void Register_WhenTheStreamCannotSeek_ShouldThrow()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         using var stream = new System.IO.Compression.DeflateStream(new MemoryStream(), System.IO.Compression.CompressionMode.Decompress);
 
         // Act & Assert
@@ -513,7 +513,7 @@ public unsafe class FortranIOContextTests
     public void Require_WhenTheStatusIsNotZero_ShouldThrowWithItAndWhatWentWrong()
     {
         // Arrange
-        using var io = new FortranIOContext(new FortranIO());
+        using var io = new FortranIOContext(TestFortran.CreateIO());
         var status = io.Open(Caller, 11, file: Name(), status: "OLD"u8);
 
         // Act
@@ -529,7 +529,7 @@ public unsafe class FortranIOContextTests
     public void Dispose_WhenUnitsAreConnected_ShouldCloseThemAndRefuseWhatComesAfter()
     {
         // Arrange
-        var io = new FortranIOContext(new FortranIO());
+        var io = new FortranIOContext(TestFortran.CreateIO());
         var name = Name();
         io.Open(Caller, 11, file: name, status: "NEW"u8).ShouldBe(0);
 

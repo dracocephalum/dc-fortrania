@@ -19,11 +19,13 @@ compiler's library:
   its open files. Two contexts share nothing, so two programs, or two
   copies of one, run side by side in a process.
 
-A translated library is reached through a context, which is given what
-decides what a file name stands for, files on disk unless told:
+A translated library is reached through a context, which is given where
+its memory comes from and what decides what a file name stands for, here
+the system's own memory and files on disk:
 
-    using var io = new FortranIO();
-    using var context = new FortranContext(null, io);
+    var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) };
+    using var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider()]);
+    using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
     var core = context.Get<Example.Library.Core>();
 
 It is written in managed C# with no native code, and depends on nothing

@@ -35,7 +35,7 @@ public unsafe class SequentialRecordBenchmarks : IDisposable
     {
         _record = (byte*)NativeMemory.AlignedAlloc(RecordLength, 64);
         new Span<byte>(_record, RecordLength).Fill((byte)'x');
-        _io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        _io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, FortranHeap.Native, [new MemoryFileProvider()]));
         _io.Require(_io.Open(Caller, ByNumber, file: "numbered"u8, access: "DIRECT"u8, recl: RecordLength));
         _io.Require(_io.Open(Caller, InSequence, file: "sequence"u8, form: "UNFORMATTED"u8));
         WriteRecordsByNumber();

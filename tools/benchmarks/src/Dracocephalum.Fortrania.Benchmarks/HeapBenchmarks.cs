@@ -44,7 +44,7 @@ public unsafe class HeapBenchmarks
     [Benchmark]
     public long CarveEachUnitFromTheContextsHeap()
     {
-        using var heap = new FortranHeapContext();
+        using var heap = new FortranHeapContext(FortranHeap.Native);
         long sum = 0;
         for (var unit = 0; unit < Units; unit++)
         {
