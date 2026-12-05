@@ -44,6 +44,12 @@
     translation that goes with dotnet clean; one written elsewhere, in the
     project's folder to be committed say, is never removed by a clean.
 
+    What a run reports it also writes to a file in that folder,
+    <assembly>.fortrania-diagnostics.sarif, which an editor can show. A
+    build that finds nothing to translate says the file's errors and
+    warnings again, so that a warning is seen on every build until what
+    it is about is mended, and not only on the one that translated.
+
     The project's summary, <assembly>.fortrania-summary.json, is written
     beside the project file, to be committed with it, and is embedded in
     the assembly as Fortrania.Summary.json for a project that references
@@ -80,7 +86,7 @@
   </PropertyGroup>
 
   <Target Name="TranslateFortran"
-          DependsOnTargets="ResolveReferences;_FortraniaPrepare;_FortraniaCheck;_FortraniaTranslate;_FortraniaAddTranslation" />
+          DependsOnTargets="ResolveReferences;_FortraniaPrepare;_FortraniaCheck;_FortraniaTranslate;_FortraniaShowDiagnostics;_FortraniaAddTranslation" />
 
   <Target Name="_FortraniaPrepare">
     <Error Condition="'@(Fortrania)' == '' and '$(FortraniaTranslate)' != 'never'"
@@ -94,6 +100,7 @@
       <_FortraniaSummaryFile>$(MSBuildProjectDirectory)/$(AssemblyName).fortrania-summary.json</_FortraniaSummaryFile>
       <_FortraniaIntermediate>$([System.IO.Path]::GetDirectoryName('$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))'))</_FortraniaIntermediate>
       <_FortraniaInventory>$(_FortraniaIntermediate)/fortrania.inventory</_FortraniaInventory>
+      <_FortraniaDiagnostics>$(_FortraniaIntermediate)/$(AssemblyName).fortrania-diagnostics.sarif</_FortraniaDiagnostics>
       <_FortraniaCommandLineFile>$(_FortraniaIntermediate)/fortrania.command</_FortraniaCommandLineFile>
       <_FortraniaCommand>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'net10.0', 'Dracocephalum.Fortrania.Cli.dll'))</_FortraniaCommand>
       <_FortraniaDotnet>$(DOTNET_HOST_PATH)</_FortraniaDotnet>
@@ -123,7 +130,7 @@
 
     <PropertyGroup>
       <_FortraniaArguments>--name "$(AssemblyName)" @(Fortrania->'"%(FullPath)"', ' ') --summary "$(_FortraniaSummaryFile)"</_FortraniaArguments>
-      <_FortraniaTranslateArguments>translate csharp $(_FortraniaArguments) --inventory "$(_FortraniaInventory)"</_FortraniaTranslateArguments>
+      <_FortraniaTranslateArguments>translate csharp $(_FortraniaArguments) --inventory "$(_FortraniaInventory)" --diagnostics "$(_FortraniaDiagnostics)"</_FortraniaTranslateArguments>
       <_FortraniaTranslateArguments Condition="'@(_FortraniaReference)' != ''">$(_FortraniaTranslateArguments) @(_FortraniaReference->'--reference "%(FullPath)"', ' ')</_FortraniaTranslateArguments>
       <_FortraniaTranslateArguments Condition="'@(FortraniaPlugin)' != ''">$(_FortraniaTranslateArguments) @(FortraniaPlugin->'--plugin "%(FullPath)"', ' ')</_FortraniaTranslateArguments>
     </PropertyGroup>
@@ -147,7 +154,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <FileWrites Include="$(_FortraniaInventory);$(_FortraniaCommandLineFile)" />
+      <FileWrites Include="$(_FortraniaInventory);$(_FortraniaCommandLineFile);$(_FortraniaDiagnostics)" />
     </ItemGroup>
   </Target>
 
@@ -194,6 +201,21 @@
     <Exec Command="&quot;$(_FortraniaDotnet)&quot; &quot;$(_FortraniaCommand)&quot; $(_FortraniaTranslateArguments)"
           WorkingDirectory="$(MSBuildProjectDirectory)"
           EnvironmentVariables="IntermediateOutput=$(_FortraniaIntermediate)"
+          StandardOutputImportance="normal">
+      <!-- Set only where the command ran: what a task gives is not worked out for a target that is skipped. -->
+      <Output TaskParameter="ExitCode" PropertyName="_FortraniaExitCode" />
+    </Exec>
+  </Target>
+
+  <!--
+    Where the translation did not run, what its last run reported is said
+    again from the file it wrote, as the lines a build reads for errors
+    and warnings. A run that did run has said them itself.
+  -->
+  <Target Name="_FortraniaShowDiagnostics"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(_FortraniaExitCode)' == '' and Exists('$(_FortraniaDiagnostics)')">
+    <Exec Command="&quot;$(_FortraniaDotnet)&quot; &quot;$(_FortraniaCommand)&quot; show diagnostics &quot;$(_FortraniaDiagnostics)&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
           StandardOutputImportance="normal" />
   </Target>
 

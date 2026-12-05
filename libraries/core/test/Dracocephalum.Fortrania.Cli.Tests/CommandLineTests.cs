@@ -380,17 +380,17 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenToldToWriteAReport_ShouldWriteWhatTheRunReportedWhetherItWasDoneOrNot()
+    public void Run_WhenToldWhereItsDiagnosticsGo_ShouldWriteWhatTheRunReportedWhetherItWasDoneOrNot()
     {
         // Arrange: a source that translates, and then one that does not.
         Put("src/twice.f", Source);
         Put("fortrania.json", Settings);
 
         // Act
-        var done = Run("translate", "csharp", "--name", "Example.Toolkit", "--report", "obj/fortrania.sarif");
+        var done = Run("translate", "csharp", "--name", "Example.Toolkit", "--diagnostics", "obj/fortrania.sarif");
         var whenDone = File.ReadAllText(Path.Combine(_root, "obj/fortrania.sarif"));
         Put("src/twice.f", "      SUBROUTINE TWICE ( X\n      END\n");
-        var failed = Run("translate", "csharp", "--name", "Example.Toolkit", "--report", "obj/fortrania.sarif");
+        var failed = Run("translate", "csharp", "--name", "Example.Toolkit", "--diagnostics", "obj/fortrania.sarif");
         using var whenFailed = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(_root, "obj/fortrania.sarif")));
 
         // Assert
@@ -400,6 +400,51 @@ public sealed class CommandLineTests : IDisposable
         result.GetProperty("level").GetString().ShouldBe("error");
         result.GetProperty("locations")[0].GetProperty("physicalLocation").GetProperty("artifactLocation").GetProperty("uri").GetString()
             .ShouldBe(new Uri(Path.GetFullPath(Path.Combine(_root, "src/twice.f"))).AbsoluteUri);
+    }
+
+    [Fact]
+    public void Run_WhenToldToShowDiagnostics_ShouldSayAgainWhatTheRunThatWroteThemSaid()
+    {
+        // Arrange: a run that warns, of a call to what no source defines.
+        Put("src/twice.f", Source);
+        Put("src/calls.f", "      SUBROUTINE CALLS ( N )\n      INTEGER N\n      CALL NOWHERE ( N )\n      END\n");
+        Put("fortrania.json", Settings);
+        Run("translate", "csharp", "--name", "Example.Toolkit", "--diagnostics", "obj/fortrania.sarif").ShouldBe(CommandLine.Done, _error.ToString());
+        var said = _error.ToString();
+        _error.GetStringBuilder().Clear();
+
+        // Act
+        var code = Run("show", "diagnostics", "obj/fortrania.sarif");
+
+        // Assert
+        code.ShouldBe(CommandLine.Done);
+        said.ShouldContain("warning: CALLS calls NOWHERE, which no source of the translation defines.");
+        _error.ToString().ShouldBe(said);
+    }
+
+    [Theory]
+    [InlineData("show")]
+    [InlineData("show", "diagnostics")]
+    [InlineData("show", "diagnostics", "one.sarif", "two.sarif")]
+    public void Run_WhenShowIsNotGivenOneFileOfDiagnostics_ShouldRefuse(params string[] arguments)
+    {
+        // Act
+        var code = Run(arguments);
+
+        // Assert
+        code.ShouldBe(CommandLine.Misused);
+        _error.ToString().ShouldContain("fortrania: error: show");
+    }
+
+    [Fact]
+    public void Run_WhenTheFileToShowIsNotThere_ShouldFail()
+    {
+        // Act
+        var code = Run("show", "diagnostics", "obj/none.sarif");
+
+        // Assert
+        code.ShouldBe(CommandLine.Failed);
+        _error.ToString().ShouldContain("none.sarif: error:");
     }
 
     [Fact]

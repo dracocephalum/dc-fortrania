@@ -3332,7 +3332,7 @@ layout already, for what is never published.
     fortrania translate csharp --name <project> [settings]... [--summary <file>]
                                [--reference <assembly or summary>]... [--plugin <assembly>]...
                                [--force] [--fetch never|once|always] [--inventory <file>]
-                               [--report <file>] [--namespace <namespace>]
+                               [--diagnostics <file>] [--namespace <namespace>]
                                [--scaffold [--entry <program>] [--framework <framework>]]
     fortrania --version
 
@@ -3378,7 +3378,7 @@ layout already, for what is never published.
   builds* has it. It holds every path in full, so it is the build's own
   and lies in its intermediate folder, where the summary, which is
   embedded and committed, holds none.
-- **`--report` writes what the run reported to a file**, in SARIF, the
+- **`--diagnostics` writes what the run reported to a file**, in SARIF, the
   format the tools around a build read: the C# compiler writes it, an
   editor shows it against the source, and a host of repositories shows
   it on the lines of a pull request. A format of our own would be
@@ -3404,7 +3404,8 @@ layout already, for what is never published.
     failed one having its errors there, and holds every path in full,
     so it is the build's own and lies in its intermediate folder as the
     inventory does. A program that translates through `Translator`
-    writes one with `TranslationReport.Write`.
+    writes one with `TranslationDiagnostics.Write`, and reads its
+    errors and warnings back with `ReadMessages`.
 - **The first word is what to do, and the second what to translate to.**
   Another thing to do, `build` or `run` say, is a word
   beside `translate`, and another target a word beside `csharp`, each
@@ -3509,6 +3510,32 @@ changes, which it does only when the summary does, so that a library
 compiled again for any other reason translates nothing that calls into
 it. A variable's value taken from the environment is not watched; a build
 told `always` translates whatever is there.
+
+**A build that does not translate says the last run's warnings again.**
+A warning of a translation was seen by the build that translated and by
+no later one, since on those nothing ran to say it, though what it is
+about was still in the source. The step has the command write what it
+reports to a file, `--diagnostics`, as
+`obj/<assembly>.fortrania-diagnostics.sarif`, and where it finds nothing
+to translate it has the command say the file's errors and warnings
+again, `fortrania show diagnostics`, as the lines a build reads for
+them. So a warning stays on every build until what it is about is
+mended.
+
+- **The command reads the file, and not the build.** A build's own
+  language has no reader of JSON, and a task of the package's would be
+  an assembly loaded into the build; the command is run already, and
+  says a line as it did the first time, so a build shows the two alike.
+- **What ran is told by what the run gave**, its exit code, which is set
+  only where the command ran: a step that is skipped as up to date
+  gives nothing, and that is when the file is said again.
+- **The option is a noun and the command a verb.** The option was
+  `--report` when it was first built, a word that is both, which reads
+  as an instruction to report; the rules for a command line ask a word
+  that is not, as `--inventory` is. `show diagnostics` has the verb
+  first and what is shown after it, as `translate csharp` has, with
+  room for another thing to show. The class that writes and reads the
+  file is `TranslationDiagnostics`, one word for the one thing.
 
 **Sources are fetched as the translation runs, once unless told otherwise.** A
 package's targets are imported once restore has run, so its first

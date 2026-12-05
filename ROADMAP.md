@@ -45,8 +45,8 @@ order, since each changes what the next looks at:
    the code that stays. What is `public` is decided here type by type,
    the translation's settings above all, with the translator's tunables
    in one group; `TODO.md` has that entry. With it, **a file of what a run
-   reported**, which a build says again: `PENDING.md`, *What a
-   translation reports is written to a file, and later has codes*.
+   reported**, which a build says again, and which is built: `DESIGN.md`,
+   *A build that does not translate says the last run's warnings again*.
 2. **A translated library says what made it:** the build package tags
    the package of a project it translates, and a scaffold writes that
    package's page. `PENDING.md`, *A library translated with Fortrania

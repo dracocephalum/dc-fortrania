@@ -372,7 +372,7 @@ waits for another.
 **A run writes what it reported to a file**, in SARIF, the format the
 tools around a build read: the C# compiler writes it, an editor shows it,
 and a host of repositories shows its results on the lines of a pull
-request. The command takes where to write it, `--report`, as it takes
+request. The command takes where to write it, `--diagnostics`, as it takes
 where the inventory goes. Each result has its level, the source file and
 line, and the text. Built: `DESIGN.md`, *The command is `fortrania`, and
 its first word what to do*.
@@ -380,8 +380,9 @@ its first word what to do*.
 **The build package says them again where it does not translate.** A
 project is translated only where something it was made from changed, and
 on every other build nothing runs to report anything, so a warning is
-seen once and then not again. The package is to read the file of the
-last run and report what it holds, as warnings of the build.
+seen once and then not again. The package has the command say the file
+of the last run again, as warnings of the build. Built: `DESIGN.md`, *A
+build that does not translate says the last run's warnings again*.
 
 **What a run finds beyond messages is in the file too:** the arguments a
 call passes as one storage, the arguments passed as another type than

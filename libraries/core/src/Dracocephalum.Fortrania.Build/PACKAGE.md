@@ -43,7 +43,8 @@ It translates the FORTRAN 77 that the sources it was written for use.
 `GO TO` and statement labels, `COMMON` and `COMPLEX` are among what it
 does not translate yet; a program unit that uses any of them fails the
 build with the construct and the line. A warning is shown by the build
-that translates, and not by a later one that finds nothing changed.
+that translates and by every later one, from the file that run wrote of
+it, until what it is about is mended.
 
 ## What it writes
 
