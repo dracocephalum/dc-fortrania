@@ -278,7 +278,7 @@ sealed unsafe class BufferArena : IDisposable
             var region = _regions[index];
             if (!region.IsOnStack)
             {
-                var start = BaseOf(index, bases);
+                var start = GetBase(index, bases);
                 needed = Math.Max(needed, start + region.ReachBytes);
                 moves |= region.Base >= 0 && region.Base != start;
             }
@@ -328,7 +328,7 @@ sealed unsafe class BufferArena : IDisposable
     }
 
     // Projects do not call each other both ways, so this ends.
-    private long BaseOf(int index, long[] bases)
+    private long GetBase(int index, long[] bases)
     {
         if (bases[index] >= 0)
         {
@@ -341,7 +341,7 @@ sealed unsafe class BufferArena : IDisposable
         {
             if (!_regions[caller].IsOnStack && Array.IndexOf(_regions[caller].RefersTo, project) >= 0)
             {
-                start = Math.Max(start, BaseOf(caller, bases) + _regions[caller].OwnBytes);
+                start = Math.Max(start, GetBase(caller, bases) + _regions[caller].OwnBytes);
             }
         }
 

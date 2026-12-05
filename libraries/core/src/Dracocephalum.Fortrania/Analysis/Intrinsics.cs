@@ -46,7 +46,7 @@ internal static class Intrinsics
         new("NINT", 1, 1, RD, DataType.Integer),
         new("IDNINT", 1, 1, D, DataType.Integer),
 
-        // Arithmetic. ABS of a complex value is real, which TypeOf knows.
+        // Arithmetic. ABS of a complex value is real, which ResolveType knows.
         new("ABS", 1, 1, IRDC, null),
         new("IABS", 1, 1, I, null),
         new("DABS", 1, 1, D, null),

@@ -23,7 +23,7 @@ internal sealed partial class UnitEmitter
         : new TreeExpression.Grouped(node);
 
     private static TreeExpression AtLeast(TreeExpression node, Level needed) =>
-        CSharpExpressionWriter.LevelOf(node) >= needed ? node : new TreeExpression.Grouped(node);
+        CSharpExpressionWriter.GetLevel(node) >= needed ? node : new TreeExpression.Grouped(node);
 
     // The number a length is, where it is known when translating.
     private static int? KnownNumber(TreeExpression? node) =>
@@ -108,7 +108,7 @@ internal sealed partial class UnitEmitter
 
         // A character constant is written out where it is used: its bytes
         // lie in the assembly once, however often they are named.
-        if (_evaluator.ValueOf(constant) is Constant.Character text)
+        if (_evaluator.GetValue(constant) is Constant.Character text)
         {
             return Text(text.Value);
         }
@@ -148,14 +148,14 @@ internal sealed partial class UnitEmitter
 
         if (IsOwnArgument(symbol))
         {
-            var length = symbol.Type!.Type == DataType.Character ? LengthNodeOf(symbol) : null;
+            var length = symbol.Type!.Type == DataType.Character ? GetLengthNode(symbol) : null;
             return new Code(new TreeExpression.Local(symbol.Name.ToCSharpLocal()), symbol.Type.Type, length);
         }
 
         var name = new TreeExpression.Local(Local(symbol));
         if (symbol.Type!.Type == DataType.Character)
         {
-            return new Code(name, DataType.Character, LengthNodeOf(symbol));
+            return new Code(name, DataType.Character, GetLengthNode(symbol));
         }
 
         return symbol.IsDummyArgument || IsPlaced(symbol)
@@ -175,7 +175,7 @@ internal sealed partial class UnitEmitter
 
         // Elements of a character array lie end to end, each of the
         // array's length.
-        var length = LengthNodeOf(array);
+        var length = GetLengthNode(array);
         if (offset is TreeExpression.Integer { Value: 0 })
         {
             return new Code(name, DataType.Character, length);
@@ -190,11 +190,11 @@ internal sealed partial class UnitEmitter
     // The length of a character variable or array element: the one its
     // declaration gives, or for a dummy argument of assumed length, the one
     // the caller passed.
-    private long ConstantLengthOf(Symbol symbol) => LengthNodeOf(symbol) is TreeExpression.Integer known
+    private long GetConstantLength(Symbol symbol) => GetLengthNode(symbol) is TreeExpression.Integer known
         ? known.Value
         : throw Unsupported("a CHARACTER length that is not constant");
 
-    private TreeExpression LengthNodeOf(Symbol symbol)
+    private TreeExpression GetLengthNode(Symbol symbol)
     {
         var length = symbol.Type!.Length;
         if (length is null)

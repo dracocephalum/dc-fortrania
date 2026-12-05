@@ -21,7 +21,7 @@ internal sealed partial class UnitEmitter
         {
             case Construct.Simple simple:
                 _line = simple.Statement.Source.Line;
-                WriteCommentsOf(simple.Statement, IsExecutable(simple.Statement.Statement));
+                WriteComments(simple.Statement, IsExecutable(simple.Statement.Statement));
                 Write(simple.Statement.Statement, result);
                 break;
 
@@ -37,7 +37,7 @@ internal sealed partial class UnitEmitter
                     ReleaseSlots();
                     if (index == 0)
                     {
-                        WriteCommentsOf(branch.Header, isExecutable: true);
+                        WriteComments(branch.Header, isExecutable: true);
                     }
 
                     var condition = branch.Header.Statement switch
@@ -49,13 +49,13 @@ internal sealed partial class UnitEmitter
                     _body.Begin();
                     if (index > 0)
                     {
-                        WriteComments(_body, CommentsOf(branch.Header));
+                        WriteComments(_body, GetComments(branch.Header));
                     }
 
                     Write(branch.Body, result);
                     if (index == block.Branches.Count - 1)
                     {
-                        WriteComments(_body, WithoutTrailingBlanks(CommentsOf(block.End)));
+                        WriteComments(_body, WithoutTrailingBlanks(GetComments(block.End)));
                     }
 
                     branches.Add(new TreeStatement.Branch(condition, _body.End()));
@@ -67,7 +67,7 @@ internal sealed partial class UnitEmitter
             case Construct.Loop loop:
                 _line = loop.Header.Source.Line;
                 ReleaseSlots();
-                WriteCommentsOf(loop.Header, isExecutable: true);
+                WriteComments(loop.Header, isExecutable: true);
                 Func<IReadOnlyList<TreeStatement>, TreeStatement> looped = loop.Header.Statement switch
                 {
                     Statement.Do counted => CountedLoop(counted),
@@ -76,7 +76,7 @@ internal sealed partial class UnitEmitter
                 };
                 _body.Begin();
                 Write(loop.Body, result);
-                WriteComments(_body, WithoutTrailingBlanks(CommentsOf(loop.End)));
+                WriteComments(_body, WithoutTrailingBlanks(GetComments(loop.End)));
                 _body.Add(looped(_body.End()));
                 break;
         }
@@ -119,7 +119,7 @@ internal sealed partial class UnitEmitter
                 break;
 
             case Statement.Return:
-                _body.Add(result is null ? new TreeStatement.Return(null) : ReturnOf(result));
+                _body.Add(result is null ? new TreeStatement.Return(null) : MakeReturn(result));
                 break;
 
             case Statement.Stop stop:
@@ -145,7 +145,7 @@ internal sealed partial class UnitEmitter
     // Inside a function its name is a variable; what it holds on the way
     // out is the result. A logical one is stored as an integer, and
     // returned as a bool unless the convention has it stay one.
-    private TreeStatement.Return ReturnOf(Symbol result)
+    private TreeStatement.Return MakeReturn(Symbol result)
     {
         TreeExpression name = new TreeExpression.Local(Local(result));
         return new TreeStatement.Return(result.Type!.Type == DataType.Logical && !_options.Convention.ReturnsLogicalAsInteger

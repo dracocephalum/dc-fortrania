@@ -47,7 +47,7 @@ public static partial class Translator
                 return calling.Method.Calls.Any(call => call.Name == callee && (call.Passes.Count > 0 || call.PassesOnArgument));
             }
 
-            var reach = ReachOf(owner, callee);
+            var reach = GetReach(owner, callee);
             return reach.IsOpen || reach.Units.Contains(calling.Unit);
         }
 
@@ -56,7 +56,7 @@ public static partial class Translator
         // Every unit a procedure can reach by calls inside its project,
         // its own among them, and whether one of those calls goes where
         // it cannot be followed.
-        private Reach ReachOf(Source source, string name)
+        private Reach GetReach(Source source, string name)
         {
             if (_reaches.TryGetValue((source, name), out var known))
             {

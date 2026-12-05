@@ -56,7 +56,7 @@ public class UnitSummarizerUsesTests
     [InlineData("Y = DFUN ( X )", None)]
     [InlineData("Y = DFUN ( -X )", Read)]
     internal void Summarize_WhenStatementUsesAScalarArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
-        UsesOf("X", statement).ShouldBe(expected);
+        GetUses("X", statement).ShouldBe(expected);
 
     [Theory]
     [InlineData("DO I = 1, 3", Written)]
@@ -65,7 +65,7 @@ public class UnitSummarizerUsesTests
     [InlineData("DO J = 1, 3, I", Read)]
     [InlineData("DO WHILE ( I .GT. 0 )", Read)]
     internal void Summarize_WhenLoopUsesAnArgument_ShouldSayHow(string header, ArgumentUses expected) =>
-        UsesOf("I", header, "END DO").ShouldBe(expected);
+        GetUses("I", header, "END DO").ShouldBe(expected);
 
     [Theory]
     [InlineData("Y = A ( 1 )", Read)]
@@ -78,7 +78,7 @@ public class UnitSummarizerUsesTests
     [InlineData("CALL OTHER ( A ( 2 ) )", None)]
     [InlineData("CALL OTHER ( A ( 2 ) + 1 )", Read)]
     internal void Summarize_WhenStatementUsesAnArrayArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
-        UsesOf("A", statement).ShouldBe(expected);
+        GetUses("A", statement).ShouldBe(expected);
 
     [Theory]
     [InlineData("T = C", Read)]
@@ -98,7 +98,7 @@ public class UnitSummarizerUsesTests
     [InlineData("INQUIRE ( 7, ACCESS = C )", Written)]
     [InlineData("CALL S ( C ( 2: ) )", Both)]
     internal void Summarize_WhenStatementUsesACharacterArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
-        UsesOf("C", statement).ShouldBe(expected);
+        GetUses("C", statement).ShouldBe(expected);
 
     [Theory]
     [InlineData("READ ( 7, *, IOSTAT = I ) Y", Written)]
@@ -118,7 +118,7 @@ public class UnitSummarizerUsesTests
     [InlineData("CLOSE ( I )", Read)]
     [InlineData("REWIND I", Read)]
     internal void Summarize_WhenControlListNamesAnArgument_ShouldSayWhetherItIsStoredInto(string statement, ArgumentUses expected) =>
-        UsesOf("I", statement).ShouldBe(expected);
+        GetUses("I", statement).ShouldBe(expected);
 
     [Fact]
     public void Summarize_WhenArgumentGivesABoundOrALength_ShouldCountItAsRead()
@@ -210,7 +210,7 @@ public class UnitSummarizerUsesTests
             $"{argument.Name} {argument.Uses}"
             + string.Concat(argument.PassedTo.Select(pass => $" > {pass.Procedure}#{pass.Index}"))));
 
-    private static ArgumentUses UsesOf(string argument, params string[] statements)
+    private static ArgumentUses GetUses(string argument, params string[] statements)
     {
         var entry = Summarize([.. Declarations, .. statements.Select(statement => "      " + statement), "      END"])
             .EntryPoints.ShouldHaveSingleItem();

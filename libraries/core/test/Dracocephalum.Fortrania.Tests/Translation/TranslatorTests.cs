@@ -1323,7 +1323,7 @@ public sealed class TranslatorTests : IDisposable
         var whole = Translate(settings);
         whole.Succeeded.ShouldBeTrue();
         var files = Contents("out/Example.Tool");
-        var stack = StackOf(whole, "Example.Tool");
+        var stack = GetStack(whole, "Example.Tool");
 
         // The tool's translation goes, and so do the library's sources.
         Directory.Delete(Path.Combine(_root, "out/Example.Tool"), recursive: true);
@@ -1336,8 +1336,8 @@ public sealed class TranslatorTests : IDisposable
         apart.Succeeded.ShouldBeTrue(string.Join('\n', apart.Messages));
         apart.Units.ShouldBe(2);
         Contents("out/Example.Tool").ShouldBe(files);
-        StackOf(apart, "Example.Tool").ShouldBe(stack);
-        StackOf(apart, "Example.Toolkit").ShouldBeEmpty();
+        GetStack(apart, "Example.Tool").ShouldBe(stack);
+        GetStack(apart, "Example.Toolkit").ShouldBeEmpty();
         apart.WorkingRegions.ShouldBe(whole.WorkingRegions);
         apart.Written.ShouldNotContain(path => path.Contains("Example.Toolkit", StringComparison.Ordinal));
 
@@ -2201,7 +2201,7 @@ public sealed class TranslatorTests : IDisposable
 
     // A project's stack use as text, the chain of each spelled out, since a
     // record that holds a list compares the list by reference.
-    private static string[] StackOf(TranslationResult result, string project) =>
+    private static string[] GetStack(TranslationResult result, string project) =>
     [
         .. result.StackUse
             .Where(use => use.Project == project)

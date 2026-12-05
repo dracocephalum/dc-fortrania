@@ -86,7 +86,7 @@ internal sealed class ArgumentEffects
                     var after = before;
                     foreach (var pass in procedure.Arguments[index].PassedTo)
                     {
-                        after |= UsesOf(pass);
+                        after |= GetUses(pass);
                     }
 
                     if (after != before)
@@ -101,7 +101,7 @@ internal sealed class ArgumentEffects
 
         return new ArgumentEffects(byName);
 
-        ArgumentUses UsesOf(ArgumentPass pass)
+        ArgumentUses GetUses(ArgumentPass pass)
         {
             IReadOnlyList<ArgumentUses>? callee = byName.GetValueOrDefault(pass.Procedure);
             callee ??= findElsewhere?.Invoke(pass.Procedure);

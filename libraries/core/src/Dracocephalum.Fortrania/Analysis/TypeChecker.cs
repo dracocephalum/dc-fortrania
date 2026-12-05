@@ -57,7 +57,7 @@ internal static class TypeChecker
             {
                 // Lines of EQUIVALENCE and DATA are not kept; the unit's first
                 // line stands in.
-                _typer.TypeOf(item, UnitStart);
+                _typer.ResolveType(item, UnitStart);
             }
 
             foreach (var group in table.Data)
@@ -66,7 +66,7 @@ internal static class TypeChecker
                 foreach (var value in group.Values)
                 {
                     ExpectInteger(value.Repeat, "A repeat count in DATA", UnitStart);
-                    _typer.TypeOf(value.Value, UnitStart);
+                    _typer.ResolveType(value.Value, UnitStart);
                 }
             }
         }
@@ -112,12 +112,12 @@ internal static class TypeChecker
                         break;
                     }
 
-                    ExpectAssignable(_typer.TypeOf(assignment.Target, at), assignment.Value, "The target", at);
+                    ExpectAssignable(_typer.ResolveType(assignment.Target, at), assignment.Value, "The target", at);
                     break;
                 case Statement.Call call:
                     foreach (var argument in call.Arguments)
                     {
-                        _typer.TypeOfArgument(argument, at);
+                        _typer.ResolveArgumentType(argument, at);
                     }
 
                     break;
@@ -148,7 +148,7 @@ internal static class TypeChecker
                 case Statement.Print print:
                     if (print.Format is not null)
                     {
-                        _typer.TypeOf(print.Format, at);
+                        _typer.ResolveType(print.Format, at);
                     }
 
                     Check(print.Items, at);
@@ -180,7 +180,7 @@ internal static class TypeChecker
             {
                 if (control.Value is not null)
                 {
-                    _typer.TypeOf(control.Value, at);
+                    _typer.ResolveType(control.Value, at);
                 }
             }
         }
@@ -192,7 +192,7 @@ internal static class TypeChecker
                 switch (item)
                 {
                     case IOItem.Value value:
-                        _typer.TypeOf(value.Expression, at);
+                        _typer.ResolveType(value.Expression, at);
                         break;
                     case IOItem.ImpliedDo loop:
                         Check(loop.Items, at);
@@ -209,7 +209,7 @@ internal static class TypeChecker
                 switch (target)
                 {
                     case DataTarget.Variable variable:
-                        _typer.TypeOf(variable.Designator, at);
+                        _typer.ResolveType(variable.Designator, at);
                         break;
                     case DataTarget.ImpliedDo loop:
                         Check(loop.Targets, at);
@@ -234,7 +234,7 @@ internal static class TypeChecker
 
         private void ExpectCounting(Expression expression, string what, SourceLocation at)
         {
-            if (_typer.TypeOf(expression, at) is not (DataType.Integer or DataType.Real or DataType.DoublePrecision))
+            if (_typer.ResolveType(expression, at) is not (DataType.Integer or DataType.Real or DataType.DoublePrecision))
             {
                 throw at.Error($"{what} is not an integer, a real or a double precision value.");
             }
@@ -242,7 +242,7 @@ internal static class TypeChecker
 
         private void ExpectLogical(Expression condition, SourceLocation at)
         {
-            if (_typer.TypeOf(condition, at) != DataType.Logical)
+            if (_typer.ResolveType(condition, at) != DataType.Logical)
             {
                 throw at.Error("A condition is not a logical value.");
             }
@@ -250,7 +250,7 @@ internal static class TypeChecker
 
         private void ExpectInteger(Expression? expression, string what, SourceLocation at)
         {
-            if (expression is not null && _typer.TypeOf(expression, at) != DataType.Integer)
+            if (expression is not null && _typer.ResolveType(expression, at) != DataType.Integer)
             {
                 throw at.Error($"{what} is not an integer.");
             }
@@ -260,7 +260,7 @@ internal static class TypeChecker
         // character value goes only into its own kind.
         private void ExpectAssignable(DataType target, Expression value, string what, SourceLocation at)
         {
-            var type = _typer.TypeOf(value, at);
+            var type = _typer.ResolveType(value, at);
             var fits = target.IsNumeric() ? type.IsNumeric() : target == type;
             if (!fits)
             {

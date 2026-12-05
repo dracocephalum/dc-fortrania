@@ -94,7 +94,7 @@ internal sealed partial class UnitEmitter
             case Expression.Name name:
                 var symbol = _table.Find(name.Identifier)!;
                 return symbol.Kind == SymbolKind.Constant
-                    ? (_evaluator.ValueOf(symbol) as Constant.Character)?.Value.Length
+                    ? (_evaluator.GetValue(symbol) as Constant.Character)?.Value.Length
                     : DeclaredLength(symbol);
 
             case Expression.Reference reference:

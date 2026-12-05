@@ -71,7 +71,7 @@ internal sealed record TreeMethod(
     /// <param name="isLast">Whether nothing follows the call in this method.</param>
     public List<TreeStatement> ForwardTo(string name, bool isLast = false)
     {
-        var call = new TreeExpression.Call(name, [.. Parameters.Select(ArgumentFor)]);
+        var call = new TreeExpression.Call(name, [.. Parameters.Select(ToArgument)]);
         if (ReturnType != "void")
         {
             return [new TreeStatement.Return(call)];
@@ -82,7 +82,7 @@ internal sealed record TreeMethod(
 
     // What passes a parameter on: its name, after the word that says how it
     // is passed where there is one.
-    private static TreeExpression.Local ArgumentFor(string parameter)
+    private static TreeExpression.Local ToArgument(string parameter)
     {
         var name = parameter[(parameter.LastIndexOf(' ') + 1)..];
         var passing = parameter.Split(' ')[0];

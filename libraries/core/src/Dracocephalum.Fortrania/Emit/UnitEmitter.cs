@@ -190,14 +190,14 @@ internal sealed partial class UnitEmitter
         Write(statements, _result);
         if (isLast)
         {
-            WriteComments(_body, WithoutTrailingBlanks(CommentsOf(_table.Unit.End)));
+            WriteComments(_body, WithoutTrailingBlanks(GetComments(_table.Unit.End)));
         }
 
         // A function gives its result where control runs off its end; one that
         // ends on a RETURN has already done so.
         if (_result is not null && !EndsOnReturn(statements))
         {
-            _body.Add(ReturnOf(_result));
+            _body.Add(MakeReturn(_result));
         }
 
         // Methods are a blank line apart already, and a comment before one
@@ -205,7 +205,7 @@ internal sealed partial class UnitEmitter
         var comments = new StatementBuilder();
         if (heading is not null)
         {
-            WriteComments(comments, WithoutTrailingBlanks(CommentsOf(heading)));
+            WriteComments(comments, WithoutTrailingBlanks(GetComments(heading)));
         }
 
         // The parameters are named before what stands at the top is worked
@@ -360,12 +360,12 @@ internal sealed partial class UnitEmitter
     // The library of the program that defines a procedure, when it is not
     // this one. This library's own are found first, and then the others
     // in the order the options give them.
-    private LibraryReference? OwnerOf(string name) => _findProcedure(name) is not null
+    private LibraryReference? FindOwner(string name) => _findProcedure(name) is not null
         ? null
         : _options.References.FirstOrDefault(reference => reference.FindProcedure(name) is not null);
 
     private ProcedureInterface? FindAnywhere(string name) =>
-        _findProcedure(name) ?? OwnerOf(name)?.FindProcedure(name);
+        _findProcedure(name) ?? FindOwner(name)?.FindProcedure(name);
 
     // A FORTRAN name is in upper case, and the convention may keep it or
     // change it, so both spellings are tried.
@@ -438,7 +438,7 @@ internal sealed partial class UnitEmitter
         foreach (var constant in _constantsUsed)
         {
             var type = ValueType(constant.Type!.Type);
-            file.Add(new TreeStatement.Declare(type, constant.Name.ToCSharpLocal(), new TreeExpression.Number(_evaluator.ValueOf(constant)), IsConstant: true));
+            file.Add(new TreeStatement.Declare(type, constant.Name.ToCSharpLocal(), new TreeExpression.Number(_evaluator.GetValue(constant)), IsConstant: true));
         }
 
         WriteStateAccess(file);
@@ -472,7 +472,7 @@ internal sealed partial class UnitEmitter
 
             // A character variable is so many bytes, and an array of them so
             // many times that, end to end.
-            long count = isText ? ConstantLengthOf(symbol) : 1;
+            long count = isText ? GetConstantLength(symbol) : 1;
             foreach (var bound in symbol.Dimensions)
             {
                 count *= ConstantExtent(bound) ?? throw Unsupported("a local array whose size is not constant");
@@ -534,7 +534,7 @@ internal sealed partial class UnitEmitter
         }
         else
         {
-            length = LengthNodeOf(symbol);
+            length = GetLengthNode(symbol);
         }
 
         var bytes = ((TreeExpression.Integer)length).Value;

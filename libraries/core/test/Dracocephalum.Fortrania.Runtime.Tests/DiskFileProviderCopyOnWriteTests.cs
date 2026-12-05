@@ -41,13 +41,13 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             io.Flush();
             io.Close(Caller, 11).ShouldBe(0);
             other.Close(Caller, 11).ShouldBe(0);
-            var kept = KeptFiles.NamesOf(sut);
+            var kept = KeptFiles.GetNames(sut);
             io.Open(Caller, 11, file: name, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
             Read(io, 2, &again).ShouldBe(0);
             Read(io, 6, &last).ShouldBe(0);
             io.Close(Caller, 11).ShouldBe(0);
             sut.FileEntries.Clear();
-            var afterClear = (KeptFiles.NamesOf(sut).Count, heap.Live);
+            var afterClear = (KeptFiles.GetNames(sut).Count, heap.Live);
             io.Open(Caller, 11, file: name, access: "DIRECT"u8, recl: 8).ShouldBe(0);
             var pristine = Read(io, 6, &last);
             io.Close(Caller, 11).ShouldBe(0);
@@ -106,7 +106,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             var asOld = io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(there), status: "OLD"u8, access: "DIRECT"u8, recl: 8);
             var madeAgain = io.Open(Caller, 11, file: Encoding.UTF8.GetBytes(there), status: "NEW"u8, access: "DIRECT"u8, recl: 8);
             io.Close(Caller, 11).ShouldBe(0);
-            var names = KeptFiles.NamesOf(sut);
+            var names = KeptFiles.GetNames(sut);
             sut.FileEntries.Clear();
 
             // Assert
@@ -150,7 +150,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
             }
 
             // Act: only the file that was written is kept.
-            var name = KeptFiles.NamesOf(sut).ShouldHaveSingleItem();
+            var name = KeptFiles.GetNames(sut).ShouldHaveSingleItem();
             KeptFiles.TryOpenRead(sut, name, out var stream).ShouldBeTrue();
             using var saved = new MemoryStream();
             using (stream)
@@ -185,7 +185,7 @@ public unsafe class DiskFileProviderCopyOnWriteTests
         using var written = TestFortran.CreateIO(new FortranIOOptions { MemoryMode = FortranFileMemoryMode.Snapshot });
 
         // Act & Assert
-        KeptFiles.NamesOf(written).ShouldBeEmpty();
+        KeptFiles.GetNames(written).ShouldBeEmpty();
         KeptFiles.TryOpenRead(written, "nothing", out var none).ShouldBeFalse();
         none.ShouldBeNull();
         written.FileEntries.Clear();

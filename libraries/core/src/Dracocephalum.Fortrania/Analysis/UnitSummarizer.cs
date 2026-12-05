@@ -37,13 +37,13 @@ internal static class UnitSummarizer
     private static ProcedureInterface Describe(SymbolTable table, ParsedStatement entry, Collector collector)
     {
         var (name, parameters) = entry.Statement.ProcedureHeading();
-        var reach = collector.ReachOf(name);
+        var reach = collector.GetReach(name);
 
         // Inside a function its name, and that of each entry, is the variable
         // that holds the result; inside a subroutine they have no type.
         var result = table.Find(name)!.Type?.Type;
         var arguments = parameters
-            .Select(parameter => Describe(table.Find(parameter)!, reach) with { Shape = collector.ShapeOf(parameter) })
+            .Select(parameter => Describe(table.Find(parameter)!, reach) with { Shape = collector.FindShape(parameter) })
             .ToList();
         return new ProcedureInterface(name, result, arguments, entry.Source.Line);
     }
@@ -108,9 +108,9 @@ internal static class UnitSummarizer
 
         public List<CallSite> CallsThroughArguments { get; } = [];
 
-        public ProcedureShape? ShapeOf(string dummy) => _shapes.GetValueOrDefault(dummy);
+        public ProcedureShape? FindShape(string dummy) => _shapes.GetValueOrDefault(dummy);
 
-        public Reach ReachOf(string entryPoint) => _reaches[entryPoint];
+        public Reach GetReach(string entryPoint) => _reaches[entryPoint];
 
         public void Run()
         {
@@ -342,7 +342,7 @@ internal static class UnitSummarizer
             if (procedure.IsDummyArgument && _listsCalls)
             {
                 CallsThroughArguments.Add(new CallSite(procedure.Name, resultType, [.. arguments.Select(argument => Describe(argument, at))], at.Line));
-                var shape = new ProcedureShape(resultType, [.. arguments.Select(argument => _typer.TypeOfArgument(argument, at))]);
+                var shape = new ProcedureShape(resultType, [.. arguments.Select(argument => _typer.ResolveArgumentType(argument, at))]);
                 _shapes[procedure.Name] = _shapes.TryGetValue(procedure.Name, out var seen) && !shape.Equals(seen) ? null : shape;
             }
 
@@ -442,7 +442,7 @@ internal static class UnitSummarizer
                 var stores = keyword switch
                 {
                     "IOSTAT" => true,
-                    "UNIT" => statement is Statement.Write && _typer.TypeOf(control.Value, at) == DataType.Character,
+                    "UNIT" => statement is Statement.Write && _typer.ResolveType(control.Value, at) == DataType.Character,
                     "FILE" or "ERR" => false,
                     _ => statement is Statement.Inquire,
                 };
@@ -483,7 +483,7 @@ internal static class UnitSummarizer
 
         private ActualArgument Describe(Expression argument, SourceLocation at)
         {
-            var type = _typer.TypeOfArgument(argument, at);
+            var type = _typer.ResolveArgumentType(argument, at);
 
             // A substring is passed as what it is cut from is: there is
             // somewhere to store into either way.

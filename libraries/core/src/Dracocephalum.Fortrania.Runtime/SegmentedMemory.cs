@@ -195,7 +195,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     }
 
     // The bytes of the piece of a number, counted from none.
-    private static long SizeOf(int index) => 1L << Math.Min(FirstShift + index, LargestShift);
+    private static long GetPieceSize(int index) => 1L << Math.Min(FirstShift + index, LargestShift);
 
     // Which piece a position is in, how far into it, and how long the
     // piece is.
@@ -244,7 +244,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     {
         while (_capacity < length)
         {
-            var size = SizeOf(_pieceCount);
+            var size = GetPieceSize(_pieceCount);
             var block = _heap.Rent(FortranHeapUsage.Files, size, alignment: 64, zeroed: false);
             var piece = (nint)block.Address;
             if (_pieceCount == _pieces.Length)

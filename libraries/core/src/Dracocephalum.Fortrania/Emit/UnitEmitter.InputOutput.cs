@@ -38,12 +38,12 @@ internal sealed partial class UnitEmitter
     // one, written with the methods that choose between its variants, and
     // none in a variant's own file.
     private IEnumerable<TreeMember> ProgramUnitMembers() =>
-        _variant is null ? [ProgramUnitClassOf(UnitName, _options.Convention)] : [];
+        _variant is null ? [CreateProgramUnitClass(UnitName, _options.Convention)] : [];
 
     /// <summary>Gives the class of a program unit, as a member of the file it is written in.</summary>
     /// <param name="unit">The unit's FORTRAN name.</param>
     /// <param name="convention">What the unit's method is named, which the class is named as.</param>
-    internal static TreeSingletonClass ProgramUnitClassOf(string unit, EmitConvention convention) =>
+    internal static TreeSingletonClass CreateProgramUnitClass(string unit, EmitConvention convention) =>
         new(ProgramUnitsClass, convention.ProcedureName(unit), "FortranProgramUnit", ProgramUnitInstance, $"The program unit {unit}.");
 
     private void WriteInputOutput(Statement statement)
@@ -233,7 +233,7 @@ internal sealed partial class UnitEmitter
         }
 
         _typer ??= new ExpressionTyper(_table);
-        if (_typer.TypeOfArgument(unit, new SourceLocation(_line, null)) != DataType.Character)
+        if (_typer.ResolveArgumentType(unit, new SourceLocation(_line, null)) != DataType.Character)
         {
             var number = Value(unit);
             return number.Type == DataType.Integer
@@ -245,7 +245,7 @@ internal sealed partial class UnitEmitter
         // element, of the element's length.
         if (unit is Expression.Name name && _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true } array)
         {
-            return [new TreeExpression.Local(Local(array)), LengthNodeOf(array), WholeSize(array, asBytes: false)];
+            return [new TreeExpression.Local(Local(array)), GetLengthNode(array), WholeSize(array, asBytes: false)];
         }
 
         var (address, length) = ArgumentNode(unit, null);
@@ -285,7 +285,7 @@ internal sealed partial class UnitEmitter
                     var whole = new TreeExpression.Local(Local(array));
                     _body.Add(new TreeStatement.Evaluate(array.Type!.Type switch
                     {
-                        DataType.Character => OnIO(method, whole, LengthNodeOf(array), count),
+                        DataType.Character => OnIO(method, whole, GetLengthNode(array), count),
                         DataType.Logical => OnIO(method + "Logicals", whole, count),
                         _ => OnIO(method, whole, count),
                     }));
@@ -293,7 +293,7 @@ internal sealed partial class UnitEmitter
 
                 case IOItem.Value value:
                     _typer ??= new ExpressionTyper(_table);
-                    var type = _typer.TypeOf(value.Expression, _line, null);
+                    var type = _typer.ResolveType(value.Expression, _line, null);
                     if (type == DataType.Character)
                     {
                         var (text, length) = ArgumentNode(value.Expression, null);
@@ -334,7 +334,7 @@ internal sealed partial class UnitEmitter
 
                 case IOItem.Value value:
                     _typer ??= new ExpressionTyper(_table);
-                    var type = _typer.TypeOf(value.Expression, _line, null);
+                    var type = _typer.ResolveType(value.Expression, _line, null);
                     var (address, length) = ArgumentNode(value.Expression, null);
                     var bytes = length ?? new TreeExpression.Integer(type.GetStorageSize());
                     _body.Add(new TreeStatement.Evaluate(OnIO(method, address, bytes, SwapSize(type))));
@@ -366,7 +366,7 @@ internal sealed partial class UnitEmitter
 
         if (asBytes && array.Type!.Type == DataType.Character)
         {
-            var length = LengthNodeOf(array);
+            var length = GetLengthNode(array);
             if (KnownNumber(length) is { } constant)
             {
                 known *= constant;

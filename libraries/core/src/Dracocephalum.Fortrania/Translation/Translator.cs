@@ -167,7 +167,7 @@ public static partial class Translator
         // The platform a unit is written for: the variant it is, the base
         // for a unit of the source's own that has variants, and nothing for
         // one written once.
-        public PlatformVariant? PlatformOf(Unit unit) => unit.Variant ?? (Variants.ContainsKey(unit.Name) ? PlatformVariant.Base : null);
+        public PlatformVariant? FindPlatform(Unit unit) => unit.Variant ?? (Variants.ContainsKey(unit.Name) ? PlatformVariant.Base : null);
 
         public ProcedureCatalogue Catalogue { get; } = new();
 
@@ -404,7 +404,7 @@ public static partial class Translator
 
         // Where a file of a source's translation is written.
         private static string GetGeneratedPath(Part part, Source source, string name) =>
-            Path.Combine(GeneratedFolderOf(part), source.Settings.Name, name);
+            Path.Combine(GetGeneratedFolder(part), source.Settings.Name, name);
 
         // Notes a file read, once and in the order first read.
         private void NoteRead(string path)
@@ -426,18 +426,18 @@ public static partial class Translator
         // project, is not a translation to compile.
         private static bool IsAllThere(Project project) =>
             File.Exists(project.SummaryPath)
-            && project.Parts.All(part => ReadManifest(ManifestPathOf(part)) is { } sources
-                && sources.All(source => source.Value.All(name => File.Exists(Path.Combine(GeneratedFolderOf(part), source.Key, name)))));
+            && project.Parts.All(part => ReadManifest(GetManifestPath(part)) is { } sources
+                && sources.All(source => source.Value.All(name => File.Exists(Path.Combine(GetGeneratedFolder(part), source.Key, name)))));
 
         // The folder a settings file's sources are translated to.
-        private static string OutputOf(Part part) =>
+        private static string GetOutputFolder(Part part) =>
             Path.GetFullPath(Path.Combine(part.Folder, Expand(part, part.Settings.Output) ?? string.Empty));
 
-        private static string GeneratedFolderOf(Part part) => Path.Combine(OutputOf(part), GeneratedFolder);
+        private static string GetGeneratedFolder(Part part) => Path.Combine(GetOutputFolder(part), GeneratedFolder);
 
-        private static string ManifestPathOf(Part part) => Path.Combine(GeneratedFolderOf(part), ManifestName);
+        private static string GetManifestPath(Part part) => Path.Combine(GetGeneratedFolder(part), ManifestName);
 
-        private static string ProjectFileOf(Project project, string folder) => Path.Combine(folder, project.Name + ProjectFileExtension);
+        private static string GetProjectFile(Project project, string folder) => Path.Combine(folder, project.Name + ProjectFileExtension);
 
         // Whether the files around a project are written this time: when the
         // options say to scaffold and its folder has no project file yet. A
@@ -519,10 +519,10 @@ public static partial class Translator
                     {
                         Error($"Settings of the project {name} name no output: say where they are written, \"output\": \".\" for the folder the settings file is in.", part.Folder);
                     }
-                    else if (!outputs.TryAdd(OutputOf(part), name))
+                    else if (!outputs.TryAdd(GetOutputFolder(part), name))
                     {
                         // Each keeps a manifest of its own there.
-                        Error($"Two settings files, of {outputs[OutputOf(part)]} and of {name}, are both written to {OutputOf(part)}; give each an output of its own.");
+                        Error($"Two settings files, of {outputs[GetOutputFolder(part)]} and of {name}, are both written to {GetOutputFolder(part)}; give each an output of its own.");
                     }
 
                     var parts = space.Split('.');
@@ -712,7 +712,7 @@ public static partial class Translator
                     var own = new List<string>();
                     foreach (var files in sourceSettings.Files.Where(files => files.IsBase))
                     {
-                        own.AddRange(FilesOf(project, part, sourceSettings, files).Where(file => !own.Contains(file, StringComparer.OrdinalIgnoreCase)));
+                        own.AddRange(FindFiles(project, part, sourceSettings, files).Where(file => !own.Contains(file, StringComparer.OrdinalIgnoreCase)));
                     }
 
                     foreach (var file in own)
@@ -723,7 +723,7 @@ public static partial class Translator
                     foreach (var files in sourceSettings.Files.Where(files => !files.IsBase))
                     {
                         var platform = new PlatformVariant(files.OSPlatform, files.ProcessArchitecture);
-                        foreach (var file in FilesOf(project, part, sourceSettings, files))
+                        foreach (var file in FindFiles(project, part, sourceSettings, files))
                         {
                             Read(source, file, platform);
                         }
@@ -779,7 +779,7 @@ public static partial class Translator
         // The files one entry of a source's files finds, each path's in
         // ordinal order, less those it ignores. A path that finds nothing is
         // an error; one whose files are all ignored found what it names.
-        private List<string> FilesOf(Project project, Part part, SourceSettings source, FileSettings entry)
+        private List<string> FindFiles(Project project, Part part, SourceSettings source, FileSettings entry)
         {
             // Read once already, by CheckSettings.
             var ignores = IgnoreRules.Parse(entry.Ignores);
@@ -871,7 +871,7 @@ public static partial class Translator
             return null;
         }
 
-        private Source? OwnerOf(string name) => _sources.FirstOrDefault(source => source.Catalogue.Find(name) is not null);
+        private Source? FindOwner(string name) => _sources.FirstOrDefault(source => source.Catalogue.Find(name) is not null);
 
         // The libraries of a program may each have a procedure of one name;
         // a call reaches the one in its own source first, then one of its
@@ -1028,7 +1028,7 @@ public static partial class Translator
                         // A unit written for several platforms is a file for
                         // each, named as no unit can be, a FORTRAN name having
                         // no dot, and the file of its name calls them.
-                        var platform = source.PlatformOf(unit);
+                        var platform = source.FindPlatform(unit);
                         var name = FileName(platform is null ? unit.Name : $"{unit.Name}.{platform.Key}");
                         for (var number = 2; source.Files.ContainsKey(name); number++)
                         {
@@ -1065,7 +1065,7 @@ public static partial class Translator
                     }
                 }
 
-                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, ChoicesOf(source));
+                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source));
             }
         }
 
@@ -1080,8 +1080,8 @@ public static partial class Translator
             {
                 foreach (var procedure in baseUnit.Procedures)
                 {
-                    var heading = HeadingOf(emittedBase, PlatformVariant.Base.GetMethodName(procedure));
-                    var other = HeadingOf(emittedUnits[variant], variant.Variant!.GetMethodName(procedure));
+                    var heading = FindHeading(emittedBase, PlatformVariant.Base.GetMethodName(procedure));
+                    var other = FindHeading(emittedUnits[variant], variant.Variant!.GetMethodName(procedure));
                     if (heading is not null && other is not null
                         && (heading.ReturnType != other.ReturnType || !heading.Parameters.SequenceEqual(other.Parameters, StringComparer.Ordinal)))
                     {
@@ -1107,12 +1107,12 @@ public static partial class Translator
             }
         }
 
-        private static TreeMethod? HeadingOf(EmittedUnit unit, string procedure) =>
+        private static TreeMethod? FindHeading(EmittedUnit unit, string procedure) =>
             unit.File?.Members.OfType<TreeMethod>().FirstOrDefault(method => method.Procedure == procedure);
 
         // What the constructor of a source's library chooses between: each
         // unit that has variants, with them in the order they are tried.
-        private static List<(string Unit, IReadOnlyList<PlatformVariant> Variants)> ChoicesOf(Source source) =>
+        private static List<(string Unit, IReadOnlyList<PlatformVariant> Variants)> GetChoices(Source source) =>
         [
             .. source.Variants
                 .OrderBy(pair => pair.Key, StringComparer.Ordinal)
@@ -1183,7 +1183,7 @@ public static partial class Translator
                         own,
                         reach,
                         [.. _references.GetValueOrDefault(source.Project, []).Select(project => project.Name)]),
-                    ChoicesOf(source));
+                    GetChoices(source));
 
                 // The constants in a file of their own beside the class's,
                 // named as no unit can be, a FORTRAN name having no dot.
@@ -1217,10 +1217,10 @@ public static partial class Translator
             {
                 foreach (var part in project.Parts)
                 {
-                    var generatedFolder = GeneratedFolderOf(part);
+                    var generatedFolder = GetGeneratedFolder(part);
                     Directory.CreateDirectory(generatedFolder);
 
-                    var manifestPath = ManifestPathOf(part);
+                    var manifestPath = GetManifestPath(part);
                     var after = new SortedDictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
                     foreach (var source in _sources.Where(source => source.Part == part))
                     {
@@ -1277,7 +1277,7 @@ public static partial class Translator
 
                 if (scaffolded.Contains(project))
                 {
-                    WriteIfChanged(ProjectFileOf(project, summaryFolder), ProjectFile(project, summaryFolder));
+                    WriteIfChanged(GetProjectFile(project, summaryFolder), ProjectFile(project, summaryFolder));
                     if (_entries.TryGetValue(project, out var entry))
                     {
                         WriteIfChanged(Path.Combine(summaryFolder, "Program.cs"), Program(project, entry));
@@ -1292,13 +1292,13 @@ public static partial class Translator
             foreach (var project in _given.Where(_summaries.ContainsKey))
             {
                 _files.Add(project.SummaryPath);
-                foreach (var part in project.Parts.Where(part => File.Exists(ManifestPathOf(part))))
+                foreach (var part in project.Parts.Where(part => File.Exists(GetManifestPath(part))))
                 {
-                    _files.Add(ManifestPathOf(part));
-                    foreach (var (source, names) in ReadManifest(ManifestPathOf(part)) ?? [])
+                    _files.Add(GetManifestPath(part));
+                    foreach (var (source, names) in ReadManifest(GetManifestPath(part)) ?? [])
                     {
                         _files.AddRange(names
-                            .Select(name => Path.Combine(GeneratedFolderOf(part), source, name))
+                            .Select(name => Path.Combine(GetGeneratedFolder(part), source, name))
                             .Where(File.Exists));
                     }
                 }
@@ -1381,7 +1381,7 @@ public static partial class Translator
 
             var inside = folder.EndsWith(Path.DirectorySeparatorChar) ? folder : folder + Path.DirectorySeparatorChar;
             lines.AddRange(project.Parts
-                .Select(GeneratedFolderOf)
+                .Select(GetGeneratedFolder)
                 .Where(generated => !generated.StartsWith(inside, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(generated => $"    <Compile Include=\"{Relative(generated)}/**/*{GeneratedExtension}\" />"));
@@ -1391,7 +1391,7 @@ public static partial class Translator
             // referred to by its project file: its own, or the one a scaffold
             // writes for it in this run.
             lines.AddRange(_references[project]
-                .Select(reference => FindProjectFile(reference) ?? (reference.Folder is { } other && _given.Contains(reference) ? ProjectFileOf(reference, other) : null))
+                .Select(reference => FindProjectFile(reference) ?? (reference.Folder is { } other && _given.Contains(reference) ? GetProjectFile(reference, other) : null))
                 .OfType<string>()
                 .Select(file => $"    <ProjectReference Include=\"{Relative(file)}\" />"));
             lines.AddRange(["  </ItemGroup>", string.Empty, "</Project>", string.Empty]);

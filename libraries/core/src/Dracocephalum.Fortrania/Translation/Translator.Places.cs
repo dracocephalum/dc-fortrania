@@ -45,7 +45,7 @@ public static partial class Translator
             }
 
             var own = reached
-                .SelectMany(member => member.Methods.Keys.Where(name => _places.ContainsKey((member, name))).Select(name => EndOf((member, name))))
+                .SelectMany(member => member.Methods.Keys.Where(name => _places.ContainsKey((member, name))).Select(name => GetEnd((member, name))))
                 .DefaultIfEmpty(0)
                 .Max();
             var chain = reached
@@ -58,7 +58,7 @@ public static partial class Translator
         }
 
         // Where the buffers of a procedure that has a place end.
-        private long EndOf((Source Source, string Name) procedure) =>
+        private long GetEnd((Source Source, string Name) procedure) =>
             _places[procedure] + WorkingBuffersPass.PieceBytes(procedure.Source.Methods[procedure.Name].Method.StackBytes);
 
         // A procedure starts where the buffers of its deepest caller in its
@@ -86,23 +86,23 @@ public static partial class Translator
                 }
                 else
                 {
-                    sizes[project] = PlaceProceduresOf(project);
+                    sizes[project] = PlaceProcedures(project);
                 }
             }
 
             // What a project can need when it is the first to be called: its
             // own region and, after it, the most any chain of the projects
             // it refers to needs.
-            long ReachOf(Project project) => reaches.TryGetValue(project, out var known)
+            long GetReach(Project project) => reaches.TryGetValue(project, out var known)
                 ? known
-                : reaches[project] = sizes[project] + _references.GetValueOrDefault(project, []).Select(ReachOf).DefaultIfEmpty(0).Max();
+                : reaches[project] = sizes[project] + _references.GetValueOrDefault(project, []).Select(GetReach).DefaultIfEmpty(0).Max();
 
             _workingRegions.AddRange(_projects
                 .OrderBy(project => project.Name, StringComparer.Ordinal)
-                .Select(project => new WorkingRegion(project.Name, sizes[project], ReachOf(project))));
+                .Select(project => new WorkingRegion(project.Name, sizes[project], GetReach(project))));
         }
 
-        private long PlaceProceduresOf(Project project)
+        private long PlaceProcedures(Project project)
         {
             var callees = new Dictionary<(Source Source, string Name), HashSet<(Source Source, string Name)>>();
             var callers = new Dictionary<(Source Source, string Name), int>();
@@ -138,7 +138,7 @@ public static partial class Translator
 
             while (ready.TryDequeue(out var procedure))
             {
-                var end = EndOf(procedure);
+                var end = GetEnd(procedure);
                 size = Math.Max(size, end);
                 foreach (var callee in callees[procedure])
                 {

@@ -33,21 +33,21 @@ internal sealed class ExpressionTyper
     /// not a value, or an array or function is given the wrong number of
     /// subscripts or arguments.
     /// </exception>
-    public DataType TypeOf(Expression expression, int line, string? includeFile = null)
+    public DataType ResolveType(Expression expression, int line, string? includeFile = null)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        return TypeOf(expression, new SourceLocation(line, includeFile));
+        return ResolveType(expression, new SourceLocation(line, includeFile));
     }
 
-    internal DataType TypeOf(Expression expression, SourceLocation at) => expression switch
+    internal DataType ResolveType(Expression expression, SourceLocation at) => expression switch
     {
         Expression.Literal literal => literal.Type,
-        Expression.Name name => TypeOfName(name, at),
-        Expression.Reference reference => TypeOfReference(reference, at),
-        Expression.Substring substring => TypeOfSubstring(substring, at),
-        Expression.Unary unary => TypeOfUnary(unary, at),
-        Expression.Binary binary => TypeOfBinary(binary, at),
-        Expression.Parenthesized parenthesized => TypeOf(parenthesized.Inner, at),
+        Expression.Name name => ResolveNameType(name, at),
+        Expression.Reference reference => ResolveReferenceType(reference, at),
+        Expression.Substring substring => ResolveSubstringType(substring, at),
+        Expression.Unary unary => ResolveUnaryType(unary, at),
+        Expression.Binary binary => ResolveBinaryType(binary, at),
+        Expression.Parenthesized parenthesized => ResolveType(parenthesized.Inner, at),
         _ => throw new ArgumentOutOfRangeException(nameof(expression)),
     };
 
@@ -55,7 +55,7 @@ internal sealed class ExpressionTyper
     /// Types an actual argument, which unlike any other expression may be the
     /// bare name of a procedure; that has no type and gives <see langword="null"/>.
     /// </summary>
-    internal DataType? TypeOfArgument(Expression argument, SourceLocation at)
+    internal DataType? ResolveArgumentType(Expression argument, SourceLocation at)
     {
         if (argument is Expression.Name name
             && Find(name.Identifier, at).Kind is not (SymbolKind.Variable or SymbolKind.Constant or SymbolKind.StatementFunction))
@@ -63,7 +63,7 @@ internal sealed class ExpressionTyper
             return null;
         }
 
-        return TypeOf(argument, at);
+        return ResolveType(argument, at);
     }
 
     private static string Describe(DataType type) => type switch
@@ -79,7 +79,7 @@ internal sealed class ExpressionTyper
     private Symbol Find(string name, SourceLocation at) =>
         _table.Find(name) ?? throw at.Error($"{name} is not a name of this program unit.");
 
-    private DataType TypeOfName(Expression.Name name, SourceLocation at)
+    private DataType ResolveNameType(Expression.Name name, SourceLocation at)
     {
         var symbol = Find(name.Identifier, at);
         if (symbol.Kind is not (SymbolKind.Variable or SymbolKind.Constant))
@@ -90,7 +90,7 @@ internal sealed class ExpressionTyper
         return symbol.Type!.Type;
     }
 
-    private DataType TypeOfReference(Expression.Reference reference, SourceLocation at)
+    private DataType ResolveReferenceType(Expression.Reference reference, SourceLocation at)
     {
         var symbol = Find(reference.Identifier, at);
         var count = reference.Arguments.Count;
@@ -118,7 +118,7 @@ internal sealed class ExpressionTyper
 
                 foreach (var argument in reference.Arguments)
                 {
-                    TypeOf(argument, at);
+                    ResolveType(argument, at);
                 }
 
                 return symbol.Type!.Type;
@@ -126,20 +126,20 @@ internal sealed class ExpressionTyper
             case SymbolKind.ExternalFunction:
                 foreach (var argument in reference.Arguments)
                 {
-                    TypeOfArgument(argument, at);
+                    ResolveArgumentType(argument, at);
                 }
 
                 return symbol.Type!.Type;
 
             case SymbolKind.IntrinsicFunction:
-                return TypeOfIntrinsic(reference, at);
+                return ResolveIntrinsicType(reference, at);
 
             default:
                 throw at.Error($"{symbol.Name} is given arguments or subscripts, and it is neither an array nor a function.");
         }
     }
 
-    private DataType TypeOfIntrinsic(Expression.Reference reference, SourceLocation at)
+    private DataType ResolveIntrinsicType(Expression.Reference reference, SourceLocation at)
     {
         var intrinsic = Intrinsics.Find(reference.Identifier)!;
         var count = reference.Arguments.Count;
@@ -148,7 +148,7 @@ internal sealed class ExpressionTyper
             throw at.Error($"{intrinsic.Name} is given {count} arguments, which it cannot take.");
         }
 
-        var first = TypeOf(reference.Arguments[0], at);
+        var first = ResolveType(reference.Arguments[0], at);
         if (Array.IndexOf(intrinsic.Accepts, first) < 0)
         {
             throw at.Error($"{intrinsic.Name} is given {Describe(first)}, which it cannot take.");
@@ -156,7 +156,7 @@ internal sealed class ExpressionTyper
 
         for (var index = 1; index < count; index++)
         {
-            var next = TypeOf(reference.Arguments[index], at);
+            var next = ResolveType(reference.Arguments[index], at);
             if (next != first)
             {
                 throw at.Error($"The arguments of {intrinsic.Name} differ in type: {Describe(first)} and {Describe(next)}.");
@@ -172,7 +172,7 @@ internal sealed class ExpressionTyper
         return intrinsic.Name is "ABS" && first == DataType.Complex ? DataType.Real : first;
     }
 
-    private DataType TypeOfSubstring(Expression.Substring substring, SourceLocation at)
+    private DataType ResolveSubstringType(Expression.Substring substring, SourceLocation at)
     {
         Expect(substring.Target, DataType.Character, "What a substring is taken of", at);
 
@@ -189,9 +189,9 @@ internal sealed class ExpressionTyper
         return DataType.Character;
     }
 
-    private DataType TypeOfUnary(Expression.Unary unary, SourceLocation at)
+    private DataType ResolveUnaryType(Expression.Unary unary, SourceLocation at)
     {
-        var operand = TypeOf(unary.Operand, at);
+        var operand = ResolveType(unary.Operand, at);
 
         if (unary.Operator == UnaryOperator.Not)
         {
@@ -205,10 +205,10 @@ internal sealed class ExpressionTyper
             : throw at.Error($"A sign is applied to {Describe(operand)}.");
     }
 
-    private DataType TypeOfBinary(Expression.Binary binary, SourceLocation at)
+    private DataType ResolveBinaryType(Expression.Binary binary, SourceLocation at)
     {
-        var left = TypeOf(binary.Left, at);
-        var right = TypeOf(binary.Right, at);
+        var left = ResolveType(binary.Left, at);
+        var right = ResolveType(binary.Right, at);
 
         FortranAnalysisException Mismatch() =>
             at.Error($"{binary.Operator} cannot combine {Describe(left)} with {Describe(right)}.");
@@ -253,7 +253,7 @@ internal sealed class ExpressionTyper
 
     private void Expect(Expression expression, DataType expected, string what, SourceLocation at)
     {
-        var actual = TypeOf(expression, at);
+        var actual = ResolveType(expression, at);
         if (actual != expected)
         {
             throw at.Error($"{what} is {Describe(actual)}, and {Describe(expected)} is needed.");

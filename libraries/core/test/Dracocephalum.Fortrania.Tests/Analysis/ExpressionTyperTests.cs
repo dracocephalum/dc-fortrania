@@ -39,7 +39,7 @@ public class ExpressionTyperTests
     [InlineData("+D", DataType.DoublePrecision)]
     [InlineData(".NOT. L", DataType.Logical)]
     internal void TypeOf_WhenExpressionIsAPrimaryOrHasASign_ShouldReturnItsType(string expression, DataType expected) =>
-        TypeOf(expression).ShouldBe(expected);
+        ResolveType(expression).ShouldBe(expected);
 
     [Theory]
     [InlineData("I + J", DataType.Integer)]
@@ -65,7 +65,7 @@ public class ExpressionTyperTests
     [InlineData("L .EQV. M", DataType.Logical)]
     [InlineData("L .NEQV. .NOT. M", DataType.Logical)]
     internal void TypeOf_WhenOperatorCombinesTwoOperands_ShouldReturnTheResultType(string expression, DataType expected) =>
-        TypeOf(expression).ShouldBe(expected);
+        ResolveType(expression).ShouldBe(expected);
 
     [Theory]
     [InlineData("IA ( I, J + 1 )", DataType.Integer)]
@@ -79,7 +79,7 @@ public class ExpressionTyperTests
     [InlineData("CFUN ( IFUN, DA )", DataType.Character)]
     [InlineData("SF ( E, 2 )", DataType.DoublePrecision)]
     internal void TypeOf_WhenNameIsGivenSubscriptsOrArguments_ShouldReturnTheTypeOfTheName(string expression, DataType expected) =>
-        TypeOf(expression).ShouldBe(expected);
+        ResolveType(expression).ShouldBe(expected);
 
     [Theory]
     [InlineData("INT ( D )", DataType.Integer)]
@@ -111,7 +111,7 @@ public class ExpressionTyperTests
     [InlineData("ISHFT ( I, 8 )", DataType.Integer)]
     [InlineData("BTEST ( I, 3 )", DataType.Logical)]
     internal void TypeOf_WhenFunctionIsIntrinsic_ShouldReturnWhatItGivesForThoseArguments(string expression, DataType expected) =>
-        TypeOf(expression).ShouldBe(expected);
+        ResolveType(expression).ShouldBe(expected);
 
     [Theory]
     [InlineData("I + L")]
@@ -148,7 +148,7 @@ public class ExpressionTyperTests
     public void TypeOf_WhenOperandsDoNotFit_ShouldThrowWithTheLineGiven(string expression)
     {
         // Act & Assert
-        var exception = Should.Throw<FortranAnalysisException>(() => TypeOf(expression));
+        var exception = Should.Throw<FortranAnalysisException>(() => ResolveType(expression));
         exception.Line.ShouldBe(42);
     }
 
@@ -160,17 +160,17 @@ public class ExpressionTyperTests
 
         // Act & Assert
         var exception = Should.Throw<FortranAnalysisException>(
-            () => typer.TypeOf(new Expression.Name("STRANGER"), 7, "there.inc"));
+            () => typer.ResolveType(new Expression.Name("STRANGER"), 7, "there.inc"));
         exception.Message.ShouldBe("Line 7 of include file 'there.inc': STRANGER is not a name of this program unit.");
     }
 
     // The expression is put in a CALL so that every name in it is one the
     // unit uses, then taken back out of the parsed statement.
-    private static DataType TypeOf(string expression)
+    private static DataType ResolveType(string expression)
     {
         var table = Build([.. Declarations, $"      CALL USE ( {expression} )", "      END"]);
         var call = (Statement.Call)((Construct.Simple)table.Unit.Body[^1]).Statement.Statement;
-        return new ExpressionTyper(table).TypeOf(call.Arguments[0], 42);
+        return new ExpressionTyper(table).ResolveType(call.Arguments[0], 42);
     }
 
     private static SymbolTable Build(string[] lines)

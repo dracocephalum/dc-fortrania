@@ -243,7 +243,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             return Fail(BadOption, $"Unit {unit} cannot be opened: a unit number is not negative.");
         }
 
-        var name = NameOf(file);
+        var name = ToName(file);
         FortranFileStatus? wanted = Keyword(status) switch
         {
             "" or "UNKNOWN" => FortranFileStatus.Unknown,
@@ -394,7 +394,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            return Fail(StatusOf(exception), $"The file {name} could not be opened: {exception.Message}");
+            return Fail(ToStatus(exception), $"The file {name} could not be opened: {exception.Message}");
         }
 
         // The first that says an order decides: the file, the statement,
@@ -454,7 +454,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return Fail(StatusOf(exception), $"Unit {unit} could not be closed: {exception.Message}");
+            return Fail(ToStatus(exception), $"Unit {unit} could not be closed: {exception.Message}");
         }
 
         return 0;
@@ -483,7 +483,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         SetCurrent(programUnit, unit: -1);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
-        var asked = NameOf(file);
+        var asked = ToName(file);
         Unit? connected = null;
         var exists = false;
 
@@ -503,7 +503,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            return Fail(StatusOf(exception), $"The file {asked} could not be inquired about: {exception.Message}");
+            return Fail(ToStatus(exception), $"The file {asked} could not be inquired about: {exception.Message}");
         }
 
         Set(exist, exists);
@@ -588,7 +588,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return Fail(StatusOf(exception), $"Unit {unit} could not be rewound: {exception.Message}");
+            return Fail(ToStatus(exception), $"Unit {unit} could not be rewound: {exception.Message}");
         }
 
         connected.Position = 0;
@@ -647,7 +647,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return Fail(StatusOf(exception), $"Unit {unit} could not be flushed: {exception.Message}");
+            return Fail(ToStatus(exception), $"Unit {unit} could not be flushed: {exception.Message}");
         }
     }
 
@@ -808,13 +808,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     // A file name as text: the bytes are UTF-8, and trailing blanks are
     // padding.
-    private static string NameOf(ReadOnlySpan<byte> file) => Encoding.UTF8.GetString(file.TrimEnd((byte)' '));
+    private static string ToName(ReadOnlySpan<byte> file) => Encoding.UTF8.GetString(file.TrimEnd((byte)' '));
 
     // The value of a specifier such as STATUS, which may be in either case
     // and followed by blanks.
     private static string Keyword(ReadOnlySpan<byte> value) => Encoding.ASCII.GetString(value.TrimEnd((byte)' ')).ToUpperInvariant();
 
-    private static int StatusOf(Exception exception) => exception switch
+    private static int ToStatus(Exception exception) => exception switch
     {
         FileNotFoundException or DirectoryNotFoundException => NoSuchFile,
         UnauthorizedAccessException => NotPermitted,

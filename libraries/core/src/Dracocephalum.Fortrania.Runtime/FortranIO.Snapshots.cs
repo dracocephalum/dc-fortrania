@@ -57,7 +57,7 @@ sealed unsafe partial class FortranIO
             // one there is out of date, and is read once.
             using var opened = provider is IFortranFileHandleProvider ? null : provider.Open(ForReading(in request));
             var (stamp, length) = opened is null
-                ? StampOf((IFortranFileHandleProvider)provider, in request)
+                ? ReadStamp((IFortranFileHandleProvider)provider, in request)
                 : (default, opened.CanSeek ? opened.Length : -1);
             if (!_snapshots.TryGetValue(key, out var block) || (length >= 0 && (block.Stamp != stamp || block.Length != length)))
             {
@@ -99,7 +99,7 @@ sealed unsafe partial class FortranIO
     // asked of a handle of its own, and the snapshot read through another
     // file: TODO.md has the file the provider gives saying its handle, by
     // which it would be opened once here too.
-    private static (DateTime Stamp, long Length) StampOf(IFortranFileHandleProvider provider, in FortranFileRequest request)
+    private static (DateTime Stamp, long Length) ReadStamp(IFortranFileHandleProvider provider, in FortranFileRequest request)
     {
         using var handle = provider.OpenHandle(in request, FileAccess.Read);
         return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));

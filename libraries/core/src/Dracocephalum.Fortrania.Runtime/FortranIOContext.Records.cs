@@ -378,7 +378,7 @@ sealed unsafe partial class FortranIOContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            _status = Fail(StatusOf(exception), $"Unit {unit!.Number} could not be written: {exception.Message}");
+            _status = Fail(ToStatus(exception), $"Unit {unit!.Number} could not be written: {exception.Message}");
         }
 
         return _status;

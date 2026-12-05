@@ -61,7 +61,7 @@ public unsafe class FortranIOHeldFileTests
 
         // Assert: kept by the FortranIO, and the provider's file untouched.
         again.ShouldBe(-1);
-        KeptFiles.NamesOf(sut).ShouldBe(["table.bin"]);
+        KeptFiles.GetNames(sut).ShouldBe(["table.bin"]);
         memory.TryGetContents("table.bin", out var contents).ShouldBeTrue();
         contents.ShouldBe(Records(2));
     }
@@ -123,7 +123,7 @@ public unsafe class FortranIOHeldFileTests
 
         // Assert
         (kept > 0, heap.Live).ShouldBe((true, 0));
-        KeptFiles.NamesOf(sut).ShouldBeEmpty();
+        KeptFiles.GetNames(sut).ShouldBeEmpty();
         var request = FileRequests.Request("table.bin");
         Should.Throw<ObjectDisposedException>(() => sut.Open(memory, in request, "table.bin", sut.MakeUnitList(), out _));
     }

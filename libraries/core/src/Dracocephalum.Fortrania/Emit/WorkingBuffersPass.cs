@@ -53,7 +53,7 @@ internal static class WorkingBuffersPass
     /// <returns>Each such method's procedure, and the name it is called by.</returns>
     public static IEnumerable<(string Procedure, string Name)> FindSplit(TreeFile file, Func<string, long?> placeOf) => file.Members
         .OfType<TreeMethod>()
-        .Where(method => method.Procedure is { } procedure && BuffersOf(method).Count > 0 && placeOf(procedure) is not null)
+        .Where(method => method.Procedure is { } procedure && CollectBuffers(method).Count > 0 && placeOf(procedure) is not null)
         .Select(method => (method.Procedure ?? method.Name, method.Name));
 
     /// <summary>
@@ -74,15 +74,15 @@ internal static class WorkingBuffersPass
         var members = new List<TreeMember>();
         foreach (var member in file.Members)
         {
-            if (member is not TreeMethod { Procedure: { } procedure } method || BuffersOf(method).Count == 0)
+            if (member is not TreeMethod { Procedure: { } procedure } method || CollectBuffers(method).Count == 0)
             {
                 members.Add(member);
             }
             else if (placeOf(procedure) is { } place)
             {
-                members.Add(EnterFor(method));
+                members.Add(MakeEnterMethod(method));
                 members.Add(Apply(method, place, hasCore));
-                members.Add(OpenArenaFor(method));
+                members.Add(MakeArenaOpener(method));
             }
             else if (whyOnStack(procedure) is { } lines)
             {
@@ -97,7 +97,7 @@ internal static class WorkingBuffersPass
         return file with { Members = members };
     }
 
-    private static List<TreeStatement.Declare> BuffersOf(TreeMethod method) =>
+    private static List<TreeStatement.Declare> CollectBuffers(TreeMethod method) =>
     [
         .. method.Declarations
             .OfType<TreeStatement.Declare>()
@@ -108,9 +108,9 @@ internal static class WorkingBuffersPass
     // no FORTRAN procedure can have under any convention, starting with an
     // underscore. A name that starts with one already, a variant's, is not
     // given a second: C# keeps names with two in a row for itself.
-    private static string CoreOf(string name) => $"{Underscored(name)}_core";
+    private static string ToCoreName(string name) => $"{Underscored(name)}_core";
 
-    private static string OpenerOf(string name) => $"{Underscored(name)}_with_arena";
+    private static string ToOpenerName(string name) => $"{Underscored(name)}_with_arena";
 
     private static string Underscored(string name) => name.StartsWith('_') ? name : "_" + name;
 
@@ -118,7 +118,7 @@ internal static class WorkingBuffersPass
     // open, nothing translated running, it calls the core through the
     // opener; otherwise the core itself. It is small enough to be compiled
     // into its callers, and only calls from outside a core reach it.
-    private static TreeMethod EnterFor(TreeMethod method) => new(
+    private static TreeMethod MakeEnterMethod(TreeMethod method) => new(
         method.Comments,
         method.ReturnType,
         method.Name,
@@ -130,9 +130,9 @@ internal static class WorkingBuffersPass
             [
                 new TreeStatement.Branch(
                     new TreeExpression.Local($"{RegionField}.CurrentSource == BufferSource.None"),
-                    method.ForwardTo(OpenerOf(method.Name))),
+                    method.ForwardTo(ToOpenerName(method.Name))),
             ]),
-            .. method.ForwardTo(CoreOf(method.Name), isLast: true),
+            .. method.ForwardTo(ToCoreName(method.Name), isLast: true),
         ])
     {
         IsInlined = true,
@@ -142,7 +142,7 @@ internal static class WorkingBuffersPass
 
     private static TreeMethod Apply(TreeMethod method, long place, Func<string, bool> hasCore)
     {
-        var buffers = BuffersOf(method);
+        var buffers = CollectBuffers(method);
 
         // The widest elements first, so that each lies at a multiple of
         // its own size with nothing left empty between them.
@@ -214,13 +214,13 @@ internal static class WorkingBuffersPass
             }
 
             var dot = call.Method.LastIndexOf('.');
-            return call with { Method = call.Method[..(dot + 1)] + CoreOf(call.Method[(dot + 1)..]) };
+            return call with { Method = call.Method[..(dot + 1)] + ToCoreName(call.Method[(dot + 1)..]) };
         }
 
         return method with
         {
             Comments = [new TreeStatement.Comment($"What {method.Name} does, reached from its entry and from the cores of the project that call it.")],
-            Name = CoreOf(method.Name),
+            Name = ToCoreName(method.Name),
             IsPublic = false,
             IsInternal = true,
             Declarations = TreeRewriter.Rewrite(declarations, CallCore),
@@ -231,10 +231,10 @@ internal static class WorkingBuffersPass
     // The method beside an entry, for a call from outside while nothing
     // translated runs: it opens a copy of the arena, calls the core, and
     // closes the copy however the call ends.
-    private static TreeMethod OpenArenaFor(TreeMethod method) => new(
+    private static TreeMethod MakeArenaOpener(TreeMethod method) => new(
         [],
         method.ReturnType,
-        OpenerOf(method.Name),
+        ToOpenerName(method.Name),
         method.Parameters,
         [],
         [],
@@ -242,7 +242,7 @@ internal static class WorkingBuffersPass
             new TreeStatement.Comment($"{method.Name} called from outside, with a copy of the arena open for it, closed however the call ends."),
             new TreeStatement.Evaluate(new TreeExpression.Call("_context.Arena.Push", [])),
             new TreeStatement.TryFinally(
-                method.ForwardTo(CoreOf(method.Name), isLast: true),
+                method.ForwardTo(ToCoreName(method.Name), isLast: true),
                 [new TreeStatement.Evaluate(new TreeExpression.Call("_context.Arena.Pop", []))]),
         ])
     {

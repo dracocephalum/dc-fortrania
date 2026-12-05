@@ -207,8 +207,8 @@ public static partial class Translator
                                         _effects[project].Find(entry.Name)?[index] ?? argument.Uses,
                                         argument.Shape)),
                                 ],
-                                source.Methods.ContainsKey(entry.Name) ? ToStackDepth(DepthOf(source, entry.Name)) : null,
-                                source.Methods.ContainsKey(entry.Name) && ThroughDepthOf(source, entry.Name) is { } through ? ToStackDepth(through) : null)),
+                                source.Methods.ContainsKey(entry.Name) ? ToStackDepth(GetDepth(source, entry.Name)) : null,
+                                source.Methods.ContainsKey(entry.Name) && FindThroughDepth(source, entry.Name) is { } through ? ToStackDepth(through) : null)),
                     ]))
                 .ToList();
 

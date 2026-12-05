@@ -231,7 +231,7 @@ public unsafe class MemoryFileProviderMountTests
             SpinWait.SpinUntil(() => Volatile.Read(ref isReading) != 0);
             for (var number = 0; number < Count; number++)
             {
-                record.Fill(ByteOf(number));
+                record.Fill(MakeByte(number));
                 writer.Write((long)number * Length, record);
             }
 
@@ -247,7 +247,7 @@ public unsafe class MemoryFileProviderMountTests
         while (Volatile.Read(ref isDone) == 0)
         {
             var number = (int)(reader.Length / Length) - 1;
-            if (number >= 0 && (reader.Read((long)number * Length, seen) != Length || seen.IndexOfAnyExcept(ByteOf(number)) >= 0))
+            if (number >= 0 && (reader.Read((long)number * Length, seen) != Length || seen.IndexOfAnyExcept(MakeByte(number)) >= 0))
             {
                 wrong++;
             }
@@ -259,7 +259,7 @@ public unsafe class MemoryFileProviderMountTests
         (wrong, reader.Length).ShouldBe((0, (long)Length * Count));
     }
 
-    private static byte ByteOf(int number) => (byte)((number % 255) + 1);
+    private static byte MakeByte(int number) => (byte)((number % 255) + 1);
 
     private static byte[] Records(int count)
     {

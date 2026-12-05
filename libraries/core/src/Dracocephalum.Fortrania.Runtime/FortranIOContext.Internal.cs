@@ -143,7 +143,7 @@ sealed unsafe partial class FortranIOContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            return Fail(StatusOf(exception), $"Unit {unit} could not be backspaced: {exception.Message}");
+            return Fail(ToStatus(exception), $"Unit {unit} could not be backspaced: {exception.Message}");
         }
 
         return 0;
