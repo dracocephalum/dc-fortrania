@@ -70,8 +70,12 @@ sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
     private readonly Dictionary<string, Contents> _files = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of the <see cref="MemoryFileProvider"/> class.</summary>
-    /// <param name="heap">Where the memory of the files programs make comes from; the system's own, <see cref="FortranHeap.Native"/>, when left <see langword="null"/>.</param>
-    public MemoryFileProvider(IFortranHeap? heap = null) => _heap = heap ?? FortranHeap.Native;
+    /// <param name="heap">Where the memory of the files programs make comes from; the system's own is <see cref="FortranHeap.Native"/>.</param>
+    public MemoryFileProvider(IFortranHeap heap)
+    {
+        ArgumentNullException.ThrowIfNull(heap);
+        _heap = heap;
+    }
 
     /// <summary>Gets the number of files there are.</summary>
     public int Count

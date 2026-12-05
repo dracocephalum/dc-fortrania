@@ -103,6 +103,6 @@ internal static class TestFortran
     {
         public StreamFileProvider Streams { get; } = new();
 
-        public MemoryFileProvider Memory { get; } = new();
+        public MemoryFileProvider Memory { get; } = new(FortranHeap.Native);
     }
 }

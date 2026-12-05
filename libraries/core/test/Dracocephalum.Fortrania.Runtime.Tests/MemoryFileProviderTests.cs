@@ -10,7 +10,7 @@ public class MemoryFileProviderTests
     public void Open_WhenAFileWasWrittenAndClosed_ShouldGiveItBackAsItWasLeft()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using (var written = provider.Open(Request("a.dat", FortranFileStatus.New)))
         {
             written.Write(0, [1, 2, 3]);
@@ -32,7 +32,7 @@ public class MemoryFileProviderTests
     public void Open_WhenTheFileIsToBeThereAndIsNot_ShouldSayItIsNotFound()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
 
         // Act & Assert
         Should.Throw<FileNotFoundException>(() => provider.Open(Request("a.dat", FortranFileStatus.Old)));
@@ -43,7 +43,7 @@ public class MemoryFileProviderTests
     public void Open_WhenTheFileIsToBeNewAndIsThere_ShouldRefuse()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         provider.Mount("a.dat", new byte[] { 1 });
 
         // Act & Assert
@@ -54,7 +54,7 @@ public class MemoryFileProviderTests
     public void Open_WhenTheFileIsReplacedWhileAnotherConnectionHoldsIt_ShouldEmptyTheSameFile()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(provider, "a.dat", [1, 2, 3]);
         using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
@@ -73,7 +73,7 @@ public class MemoryFileProviderTests
     public void Write_WhenItStartsPastTheEnd_ShouldFillWhatLiesBetweenWithZeros()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using var file = provider.Open(Request("a.dat"));
         file.Write(0, [7, 7, 7, 7]);
         file.Truncate(1);
@@ -90,7 +90,7 @@ public class MemoryFileProviderTests
     public void Write_WhenTheFileGrowsARecordAtATime_ShouldKeepEveryRecord()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using var file = provider.Open(Request("a.dat"));
         var record = new byte[100];
 
@@ -113,7 +113,7 @@ public class MemoryFileProviderTests
     public void Delete_WhenAConnectionStillHoldsTheFile_ShouldTakeTheNameAndLeaveTheConnection()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(provider, "a.dat", [4]);
         using var held = provider.Open(Request("a.dat", FortranFileStatus.Old));
 
@@ -130,7 +130,7 @@ public class MemoryFileProviderTests
     public void Open_WhenTheFileIsScratch_ShouldGiveAFileWithNoName()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
 
         // Act
         using var scratch = provider.Open(Request(string.Empty, FortranFileStatus.Scratch));
@@ -145,7 +145,7 @@ public class MemoryFileProviderTests
     public void Open_WhenManyThreadsMakeFilesAtOnce_ShouldKeepEveryOne()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
 
         // Act
         Parallel.For(0, 500, index =>
@@ -163,7 +163,7 @@ public class MemoryFileProviderTests
     public void Open_WhenAProgramWritesAFileAndReadsItBack_ShouldNeverTouchADisk()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider]));
         var name = "only-in-memory.txt"u8;
 

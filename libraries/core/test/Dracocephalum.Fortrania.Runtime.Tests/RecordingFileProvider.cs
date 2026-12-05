@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// </summary>
 internal sealed class RecordingFileProvider : IFortranFileProvider, IDisposable
 {
-    private readonly MemoryFileProvider _files = new();
+    private readonly MemoryFileProvider _files = new(FortranHeap.Native);
 
     /// <summary>Gets the name rules give it files by; its type's unless a test says another.</summary>
     public string Name { get; init; } = nameof(RecordingFileProvider);

@@ -89,7 +89,7 @@ public class FortranIOSynchronizedTests
         // Arrange
         var streams = new StreamFileProvider();
         streams.Mount("a.dat", new MemoryStream());
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
 
         // Act
         using var stream = streams.Open(Request("a.dat", FortranFileStatus.Old));
@@ -105,8 +105,8 @@ public class FortranIOSynchronizedTests
         name = holding == "disk" ? path : "record.bin";
         return holding switch
         {
-            "memory" => WithFile(new MemoryFileProvider(), record, new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = isSynchronized }),
-            "held" => WithFile(new MemoryFileProvider(), record, new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, IsSynchronized = isSynchronized }),
+            "memory" => WithFile(new MemoryFileProvider(FortranHeap.Native), record, new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = isSynchronized }),
+            "held" => WithFile(new MemoryFileProvider(FortranHeap.Native), record, new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, IsSynchronized = isSynchronized }),
             _ => OnDisk(path, record, isSynchronized),
         };
     }

@@ -63,7 +63,7 @@ public unsafe class FortranProgramUnitTests
     public void CurrentProgramUnit_AfterAStatementThatNamesAUnit_ShouldBeTheProgramUnitTheStatementWasIn()
     {
         // Arrange
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]));
         var value = 7;
 
         // Act
@@ -82,7 +82,7 @@ public unsafe class FortranProgramUnitTests
     public void CurrentProgramUnit_AfterAStatementOnACharacterVariable_ShouldBeLeftAsItWas()
     {
         // Arrange
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]));
         io.InquireUnit(Caller, 11).ShouldBe(0);
         var text = stackalloc byte[8];
 

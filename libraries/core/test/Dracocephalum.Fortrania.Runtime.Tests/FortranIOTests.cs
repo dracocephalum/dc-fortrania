@@ -98,7 +98,7 @@ public unsafe class FortranIOTests
     public void Open_WhenTwoContextsAreGivenOneFortranIO_ShouldLetTheSecondFindWhatTheFirstWrote()
     {
         // Arrange
-        var io = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        var io = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var first = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
         using var second = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
         var written = 42;
@@ -211,7 +211,7 @@ public unsafe class FortranIOTests
     public void CurrentUnit_AfterAStatement_ShouldBeItsUnitAndTheRecordItNamed()
     {
         // Arrange
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]));
         var unitBefore = io.CurrentUnit;
         var recordBefore = io.CurrentRecord;
         var value = 7;
@@ -271,7 +271,7 @@ public unsafe class FortranIOTests
     {
         // Arrange
         var console = new ConsoleFileProvider();
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         var disk = new DiskFileProvider();
 
         // Act

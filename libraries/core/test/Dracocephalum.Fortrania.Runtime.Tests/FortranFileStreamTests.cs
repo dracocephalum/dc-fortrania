@@ -80,7 +80,7 @@ public class FortranFileStreamTests
     public void GetNames_WhenFilesAreThere_ShouldNameEachAndNoScratchFile()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         provider.Mount("one.dat", new byte[] { 1 });
         provider.Mount("two.dat", new byte[] { 2 });
         using var scratch = provider.Open(Request(string.Empty, FortranFileStatus.Scratch));

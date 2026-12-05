@@ -125,7 +125,7 @@ public unsafe class SynchronizedFileBenchmarks : IDisposable
     // snapshot that may be written, which the FortranIO keeps one copy of.
     private static (FortranIO IO, FortranIOContext Context) Open(byte[] bytes, bool isHeld, bool isSynchronized)
     {
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         var options = new FortranIOOptions
         {
             DefaultProvider = nameof(MemoryFileProvider),

@@ -99,10 +99,10 @@ sealed unsafe partial class FortranIO
     // asked of a handle of its own, and the snapshot read through another
     // file: TODO.md has the file the provider gives saying its handle, by
     // which it would be opened once here too.
-    private static (DateTime Stamp, long Length) ReadStamp(IFortranFileHandleProvider provider, in FortranFileRequest request)
+    private static (DateTimeOffset Stamp, long Length) ReadStamp(IFortranFileHandleProvider provider, in FortranFileRequest request)
     {
         using var handle = provider.OpenHandle(in request, FileAccess.Read);
-        return (File.GetLastWriteTimeUtc(handle), RandomAccess.GetLength(handle));
+        return (new DateTimeOffset(File.GetLastWriteTimeUtc(handle), TimeSpan.Zero), RandomAccess.GetLength(handle));
     }
 
     // A block of the heap the size of the file, with the file read into
@@ -271,7 +271,7 @@ sealed unsafe partial class FortranIO
         private readonly bool _isCounted;
         private int _isDisposed;
 
-        public SnapshotBlock(FileKey key, string name, IFortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
+        public SnapshotBlock(FileKey key, string name, IFortranHeapBlock memory, long length, DateTimeOffset stamp, bool isCounted)
         {
             Key = key;
             Name = name;
@@ -320,7 +320,7 @@ sealed unsafe partial class FortranIO
 
         // When the file was last written, as it was when the snapshot was
         // taken; none where the provider has no file of the system's.
-        public DateTime Stamp { get; }
+        public DateTimeOffset Stamp { get; }
 
         public int Users { get; set; }
 

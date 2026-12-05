@@ -15,7 +15,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange: memory given to be read only.
         var bytes = Records(2);
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("table.dat", new ReadOnlyMemory<byte>(bytes));
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
         long value = -1, read = 0;
@@ -40,7 +40,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange: one mount, read where it lies by two FortranIOs.
         var bytes = Records(2);
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("table.dat", bytes);
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Access = FortranFileAccess.CopyOnWrite };
         using var shared = TestFortran.CreateIO(options, providers: [sut]);
@@ -69,7 +69,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange
         var bytes = new byte[] { 1, 2, 3 };
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("a.dat", new ReadOnlyMemory<byte>(bytes));
         using var file = sut.Open(Request("a.dat", FortranFileStatus.Old));
         var buffer = new byte[3];
@@ -89,7 +89,7 @@ public unsafe class MemoryFileProviderMountTests
     public void Unmount_WhenAUnitHasTheFile_ShouldTakeTheNameAndLeaveTheUnitItsFile()
     {
         // Arrange
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("a.dat", new byte[] { 1, 2 });
         MakeFile(sut, "made.dat", [3]);
         using var held = sut.Open(Request("a.dat", FortranFileStatus.Old));
@@ -110,7 +110,7 @@ public unsafe class MemoryFileProviderMountTests
     public void Mount_WhenAFileOfTheNameIsThere_ShouldTakeItsPlace()
     {
         // Arrange
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(sut, "a.dat", [1, 2, 3]);
 
         // Act
@@ -127,7 +127,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange: an array, which mounts to be written.
         var bytes = Records(3);
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("table.dat", bytes);
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
         long value = -2, past = -4, read = 0;
@@ -154,7 +154,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange
         var bytes = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("a.dat", bytes);
         using var file = sut.Open(Request("a.dat", FortranFileStatus.Old));
 
@@ -180,7 +180,7 @@ public unsafe class MemoryFileProviderMountTests
     {
         // Arrange: room for more than is written.
         var bytes = new byte[64];
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("log.txt", bytes);
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [sut]));
 
@@ -218,7 +218,7 @@ public unsafe class MemoryFileProviderMountTests
         // all of a byte of its number, then fill in order.
         const int Length = 64;
         const int Count = 16_000;
-        var sut = new MemoryFileProvider();
+        var sut = new MemoryFileProvider(FortranHeap.Native);
         sut.Mount("growing", new Memory<byte>(new byte[Length * Count]));
         using var writer = sut.Open(Request("growing", FortranFileStatus.Old));
         using var reader = sut.Open(Request("growing", FortranFileStatus.Old));

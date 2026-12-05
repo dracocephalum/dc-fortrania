@@ -14,7 +14,7 @@ public unsafe class FortranIOContextFileClosingTests
     public void FileClosing_WhenAUnitIsClosed_ShouldSayWhichAndGiveItsFileToRead()
     {
         // Arrange
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]));
+        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]));
         var told = new List<string>();
         io.FileClosing += (in FortranFileClosing closing) =>
         {

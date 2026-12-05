@@ -66,7 +66,7 @@ public unsafe class IFortranHeapTests
     {
         // Arrange
         var heap = new OwnHeap();
-        var files = new MemoryFileProvider();
+        var files = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(files, "kept.dat", [1, 2, 3, 4]);
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot };
         var shared = new FortranIO(options, heap, [files]);

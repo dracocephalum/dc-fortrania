@@ -98,7 +98,7 @@ public unsafe class MemoryFileBenchmarks : IDisposable
 
     private static FortranIOContext Open(MemoryFileLayout layout, byte[] bytes)
     {
-        var provider = new MemoryFileProvider { Layout = layout };
+        var provider = new MemoryFileProvider(FortranHeap.Native) { Layout = layout };
         var io = new FortranIOContext(new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, FortranHeap.Native, [provider]));
 
         // Made as a program would leave it, so that it lies in the layout

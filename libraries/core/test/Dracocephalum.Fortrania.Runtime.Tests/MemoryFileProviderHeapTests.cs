@@ -64,7 +64,7 @@ public class MemoryFileProviderHeapTests
     public void Truncate_WhenAFileIsCutOffAndWrittenPastItsEndAgain_ShouldShowZerosWhereTheOldBytesWere()
     {
         // Arrange
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using var file = provider.Open(Request("a.dat", FortranFileStatus.New));
         file.Write(0, [1, 2, 3, 4, 5, 6, 7, 8]);
         var buffer = new byte[8];
@@ -103,6 +103,13 @@ public class MemoryFileProviderHeapTests
         // Assert
         (afterDelete, afterFirst, heap.Freed).ShouldBe((0, 0, 1));
         buffer[0].ShouldBe((byte)1);
+    }
+
+    [Fact]
+    public void Constructor_WhenNoHeapIsGiven_ShouldThrow()
+    {
+        // Act & Assert
+        Should.Throw<ArgumentNullException>(() => new MemoryFileProvider(null!)).ParamName.ShouldBe("heap");
     }
 
     [Fact]
@@ -159,7 +166,7 @@ public class MemoryFileProviderHeapTests
     {
         // Arrange: every record of 8 bytes holds its own number, so a
         // reader that saw memory that is not the file's would find another.
-        var provider = new MemoryFileProvider();
+        var provider = new MemoryFileProvider(FortranHeap.Native);
         using var writer = provider.Open(Request("growing.dat", FortranFileStatus.New));
         const int Records = 200_000;
         var failures = 0;
@@ -215,7 +222,7 @@ public class MemoryFileProviderHeapTests
 
     [Fact]
     public void Constructor_WhenNoHeapIsGiven_ShouldTakeTheSystems() =>
-        new MemoryFileProvider().Heap.ShouldBeSameAs(FortranHeap.Native);
+        new MemoryFileProvider(FortranHeap.Native).Heap.ShouldBeSameAs(FortranHeap.Native);
 
     // Not from the pool of threads, which gives a new one slowly where the
     // tests beside this one have taken those it has.

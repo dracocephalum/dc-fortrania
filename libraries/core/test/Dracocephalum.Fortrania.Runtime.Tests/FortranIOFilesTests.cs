@@ -14,7 +14,7 @@ public unsafe class FortranIOFilesTests
     public void Files_WhenUnitsOfTwoContextsHaveOneFile_ShouldListItOnceWithBothUntilTheyAreClosed()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", Records(2));
         using var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);
         using var first = new FortranIOContext(sut);
@@ -44,7 +44,7 @@ public unsafe class FortranIOFilesTests
     public void TryOpen_WhenAFileIsHeld_ShouldGiveItToReadOnlyAndKeepItUntilDisposed()
     {
         // Arrange: a snapshot written to by its unit.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "table.dat", Records(2));
         using var heap = new PoisoningHeap();
         using var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, heap, [memory]);
@@ -77,7 +77,7 @@ public unsafe class FortranIOFilesTests
     public void Release_WhenAProgramChangedFilesKeptFromChanges_ShouldLetGoOfEachOnlyOnceNoUnitHasIt()
     {
         // Arrange: one file written, one made, one deleted.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("written.dat", Records(2));
         memory.Mount("deleted.dat", Records(2));
         using var heap = new PoisoningHeap();
@@ -122,7 +122,7 @@ public unsafe class FortranIOFilesTests
     public void Clear_WhenASnapshotOnlyReadIsKept_ShouldLetGoOfItAsOfWhatProgramsChanged()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
@@ -147,7 +147,7 @@ public unsafe class FortranIOFilesTests
     public void Files_WhenTheFortranIOIsDisposedOrTheEntryIsAnothers_ShouldGiveAndReleaseNothing()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", Records(1));
         var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);
         using var other = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]);

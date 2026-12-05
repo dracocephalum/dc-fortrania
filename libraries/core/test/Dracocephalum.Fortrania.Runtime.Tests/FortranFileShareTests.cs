@@ -19,7 +19,7 @@ public class FortranFileShareTests
     {
         // Arrange: the rule is for one of two program units; both read and
         // write, which Read forbids as None does.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("ledger.dat", new byte[8]);
         FortranProgramUnit opener = whose == "first" ? TestLibrary.ProgramUnits.OPENER.Value : TestLibrary.ProgramUnits.WRITER.Value;
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = opener.Name, Share = share }] };
@@ -44,7 +44,7 @@ public class FortranFileShareTests
     {
         // Arrange: those who only read say Read, and a third unit would
         // write.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions
         {
@@ -73,7 +73,7 @@ public class FortranFileShareTests
     public void Open_WhenAUnitWritesTheFile_ShouldRefuseOneThatOnlyReadsIfItForbidsWriters()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", new byte[8]);
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { ProgramUnit = TestLibrary.ProgramUnits.OPENER.Value.Name, Access = FortranFileAccess.Read, Share = FortranFileShare.Read }] };
         using var shared = TestFortran.CreateIO(options, providers: [memory]);
@@ -91,7 +91,7 @@ public class FortranFileShareTests
     public void Open_WhenFilesAreScratchOrAnOpenFails_ShouldHoldNothingAgainstAnother()
     {
         // Arrange: nobody shares anything.
-        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [new MemoryFileProvider()]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var io = new FortranIOContext(shared);
 
         // Act: two scratch files, an OPEN of a file that is not there, and
