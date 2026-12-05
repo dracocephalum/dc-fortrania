@@ -121,7 +121,7 @@ public unsafe class IFortranIOTests
 
             public FortranByteOrder ByteOrder => FortranByteOrder.Default;
 
-            public bool HasSameIdentityAs(IFortranFileConnection other) => other is OwnConnection own && own.Name == Name;
+            public bool IsEquivalentTo(IFortranFileConnection other) => other is OwnConnection own && own.Name == Name;
 
             public bool Exists() => owner._files.ContainsKey(Name);
 

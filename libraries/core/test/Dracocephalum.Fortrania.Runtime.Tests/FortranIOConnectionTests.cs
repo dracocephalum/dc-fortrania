@@ -61,7 +61,7 @@ public class FortranIOConnectionTests
         using var io = new FortranIOContext(sut);
         sut.TryResolve(Request(io, "first.bin"), out var first).ShouldBeTrue();
         sut.TryResolve(Request(io, "first.bin"), out var same).ShouldBeTrue();
-        var isSame = first!.HasSameIdentityAs(same!);
+        var isSame = first!.IsEquivalentTo(same!);
         first.Close();
 
         // Act
@@ -71,7 +71,7 @@ public class FortranIOConnectionTests
         // what stood for one file stands for the next.
         isSame.ShouldBeTrue();
         second.ShouldBeSameAs(first);
-        second!.HasSameIdentityAs(same!).ShouldBeFalse();
+        second!.IsEquivalentTo(same!).ShouldBeFalse();
         second.Identity.ShouldBe(new FortranIO.FileKey(files, "second.bin"));
     }
 

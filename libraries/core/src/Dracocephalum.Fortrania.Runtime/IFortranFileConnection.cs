@@ -46,9 +46,15 @@ interface IFortranFileConnection
     /// a unit is connected to the file already, and an <c>INQUIRE</c>
     /// whether the file is open.
     /// </summary>
+    /// <remarks>
+    /// It is not equality: two connections of one file are two, each a
+    /// unit's own with what that unit may do, and one that was closed may
+    /// be given again for another file. Nor is a connection of a scratch
+    /// file equivalent to any, itself among them.
+    /// </remarks>
     /// <param name="other">A connection of the same context, which another <see cref="IFortranIO"/> may have given.</param>
     /// <returns>Whether the two are of one file; never, for one of another kind or of a scratch file.</returns>
-    bool HasSameIdentityAs(IFortranFileConnection other);
+    bool IsEquivalentTo(IFortranFileConnection other);
 
     /// <summary>Tells whether the file exists.</summary>
     /// <returns>Whether it exists.</returns>

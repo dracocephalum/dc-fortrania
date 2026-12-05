@@ -2018,7 +2018,7 @@ and rules.
   the name was resolved by last; that is the connection's to say, a
   context not knowing which of two answered.
 - **Two connections are compared by asking one of them**,
-  `HasSameIdentityAs`, and what an identity is is its giver's to say.
+  `IsEquivalentTo`, and what an identity is is its giver's to say.
   The runtime's own compares the provider and the name the provider
   gives a file to be known by. Of a disk that is the full path, so two
   paths to one file, a link's say, are two files: `TODO.md` has what

@@ -402,10 +402,10 @@ sealed partial class FortranIO
         // identity and it is one. What a provider calls a file is the
         // provider's to say: of a disk, the full path, so that two paths
         // to one file, a link's say, are two files here.
-        public bool HasSameIdentityAs(IFortranFileConnection other) =>
-            other is Connection own && HasSameIdentityAs(own);
+        public bool IsEquivalentTo(IFortranFileConnection other) =>
+            other is Connection own && IsEquivalentTo(own);
 
-        public bool HasSameIdentityAs(Connection other) =>
+        public bool IsEquivalentTo(Connection other) =>
             Identity is { } mine && other.Identity is { } theirs && mine == theirs;
 
         public bool Exists() => IO.Exists(Provider, in _request);
