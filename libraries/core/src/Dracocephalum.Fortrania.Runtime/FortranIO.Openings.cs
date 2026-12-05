@@ -6,17 +6,20 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <content>
-/// Who has each file a unit of any context has open through the
-/// <see cref="FortranIO"/>: how many units, by which an <c>OPEN</c> is
-/// refused that another unit's <see cref="FortranFileShare"/> forbids; and
-/// which, kept by each context for its own units, which
-/// <see cref="FileEntries"/> lists.
+/// What a file name stands for to one statement of one context, a
+/// <see cref="Connection"/>, and who has each file a unit of any context
+/// has open through the <see cref="FortranIO"/>: how many units, by which
+/// an <c>OPEN</c> is refused that another unit's
+/// <see cref="FortranFileShare"/> forbids; and which, kept for each
+/// context, which <see cref="FileEntries"/> lists.
 /// </content>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
@@ -32,9 +35,10 @@ sealed partial class FortranIO
     // the files and finds it at none.
     private readonly ConcurrentDictionary<FileKey, FileUse> _uses = new();
 
-    // Each context's list of its own units, which only it changes, read
-    // when a host lists the files.
-    private readonly ConcurrentDictionary<UnitList, byte> _unitLists = new();
+    // Each context's connections, which only it changes, read when a host
+    // lists the files. A context's goes with the context: nothing here
+    // keeps one that is gone.
+    private readonly ConditionalWeakTable<FortranIOContext, UnitList> _unitLists = [];
 
     // How a unit has its file: the provider's own file, or one held here.
     internal enum Holding
@@ -54,34 +58,77 @@ sealed partial class FortranIO
         Snapshot,
     }
 
-    // A list for a context's units, which the FortranIO reads when a host
-    // lists the files, until the context forgets it.
-    internal UnitList MakeUnitList()
+    // What a request's name stands for here: the file a rule gives a
+    // provider, or the options do, as it is to be treated. A context asks
+    // once for a statement, and asks everything else of what it is given;
+    // nothing, where no provider takes the file, which a context's own
+    // FortranIO leaves to the shared one so. It is the context's to close,
+    // whether it was opened or not.
+    internal bool TryResolve(in FortranFileRequest request, [NotNullWhen(true)] out Connection? connection)
     {
-        var units = new UnitList();
-        _unitLists.TryAdd(units, 0);
+        if (Resolve(in request, out var treatment) is not { } provider)
+        {
+            connection = null;
+            return false;
+        }
+
+        connection = GetUnits(request.IO).Rent(this, provider, request with { Treatment = treatment });
+        return true;
+    }
+
+    // A context's connections: those of the FortranIO it was made with
+    // are kept with the context, so that one with no FortranIO of its
+    // own, which is nearly every one, looks nothing up. Those of a
+    // FortranIO of its own are looked up, and nothing of that one is
+    // kept by the context, which may be done with it long before it ends.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private UnitList GetUnits(FortranIOContext context) =>
+        context.Connections is { } kept && ReferenceEquals(context.Shared, this) ? kept : GetUnitsCore(context);
+
+    private UnitList GetUnitsCore(FortranIOContext context)
+    {
+        var units = _unitLists.GetValue(context, static _ => new UnitList());
+        if (ReferenceEquals(context.Shared, this))
+        {
+            context.Connections = units;
+        }
+
         return units;
     }
 
-    internal void Forget(UnitList units) => _unitLists.TryRemove(units, out _);
+    // A file of a provider's, opened as a request that says its own
+    // treatment asks, with the rules passed by: for what holds a file as
+    // one rule does, and for tests of that.
+    internal FortranFile OpenFrom(IFortranFileProvider provider, in FortranFileRequest request, out Connection connection)
+    {
+        connection = GetUnits(request.IO).Rent(this, provider, request);
+        return connection.Open();
+    }
 
-    // Opens a file for a unit, as the request's treatment says, where no
+    // Opens a connection's file, as its request's treatment says, where no
     // unit that has it already forbids it and it forbids none of them:
     // the unit is counted among those that have the file first, so that
     // two OPENs at once cannot both pass, and is taken off again where the
-    // file cannot be opened.
-    internal FortranFile Open(IFortranFileProvider provider, in FortranFileRequest request, string identity, UnitList units, out Opening opening)
+    // file cannot be opened. The screen and the keyboard are their
+    // provider's as they are: nothing of them is held or counted.
+    private FortranFile Open(Connection connection)
     {
-        opening = Reserve(provider, in request, identity, units);
+        ref readonly var request = ref connection.Request;
+        if (request.StandardUnit != FortranStandardUnit.None)
+        {
+            return connection.Provider.Open(in request);
+        }
+
+        Reserve(connection);
         try
         {
-            var file = Open(provider, in request, out var holding);
-            opening.Holding = holding;
+            var file = Open(connection.Provider, in request, out var holding);
+            connection.Holding = holding;
 
             // Synchronized, a file that may be written is read and written
             // under its sequence, unless it sees to that itself. A scratch
             // file is no other unit's, and is counted nowhere.
-            if (opening.Use?.Sequence is { } sequence && request.Treatment.Access != FortranFileAccess.Read && !file.IsSynchronized)
+            if (connection.Use?.Sequence is { } sequence && request.Treatment.Access != FortranFileAccess.Read && !file.IsSynchronized)
             {
                 file = new SynchronizedFile(file, sequence);
             }
@@ -90,24 +137,18 @@ sealed partial class FortranIO
         }
         catch
         {
-            Close(opening);
+            connection.Release();
             throw;
         }
     }
 
-    // A unit has let go of its file, once.
-    internal static void Close(Opening opening)
-    {
-        opening.Use?.Remove(opening.Writes, opening.Share);
-        opening.Units.Return(opening);
-    }
-
-    private Opening Reserve(IFortranFileProvider provider, in FortranFileRequest request, string identity, UnitList units)
+    private void Reserve(Connection connection)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ref readonly var request = ref connection.Request;
         var treatment = request.Treatment;
         var writes = treatment.Access == FortranFileAccess.ReadWrite;
-        var key = new FileKey(provider, identity);
+        var key = new FileKey(connection.Provider, connection.Identity);
 
         // A scratch file is no file another unit can ask for, and holds
         // nothing against another: it is counted nowhere. Nor is any file
@@ -132,7 +173,7 @@ sealed partial class FortranIO
             // found and counted on: another is the file's now, or is to be.
         }
 
-        return units.Rent(key, in request, writes, treatment.Share, use);
+        connection.Units.Hold(connection, key, writes, treatment.Share, use);
     }
 
     // Takes a file's count out of the table where no unit has the file.
@@ -219,91 +260,102 @@ sealed partial class FortranIO
             + (share == FortranFileShare.None ? ForNobody : 0);
     }
 
-    // One context's units, which only that context adds to and takes from,
-    // one statement at a time; a host listing the files reads it under the
-    // same lock, which nobody else takes. A record of a unit that let go
-    // is kept for the next OPEN, so that an OPEN makes nothing: what a host
-    // lists is copied out of the records under the lock, and a record
-    // used again afterwards changes nothing that was listed.
+    // One context's connections, which only that context takes and gives
+    // back, one statement at a time; a host listing the files reads those
+    // that have a file under the same lock, which nobody else takes. A
+    // connection given back is kept for the next statement, so that an
+    // OPEN makes nothing: what a host lists is copied out under the lock,
+    // and a connection used again afterwards changes nothing that was
+    // listed.
     internal sealed class UnitList
     {
-        // How many records are kept for the next OPENs: more than a
-        // program has open at once, mostly.
+        // How many connections are kept for the next statements: more
+        // than a program has open at once, mostly.
         private const int Kept = 16;
 
-        private readonly List<Opening> _openings = [];
-        private readonly Stack<Opening> _free = new();
+        // Those that have a file, read and changed under the lock.
+        private readonly List<Connection> _held = [];
 
-        public Opening Rent(FileKey key, in FortranFileRequest request, bool writes, FortranFileShare share, FileUse? use)
+        // Those that wait for the next statement, which only the context
+        // takes and gives back, on the thread it runs on: under no lock.
+        private readonly Stack<Connection> _free = new();
+
+        public Connection Rent(FortranIO io, IFortranFileProvider provider, in FortranFileRequest request)
         {
-            lock (_openings)
+            var connection = _free.Count > 0 ? _free.Pop() : new Connection(this);
+            connection.Begin(io, provider, in request);
+            return connection;
+        }
+
+        public void Hold(Connection connection, FileKey key, bool writes, FortranFileShare share, FileUse? use)
+        {
+            lock (_held)
             {
-                var opening = _free.Count > 0 ? _free.Pop() : new Opening(this);
-                opening.Key = key;
-                opening.Request = request;
-                opening.Writes = writes;
-                opening.Share = share;
-                opening.Use = use;
-                opening.Holding = Holding.Plain;
-                _openings.Add(opening);
-                return opening;
+                connection.Key = key;
+                connection.Writes = writes;
+                connection.Share = share;
+                connection.Use = use;
+                connection.Holding = Holding.Plain;
+                connection.IsHeld = true;
+                _held.Add(connection);
             }
         }
 
-        public void Return(Opening opening)
+        // Whether it had the file: a connection lets go once.
+        public bool Release(Connection connection)
         {
-            lock (_openings)
+            lock (_held)
             {
-                if (!_openings.Remove(opening))
-                {
-                    return;
-                }
-
-                // Nothing of the context or the file is held by a record
-                // that waits.
-                opening.Request = default;
-                opening.Use = null;
-                if (_free.Count < Kept)
-                {
-                    _free.Push(opening);
-                }
+                connection.IsHeld = false;
+                return _held.Remove(connection);
             }
         }
 
-        // Whether no unit has a file through it, read by its context.
-        public bool IsEmpty
+        public void Return(Connection connection)
         {
-            get
+            if (_free.Count < Kept)
             {
-                lock (_openings)
-                {
-                    return _openings.Count == 0;
-                }
+                _free.Push(connection);
             }
         }
 
         public void CopyTo(List<OpeningInfo> all)
         {
-            lock (_openings)
+            lock (_held)
             {
-                foreach (var opening in _openings)
+                foreach (var connection in _held)
                 {
-                    all.Add(new OpeningInfo(opening.Key, opening.Request, opening.Holding));
+                    all.Add(new OpeningInfo(connection.Key, connection.Request, connection.Holding));
                 }
             }
         }
     }
 
-    // One unit's having a file: which file, as it was asked for, what it
-    // may do and lets others do, where it is counted, and whose it is.
-    // Set by its list when it is rented, and the unit's until it lets go.
-    internal sealed class Opening(UnitList units)
+    // What a file name stands for to one statement of one context, and
+    // that context's hold on the file once it is opened: which file, as
+    // it was asked for and is to be treated, what the unit may do and
+    // lets others do, and where it is counted. A context is given one for
+    // an OPEN or an INQUIRE, asks it whether the file is there and has it
+    // opened, and closes it, or deletes the file through it, when it is
+    // done; one that is closed is its list's again, for the next.
+    internal sealed class Connection(UnitList units)
     {
+        private FortranFileRequest _request;
+        private string? _identity;
+        private bool _isDone = true;
+
         public UnitList Units { get; } = units;
 
-        public FileKey Key { get; set; }
+        public FortranIO IO { get; private set; } = null!;
 
-        public FortranFileRequest Request { get; set; }
+        public IFortranFileProvider Provider { get; private set; } = null!;
+
+        // The request as the statement made it, with how the file is
+        // treated, which a CLOSE that deletes it says again: the rules are
+        // not asked a second time. Read where it lies: it is not small.
+        public ref readonly FortranFileRequest Request => ref _request;
+
+        public FileKey Key { get; set; }
 
         public bool Writes { get; set; }
 
@@ -311,12 +363,93 @@ sealed partial class FortranIO
 
         public FileUse? Use { get; set; }
 
+        // Whether it has a file, which its context alone asks, so that
+        // one that never opened its file, an INQUIRE's, takes no lock to
+        // let go of nothing.
+        public bool IsHeld { get; set; }
+
         // Set once the file is open, under no lock: read only by the
         // FortranIO's list of files, which may see a unit a moment before
         // it says how it has its file, and takes it then for plain.
         public Holding Holding { get; set; }
+
+        // What its provider calls the file, by which two names are one
+        // file; a scratch file's is its own and no other's.
+        public string Identity => _identity ??= _request.Status == FortranFileStatus.Scratch ? _request.Name : Provider.Identify(in _request);
+
+        // Whether another is of the same file: where the same provider
+        // calls the two the same. A scratch file is like no other.
+        public bool IsSameFile(Connection other) =>
+            Provider == other.Provider
+            && _request.Status != FortranFileStatus.Scratch
+            && other._request.Status != FortranFileStatus.Scratch
+            && Identity == other.Identity;
+
+        public bool Exists() => IO.Exists(Provider, in _request);
+
+        // The file, the caller's to dispose before this is closed.
+        public FortranFile Open() => IO.Open(this);
+
+        // Lets go of the file, where it has it, once: the unit is one
+        // fewer on the file. What it stands for is kept, for a file that
+        // is then deleted.
+        public void Release()
+        {
+            if (IsHeld && Units.Release(this))
+            {
+                Use?.Remove(Writes, Share);
+            }
+        }
+
+        // The statement is done with it: it lets go of the file, and is
+        // its list's again.
+        public void Close()
+        {
+            if (_isDone)
+            {
+                return;
+            }
+
+            _isDone = true;
+            Release();
+
+            // One that waits is kept for as long as its context is, so
+            // it lets go of the FortranIO and the provider: a context's
+            // own FortranIO that a host is done with is not kept by the
+            // connections it once gave.
+            IO = null!;
+            Provider = null!;
+            Use = null;
+            Units.Return(this);
+        }
+
+        // Deletes the file, for the program unit whose CLOSE says so, and
+        // is done.
+        public void Delete(FortranProgramUnit programUnit)
+        {
+            try
+            {
+                Release();
+                var request = _request with { ProgramUnit = programUnit, Status = default, ByteOrder = default };
+                IO.Delete(Provider, in request);
+            }
+            finally
+            {
+                Close();
+            }
+        }
+
+        internal void Begin(FortranIO io, IFortranFileProvider provider, in FortranFileRequest request)
+        {
+            IO = io;
+            Provider = provider;
+            _request = request;
+            Use = null;
+            _identity = null;
+            _isDone = false;
+        }
     }
 
-    // What a host's listing copies of a unit's record.
+    // What a host's listing copies of a connection that has a file.
     internal readonly record struct OpeningInfo(FileKey Key, FortranFileRequest Request, Holding Holding);
 }
