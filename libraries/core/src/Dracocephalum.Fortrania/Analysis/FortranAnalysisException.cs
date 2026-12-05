@@ -1,4 +1,5 @@
 using System.Globalization;
+using Dracocephalum.Fortrania.Syntax;
 
 namespace Dracocephalum.Fortrania.Analysis;
 
@@ -9,7 +10,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// the translator does not support yet, so that nothing is ever translated
 /// wrongly in silence.
 /// </summary>
-internal sealed class FortranAnalysisException : Exception
+internal sealed class FortranAnalysisException : FortranDiagnosticException
 {
     /// <summary>Initializes a new instance of the <see cref="FortranAnalysisException"/> class.</summary>
     public FortranAnalysisException()
@@ -36,19 +37,17 @@ internal sealed class FortranAnalysisException : Exception
     /// <param name="includeFile">The include file the line is in, as named in the <c>INCLUDE</c> statement, or <see langword="null"/> when it is in the file being analysed.</param>
     /// <param name="message">What is wrong with that statement.</param>
     public FortranAnalysisException(int line, string? includeFile, string message)
-        : base(includeFile is null
-            ? string.Create(CultureInfo.InvariantCulture, $"Line {line}: {message}")
-            : string.Create(CultureInfo.InvariantCulture, $"Line {line} of include file '{includeFile}': {message}"))
+        : base(
+            line,
+            includeFile is null
+                ? string.Create(CultureInfo.InvariantCulture, $"Line {line}: {message}")
+                : string.Create(CultureInfo.InvariantCulture, $"Line {line} of include file '{includeFile}': {message}"))
     {
-        Line = line;
         IncludeFile = includeFile;
     }
 
-    /// <summary>Gets the one-based number of the line the statement starts on, or zero when it is not known.</summary>
-    public int Line { get; }
-
     /// <summary>
-    /// Gets the include file <see cref="Line"/> counts in, as named in the
+    /// Gets the include file <see cref="FortranDiagnosticException.Line"/> counts in, as named in the
     /// <c>INCLUDE</c> statement, or <see langword="null"/> when it counts in
     /// the file being analysed.
     /// </summary>

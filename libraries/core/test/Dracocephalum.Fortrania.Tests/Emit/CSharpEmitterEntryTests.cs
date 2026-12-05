@@ -213,7 +213,7 @@ public class CSharpEmitterEntryTests
             """;
 
         // Act & Assert
-        Should.Throw<Dracocephalum.Fortrania.Emit.UnsupportedConstructException>(() => TranslatedProgram.Translate(Source))
+        Should.Throw<Dracocephalum.Fortrania.Emit.FortranUnsupportedConstructException>(() => TranslatedProgram.Translate(Source))
             .Message.ShouldBe("Line 7: entry points whose results differ in type, one used through the name of another cannot be translated yet.");
     }
 }

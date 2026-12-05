@@ -334,7 +334,7 @@ public class CSharpEmitterInputOutputTests
     public void Emit_WhenAStatementIsOfAKindNotTranslatedYet_ShouldSayWhatAndWhere(string source, string message)
     {
         // Act & Assert
-        Should.Throw<UnsupportedConstructException>(() => TranslatedProgram.Translate(source.Replace('|', '\n')))
+        Should.Throw<FortranUnsupportedConstructException>(() => TranslatedProgram.Translate(source.Replace('|', '\n')))
             .Message.ShouldBe(message);
     }
 }

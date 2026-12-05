@@ -2550,6 +2550,44 @@ code, which no settings hold, so a host with no such rule has nothing to
 register. The program a translation emits says all of it for itself, the
 disk's provider as the default one, and so needs no package of hosting.
 
+**What a running program hands its host is one kind of exception, and
+what a host does wrong is the platform's.** The test is whether a host
+that calls the runtime as it is meant to be called could still be handed
+it, for what the FORTRAN did or met:
+
+- **It could: a `FortranRuntimeException`**, which a host catches to
+  catch them all. `FortranIOException` is a statement that failed with
+  no `IOSTAT` to tell the program; `FortranStopException` a program that
+  ended itself, which is caught with the rest since it too is the
+  program's doing, and before them by a host that tells it apart;
+  `FortranCallbackDepthException` calls through a procedure argument
+  running one inside another past what the context allows.
+- **It could not: the platform's own.** An argument that cannot be, an
+  object used after it is disposed, a library made twice over one
+  context: these are faults of the host's code, and are thrown as any
+  .NET library throws them.
+- **What a file's provider throws is the platform's too**, an
+  `IOException` and its kinds, since that is what a host's own provider
+  is written to throw; the context turns it into a status for the
+  program, or into a `FortranIOException` where the statement has no
+  `IOSTAT`.
+- **Dividing by zero is left as the processor raises it.** Zero raised
+  to a negative whole power throws `DivideByZeroException`, as a
+  division by zero in translated code does with nothing of the
+  runtime's between, and catching that to throw another would cost every
+  division.
+
+The translator has the same split within itself, and none of it is seen
+outside. A fault of the source being translated, by whichever stage
+finds it, is a `FortranDiagnosticException`: the form of a line, a
+statement, what the statements mean together, or what the writers cannot
+write yet. It is caught where a file or a program unit is done with, and
+becomes a message of the run. Any other exception is a fault of the
+translator's own and is let through, so that a bug is never reported as
+an error at some line of the source. The two bases are named for what
+each is and share nothing: the translator's assembly does not refer to
+the runtime's.
+
 **A statement notes its unit and its record beside its program unit.**
 `FortranIOContext.CurrentUnit` and `CurrentRecord` say them, for a file
 that wants to know which record of which unit a read is for; the runtime

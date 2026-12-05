@@ -838,7 +838,7 @@ public static partial class Translator
                     source.Units.Add(new Unit(file, table, summary) { Variant = variant });
                 }
             }
-            catch (Exception exception) when (IsOfTheSource(exception))
+            catch (FortranDiagnosticException exception)
             {
                 Error(exception.Message, file);
             }
@@ -870,9 +870,6 @@ public static partial class Translator
 
             return null;
         }
-
-        private static bool IsOfTheSource(Exception exception) =>
-            exception is FixedFormSyntaxException or FortranSyntaxException or FortranAnalysisException or UnsupportedConstructException;
 
         private Source? OwnerOf(string name) => _sources.FirstOrDefault(source => source.Catalogue.Find(name) is not null);
 
@@ -1053,7 +1050,7 @@ public static partial class Translator
                         _widened.AddRange(emitted.WidenedArguments.Select(argument => new WidenedPlace(
                             source.Project.Name, source.Settings.Name, unit.Name, unit.File, argument.Variable, argument.Procedure, argument.Argument, argument.Line)));
                     }
-                    catch (Exception exception) when (IsOfTheSource(exception))
+                    catch (FortranDiagnosticException exception)
                     {
                         Error(exception.Message, unit.File);
                     }

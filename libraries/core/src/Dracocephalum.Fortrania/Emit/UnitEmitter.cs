@@ -596,7 +596,7 @@ internal sealed partial class UnitEmitter
         return ConstantBound(bound.Upper, 0) - ConstantBound(bound.Lower, 1) + 1;
     }
 
-    private UnsupportedConstructException Unsupported(string construct) => new(_line, construct);
+    private FortranUnsupportedConstructException Unsupported(string construct) => new(_line, construct);
 
     // A piece of C# with what is needed to join it to another: the type of
     // its value, and how strongly it holds together.

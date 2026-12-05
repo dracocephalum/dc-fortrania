@@ -172,7 +172,7 @@ internal sealed class CSharpEmitter
     /// folder; <see langword="null"/> when there is none.
     /// </param>
     /// <returns>The text of a C# source file.</returns>
-    /// <exception cref="UnsupportedConstructException">The unit uses something the emitter cannot translate yet.</exception>
+    /// <exception cref="FortranUnsupportedConstructException">The unit uses something the emitter cannot translate yet.</exception>
     /// <exception cref="Analysis.FortranAnalysisException">The unit lays variables out in a way the language forbids, which shows only when their places are worked out.</exception>
     public string Emit(SymbolTable table, string? sourceFile = null) => EmitUnit(table, sourceFile).Text;
 
@@ -187,7 +187,7 @@ internal sealed class CSharpEmitter
     /// folder; <see langword="null"/> when there is none.
     /// </param>
     /// <returns>The text, and what was learnt writing it.</returns>
-    /// <exception cref="UnsupportedConstructException">The unit uses something the emitter cannot translate yet.</exception>
+    /// <exception cref="FortranUnsupportedConstructException">The unit uses something the emitter cannot translate yet.</exception>
     /// <exception cref="Analysis.FortranAnalysisException">The unit lays variables out in a way the language forbids, which shows only when their places are worked out.</exception>
     public EmittedUnit EmitUnit(SymbolTable table, string? sourceFile = null) => EmitUnit(table, sourceFile, null);
 

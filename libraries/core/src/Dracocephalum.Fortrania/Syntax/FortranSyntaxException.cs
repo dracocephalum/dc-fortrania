@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// wrong place. It also reports a construct the translator does not support
 /// yet, so that nothing is ever translated wrongly in silence.
 /// </summary>
-internal sealed class FortranSyntaxException : Exception
+internal sealed class FortranSyntaxException : FortranDiagnosticException
 {
     /// <summary>Initializes a new instance of the <see cref="FortranSyntaxException"/> class.</summary>
     public FortranSyntaxException()
@@ -34,11 +34,7 @@ internal sealed class FortranSyntaxException : Exception
     /// <param name="line">The one-based number of the line the statement starts on.</param>
     /// <param name="message">What is wrong with that statement.</param>
     public FortranSyntaxException(int line, string message)
-        : base(string.Create(CultureInfo.InvariantCulture, $"Line {line}: {message}"))
+        : base(line, string.Create(CultureInfo.InvariantCulture, $"Line {line}: {message}"))
     {
-        Line = line;
     }
-
-    /// <summary>Gets the one-based number of the line the statement starts on, or zero when it is not known.</summary>
-    public int Line { get; }
 }

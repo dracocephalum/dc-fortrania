@@ -146,7 +146,7 @@ public class FixedFormReaderTests
         ];
 
         // Act & Assert
-        var exception = Should.Throw<FixedFormSyntaxException>(() => Read(lines));
+        var exception = Should.Throw<FortranFixedFormSyntaxException>(() => Read(lines));
         exception.Line.ShouldBe(2);
     }
 
@@ -154,7 +154,7 @@ public class FixedFormReaderTests
     public void Read_WhenLabelFieldHasALetter_ShouldThrow()
     {
         // Act & Assert
-        var exception = Should.Throw<FixedFormSyntaxException>(() => Read("  X   Y = 1"));
+        var exception = Should.Throw<FortranFixedFormSyntaxException>(() => Read("  X   Y = 1"));
         exception.Line.ShouldBe(1);
     }
 
