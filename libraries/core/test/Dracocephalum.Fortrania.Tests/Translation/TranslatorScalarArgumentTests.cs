@@ -348,7 +348,7 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
         var caller = Project("Example.App", "app-out", "Caller", "app/*.f");
 
         // Act
-        var result = Translator.Run([library, caller], new TranslationOptions());
+        var result = Translator.Run([library, caller], new TranslationRunOptions());
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -364,19 +364,19 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
         Name = name,
         Settings =
         [
-            new TranslationSettings
+            new TranslationOptions
             {
                 Folder = _root,
                 Output = output,
-                AllowsArgumentAliasing = allowsArgumentAliasing,
-                Sources = [new SourceSettings { Name = source, Files = [new FileSettings { Paths = [files] }] }],
+                Emit = { AllowsArgumentAliasing = allowsArgumentAliasing },
+                Sources = [new TranslationOptions.SourceOptions { Name = source, Files = [new TranslationOptions.FileOptions { Paths = [files] }] }],
             },
         ],
         Summary = Path.Combine(_root, output, ProjectSummary.GetFileName(name)),
     };
 
     private TranslationResult Translate(bool allowsArgumentAliasing = false, string output = "out") =>
-        Translator.Run(Project("Example.Toolkit", output, "Core", "core/*.f", allowsArgumentAliasing), new TranslationOptions());
+        Translator.Run(Project("Example.Toolkit", output, "Core", "core/*.f", allowsArgumentAliasing), new TranslationRunOptions());
 
     private double[] Run(string output, string body) => TranslatedProgram
         .FromSources(Directory.GetFiles(Path.Combine(_root, output), "*.cs", SearchOption.AllDirectories)

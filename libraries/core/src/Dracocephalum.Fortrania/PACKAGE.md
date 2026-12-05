@@ -17,7 +17,7 @@ Refer to this one to run a translation from a program of your own, or to
 write a plugin, which takes part in a translation: before and after the
 sources are read, the program is analysed and the files are written.
 
-    var result = Translator.Run(project, new TranslationOptions());
+    var result = Translator.Run(project, new TranslationRunOptions());
 
 `Translator.Run` takes one project or several, each described by its
 settings, and gives back what it wrote and what it reported. What it

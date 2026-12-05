@@ -38,7 +38,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var settings = Settings(Variable(name, archive, strip: 1));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldBeEmpty();
@@ -58,7 +58,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var settings = Settings(Variable("toolkit.tar", [], strip: 1));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldBeEmpty();
@@ -75,7 +75,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         settings.Part.LocalVariables["Sources"] = "mine";
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldBeEmpty();
@@ -92,7 +92,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         variable.Sha256 = null;
 
         // Act
-        var result = Translator.Run(Settings(variable), new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(Settings(variable), new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -110,7 +110,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var settings = Settings(Variable("toolkit.tar", MakeArchive("toolkit.tar", ("src/core/other.f", Core)), strip: 0));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -128,7 +128,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var server = new FakeServer(archive);
 
         // Act
-        var result = Translator.Run(Settings(Variable("toolkit.tar", archive, strip: 0)), new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(Settings(Variable("toolkit.tar", archive, strip: 0)), new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -144,7 +144,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var server = new FakeServer([1, 2, 3]);
 
         // Act
-        var result = Translator.Run(Settings(Variable("toolkit.tar.Z", [1, 2, 3], strip: 0)), new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(Settings(Variable("toolkit.tar.Z", [1, 2, 3], strip: 0)), new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldHaveSingleItem().Text.ShouldContain("is of a kind that cannot be expanded");
@@ -158,7 +158,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var server = new FakeServer([], HttpStatusCode.NotFound);
 
         // Act
-        var result = Translator.Run(Settings(Variable("toolkit.tar", [], strip: 0)), new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(Settings(Variable("toolkit.tar", [], strip: 0)), new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldHaveSingleItem().Text.ShouldContain("could not be fetched");
@@ -170,12 +170,12 @@ public sealed class TranslatorDownloadTests : IDisposable
     {
         // Arrange
         Put("sources/src/core/core.f", Core);
-        var settings = Settings(new VariableSettings { Path = "sources" });
+        var settings = Settings(new TranslationOptions.VariableOptions { Path = "sources" });
         Translator.Run(settings).Succeeded.ShouldBeTrue();
 
         // Act
         var unforced = Translator.Run(settings);
-        var forced = Translator.Run(settings, new TranslationOptions { Force = true });
+        var forced = Translator.Run(settings, new TranslationRunOptions { Force = true });
 
         // Assert
         unforced.Written.ShouldBeEmpty();
@@ -186,7 +186,7 @@ public sealed class TranslatorDownloadTests : IDisposable
     public void Parse_WhenAVariableIsAStringOrAnObject_ShouldReadBoth()
     {
         // Act
-        var settings = TranslationSettings.Parse(
+        var settings = TranslationOptions.Parse(
             """
             {
               "variables": {
@@ -211,11 +211,11 @@ public sealed class TranslatorDownloadTests : IDisposable
         var archive = MakeArchive("toolkit.tar", ("toolkit/src/core/core.f", Core));
         var server = new FakeServer(archive);
         var settings = Settings(Variable("toolkit.tar", archive, strip: 1));
-        Translator.Run(settings, new TranslationOptions { HttpHandler = server }).Succeeded.ShouldBeTrue();
+        Translator.Run(settings, new TranslationRunOptions { HttpHandler = server }).Succeeded.ShouldBeTrue();
         Directory.Delete(Path.Combine(_root, "sources"), recursive: true);
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server, Fetch = FetchPolicy.Never });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server, Fetch = FetchPolicy.Never });
 
         // Assert: the project is read from what was translated.
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -230,11 +230,11 @@ public sealed class TranslatorDownloadTests : IDisposable
         var archive = MakeArchive("toolkit.tar", ("toolkit/src/core/core.f", Core));
         var server = new FakeServer(archive);
         var settings = Settings(Variable("toolkit.tar", archive, strip: 1));
-        Translator.Run(settings, new TranslationOptions { HttpHandler = server }).Succeeded.ShouldBeTrue();
+        Translator.Run(settings, new TranslationRunOptions { HttpHandler = server }).Succeeded.ShouldBeTrue();
         Put("sources/stray.txt", "not in the archive");
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server, Fetch = FetchPolicy.Always });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server, Fetch = FetchPolicy.Always });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -255,7 +255,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var settings = Settings(Variable("toolkit.tar", archive, strip: 1));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server, Fetch = FetchPolicy.Always });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server, Fetch = FetchPolicy.Always });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -271,11 +271,11 @@ public sealed class TranslatorDownloadTests : IDisposable
         // is not the one the settings give.
         var archive = MakeArchive("toolkit.tar", ("toolkit/src/core/core.f", Core));
         var settings = Settings(Variable("toolkit.tar", archive, strip: 1));
-        Translator.Run(settings, new TranslationOptions { HttpHandler = new FakeServer(archive) }).Succeeded.ShouldBeTrue();
+        Translator.Run(settings, new TranslationRunOptions { HttpHandler = new FakeServer(archive) }).Succeeded.ShouldBeTrue();
         var other = new FakeServer(MakeArchive("toolkit.tar", ("toolkit/src/core/core.f", "      END\n")));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = other, Fetch = FetchPolicy.Always });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = other, Fetch = FetchPolicy.Always });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -300,14 +300,14 @@ public sealed class TranslatorDownloadTests : IDisposable
         var settings = Settings(Variable("toolkit.tar", archive, strip: 1));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { HttpHandler = server });
+        var result = Translator.Run(settings, new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
         Directory.GetFileSystemEntries(_root).Select(Path.GetFileName).Order(StringComparer.Ordinal).ShouldBe(["out", "sources"]);
     }
 
-    private static VariableSettings Variable(string name, byte[] archive, int strip) => new()
+    private static TranslationOptions.VariableOptions Variable(string name, byte[] archive, int strip) => new()
     {
         Path = "sources",
         Url = new Uri("https://example.org/packages/" + name),
@@ -317,13 +317,13 @@ public sealed class TranslatorDownloadTests : IDisposable
 
     // A project of one settings file whose sources are under $(Sources),
     // with its summary beside its translation.
-    private TranslationProject Settings(VariableSettings sources)
+    private TranslationProject Settings(TranslationOptions.VariableOptions sources)
     {
-        var settings = new TranslationSettings
+        var settings = new TranslationOptions
         {
             Folder = _root,
             Output = "out/Example.Toolkit",
-            Sources = [new SourceSettings { Name = "Core", Files = [new FileSettings { Paths = ["$(Sources)/src/core/*.f"] }] }],
+            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["$(Sources)/src/core/*.f"] }] }],
         };
         settings.Variables["Sources"] = sources;
         return new TranslationProject

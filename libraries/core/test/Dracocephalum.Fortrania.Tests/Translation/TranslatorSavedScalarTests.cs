@@ -206,18 +206,18 @@ public sealed class TranslatorSavedScalarTests : IDisposable
         Name = name,
         Settings =
         [
-            new TranslationSettings
+            new TranslationOptions
             {
                 Folder = _root,
                 Output = output,
-                Sources = [new SourceSettings { Name = source, Files = [new FileSettings { Paths = [files] }] }],
+                Sources = [new TranslationOptions.SourceOptions { Name = source, Files = [new TranslationOptions.FileOptions { Paths = [files] }] }],
             },
         ],
         Summary = Path.Combine(_root, output, ProjectSummary.GetFileName(name)),
     };
 
     private TranslationResult Translate() =>
-        Translator.Run(Project("Example.Toolkit", "out", "Core", "core/*.f"), new TranslationOptions());
+        Translator.Run(Project("Example.Toolkit", "out", "Core", "core/*.f"), new TranslationRunOptions());
 
     private double[] Run(string body) => TranslatedProgram
         .FromSources(Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories)

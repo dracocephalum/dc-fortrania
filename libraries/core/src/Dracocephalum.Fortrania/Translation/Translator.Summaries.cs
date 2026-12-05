@@ -133,10 +133,10 @@ public static partial class Translator
                 // A summary file lies beside its project file, which a
                 // scaffold may then refer to; an assembly has no folder here.
                 var folder = Path.GetDirectoryName(path) ?? path;
-                var settings = new TranslationSettings
+                var settings = new TranslationOptions
                 {
                     Folder = folder,
-                    Sources = [.. summary.Sources.Select(source => new SourceSettings { Name = source.Name, Class = source.Class })],
+                    Sources = [.. summary.Sources.Select(source => new TranslationOptions.SourceOptions { Name = source.Name, Class = source.Class })],
                 };
                 var project = new Project(summary.Project, [new Part(settings, folder, summary.Project)], path, isSummaryFile ? folder : null);
                 _external.Add(project);

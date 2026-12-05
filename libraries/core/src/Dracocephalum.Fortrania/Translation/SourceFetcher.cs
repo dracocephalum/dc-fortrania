@@ -13,7 +13,7 @@ namespace Dracocephalum.Fortrania.Translation;
 /// one an earlier fetch filled is replaced so, and stays as it was where the
 /// new one cannot be made.
 /// </summary>
-internal sealed class SourceFetcher(TranslationOptions options)
+internal sealed class SourceFetcher(TranslationRunOptions options)
 {
     /// <summary>
     /// The file a fetch leaves in each folder it fills, saying what from: a
@@ -27,7 +27,7 @@ internal sealed class SourceFetcher(TranslationOptions options)
     /// <param name="variable">What to fill it from.</param>
     /// <param name="folder">The folder.</param>
     /// <returns>Nothing when the folder was filled, and what went wrong otherwise.</returns>
-    public string? Fill(VariableSettings variable, string folder)
+    public string? Fill(TranslationOptions.VariableOptions variable, string folder)
     {
         if (variable.Url is not { } url || variable.Sha256 is not { } expected)
         {

@@ -24,7 +24,7 @@ public sealed class TranslationProject
     public string? Name { get; set; }
 
     /// <summary>Gets or sets the settings of what the project is made of, each with the folder it lies in.</summary>
-    public IList<TranslationSettings> Settings { get; set; } = [];
+    public IList<TranslationOptions> Settings { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the file the project's summary is kept in, beside its

@@ -36,14 +36,14 @@ public static partial class Translator
     /// <param name="project">The project, and the settings of what it is made of with the folder each lies in.</param>
     /// <returns>What was done, and what there is to say about it.</returns>
     /// <exception cref="ArgumentException">Settings do not say what folder they lie in.</exception>
-    public static TranslationResult Run(TranslationProject project) => Run([project], new TranslationOptions());
+    public static TranslationResult Run(TranslationProject project) => Run([project], new TranslationRunOptions());
 
     /// <summary>Translates one project, in the way the options say.</summary>
     /// <param name="project">The project, and the settings of what it is made of with the folder each lies in.</param>
     /// <param name="options">How this run is to go.</param>
     /// <returns>What was done, and what there is to say about it.</returns>
     /// <exception cref="ArgumentException">Settings do not say what folder they lie in.</exception>
-    public static TranslationResult Run(TranslationProject project, TranslationOptions options) => Run([project], options);
+    public static TranslationResult Run(TranslationProject project, TranslationRunOptions options) => Run([project], options);
 
     /// <summary>
     /// Translates several projects in one run, in the way the options say.
@@ -55,7 +55,7 @@ public static partial class Translator
     /// <param name="options">How this run is to go.</param>
     /// <returns>What was done, and what there is to say about it.</returns>
     /// <exception cref="ArgumentException">Settings do not say what folder they lie in.</exception>
-    public static TranslationResult Run(IReadOnlyList<TranslationProject> projects, TranslationOptions options)
+    public static TranslationResult Run(IReadOnlyList<TranslationProject> projects, TranslationRunOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         return new Translation(CheckFolders(projects), options).Run();
@@ -103,9 +103,9 @@ public static partial class Translator
 
     // One settings file of a project: the folder its paths are taken from,
     // and the namespace its sources are translated to.
-    private sealed class Part(TranslationSettings settings, string folder, string @namespace)
+    private sealed class Part(TranslationOptions settings, string folder, string @namespace)
     {
-        public TranslationSettings Settings { get; } = settings;
+        public TranslationOptions Settings { get; } = settings;
 
         public string Folder { get; } = folder;
 
@@ -131,17 +131,17 @@ public static partial class Translator
         public string Namespace => Parts.Count > 0 ? Parts[0].Namespace : Name;
 
         // Every source of every settings file, in the order given.
-        public IEnumerable<(Part Part, SourceSettings Settings)> Sources => Parts.SelectMany(part => part.Settings.Sources.Select(source => (part, source)));
+        public IEnumerable<(Part Part, TranslationOptions.SourceOptions Settings)> Sources => Parts.SelectMany(part => part.Settings.Sources.Select(source => (part, source)));
     }
 
     // One source with what was read of it.
-    private sealed class Source(Project project, Part part, SourceSettings settings)
+    private sealed class Source(Project project, Part part, TranslationOptions.SourceOptions settings)
     {
         public Project Project { get; } = project;
 
         public Part Part { get; } = part;
 
-        public SourceSettings Settings { get; } = settings;
+        public TranslationOptions.SourceOptions Settings { get; } = settings;
 
         // Whether the source was read from its project's summary and not
         // from its files; it is then not translated or written.
@@ -186,7 +186,7 @@ public static partial class Translator
         public Dictionary<string, Unit> UnitOfFile { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private sealed partial class Translation(IReadOnlyList<TranslationProject> given, TranslationOptions options)
+    private sealed partial class Translation(IReadOnlyList<TranslationProject> given, TranslationRunOptions options)
     {
         private readonly List<TranslationMessage> _messages = [];
 
@@ -779,7 +779,7 @@ public static partial class Translator
         // The files one entry of a source's files finds, each path's in
         // ordinal order, less those it ignores. A path that finds nothing is
         // an error; one whose files are all ignored found what it names.
-        private List<string> FindFiles(Project project, Part part, SourceSettings source, FileSettings entry)
+        private List<string> FindFiles(Project project, Part part, TranslationOptions.SourceOptions source, TranslationOptions.FileOptions entry)
         {
             // Read once already, by CheckSettings.
             var ignores = IgnoreRules.Parse(entry.Ignores);
@@ -1156,17 +1156,17 @@ public static partial class Translator
 
                 // In the order of the files' names, so that a constant has
                 // the same place however the units came to be read.
-                var text = source.Part.Settings.InlineTextConstants ? null : new TextBlock();
+                var text = source.Part.Settings.Emit.InlineTextConstants ? null : new TextBlock();
                 foreach (var (name, emitted) in source.Emitted.OrderBy(unit => unit.Key, StringComparer.Ordinal))
                 {
                     source.Files[name] = CSharpEmitter.WriteWithPlaces(
                         emitted,
                         procedure => _places.TryGetValue((source, procedure), out var place) ? place : null,
                         text,
-                        source.Part.Settings.PlainArrayLoops,
+                        source.Part.Settings.Emit.PlainArrayLoops,
                         procedure => _whyOnStack.TryGetValue((source, procedure), out var why) && why.Count > 0 ? why : null,
                         HasCore,
-                        source.Part.Settings.AllowsArgumentAliasing ? null : (entry, position) => IsAliased(source, entry, position),
+                        source.Part.Settings.Emit.AllowsArgumentAliasing ? null : (entry, position) => IsAliased(source, entry, position),
                         (caller, callee) => MayReenter(source, caller, callee));
                 }
 

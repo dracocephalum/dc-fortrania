@@ -91,11 +91,11 @@ public sealed class TranslatorSearchLoopTests : IDisposable
         }
         else
         {
-            where.ShouldContain("/* A long run is looked through by the runtime and a short one by the loop; \"plainArrayLoops\": true in the translation's settings writes the loop alone. */");
+            where.ShouldContain("/* A long run is looked through by the runtime and a short one by the loop; \"plainArrayLoops\": true under \"emit\" in the translation's settings writes the loop alone. */");
             where.ShouldContain("if (_last1 >= LongRun)");
             where.ShouldContain("i = FindElement(array, _last1, value_value);");
             where.ShouldContain("if (i <= _last1)");
-            known.ShouldContain("/* A loop that looks for a value, done by the runtime; \"plainArrayLoops\": true in the translation's settings writes the loop. */");
+            known.ShouldContain("/* A loop that looks for a value, done by the runtime; \"plainArrayLoops\": true under \"emit\" in the translation's settings writes the loop. */");
             known.ShouldContain("i = FindElement(array, 40, *value);");
             known.ShouldNotContain("for (");
         }
@@ -165,17 +165,17 @@ public sealed class TranslatorSearchLoopTests : IDisposable
             Name = "Example.Toolkit",
             Settings =
             [
-                new TranslationSettings
+                new TranslationOptions
                 {
                     Folder = _root,
                     Output = "out",
-                    PlainArrayLoops = keepsLoops,
-                    Sources = [new SourceSettings { Name = "Core", Files = [new FileSettings { Paths = ["core/*.f"] }] }],
+                    Emit = { PlainArrayLoops = keepsLoops },
+                    Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/*.f"] }] }],
                 },
             ],
             Summary = Path.Combine(_root, "out", ProjectSummary.GetFileName("Example.Toolkit")),
         },
-        new TranslationOptions());
+        new TranslationRunOptions());
 
     private void Put(string text)
     {

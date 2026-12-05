@@ -500,7 +500,7 @@ says so:
   of. A caller outside every translation, a host's own code, is not seen
   at all, and has to keep the rule as a FORTRAN caller would.
 - **A setting leaves every argument behind its address**,
-  `allowsArgumentAliasing`, for sources that break the rule where the
+  `allowsArgumentAliasing` under `emit`, for sources that break the rule where the
   translator cannot see it.
 - **A method that ends by an exception stores nothing back.** That is a
   procedure it called stopping the program, after which FORTRAN has no
@@ -605,7 +605,7 @@ gains a second way beside it, under a remark that says so:
   where that is under sixteen; a longer fill is the runtime's alone,
   with no loop beside it; a longer copy keeps both, since whether two
   arrays overlap is not known until the program runs.
-- **A setting writes the loop alone**, `plainArrayLoops`, and the
+- **A setting writes the loop alone**, `plainArrayLoops` under `emit`, and the
   remark above each such loop names it.
 - **Otherwise the program chooses as it runs.** The runtime's copy is
   taken for sixteen elements or more, where it is from a sixth faster
@@ -671,7 +671,7 @@ with the constant written beside the number as a note:
 - **The bytes are in the assembly**, as a literal's are, so nothing is
   made when a program starts, and a procedure that stores into a
   constant it was passed fails as it did.
-- **A setting writes them the old way**, `inlineTextConstants`: each
+- **A setting writes them the old way**, `inlineTextConstants` under `emit`: each
   constant where it is used, as the FORTRAN has it, for a small program
   or for whoever reads the translation.
 
@@ -2921,7 +2921,7 @@ against it, reading none of its sources.
   same project, so a translation that changes nothing a caller sees
   rewrites nothing.
 - **A summary comes in an assembly or as a file.** A reference the options
-  name, `TranslationOptions.References` or the command's `--reference`, is
+  name, `TranslationRunOptions.References` or the command's `--reference`, is
   an assembly, read for its resource `Fortrania.Summary.json` without
   being loaded, or a summary file, for a project not built yet; the
   project it holds takes part as one read from its summary does. One that
@@ -2954,6 +2954,30 @@ elsewhere refuses such a file.
       ]
     }
 
+- **What changes the code that is written has a group of its own,
+  `emit`.** A setting that says neither what is translated nor where,
+  but which of two ways the same program is written, is under it, so
+  that the root of a file is its sources and its folders and nothing a
+  reader has to tell from them:
+
+      "emit": { "inlineTextConstants": true, "plainArrayLoops": true }
+
+  Three are there today, `inlineTextConstants`, `plainArrayLoops` and
+  `allowsArgumentAliasing`, each said where it shapes the code, and a
+  remark the translator writes beside what one of them would change
+  names it under its group.
+- **In code the file is `TranslationOptions`, and what one run is told
+  `TranslationRunOptions`.** The words of the documents stay: a
+  settings file holds settings. The classes are named as the platform
+  names what a component is given, options, and a part of the file is
+  nested in the class of the whole, `TranslationOptions.SourceOptions`,
+  `FileOptions`, `VariableOptions`, `LocalOptions` and `EmitOptions`, so
+  that one file has every setting with its default and its reason, and
+  a name of one of them meets no other of the platform's. The file's
+  class has the plain name, being what a plugin and a host read; the
+  run's is met by whoever calls `Translator.Run`, the command above all,
+  and is named for that call. What the run says of the runtime it
+  compiles against is its own part, `TranslationRunOptions.RuntimeOptions`.
 - **The project is what compiles them, and says the rest.** A project,
   `TranslationProject`, is an assembly: its name, which is the assembly's,
   the settings files it is made of, and where its summary is kept. Its
@@ -3105,7 +3129,7 @@ source's own on it:
   procedure once.
 
 **A project file is written only when asked.** A run told to scaffold,
-`TranslationOptions.Scaffold` or the command's `--scaffold`, writes a
+`TranslationRunOptions.Scaffold` or the command's `--scaffold`, writes a
 project file of the project's name in its folder, the folder of its
 summary, where there is none, and a `Program.cs` where it has a main
 program, which makes it an executable: a whole project from nothing, which

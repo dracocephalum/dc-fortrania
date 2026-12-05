@@ -17,12 +17,12 @@ namespace Dracocephalum.Fortrania.Plugins;
 /// </para>
 /// <para>
 /// The translator makes the plugins of each assembly it is told of, by the
-/// settings' <see cref="Translation.TranslationSettings.Plugins"/> or the
-/// options' <see cref="Translation.TranslationOptions.PluginAssemblies"/>,
+/// settings' <see cref="Translation.TranslationOptions.Plugins"/> or the
+/// options' <see cref="Translation.TranslationRunOptions.PluginAssemblies"/>,
 /// as every public type there that implements this and has a constructor
 /// that takes nothing. A program that translates through
 /// <see cref="Translation.Translator"/> may pass its own in
-/// <see cref="Translation.TranslationOptions.Plugins"/>.
+/// <see cref="Translation.TranslationRunOptions.Plugins"/>.
 /// </para>
 /// </remarks>
 public interface ITranslationPlugin

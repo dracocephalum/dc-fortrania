@@ -9,19 +9,18 @@ undecided adds it here rather than mentioning it once in a conversation.
 
 ## Decisions pending
 
-- [ ] **The translator's tunables lie loose among its settings.** What
-      changes the code a translation writes, and not what is translated or
-      where, sits at the root of the settings beside the paths and the
-      projects: `inlineTextConstants`, `plainArrayLoops` and
-      `allowsArgumentAliasing` today, and
-      those the plan has to come, the run length a copy is done at once
-      from, a translation fixed to one place for working buffers, the
-      setting that clears or fills every local, and the warnings
-      silenced. Most are about speed, and each was added on its own, with
-      a name of its own making. Close by: one group in the settings for
-      them, the ones for speed together, with one way of naming them,
-      each saying what it costs and what it gives, and settled before the
-      settings are public in the cleanup round.
+- [ ] **The translator's tunables have a group, and no one way of
+      naming.** What changes the code a translation writes is under the
+      settings' `emit`, `DESIGN.md`, *What is translated is set out in
+      settings files*: `inlineTextConstants`, `plainArrayLoops` and
+      `allowsArgumentAliasing` today. Each was added on its own, with a
+      name of its own making, two of them a choice with no word that
+      says so and one an `allows`. Those the plan has to come join them:
+      the run length a copy is done at once from, a translation fixed to
+      one place for working buffers, the setting that clears or fills
+      every local, and the warnings silenced. Close by: one way of
+      naming them, the ones for speed told from the rest, each saying
+      what it costs and what it gives, before a release fixes the names.
 - [ ] **The plan still speaks in the reference sources' words.**
       `PENDING.md` was written beside the library Fortrania was made to
       translate, and says kernels, the kernel pool and the toolkit where a

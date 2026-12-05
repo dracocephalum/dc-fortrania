@@ -137,7 +137,7 @@ public sealed class TranslatorTests : IDisposable
         Put("core/core.f", Core);
 
         // Act
-        var result = Translate(Project("Example.Toolkit", Source("Core", "core/*.f")), new TranslationOptions { Framework = "net11.0" });
+        var result = Translate(Project("Example.Toolkit", Source("Core", "core/*.f")), new TranslationRunOptions { Framework = "net11.0" });
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -222,7 +222,7 @@ public sealed class TranslatorTests : IDisposable
 
         // Act
         var refused = Translate(settings);
-        var accepted = Translate(settings, new TranslationOptions { Entry = "other" });
+        var accepted = Translate(settings, new TranslationRunOptions { Entry = "other" });
 
         // Assert
         refused.Succeeded.ShouldBeFalse();
@@ -242,7 +242,7 @@ public sealed class TranslatorTests : IDisposable
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")), Project("Example.Tool", Source("ToolMain", "tool/*.pgm")));
 
         // Act
-        var result = Translate(settings, new TranslationOptions { Entry = "MISSING" });
+        var result = Translate(settings, new TranslationRunOptions { Entry = "MISSING" });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -259,7 +259,7 @@ public sealed class TranslatorTests : IDisposable
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")), Project("Example.Tool", Source("ToolMain", "tool/*.pgm")));
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions());
+        var result = Translator.Run(settings, new TranslationRunOptions());
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -319,7 +319,7 @@ public sealed class TranslatorTests : IDisposable
         var settings = Settings(
             Project("One", Source("A", "missing/*.f"), Source("A", "missing/*.f")),
             Project("One"),
-            Project("Two", new SourceSettings { Name = "B" }));
+            Project("Two", new TranslationOptions.SourceOptions { Name = "B" }));
         settings[1].Part.Output = null;
 
         // Act
@@ -449,10 +449,10 @@ public sealed class TranslatorTests : IDisposable
         var project = Project("Example.Toolkit", Source("Core", "core/*.f"));
         project.Part.Output = "elsewhere/kit";
         project.Summary = Full("elsewhere/kit/Example.Toolkit.fortrania-summary.json");
-        var runtime = new RuntimeSettings { Project = Path.Combine(_root, "runtime/Runtime.csproj") };
+        var runtime = new TranslationRunOptions.RuntimeOptions { Project = Path.Combine(_root, "runtime/Runtime.csproj") };
 
         // Act
-        var result = Translate(project, new TranslationOptions { Runtime = runtime });
+        var result = Translate(project, new TranslationRunOptions { Runtime = runtime });
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -467,7 +467,7 @@ public sealed class TranslatorTests : IDisposable
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
 
         // Act
-        var result = Translate(settings, new TranslationOptions { Runtime = new RuntimeSettings { OmitPackageVersion = true } });
+        var result = Translate(settings, new TranslationRunOptions { Runtime = new TranslationRunOptions.RuntimeOptions { OmitPackageVersion = true } });
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -484,7 +484,7 @@ public sealed class TranslatorTests : IDisposable
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
 
         // Act
-        var result = Translate(settings, new TranslationOptions { Runtime = new RuntimeSettings { Package = "1.2.3", OmitPackageVersion = true } });
+        var result = Translate(settings, new TranslationRunOptions { Runtime = new TranslationRunOptions.RuntimeOptions { Package = "1.2.3", OmitPackageVersion = true } });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -596,7 +596,7 @@ public sealed class TranslatorTests : IDisposable
         settings.Part.Namespace = "Example.Given";
 
         // Act
-        var result = Translator.Run(settings, new TranslationOptions { Namespace = "Example.Chosen" });
+        var result = Translator.Run(settings, new TranslationRunOptions { Namespace = "Example.Chosen" });
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -623,7 +623,7 @@ public sealed class TranslatorTests : IDisposable
         Put("third/core.f", Core);
         var name = "FORTRANIA_TEST_" + Guid.NewGuid().ToString("N");
         var settings = Settings(Project("Example.Toolkit", Source("Core", $"$({name})/*.f")));
-        settings[0].Part.Variables[name] = new VariableSettings { Path = "third" };
+        settings[0].Part.Variables[name] = new TranslationOptions.VariableOptions { Path = "third" };
 
         // Act
         var fromSettings = Translate(settings);
@@ -944,7 +944,7 @@ public sealed class TranslatorTests : IDisposable
         Text("out/Example.Toolkit/Generated/Core/TWO.g.cs").ShouldContain("_text + 8 /* \"2* /\\\"q\" */, 5);");
         var block = Text("out/Example.Toolkit/Generated/Core/Core.Text.g.cs");
         block.ShouldContain("\"first\\0\\0\\02*/\\\"q\\0\\0\\0\"u8);");
-        block.ShouldContain("set \"inlineTextConstants\": true in the translation's settings");
+        block.ShouldContain("set \"inlineTextConstants\": true under \"emit\" in the translation's settings");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs").ShouldNotContain("_textBlock");
 
         var compiled = TranslatedProgram.FromSources(
@@ -963,7 +963,7 @@ public sealed class TranslatorTests : IDisposable
                   END
             """);
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
-        settings[0].Part.InlineTextConstants = true;
+        settings[0].Part.Emit.InlineTextConstants = true;
 
         // Act
         var result = Translate(settings);
@@ -1212,7 +1212,7 @@ public sealed class TranslatorTests : IDisposable
         // Assert
         result.Succeeded.ShouldBeTrue();
         var copy = Text("out/Example.Toolkit/Generated/Core/COPY.g.cs");
-        copy.ShouldContain("/* A long run is done at once and a short one by the loop; \"plainArrayLoops\": true in the translation's settings writes the loop alone. */");
+        copy.ShouldContain("/* A long run is done at once and a short one by the loop; \"plainArrayLoops\": true under \"emit\" in the translation's settings writes the loop alone. */");
         copy.ShouldContain("if (ShouldMoveElements(a, b, _last1))");
         copy.ShouldContain("i = MoveElements(a, b, _last1);");
         copy.ShouldContain("b[i - 1] = a[i - 1];");
@@ -1279,7 +1279,7 @@ public sealed class TranslatorTests : IDisposable
             }
             """;
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
-        settings[0].Part.PlainArrayLoops = keepsLoops;
+        settings[0].Part.Emit.PlainArrayLoops = keepsLoops;
 
         // Act
         var result = Translate(settings);
@@ -1296,7 +1296,7 @@ public sealed class TranslatorTests : IDisposable
         }
         else
         {
-            known.ShouldContain("/* A loop that fills, done at once; \"plainArrayLoops\": true in the translation's settings writes the loop. */");
+            known.ShouldContain("/* A loop that fills, done at once; \"plainArrayLoops\": true under \"emit\" in the translation's settings writes the loop. */");
             known.ShouldContain("i = FillElements(b, 20, 2.0);");
             known.ShouldMatch(@"i = FillElements\(c, (n|24), \*v\);");
             known.ShouldNotContain("LongRun");
@@ -1330,7 +1330,7 @@ public sealed class TranslatorTests : IDisposable
         File.Delete(Path.Combine(_root, "core/lib.f"));
 
         // Act: the tool alone, against the library's summary.
-        var apart = Translate(settings[1], new TranslationOptions { References = [Full("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json")] });
+        var apart = Translate(settings[1], new TranslationRunOptions { References = [Full("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json")] });
 
         // Assert
         apart.Succeeded.ShouldBeTrue(string.Join('\n', apart.Messages));
@@ -1356,7 +1356,7 @@ public sealed class TranslatorTests : IDisposable
         var first = Text("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json");
 
         // Act
-        var again = Translate(settings, new TranslationOptions { Force = true });
+        var again = Translate(settings, new TranslationRunOptions { Force = true });
 
         // Assert: nothing a caller sees changed, so the file is not
         // written again; and it says how APPLY is called and how deep a
@@ -1377,7 +1377,7 @@ public sealed class TranslatorTests : IDisposable
         var summary = Full("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json");
 
         // Act
-        var result = Translate(Project("Example.Tool", Source("ToolMain", "tool/*.f")), new TranslationOptions { References = [summary] });
+        var result = Translate(Project("Example.Tool", Source("ToolMain", "tool/*.f")), new TranslationRunOptions { References = [summary] });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1397,7 +1397,7 @@ public sealed class TranslatorTests : IDisposable
         File.Delete(Path.Combine(_root, "core/lib.f"));
 
         // Act: offline, the library is read from its summary.
-        var result = Translate(settings, new TranslationOptions { Fetch = FetchPolicy.Never });
+        var result = Translate(settings, new TranslationRunOptions { Fetch = FetchPolicy.Never });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1458,7 +1458,7 @@ public sealed class TranslatorTests : IDisposable
         File.Delete(Path.Combine(_root, "core/lib.f"));
 
         // Act
-        var offline = Translate(settings, new TranslationOptions { Fetch = FetchPolicy.Never });
+        var offline = Translate(settings, new TranslationRunOptions { Fetch = FetchPolicy.Never });
         var online = Translate(settings);
 
         // Assert: offline, the library is read from its summary; online, it
@@ -1479,7 +1479,7 @@ public sealed class TranslatorTests : IDisposable
         Translate(settings).Succeeded.ShouldBeTrue();
 
         // Act
-        var result = Translate(settings, new TranslationOptions { Force = true });
+        var result = Translate(settings, new TranslationRunOptions { Force = true });
 
         // Assert
         result.Succeeded.ShouldBeTrue();
@@ -1501,7 +1501,7 @@ public sealed class TranslatorTests : IDisposable
         File.Delete(Path.Combine(_root, "core/lib.f"));
 
         // Act
-        var result = Translate(Settings(toolkit, tool), new TranslationOptions { Fetch = FetchPolicy.Never });
+        var result = Translate(Settings(toolkit, tool), new TranslationRunOptions { Fetch = FetchPolicy.Never });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -1563,7 +1563,7 @@ public sealed class TranslatorTests : IDisposable
         File.Delete(Path.Combine(_root, "core/lib.f"));
 
         // Act
-        var result = Translate(Settings(tool), new TranslationOptions { References = [assembly] });
+        var result = Translate(Settings(tool), new TranslationRunOptions { References = [assembly] });
 
         // Assert: the same translation; the project file refers to no
         // project, since whoever passed the assembly refers to it.
@@ -1585,7 +1585,7 @@ public sealed class TranslatorTests : IDisposable
         var assembly = MakeAssembly("Plain", summary: null);
 
         // Act
-        var result = Translate(Settings(Project("Example.Tool", Source("ToolMain", "tool/*.f"))), new TranslationOptions { References = [assembly] });
+        var result = Translate(Settings(Project("Example.Tool", Source("ToolMain", "tool/*.f"))), new TranslationRunOptions { References = [assembly] });
 
         // Assert: what the program calls is then defined nowhere.
         result.Messages.ShouldContain(message => !message.IsError && message.Text.Contains("calls APPLY, which no source of the translation defines", StringComparison.Ordinal));
@@ -1603,7 +1603,7 @@ public sealed class TranslatorTests : IDisposable
         var second = MakeAssembly("Example.Second", summary.Replace("\"Example.Toolkit\"", "\"Example.Second\"", StringComparison.Ordinal));
 
         // Act
-        var result = Translate(Settings(Project("Example.Tool", Source("ToolMain", "tool/*.f"))), new TranslationOptions { References = [first, second] });
+        var result = Translate(Settings(Project("Example.Tool", Source("ToolMain", "tool/*.f"))), new TranslationRunOptions { References = [first, second] });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1620,7 +1620,7 @@ public sealed class TranslatorTests : IDisposable
         var assembly = MakeAssembly("Example.Toolkit", Text("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json"));
 
         // Act
-        var result = Translate(settings, new TranslationOptions { References = [assembly] });
+        var result = Translate(settings, new TranslationRunOptions { References = [assembly] });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1791,8 +1791,8 @@ public sealed class TranslatorTests : IDisposable
             Name = "Example.Both",
             Settings =
             [
-                new TranslationSettings { Folder = _root, Output = "out/a", Sources = [Source("A", "a/*.f")] },
-                new TranslationSettings { Folder = _root, Output = "out/b", Sources = [Source("B", "b/*.f")] },
+                new TranslationOptions { Folder = _root, Output = "out/a", Sources = [Source("A", "a/*.f")] },
+                new TranslationOptions { Folder = _root, Output = "out/b", Sources = [Source("B", "b/*.f")] },
             ],
         };
 
@@ -1842,7 +1842,7 @@ public sealed class TranslatorTests : IDisposable
         Directory.Delete(Path.Combine(_root, "out/Example.Toolkit/Generated"), recursive: true);
 
         // Act
-        var result = Translate(project, new TranslationOptions { Fetch = FetchPolicy.Never });
+        var result = Translate(project, new TranslationRunOptions { Fetch = FetchPolicy.Never });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1861,7 +1861,7 @@ public sealed class TranslatorTests : IDisposable
         Put("out/Example.Toolkit/Generated/.fortrania-manifest.json", "not a manifest");
 
         // Act
-        var result = Translate(project, new TranslationOptions { Fetch = FetchPolicy.Never });
+        var result = Translate(project, new TranslationRunOptions { Fetch = FetchPolicy.Never });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -1875,13 +1875,13 @@ public sealed class TranslatorTests : IDisposable
         // its own, whose manifest lists none.
         Put("core/core.f", Core);
         var project = Project("Example.Toolkit", Source("Core", "core/*.f"));
-        project.Settings = [project.Part, new TranslationSettings { Folder = _root, Output = "out/Example.Toolkit/more" }];
+        project.Settings = [project.Part, new TranslationOptions { Folder = _root, Output = "out/Example.Toolkit/more" }];
         Translate(project).Succeeded.ShouldBeTrue();
         Text("out/Example.Toolkit/more/Generated/.fortrania-manifest.json").ShouldBe("{\n  \"sources\": {}\n}\n");
         File.Delete(Path.Combine(_root, "core/core.f"));
 
         // Act
-        var result = Translate(project, new TranslationOptions { Fetch = FetchPolicy.Never });
+        var result = Translate(project, new TranslationRunOptions { Fetch = FetchPolicy.Never });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -1900,7 +1900,7 @@ public sealed class TranslatorTests : IDisposable
         // Act
         var result = Translate(
             Project("Example.Tool", Source("ToolMain", "tool/*.pgm")),
-            new TranslationOptions { References = [Full("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json")] });
+            new TranslationRunOptions { References = [Full("out/Example.Toolkit/Example.Toolkit.fortrania-summary.json")] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -2136,19 +2136,19 @@ public sealed class TranslatorTests : IDisposable
     // A run that scaffolds, as most of these tests look at the project files
     // too, and whose project files refer to a runtime of a version that does
     // not change with the translator's, unless the options say otherwise.
-    private static TranslationResult Translate(IReadOnlyList<TranslationProject> projects, TranslationOptions? options = null)
+    private static TranslationResult Translate(IReadOnlyList<TranslationProject> projects, TranslationRunOptions? options = null)
     {
-        options ??= new TranslationOptions();
+        options ??= new TranslationRunOptions();
         options.Scaffold = true;
         if (options.Runtime is { Project: null, Package: null, OmitPackageVersion: false })
         {
-            options.Runtime = new RuntimeSettings { Package = "1.2.3" };
+            options.Runtime = new TranslationRunOptions.RuntimeOptions { Package = "1.2.3" };
         }
 
         return Translator.Run(projects, options);
     }
 
-    private static TranslationResult Translate(TranslationProject project, TranslationOptions? options = null) => Translate([project], options);
+    private static TranslationResult Translate(TranslationProject project, TranslationRunOptions? options = null) => Translate([project], options);
 
     // A run of the projects given.
     private static List<TranslationProject> Settings(params TranslationProject[] projects) => [.. projects];
@@ -2156,14 +2156,14 @@ public sealed class TranslatorTests : IDisposable
     // A project of one settings file, as a file in the test's folder would
     // give it: written under out/, to a folder of its name, with its summary
     // there as well, beside its project file.
-    private TranslationProject Project(string name, params SourceSettings[] sources) => new()
+    private TranslationProject Project(string name, params TranslationOptions.SourceOptions[] sources) => new()
     {
         Name = name,
-        Settings = [new TranslationSettings { Folder = _root, Output = "out/" + name, Sources = [.. sources] }],
+        Settings = [new TranslationOptions { Folder = _root, Output = "out/" + name, Sources = [.. sources] }],
         Summary = Path.Combine(_root, "out", name, ProjectSummary.GetFileName(name)),
     };
 
-    private static SourceSettings Source(string name, params string[] files) => new() { Name = name, Files = [new FileSettings { Paths = [.. files] }] };
+    private static TranslationOptions.SourceOptions Source(string name, params string[] files) => new() { Name = name, Files = [new TranslationOptions.FileOptions { Paths = [.. files] }] };
 
     private void Put(string path, string text)
     {

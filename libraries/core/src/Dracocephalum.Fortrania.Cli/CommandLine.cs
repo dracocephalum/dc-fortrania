@@ -280,7 +280,7 @@ internal static class CommandLine
 
         // Every path in the settings is taken from where the file lies, so
         // that a translation is the same from whatever folder it is run.
-        var result = Translator.Run(ToProject(name, arguments, loaded, workingDirectory), new TranslationOptions
+        var result = Translator.Run(ToProject(name, arguments, loaded, workingDirectory), new TranslationRunOptions
         {
             Force = arguments.Flags.Contains("--force"),
             Fetch = fetch,
@@ -292,7 +292,7 @@ internal static class CommandLine
             Namespace = arguments.Values.GetValueOrDefault("--namespace"),
             Scaffold = scaffold,
             Entry = arguments.Values.GetValueOrDefault("--entry"),
-            Framework = arguments.Values.GetValueOrDefault("--framework") ?? TranslationOptions.DefaultFramework,
+            Framework = arguments.Values.GetValueOrDefault("--framework") ?? TranslationRunOptions.DefaultFramework,
         });
         foreach (var message in result.Messages)
         {
@@ -323,7 +323,7 @@ internal static class CommandLine
         return null;
     }
 
-    private static TranslationProject ToProject(string name, Arguments arguments, List<(string Path, TranslationSettings Settings)> loaded, string workingDirectory) => new()
+    private static TranslationProject ToProject(string name, Arguments arguments, List<(string Path, TranslationOptions Settings)> loaded, string workingDirectory) => new()
     {
         Name = name,
         Settings = [.. loaded.Select(file => file.Settings)],
@@ -347,7 +347,7 @@ internal static class CommandLine
                 return true;
             }
 
-            var read = settingsPaths.SelectMany(path => new[] { path, TranslationSettings.GetLocalFile(path) }.Where(File.Exists));
+            var read = settingsPaths.SelectMany(path => new[] { path, TranslationOptions.GetLocalFile(path) }.Where(File.Exists));
             var lines = read.Concat(result.Read).Select(file => "read " + file)
                 .Concat(result.Patterns.Select(pattern => "pattern " + pattern))
                 .Concat(result.Ignored.Select(file => "ignored " + file))
@@ -367,9 +367,9 @@ internal static class CommandLine
     // working folder where nothing is, and what each says; nothing, with
     // each problem said, where one is not there or is not settings. A file
     // named twice, or both by itself and by its folder, is taken once.
-    private static List<(string Path, TranslationSettings Settings)>? Load(IReadOnlyList<string> named, string workingDirectory, TextWriter error)
+    private static List<(string Path, TranslationOptions Settings)>? Load(IReadOnlyList<string> named, string workingDirectory, TextWriter error)
     {
-        var loaded = new List<(string Path, TranslationSettings Settings)>();
+        var loaded = new List<(string Path, TranslationOptions Settings)>();
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var failed = false;
         foreach (var name in named.Count == 0 ? [null] : named.Cast<string?>())
@@ -384,7 +384,7 @@ internal static class CommandLine
             {
                 try
                 {
-                    loaded.Add((path, TranslationSettings.Load(path)));
+                    loaded.Add((path, TranslationOptions.Load(path)));
                 }
                 catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
                 {

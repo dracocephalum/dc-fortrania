@@ -133,7 +133,7 @@ internal static class ArrayLoopPass
         // A fill of a length known to be long needs no loop beside it.
         if (source is null && known is not null)
         {
-            return [new TreeStatement.Note($"A loop that fills, done at once; \"{Setting}\": true in the translation's settings writes the loop."), done];
+            return [new TreeStatement.Note($"A loop that fills, done at once; \"{Setting}\": true under \"emit\" in the translation's settings writes the loop."), done];
         }
 
         TreeExpression condition = source is null
@@ -141,7 +141,7 @@ internal static class ArrayLoopPass
             : new TreeExpression.Call(runtime + ShouldMove, [source, target, last]);
         return
         [
-            new TreeStatement.Note($"A long run is done at once and a short one by the loop; \"{Setting}\": true in the translation's settings writes the loop alone."),
+            new TreeStatement.Note($"A long run is done at once and a short one by the loop; \"{Setting}\": true under \"emit\" in the translation's settings writes the loop alone."),
             new TreeStatement.If([new TreeStatement.Branch(condition, [done]), new TreeStatement.Branch(null, [loop])]),
         ];
     }
@@ -195,13 +195,13 @@ internal static class ArrayLoopPass
         ];
         if (known is not null)
         {
-            return [new TreeStatement.Note($"A loop that looks for a value, done by the runtime; \"{Setting}\": true in the translation's settings writes the loop."), .. atOnce];
+            return [new TreeStatement.Note($"A loop that looks for a value, done by the runtime; \"{Setting}\": true under \"emit\" in the translation's settings writes the loop."), .. atOnce];
         }
 
         var isLong = new TreeExpression.Binary(TreeExpression.Operation.GreaterOrEqual, last, new TreeExpression.Local(runtime + LongRunName));
         return
         [
-            new TreeStatement.Note($"A long run is looked through by the runtime and a short one by the loop; \"{Setting}\": true in the translation's settings writes the loop alone."),
+            new TreeStatement.Note($"A long run is looked through by the runtime and a short one by the loop; \"{Setting}\": true under \"emit\" in the translation's settings writes the loop alone."),
             new TreeStatement.If([new TreeStatement.Branch(isLong, atOnce), new TreeStatement.Branch(null, [loop])]),
         ];
     }
