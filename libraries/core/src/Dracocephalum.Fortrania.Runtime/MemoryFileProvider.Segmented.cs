@@ -19,7 +19,7 @@ sealed partial class MemoryFileProvider
     // has how it is read without a lock while it grows. A file dropped
     // with its provider is left to a finalizer, so the collector is told
     // of what it holds.
-    private sealed class SegmentedContents(FortranHeap heap) : Contents
+    private sealed class SegmentedContents(IFortranHeap heap) : Contents
     {
         private readonly SegmentedMemory _memory = new(heap, isLeftToAFinalizer: true);
 

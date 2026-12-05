@@ -31,17 +31,18 @@ internal
 #else
 public
 #endif
-sealed unsafe class FortranHeapBlock : IDisposable
+sealed unsafe class FortranHeapBlock : IFortranHeapBlock
 {
     private byte* _address;
     private int _isDisposed;
 
-    internal FortranHeapBlock(FortranHeap heap, byte* address, long length, int alignment)
+    internal FortranHeapBlock(FortranHeap heap, byte* address, long length, int alignment, FortranHeapUse use)
     {
         Heap = heap;
         _address = address;
         Length = length;
         Alignment = alignment;
+        Use = use;
     }
 
     /// <summary>Gets the heap the block was taken from, and goes back to.</summary>
@@ -52,6 +53,9 @@ sealed unsafe class FortranHeapBlock : IDisposable
 
     /// <summary>Gets the power of two the block's address is a multiple of.</summary>
     public int Alignment { get; }
+
+    /// <summary>Gets what the memory is for, as it was taken.</summary>
+    public FortranHeapUse Use { get; }
 
     /// <summary>Gets a value indicating whether the block has been given back.</summary>
     public bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
@@ -85,7 +89,7 @@ sealed unsafe class FortranHeapBlock : IDisposable
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
-        _address = (byte*)Heap.Reallocate(_address, (nuint)Math.Max(Length, 1), (nuint)Math.Max(bytes, 1), (nuint)Alignment);
+        _address = (byte*)Heap.Reallocate(_address, (nuint)Math.Max(Length, 1), (nuint)Math.Max(bytes, 1), (nuint)Alignment, Use);
         Length = bytes;
     }
 
@@ -102,6 +106,6 @@ sealed unsafe class FortranHeapBlock : IDisposable
             NativeMemory.Clear(_address, (nuint)Length);
         }
 
-        Heap.Free(_address, (nuint)Math.Max(Length, 1));
+        Heap.Free(_address, (nuint)Math.Max(Length, 1), Use);
     }
 }

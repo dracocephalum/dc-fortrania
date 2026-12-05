@@ -10,7 +10,7 @@ using System.Numerics;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// The memory one context holds, taken from a <see cref="FortranHeap"/>:
+/// The memory one context holds, taken from an <see cref="IFortranHeap"/>:
 /// what its program units keep between calls and the copies of its arena.
 /// It is the one place that says how much a context holds and of what, and
 /// that gives all of it back when the context is disposed.
@@ -22,7 +22,9 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// that a context of a thousand program units takes a few chunks from the
 /// heap and not a thousand blocks: <see cref="Allocate"/>. What is large,
 /// or is given back before the context ends, is a block of the heap's by
-/// itself: <see cref="AllocateBlock"/> and <see cref="FreeBlock"/>.
+/// itself: <see cref="AllocateBlock"/> and <see cref="FreeBlock"/>. A
+/// chunk holds pieces of one use and no other, so that the heap, which is
+/// told the use with every chunk, can give each use memory of its own.
 /// </para>
 /// <para>
 /// Nothing it hands out ever moves. Like the context it serves one caller
@@ -52,26 +54,31 @@ sealed unsafe class FortranHeapContext : IDisposable
     // A chunk begins on a line of cache, which is the most any piece asks.
     private const nuint ChunkAlignment = 64;
 
-    private readonly FortranHeap _heap;
-    private readonly List<nint> _chunks = [];
+    private static readonly int Uses = Enum.GetValues<FortranHeapUse>().Length;
 
-    // Every block taken by itself that has not been given back, with its
-    // bytes and what it is for.
-    private readonly Dictionary<nint, (long Bytes, FortranHeapUse Use)> _blocks = [];
+    private readonly IFortranHeap _heap;
+    private readonly List<IFortranHeapBlock> _chunks = [];
 
-    private readonly long[] _bytesByUse = new long[Enum.GetValues<FortranHeapUse>().Length];
+    // Every block taken by itself that has not been given back, by its
+    // address, with what it is for. A block is asked its address once,
+    // when it is taken.
+    private readonly Dictionary<nint, (IFortranHeapBlock Block, long Bytes, FortranHeapUse Use)> _blocks = [];
 
-    // The chunk being carved, and how much of it is taken.
-    private byte* _chunk;
-    private int _taken = ChunkBytes;
+    private readonly long[] _bytesByUse = new long[Uses];
+
+    // The chunk being carved for each use, and how much of it is taken:
+    // all of it where there is none yet.
+    private readonly nint[] _chunk = new nint[Uses];
+    private readonly int[] _taken = new int[Uses];
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="FortranHeapContext"/> class.</summary>
     /// <param name="heap">Where its memory comes from; the system's own is <see cref="FortranHeap.Native"/>.</param>
-    internal FortranHeapContext(FortranHeap heap)
+    internal FortranHeapContext(IFortranHeap heap)
     {
         ArgumentNullException.ThrowIfNull(heap);
         _heap = heap;
+        Array.Fill(_taken, ChunkBytes);
     }
 
     /// <summary>
@@ -106,20 +113,23 @@ sealed unsafe class FortranHeapContext : IDisposable
             return AllocateBlock(bytes, alignment, zeroed: true, use);
         }
 
-        var start = (_taken + alignment - 1) & -alignment;
+        ref var taken = ref _taken[(int)use];
+        ref var carved = ref _chunk[(int)use];
+        var start = (taken + alignment - 1) & -alignment;
         if (start + bytes > ChunkBytes)
         {
             // What is left of the chunk before is left: under a quarter
             // of it, since no piece is larger.
-            _chunk = (byte*)_heap.Allocate(ChunkBytes, ChunkAlignment, zeroed: true);
-            _chunks.Add((nint)_chunk);
+            var chunk = _heap.Rent(ChunkBytes, use, (int)ChunkAlignment, zeroed: true);
+            _chunks.Add(chunk);
+            carved = (nint)chunk.Address;
             ReservedBytes += ChunkBytes;
             start = 0;
         }
 
-        _taken = start + (int)bytes;
+        taken = start + (int)bytes;
         _bytesByUse[(int)use] += bytes;
-        return _chunk + start;
+        return (byte*)carved + start;
     }
 
     /// <summary>Takes a block of the heap by itself, which <see cref="FreeBlock"/> gives back, or disposing the context.</summary>
@@ -139,11 +149,12 @@ sealed unsafe class FortranHeapContext : IDisposable
         }
 
         bytes = Math.Max(bytes, 1);
-        var block = (byte*)_heap.Allocate(checked((nuint)bytes), (nuint)alignment, zeroed);
-        _blocks.Add((nint)block, (bytes, use));
+        var block = _heap.Rent(bytes, use, alignment, zeroed);
+        var address = block.Address;
+        _blocks.Add((nint)address, (block, bytes, use));
         ReservedBytes += bytes;
         _bytesByUse[(int)use] += bytes;
-        return block;
+        return address;
     }
 
     /// <summary>Gives a block back to the heap. No address into it may be used afterwards.</summary>
@@ -158,7 +169,7 @@ sealed unsafe class FortranHeapContext : IDisposable
 
         ReservedBytes -= held.Bytes;
         _bytesByUse[(int)held.Use] -= held.Bytes;
-        _heap.Free(block, (nuint)held.Bytes);
+        held.Block.Dispose();
     }
 
     /// <summary>Gives everything back to the heap. No address handed out may be used afterwards.</summary>
@@ -172,17 +183,18 @@ sealed unsafe class FortranHeapContext : IDisposable
         _isDisposed = true;
         foreach (var chunk in _chunks)
         {
-            _heap.Free((void*)chunk, ChunkBytes);
+            chunk.Dispose();
         }
 
-        foreach (var (block, held) in _blocks)
+        foreach (var held in _blocks.Values)
         {
-            _heap.Free((void*)block, (nuint)held.Bytes);
+            held.Block.Dispose();
         }
 
         _chunks.Clear();
         _blocks.Clear();
-        _chunk = null;
+        Array.Clear(_chunk);
+        Array.Fill(_taken, ChunkBytes);
         ReservedBytes = 0;
         Array.Clear(_bytesByUse);
     }

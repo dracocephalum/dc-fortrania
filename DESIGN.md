@@ -919,7 +919,7 @@ provider.
 memory that never moves: `StateMemory`, what program units keep between
 calls, and `BufferArena`, the copies of the working buffers. Both take it
 from the context's `FortranHeapContext`, `context.Heap`, which takes it
-from a `FortranHeap` that contexts may share. The names follow the rule
+from an `IFortranHeap` that contexts may share. The names follow the rule
 of input and output: the plain one is shared and safe for several
 threads, and the one that ends in `Context` is one context's, serves one
 caller at a time and takes no lock.
@@ -929,7 +929,10 @@ caller at a time and takes no lock.
   are cut one after another from chunks of 64 KB, each zero, and a
   context of a thousand units takes a few chunks from the heap where it
   took a thousand blocks. A piece larger than a quarter of a chunk is a
-  block of its own. What is left at the end of a chunk is left.
+  block of its own. What is left at the end of a chunk is left. A chunk
+  holds pieces of one use, so each use has a run of chunks of its own,
+  and the heap, told the use with every chunk, can give each its own
+  kind of memory.
 - **What is large, or given back early, is a block of the heap's by
   itself.** A copy of the arena is both: it is replaced when a library
   that needs more is made, and the old one freed when the call that may
@@ -950,15 +953,46 @@ caller at a time and takes no lock.
   as saved state and as working buffers, and `ReservedBytes` what is
   taken from the heap, chunks whole. `StateMemory.Allocated` and
   `BufferArena.Bytes` say what they said.
-- **A `FortranHeap` is where the memory comes from**, and has two calls,
-  one to take a block and one to give it back. `FortranHeap.Native` is
-  the system's own, and what a context is given unless its options give
-  another. One deriving from it gives memory that never moves, which is
-  all that is asked of it.
+- **What the runtime asks of a heap is one call, `IFortranHeap.Rent`**,
+  which gives a block that gives itself back, `IFortranHeapBlock`: an
+  address, a length, a way to make it longer, and `Dispose`. A context, a
+  `FortranIO` and a provider of files in memory are given the interface
+  and call nothing else of a heap, so a heap that is a host's own from
+  the ground up implements those two and derives from nothing. It was
+  not so at first: the runtime called a heap's own two calls for a bare
+  block where it kept count of the pieces itself, a context's chunks and
+  a file's pieces, which only a heap derived from the runtime's class
+  could serve, and which let what a heap is made of show in three of its
+  callers.
+- **A block is asked where it is once.** Whoever holds a block takes its
+  address when it is rented or made longer, and keeps it: a context the
+  address of the chunk it carves, a file in pieces an array of its
+  pieces' addresses, a file in one block the block with its address as
+  one object a reader takes whole. So nothing that reads or writes calls
+  through the interface, and a record is read as it was. Measured,
+  three runs of each against the runtime before, interleaved, each a
+  ratio to a baseline the change does not touch: reading a file in
+  pieces 1.03 where it was 1.06 and 1.07, reading one in a block 0.85
+  where it was 0.91, writing one 0.92 where it was 0.93 to 0.99, and
+  touching and running over a context's state the same. What it costs
+  is where blocks are taken: making a context's memory and carving 256
+  units of it read 0.25 to 0.26 of taking a block of the system's for
+  each, where it read 0.20 to 0.25, some ten nanoseconds a unit, once,
+  for the object a chunk now is and a use that is looked up.
+- **A heap is told what the memory is for**, `FortranHeapUse`, with
+  every block and again when it is given back: saved state, working
+  buffers, or what is held of a file. One that keeps the memory of each
+  use apart, pinned arrays for one and the system's for another, chooses
+  by it and finds by it where a block goes back.
+- **A `FortranHeap` is a heap that only says where the bytes come
+  from**, and has two calls to derive, one to take a bare block and one
+  to give it back; `Rent` and the block are made of those for it.
+  `FortranHeap.Native` is the system's own. One deriving from it gives
+  memory that never moves, which is all that is asked of it.
 - **Taking a bare block and giving one back are a heap's own to do, and
-  nobody's to call.** They are what a heap is derived to give, and the
-  runtime calls them for the pieces it keeps count of itself; whoever
-  else wants memory takes a block that gives itself back, `Rent`, and
+  nobody's to call**, the runtime no more than a host. They are what a
+  heap is derived to give; whoever
+  wants memory takes a block that gives itself back, `Rent`, and
   disposes it. A block given back by hand can be given back twice, to
   another heap, or with a length that is not its own, and a handle that
   is disposed can be none of those. It is the platform's own shape for
@@ -2470,7 +2504,7 @@ in every type. Three rules:
 
 | Object | Is given | Makes, and so disposes | Changes after it is made |
 |---|---|---|---|
-| A `FortranHeap` | nothing; one put around another, that other | nothing: a block is its taker's to give back | nothing |
+| A heap, `IFortranHeap` | nothing; one put around another, that other | nothing: a block is its taker's to give back | nothing |
 | `MemoryFileProvider` | a heap; memory a host mounts | the memory of the files programs make | which files there are, and what they hold |
 | `StreamFileProvider` | streams a host mounts, each to be disposed or left open as the host says | nothing but the streams it was told to dispose | which streams are mounted |
 | `DiskFileProvider`, `ConsoleFileProvider`, `NullFileProvider` | nothing | nothing they keep | nothing |

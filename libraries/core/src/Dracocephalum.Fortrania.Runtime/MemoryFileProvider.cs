@@ -64,14 +64,14 @@ public
 sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
 {
     private readonly Lock _naming = new();
-    private readonly FortranHeap _heap;
+    private readonly IFortranHeap _heap;
 
     // Read and changed under the lock.
     private readonly Dictionary<string, Contents> _files = new(StringComparer.Ordinal);
 
     /// <summary>Initializes a new instance of the <see cref="MemoryFileProvider"/> class.</summary>
     /// <param name="heap">Where the memory of the files programs make comes from; the system's own, <see cref="FortranHeap.Native"/>, when left <see langword="null"/>.</param>
-    public MemoryFileProvider(FortranHeap? heap = null) => _heap = heap ?? FortranHeap.Native;
+    public MemoryFileProvider(IFortranHeap? heap = null) => _heap = heap ?? FortranHeap.Native;
 
     /// <summary>Gets the number of files there are.</summary>
     public int Count
@@ -86,7 +86,7 @@ sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
     }
 
     /// <summary>Gets where the memory of the files programs make comes from.</summary>
-    public FortranHeap Heap => _heap;
+    public IFortranHeap Heap => _heap;
 
     /// <summary>
     /// Gets how the memory of a file is laid out: in pieces, which it is

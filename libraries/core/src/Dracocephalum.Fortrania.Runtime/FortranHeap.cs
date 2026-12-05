@@ -44,7 +44,7 @@ internal
 #else
 public
 #endif
-abstract unsafe class FortranHeap
+abstract unsafe class FortranHeap : IFortranHeap
 {
     /// <summary>
     /// Gets the heap of native memory, which is what a context takes its
@@ -75,6 +75,7 @@ abstract unsafe class FortranHeap
     /// <param name="bytes">The bytes it is to have, more than none.</param>
     /// <param name="alignment">What its address is to be a multiple of: a power of two.</param>
     /// <param name="zeroed">Whether its bytes are to be zero; otherwise they are whatever was there.</param>
+    /// <param name="use">What the memory is for.</param>
     /// <returns>The block's address, which never changes.</returns>
     /// <remarks>
     /// A block to be zero is asked of the system as zero wherever the
@@ -86,7 +87,7 @@ abstract unsafe class FortranHeap
     /// and in what the process holds.
     /// </remarks>
     /// <exception cref="System.OutOfMemoryException">There is no such block to be had.</exception>
-    protected internal abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed);
+    protected internal abstract void* Allocate(nuint bytes, nuint alignment, bool zeroed, FortranHeapUse use);
 
     /// <summary>Gives a block back. No address into it may be used afterwards.</summary>
     /// <param name="block">An address <see cref="Allocate"/> of this heap gave, and that was not freed since.</param>
@@ -95,7 +96,8 @@ abstract unsafe class FortranHeap
     /// Whoever holds a block knows them, and a heap is spared keeping them
     /// for every block: one that hands blocks out again sorts them by it.
     /// </param>
-    protected internal abstract void Free(void* block, nuint bytes);
+    /// <param name="use">What the memory was for, as it was taken: a heap that keeps the memory of each use apart finds by it where the block goes back.</param>
+    protected internal abstract void Free(void* block, nuint bytes, FortranHeapUse use);
 
     /// <summary>
     /// Makes a block longer or shorter, where it lies if that can be done
@@ -111,12 +113,13 @@ abstract unsafe class FortranHeap
     /// <param name="bytes">The bytes the block has.</param>
     /// <param name="newBytes">The bytes it is to have.</param>
     /// <param name="alignment">The alignment the block was taken with, which the block given has too.</param>
+    /// <param name="use">What the memory is for, as it was taken.</param>
     /// <returns>The block, where it is now. What it gained is not cleared.</returns>
-    protected internal virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+    protected internal virtual void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment, FortranHeapUse use)
     {
-        var moved = Allocate(newBytes, alignment, zeroed: false);
+        var moved = Allocate(newBytes, alignment, zeroed: false, use);
         NativeMemory.Copy(block, moved, Math.Min(bytes, newBytes));
-        Free(block, bytes);
+        Free(block, bytes, use);
         return moved;
     }
 
@@ -125,10 +128,11 @@ abstract unsafe class FortranHeap
     /// it is disposed, for memory that lives by itself.
     /// </summary>
     /// <param name="bytes">The bytes wanted; a block of none is still a block.</param>
+    /// <param name="use">What the memory is for.</param>
     /// <param name="alignment">A power of two the address is to be a multiple of.</param>
     /// <param name="zeroed">Whether the block is to be zeros.</param>
     /// <returns>The block, the caller's to dispose.</returns>
-    public FortranHeapBlock Rent(long bytes, int alignment = 16, bool zeroed = false)
+    public FortranHeapBlock Rent(long bytes, FortranHeapUse use, int alignment = 16, bool zeroed = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         if (alignment <= 0 || (alignment & (alignment - 1)) != 0)
@@ -136,9 +140,12 @@ abstract unsafe class FortranHeap
             throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "An alignment is a power of two.");
         }
 
-        var address = (byte*)Allocate((nuint)Math.Max(bytes, 1), (nuint)alignment, zeroed);
-        return new FortranHeapBlock(this, address, bytes, alignment);
+        var address = (byte*)Allocate((nuint)Math.Max(bytes, 1), (nuint)alignment, zeroed, use);
+        return new FortranHeapBlock(this, address, bytes, alignment, use);
     }
+
+    /// <inheritdoc/>
+    IFortranHeapBlock IFortranHeap.Rent(long bytes, FortranHeapUse use, int alignment, bool zeroed) => Rent(bytes, use, alignment, zeroed);
 
     // The system has memory that is zero and memory at an alignment, and
     // not both in one call. So a block is taken with room before it, zero
@@ -147,7 +154,7 @@ abstract unsafe class FortranHeap
     // the one the system gave, which is what is given back.
     private sealed class NativeHeap : FortranHeap
     {
-        protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
+        protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed, FortranHeapUse use)
         {
             var whole = checked(bytes + Room(alignment));
             var taken = (byte*)(zeroed ? NativeMemory.AllocZeroed(whole) : NativeMemory.Alloc(whole));
@@ -156,9 +163,9 @@ abstract unsafe class FortranHeap
             return block;
         }
 
-        protected internal override void Free(void* block, nuint bytes) => NativeMemory.Free(((byte**)block)[-1]);
+        protected internal override void Free(void* block, nuint bytes, FortranHeapUse use) => NativeMemory.Free(((byte**)block)[-1]);
 
-        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment)
+        protected internal override void* Reallocate(void* block, nuint bytes, nuint newBytes, nuint alignment, FortranHeapUse use)
         {
             var taken = ((byte**)block)[-1];
             var offset = (nuint)((byte*)block - taken);

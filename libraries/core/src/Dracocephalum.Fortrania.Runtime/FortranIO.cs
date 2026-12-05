@@ -101,7 +101,7 @@ sealed partial class FortranIO : IDisposable
     /// </exception>
     public FortranIO(
         FortranIOOptions options,
-        FortranHeap heap,
+        IFortranHeap heap,
         IEnumerable<IFortranFileProvider> providers,
         IReadOnlyDictionary<string, FortranFileRequestPredicate>? ruleConditions = null)
     {
@@ -189,7 +189,7 @@ sealed partial class FortranIO : IDisposable
     public IReadOnlyList<FortranFileRule> Rules { get; }
 
     /// <summary>Gets where the memory of what is held of a file comes from.</summary>
-    public FortranHeap Heap { get; }
+    public IFortranHeap Heap { get; }
 
     /// <summary>
     /// Gets the files: every file a unit of any context has open through

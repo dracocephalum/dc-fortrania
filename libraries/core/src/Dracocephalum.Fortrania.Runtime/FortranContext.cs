@@ -67,7 +67,7 @@ sealed partial class FortranContext : IDisposable
     /// them, and none has a default: what a host gives is what it said, in
     /// its own code as through a container of services.
     /// </remarks>
-    public FortranContext(FortranContextOptions options, FortranHeap heap, FortranIO io)
+    public FortranContext(FortranContextOptions options, IFortranHeap heap, FortranIO io)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(heap);

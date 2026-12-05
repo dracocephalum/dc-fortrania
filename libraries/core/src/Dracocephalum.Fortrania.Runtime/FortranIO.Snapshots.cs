@@ -108,14 +108,14 @@ sealed unsafe partial class FortranIO
     // A block of the heap the size of the file, with the file read into
     // it through a file of the provider's. The length is what was read,
     // which is the block's unless the file was made shorter meanwhile.
-    private FortranHeapBlock ReadWhole(IFortranFileProvider provider, in FortranFileRequest request, out long length)
+    private IFortranHeapBlock ReadWhole(IFortranFileProvider provider, in FortranFileRequest request, out long length)
     {
         using var file = provider.Open(ForReading(in request));
         return ReadWhole(file, out length);
     }
 
     // The same of a file that is open already.
-    private FortranHeapBlock ReadWhole(FortranFile file, out long length)
+    private IFortranHeapBlock ReadWhole(FortranFile file, out long length)
     {
         if (!file.CanSeek)
         {
@@ -125,7 +125,7 @@ sealed unsafe partial class FortranIO
         length = file.Length;
 
         // A page's alignment, so that the block lies as a mapping would.
-        var memory = Heap.Rent(length, Environment.SystemPageSize);
+        var memory = Heap.Rent(length, FortranHeapUse.Files, Environment.SystemPageSize);
         try
         {
             var address = memory.Address;
@@ -155,9 +155,9 @@ sealed unsafe partial class FortranIO
     // A file that takes bytes in order, read to its end: in a block made
     // twice as long whenever it is full, which may move it, since nobody
     // has it yet.
-    private FortranHeapBlock ReadToEnd(FortranFile file, out long length)
+    private IFortranHeapBlock ReadToEnd(FortranFile file, out long length)
     {
-        var memory = Heap.Rent(FirstInOrderBytes, Environment.SystemPageSize);
+        var memory = Heap.Rent(FirstInOrderBytes, FortranHeapUse.Files, Environment.SystemPageSize);
         try
         {
             long done = 0;
@@ -271,11 +271,12 @@ sealed unsafe partial class FortranIO
         private readonly bool _isCounted;
         private int _isDisposed;
 
-        public SnapshotBlock(FileKey key, string name, FortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
+        public SnapshotBlock(FileKey key, string name, IFortranHeapBlock memory, long length, DateTime stamp, bool isCounted)
         {
             Key = key;
             Name = name;
             Memory = memory;
+            Address = memory.Address;
             Length = length;
             Stamp = stamp;
 
@@ -307,9 +308,11 @@ sealed unsafe partial class FortranIO
         // The file's name as the program that took the snapshot gave it.
         public string Name { get; }
 
-        public FortranHeapBlock Memory { get; }
+        public IFortranHeapBlock Memory { get; }
 
-        public byte* Address => Memory.Address;
+        // Taken once, so that a file over the snapshot does not ask the
+        // block.
+        public byte* Address { get; }
 
         // What was read of the file, which is the block's length unless
         // the file was made shorter meanwhile.

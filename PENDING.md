@@ -207,12 +207,11 @@ it. Left of what was decided:
     wrapper is built.
 - **Which memory each use takes**, said by `FortranHeapOptions` and fixed
   when the heap is made: the state units keep from pinned memory, say, and
-  the arena's copies from native. A context keeps a run of chunks for each
-  use, where today `SavedState` and `WorkingBuffers` are carved from the
-  same chunks, and the heap's `Allocate` is told the use, which it is not
-  now. That is a change to the heap's own call, and to
-  `DelegatingFortranHeap`'s, so it is made with `IFortranHeap`,
-  `TODO.md`, before either is fixed by a release.
+  the arena's copies from native. What it needs of the heap's calls is
+  built: a heap is told the use with every block, a context keeps a run
+  of chunks for each use, and the runtime asks a heap through
+  `IFortranHeap`, `DESIGN.md`, *A context's memory comes from one heap*.
+  Left: the options, and a heap that chooses by them.
 - **Which is the default is measured** when there is more than one: a
   chunk taken and given back, and a context made, used and disposed, over
   each kind.

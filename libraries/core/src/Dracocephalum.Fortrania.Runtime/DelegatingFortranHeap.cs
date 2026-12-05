@@ -50,8 +50,8 @@ abstract unsafe class DelegatingFortranHeap : FortranHeap
     public override bool IsManaged => Inner.IsManaged;
 
     /// <inheritdoc/>
-    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed) => Inner.Allocate(bytes, alignment, zeroed);
+    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed, FortranHeapUse use) => Inner.Allocate(bytes, alignment, zeroed, use);
 
     /// <inheritdoc/>
-    protected internal override void Free(void* block, nuint bytes) => Inner.Free(block, bytes);
+    protected internal override void Free(void* block, nuint bytes, FortranHeapUse use) => Inner.Free(block, bytes, use);
 }

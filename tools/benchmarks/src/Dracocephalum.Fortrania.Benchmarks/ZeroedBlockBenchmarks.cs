@@ -105,7 +105,7 @@ public unsafe class ZeroedBlockBenchmarks
 
     private long TakeOfTheHeap(int bytes, int alignment, bool zeroed, int places)
     {
-        using var block = _heap.Rent(bytes, alignment, zeroed);
+        using var block = _heap.Rent(bytes, FortranHeapUse.Files, alignment, zeroed);
         return Touch(block.Address, bytes, places);
     }
 

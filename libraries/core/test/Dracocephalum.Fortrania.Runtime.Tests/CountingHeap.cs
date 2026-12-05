@@ -18,15 +18,15 @@ internal sealed unsafe class CountingHeap : DelegatingFortranHeap
 
     public int Freed => _freed;
 
-    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed)
+    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed, FortranHeapUse use)
     {
         Interlocked.Increment(ref _allocated);
-        return base.Allocate(bytes, alignment, zeroed);
+        return base.Allocate(bytes, alignment, zeroed, use);
     }
 
-    protected internal override void Free(void* block, nuint bytes)
+    protected internal override void Free(void* block, nuint bytes, FortranHeapUse use)
     {
         Interlocked.Increment(ref _freed);
-        base.Free(block, bytes);
+        base.Free(block, bytes, use);
     }
 }
