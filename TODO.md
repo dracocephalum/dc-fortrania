@@ -151,17 +151,27 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO` is made from `FortranIOOptions`, with the heaps
       `PENDING.md` plans, *A context's native memory comes from one
       heap*.
-- [ ] **A `FortranIO` is not yet an interface as a heap is.** What a
-      context asks of one is now one call, `TryResolve`, and what it is
-      given, a connection, `DESIGN.md`, *What a name stands for to a
-      statement is a connection*; both are the runtime's own. Close by:
-      `IFortranIO` with `TryResolve` and its byte order, and
-      `IFortranFileConnection` with whether the file is there, whether
-      it is another's, `Open`, `Close` and `Delete`; a context and its
-      `Local` taking the first; and `FileEntries` left on the class,
-      being a host's and no context's. Decided with it: what a
-      connection says of the `FortranIO` it is of, whose byte order an
-      `OPEN` asks last.
+- [ ] **Two paths to one file on disk are two files.** `DiskFileProvider`
+      tells one file from another by its full path, so a file reached
+      by a link, or by two links to one file, is two: an `INQUIRE` of
+      one does not find the other open, who else may have the file is
+      counted for each alone, each is held in memory by itself, and
+      where both are written and written back the last to do so wins.
+      Nothing is read that is not the file's. Of two compilers asked
+      with a hard link, the reference compiler takes the two for one
+      file and Intel's for two, `VARIANCES.md`. Telling them by the
+      system's own number for a file is the mend, and is parked for two
+      reasons. It costs: on the machine it was measured on, 36 to 43 µs
+      to ask, as much as opening the file again, where the path takes
+      under one; so it is to be asked once for each path and kept, and
+      to be an option of the provider's. And the platform has no call
+      for it: it is a native call for each system, with its own layout
+      of what comes back, where the runtime has none at all today;
+      following a link to its target, which the platform can, takes
+      longer still, 53 to 78 µs, and does nothing for two links to one
+      file. Close by: the option, the system's number kept by path, on
+      each system the runtime is tested on, when a program is met that
+      needs it.
 - [ ] **A heap cannot be put around a host's own.**
       `DelegatingFortranHeap` is put around a `FortranHeap` and hands on
       its two calls for a bare block, which a heap that is only an

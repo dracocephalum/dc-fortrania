@@ -1999,8 +1999,38 @@ connection, and this is that seen from the `FortranIO`'s side.
 - **The screen and the keyboard are connections too**, which their
   provider opens as they are: nothing of them is held or counted.
 
-It is the runtime's own for now, and is what an interface for a
-`FortranIO` would be made of: `TODO.md` has that.
+**A `FortranIO` is an interface of one call, as a heap is.**
+`IFortranIO.TryResolve` gives an `IFortranFileConnection`, and a
+context, its `Local` and its constructor take the interface: an input
+and output that is a host's own from the ground up implements those two
+and derives from nothing. `FortranIO` is the runtime's own, providers
+and rules.
+
+- **Most hosts want a provider and not this.** One that has files of
+  its own to give, a store, an archive, a network, writes an
+  `IFortranFileProvider` and gives it to a `FortranIO`, which then
+  holds, shares and synchronizes those files as its rules say. An
+  `IFortranIO` is for what decides otherwise which file a name is and
+  how it is had: another policy whole, or a stand-in that records what
+  a program opened.
+- **A connection says the byte order its input and output would have.**
+  An `OPEN` asks the file, the statement and the context first, and what
+  the name was resolved by last; that is the connection's to say, a
+  context not knowing which of two answered.
+- **Two connections are compared by asking one of them**,
+  `HasSameIdentityAs`, and what an identity is is its giver's to say.
+  The runtime's own compares the provider and the name the provider
+  gives a file to be known by. Of a disk that is the full path, so two
+  paths to one file, a link's say, are two files: `TODO.md` has what
+  that costs and what would mend it.
+- **`FileEntries` is not on it.** A context never lists files; a host
+  does, and has the class it made.
+- **Measured again with the interfaces in**, three runs against the
+  runtime before the connection: an `OPEN` and a `CLOSE` 5.11 to 5.25
+  where they were 5.34 to 5.54, and an `INQUIRE` by file 2.09 to 2.10
+  where it was 2.08 to 2.09. The tenth an `INQUIRE` seemed to lose to
+  the connection alone is not there, which is what the tool's own rule
+  says of a difference so small: it was where the compiled code lay.
 
 **Who else may have a file is a setting, `Share`.** `FortranFileShare`
 is beside `FortranFileAccess` as the platform's `FileShare` is beside

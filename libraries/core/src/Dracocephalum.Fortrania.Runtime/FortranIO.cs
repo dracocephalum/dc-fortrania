@@ -50,7 +50,7 @@ internal
 #else
 public
 #endif
-sealed partial class FortranIO : IDisposable
+sealed partial class FortranIO : IFortranIO, IDisposable
 {
     private readonly Rule[] _rules;
     private readonly FortranFileTreatment _treatment;

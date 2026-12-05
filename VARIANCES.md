@@ -38,6 +38,7 @@ program is met that needs it.
 | An unformatted record in sequence that the file ends in the middle of | reads what there is of it, and gives status 5017 only for an item past the file's end | gives status 5017 for the first item of the record | a record is fetched whole when its first item asks; it comes with records passed through a buffer |
 | An `OPEN` whose `CONVERT` has a value that is none of the four | stops the program, whether or not the statement asks for its status | gives status 5002, as for any other specifier's value it does not know | a library must not stop its host |
 | A formatted `WRITE` that fails part of the way through its list | has written what came before the failure, with no line ending | writes nothing of the record | a record is written when it is whole |
+| A file that is open by one path and asked about by another path to it, a hard link say | takes the two for one file: an `INQUIRE` by the other says it is open, and on which unit | takes them for two files, as it tells a file on disk by its full path | the system's own number for a file is a native call for each system, where the runtime has none, and costs as much to ask as the file to open; `TODO.md` has the option that would give it |
 
 ## Set against a second compiler
 
@@ -58,6 +59,7 @@ variance from the reference compiler*, has what this is for.
 | An unformatted record in sequence that the file ends in the middle of | gives the end of the file | neither |
 | A `BACKSPACE` over an unformatted record whose count after it cannot be right | gives status 0 | neither |
 | An `OPEN` whose `CONVERT` has a value that is none of its own | refuses to compile it, where the value is a constant | neither |
+| A file reached by two paths, a hard link to it say, where it is open by one and asked about by the other | says it is not open, where the reference compiler says it is and on which unit | here |
 | A statement that does not fit how its unit was opened | gives one number for nearly every such case, where the reference compiler and the runtime give two | neither |
 
 The layout of a file is the same from both: the counts around an

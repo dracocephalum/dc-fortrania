@@ -76,6 +76,14 @@ sealed partial class FortranIO
         return true;
     }
 
+    /// <inheritdoc/>
+    bool IFortranIO.TryResolve(in FortranFileRequest request, [NotNullWhen(true)] out IFortranFileConnection? connection)
+    {
+        var isTaken = TryResolve(in request, out var own);
+        connection = own;
+        return isTaken;
+    }
+
     // A context's connections: those of the FortranIO it was made with
     // are kept with the context, so that one with no FortranIO of its
     // own, which is nearly every one, looks nothing up. Those of a
@@ -338,13 +346,17 @@ sealed partial class FortranIO
     // an OPEN or an INQUIRE, asks it whether the file is there and has it
     // opened, and closes it, or deletes the file through it, when it is
     // done; one that is closed is its list's again, for the next.
-    internal sealed class Connection(UnitList units)
+    internal sealed class Connection(UnitList units) : IFortranFileConnection
     {
         private FortranFileRequest _request;
         private string? _identity;
         private bool _isDone = true;
 
         public UnitList Units { get; } = units;
+
+        // What its FortranIO says of the order of bytes, which an OPEN
+        // asks last.
+        public FortranByteOrder ByteOrder => IO.ByteOrder;
 
         public FortranIO IO { get; private set; } = null!;
 
@@ -382,6 +394,9 @@ sealed partial class FortranIO
         // giving. What an identity is is the provider's to say: of a disk,
         // the full path, so that two paths to one file, a link's say, are
         // two files here. A scratch file is like no other.
+        public bool HasSameIdentityAs(IFortranFileConnection other) =>
+            other is Connection own && HasSameIdentityAs(own);
+
         public bool HasSameIdentityAs(Connection other) =>
             Provider == other.Provider
             && _request.Status != FortranFileStatus.Scratch

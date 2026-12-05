@@ -58,7 +58,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     // What a file name stands for where the context's own FortranIO does
     // not say, which other contexts may share.
-    private readonly FortranIO _io;
+    private readonly IFortranIO _io;
 
     // The units a program is most likely to use are found without a
     // dictionary; any other number is as good a unit, and only slower.
@@ -79,7 +79,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
     /// <param name="io">What decides what a file name stands for, which other contexts may have been given too; its maker's to dispose.</param>
-    internal FortranIOContext(FortranIO io)
+    internal FortranIOContext(IFortranIO io)
     {
         ArgumentNullException.ThrowIfNull(io);
         _io = io;
@@ -88,7 +88,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // The FortranIO this context was made with, and the connections it
     // keeps for this context: the FortranIO's own to read and set, so
     // that it finds them without looking them up.
-    internal FortranIO Shared => _io;
+    internal IFortranIO Shared => _io;
 
     internal FortranIO.UnitList? Connections { get; set; }
 
@@ -123,7 +123,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// still open fails that unit's next statement with a status.
     /// </para>
     /// </remarks>
-    public FortranIO? Local { get; set; }
+    public IFortranIO? Local { get; set; }
 
     /// <summary>
     /// Gets the tag the rules of the <see cref="FortranIO"/> take this
@@ -338,7 +338,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // says once what the name stands for, and that answers everything
         // about the file. It is the unit's once the file is open, and is
         // closed here where it is not.
-        FortranIO.Connection? connection = null;
+        IFortranFileConnection? connection = null;
         var isConnected = false;
         FortranFile opened;
         try
@@ -412,7 +412,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         if (order == FortranByteOrder.Default)
         {
-            order = connection.IO.ByteOrder;
+            order = connection.ByteOrder;
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
@@ -816,12 +816,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // otherwise. A context with none of its own asks the shared one and
     // nothing more, as it did before there were any.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryResolve(in FortranFileRequest request, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out FortranIO.Connection? connection) =>
+    private bool TryResolve(in FortranFileRequest request, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IFortranFileConnection? connection) =>
         (Local is { } local && local.TryResolve(in request, out connection)) || _io.TryResolve(in request, out connection);
 
     // The unit a file is connected to: a file is the same one where what
     // two names stand for is.
-    private Unit? FindByConnection(FortranIO.Connection connection)
+    private Unit? FindByConnection(IFortranFileConnection connection)
     {
         foreach (var unit in _fast)
         {
@@ -870,38 +870,34 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Settle(unit);
         }
 
+        // A file that throws as it is closed, or whose handler does, is
+        // one unit fewer on it all the same, and is not deleted.
         try
         {
-            OnFileClosing(unit, programUnit, delete);
-        }
-        finally
-        {
-            // A file that throws as it is closed is one unit fewer on it
-            // all the same.
             try
             {
-                unit.File.Dispose();
+                OnFileClosing(unit, programUnit, delete);
             }
             finally
             {
-                // A file that is to be deleted is let go of, and what it
-                // stands for kept until it is.
-                if (delete && !unit.IsScratch)
-                {
-                    unit.Connection?.Release();
-                }
-                else
-                {
-                    unit.Connection?.Close();
-                }
+                unit.File.Dispose();
             }
+        }
+        catch
+        {
+            unit.Connection?.Close();
+            throw;
         }
 
         // A file is deleted by what opened it, whatever its name would
-        // stand for by now.
-        if (delete && !unit.IsScratch)
+        // stand for by now: through its connection, which that ends.
+        if (delete && !unit.IsScratch && unit.Connection is { } connection)
         {
-            unit.Connection?.Delete(programUnit);
+            connection.Delete(programUnit);
+        }
+        else
+        {
+            unit.Connection?.Close();
         }
     }
 
@@ -953,7 +949,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     // One connection of a unit to a file.
-    private sealed class Unit(int number, FortranFile file, FortranIO.Connection? connection, string name, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
+    private sealed class Unit(int number, FortranFile file, IFortranFileConnection? connection, string name, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
     {
         public int Number { get; } = number;
 
@@ -971,7 +967,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // which it is closed and deleted through whatever a name would
         // stand for by then; none for a screen or keyboard that is a
         // host's writer or reader, or nobody's.
-        public FortranIO.Connection? Connection { get; } = connection;
+        public IFortranFileConnection? Connection { get; } = connection;
 
         public string Name { get; } = name;
 

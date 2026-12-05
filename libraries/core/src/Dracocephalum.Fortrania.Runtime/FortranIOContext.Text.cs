@@ -1163,7 +1163,7 @@ sealed unsafe partial class FortranIOContext
         ReleaseStandard(index);
 
         FortranFile file;
-        FortranIO.Connection? connection = null;
+        IFortranFileConnection? connection = null;
         try
         {
             switch (source)

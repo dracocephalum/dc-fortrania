@@ -156,7 +156,7 @@ public class FortranIOContextLocalTests
 
         // Assert: none of it was counted in the shared one.
         (both, one, none, sharedIO.FileEntries.Count).ShouldBe((2, 1, 0, 0));
-        second.Local.Dispose();
+        ((FortranIO)second.Local).Dispose();
     }
 
     [Fact]
