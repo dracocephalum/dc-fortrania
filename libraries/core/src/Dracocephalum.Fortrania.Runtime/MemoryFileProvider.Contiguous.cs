@@ -42,17 +42,19 @@ sealed partial class MemoryFileProvider
     // wrote known to every thread before they look at the other's, the
     // mover its count before it copies and the writer its bytes before it
     // looks at the count again, without which each could miss the other.
-    private sealed unsafe class ContiguousContents(FortranHeap heap) : Contents
+    private sealed unsafe class ContiguousContents(IFortranHeap heap) : Contents
     {
         private const long FirstBytes = 4096;
         private const int Alignment = 64;
 
-        // The block the file is in now; none until it holds a byte.
-        private FortranHeapBlock? _block;
+        // Where the file is now; nowhere until it holds a byte. A reader
+        // takes it whole, the block's address with the block, and asks
+        // the block nothing.
+        private Extent? _extent;
 
         // Changed under the gate: the blocks the file was in before, kept
         // while a reader may still be in one, and the file's length.
-        private List<FortranHeapBlock>? _retired;
+        private List<IFortranHeapBlock>? _retired;
         private long _length;
         private bool _isFreed;
 
@@ -71,8 +73,8 @@ sealed partial class MemoryFileProvider
             }
 
             var count = (int)Math.Min(buffer.Length, length - offset);
-            var block = Volatile.Read(ref _block)!;
-            new ReadOnlySpan<byte>(block.Address + offset, count).CopyTo(buffer);
+            var extent = Volatile.Read(ref _extent)!;
+            new ReadOnlySpan<byte>(extent.Address + offset, count).CopyTo(buffer);
             return count;
         }
 
@@ -88,7 +90,7 @@ sealed partial class MemoryFileProvider
                         return;
                     }
 
-                    buffer.CopyTo(new Span<byte>(Volatile.Read(ref _block)!.Address + offset, buffer.Length));
+                    buffer.CopyTo(new Span<byte>(Volatile.Read(ref _extent)!.Address + offset, buffer.Length));
 
                     // Known to every thread before the count is looked at.
                     Interlocked.MemoryBarrier();
@@ -109,7 +111,7 @@ sealed partial class MemoryFileProvider
                 }
 
                 Reserve(end);
-                var address = _block!.Address;
+                var address = _extent!.Address;
 
                 // What lies between the old end and a write past it is
                 // zeros, whatever a longer file once held there.
@@ -134,7 +136,7 @@ sealed partial class MemoryFileProvider
                 if (length > _length)
                 {
                     Reserve(length);
-                    NativeMemory.Clear(_block!.Address + _length, (nuint)(length - _length));
+                    NativeMemory.Clear(_extent!.Address + _length, (nuint)(length - _length));
                 }
 
                 // Made shorter, the file keeps its block for what is
@@ -159,10 +161,10 @@ sealed partial class MemoryFileProvider
                 _isFreed = true;
                 Volatile.Write(ref _length, 0);
                 FreeRetired();
-                if (_block is not null)
+                if (_extent is not null)
                 {
-                    Forget(_block.Length);
-                    _block.Dispose();
+                    Forget(_extent.Capacity);
+                    _extent.Block.Dispose();
                 }
             }
         }
@@ -171,7 +173,7 @@ sealed partial class MemoryFileProvider
         // many bytes.
         private void Reserve(long bytes)
         {
-            var capacity = _block?.Length ?? 0;
+            var capacity = _extent?.Capacity ?? 0;
             if (bytes <= capacity)
             {
                 return;
@@ -181,9 +183,9 @@ sealed partial class MemoryFileProvider
             // a time is moved a number of times that grows with the
             // logarithm of its size.
             var wanted = Math.Max(bytes, Math.Max(capacity * 2, FirstBytes));
-            if (_block is null)
+            if (_extent is null)
             {
-                Volatile.Write(ref _block, heap.Rent(wanted, Alignment));
+                Volatile.Write(ref _extent, new Extent(heap.Rent(FortranHeapUsage.Files, wanted, Alignment), wanted));
                 Hold(wanted);
             }
             else if (!IsShared)
@@ -191,19 +193,21 @@ sealed partial class MemoryFileProvider
                 // The one unit there is is the one writing, so nobody is
                 // reading the block, here or in one the file has left.
                 FreeRetired();
-                _block.Resize(wanted);
+                var block = _extent.Block;
+                block.Resize(wanted);
+                Volatile.Write(ref _extent, new Extent(block, wanted));
                 Hold(wanted - capacity);
             }
             else
             {
-                var longer = heap.Rent(wanted, Alignment);
+                var longer = new Extent(heap.Rent(FortranHeapUsage.Files, wanted, Alignment), wanted);
 
                 // Counted, and the count known to every thread, before a
                 // byte is copied.
                 Interlocked.Increment(ref _moves);
-                Buffer.MemoryCopy(_block.Address, longer.Address, wanted, _length);
-                (_retired ??= []).Add(_block);
-                Volatile.Write(ref _block, longer);
+                Buffer.MemoryCopy(_extent.Address, longer.Address, wanted, _length);
+                (_retired ??= []).Add(_extent.Block);
+                Volatile.Write(ref _extent, longer);
                 Interlocked.Increment(ref _moves);
                 Hold(wanted);
             }
@@ -244,6 +248,18 @@ sealed partial class MemoryFileProvider
             {
                 GC.RemoveMemoryPressure(bytes);
             }
+        }
+
+        // A block and where it lies, taken when the block is rented or
+        // made longer and never changed, so that a reader has both from
+        // one look and calls nothing.
+        private sealed class Extent(IFortranHeapBlock block, long capacity)
+        {
+            public IFortranHeapBlock Block { get; } = block;
+
+            public byte* Address { get; } = block.Address;
+
+            public long Capacity { get; } = capacity;
         }
     }
 }

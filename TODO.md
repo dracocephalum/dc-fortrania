@@ -158,16 +158,21 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranContext` now have every service said. Close by: its heap
       required, and any other provider's parameter looked at the same
       way, with the tests that make one changed.
-- [ ] **The shared services are given interfaces once what they offer
-      has settled**, `IFortranIO` and `IFortranHeap`, so that a host can
-      put a stand-in in their place in its own tests and register them
-      as a container expects. Not before: an interface fixes what it
-      offers, and both are still changing with the plan in `PENDING.md`.
-      Close by: both interfaces, the classes implementing them, and the
-      runtime taking the interface wherever it is given one. The heap's
-      call is to be told what the memory is for, which use, before
-      either is fixed, `PENDING.md`, *A context's native memory comes
-      from one heap*.
+- [ ] **Whether a `FortranIO` is given an interface as a heap is.** A
+      heap is `IFortranHeap`, one call, so that a host's own serves with
+      nothing of the runtime's under it. `IFortranIO` would let a host
+      put a stand-in in its tests and register it as a container
+      expects, and would fix what a `FortranIO` offers a context, which
+      is wide: every `OPEN`, the files held, the units counted. Close
+      by: the interface with what a context calls of it, or the reason
+      a `FortranIO` is a class alone written in `DESIGN.md`.
+- [ ] **A heap cannot be put around a host's own.**
+      `DelegatingFortranHeap` is put around a `FortranHeap` and hands on
+      its two calls for a bare block, which a heap that is only an
+      `IFortranHeap` does not have. Close by: a heap around any
+      `IFortranHeap`, which hands on `Rent` and gives a block that tells
+      it when it is made longer or given back, with the pool and the
+      budget `PENDING.md` plans written over it.
 - [ ] **Memory a host holds natively is mounted only as a
       `Memory<byte>`.** `MemoryFileProvider.Mount` takes managed memory,
       or what a `MemoryManager<byte>` of the host's makes of native

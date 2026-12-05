@@ -31,7 +31,7 @@ public class FortranHeapThreadTests
         // Arrange
         const int Count = 2_000;
         var heap = new CountingHeap();
-        var blocks = Enumerable.Range(0, Count).Select(_ => heap.Rent(64)).ToArray();
+        var blocks = Enumerable.Range(0, Count).Select(_ => heap.Rent(FortranHeapUsage.Files, 64)).ToArray();
 
         // Act: both go through the blocks in the same order, so that they
         // meet on each.
@@ -52,7 +52,7 @@ public class FortranHeapThreadTests
         for (var time = 0; time < 2_000; time++)
         {
             var length = random.Next(1, 1 << 14);
-            using var block = heap.Rent(length);
+            using var block = heap.Rent(FortranHeapUsage.Files, length);
             new Span<byte>(block.Address, length).Fill(own);
             if ((time & 3) == 0)
             {

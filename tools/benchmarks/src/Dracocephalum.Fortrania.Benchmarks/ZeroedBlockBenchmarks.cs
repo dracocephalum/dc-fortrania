@@ -61,7 +61,7 @@ public unsafe class ZeroedBlockBenchmarks
     public long TakeATableAsAUnitsState()
     {
         using var heap = new FortranHeapContext(FortranHeap.Native);
-        return Touch(heap.Allocate(_tableBytes, 16, FortranHeapUse.SavedState), _tableBytes, TablePagesTouched);
+        return Touch(heap.Allocate(FortranHeapUsage.SavedState, _tableBytes, 16), _tableBytes, TablePagesTouched);
     }
 
     [BenchmarkCategory("Chunk")]
@@ -105,7 +105,7 @@ public unsafe class ZeroedBlockBenchmarks
 
     private long TakeOfTheHeap(int bytes, int alignment, bool zeroed, int places)
     {
-        using var block = _heap.Rent(bytes, alignment, zeroed);
+        using var block = _heap.Rent(FortranHeapUsage.Files, bytes, alignment, zeroed);
         return Touch(block.Address, bytes, places);
     }
 

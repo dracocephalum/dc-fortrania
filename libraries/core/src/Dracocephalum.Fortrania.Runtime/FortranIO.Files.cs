@@ -293,7 +293,7 @@ sealed unsafe partial class FortranIO
         private readonly Lock _gate = new();
         private readonly SegmentedMemory _behind;
 
-        private FortranHeapBlock? _snapshot;
+        private IFortranHeapBlock? _snapshot;
         private FixedMemory _fixed;
         private long _length;
 

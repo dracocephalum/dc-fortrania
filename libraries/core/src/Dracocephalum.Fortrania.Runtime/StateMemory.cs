@@ -57,7 +57,7 @@ sealed unsafe class StateMemory : IDisposable
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(size);
 
-        var block = _heap.Allocate(size, Alignment, FortranHeapUse.SavedState);
+        var block = _heap.Allocate(FortranHeapUsage.SavedState, size, Alignment);
         Allocated += Math.Max(size, 1);
         return block;
     }

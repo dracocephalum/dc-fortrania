@@ -44,7 +44,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     private const int Doubled = LargestShift - FirstShift + 1;
     private const long DoubledBytes = ((1L << Doubled) - 1) << FirstShift;
 
-    private readonly FortranHeap _heap;
+    private readonly IFortranHeap _heap;
     private readonly bool _tellsCollector;
     private readonly Lock _growing = new();
 
@@ -52,6 +52,11 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     // longer array takes the place of a full one; neither changes what a
     // reader that has the old array finds in it.
     private nint[] _pieces = [];
+
+    // The blocks the pieces are, in the same order, which are asked their
+    // address once and are otherwise only given back. Changed under the
+    // lock.
+    private IFortranHeapBlock[] _blocks = [];
 
     // Changed under the lock.
     private int _pieceCount;
@@ -66,7 +71,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     /// The collector is then told of what is held, where the heap's memory
     /// is not its own, so that it comes the sooner.
     /// </param>
-    public SegmentedMemory(FortranHeap heap, bool isLeftToAFinalizer = false)
+    public SegmentedMemory(IFortranHeap heap, bool isLeftToAFinalizer = false)
     {
         _heap = heap;
         _tellsCollector = isLeftToAFinalizer && !heap.IsManaged;
@@ -174,7 +179,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
             Volatile.Write(ref _length, 0);
             for (var index = 0; index < _pieceCount; index++)
             {
-                _heap.Free((void*)_pieces[index], (nuint)SizeOf(index));
+                _blocks[index].Dispose();
             }
 
             if (_capacity > 0 && _tellsCollector)
@@ -184,6 +189,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
 
             _pieceCount = 0;
             _capacity = 0;
+            _blocks = [];
             Volatile.Write(ref _pieces, []);
         }
     }
@@ -239,12 +245,14 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         while (_capacity < length)
         {
             var size = SizeOf(_pieceCount);
-            var piece = (nint)_heap.Allocate((nuint)size, 64, zeroed: false);
+            var block = _heap.Rent(FortranHeapUsage.Files, size, alignment: 64, zeroed: false);
+            var piece = (nint)block.Address;
             if (_pieceCount == _pieces.Length)
             {
                 var longer = new nint[Math.Max(4, _pieces.Length * 2)];
                 _pieces.CopyTo(longer, 0);
                 longer[_pieceCount] = piece;
+                Array.Resize(ref _blocks, longer.Length);
                 Volatile.Write(ref _pieces, longer);
             }
             else
@@ -252,6 +260,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
                 _pieces[_pieceCount] = piece;
             }
 
+            _blocks[_pieceCount] = block;
             _pieceCount++;
             _capacity += size;
             if (_tellsCollector)
