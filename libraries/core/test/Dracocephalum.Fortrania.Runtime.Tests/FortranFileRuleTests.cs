@@ -111,7 +111,7 @@ public unsafe class FortranFileRuleTests
             ByteOrder = FortranByteOrder.BigEndian,
             Rules = [new FortranFileRule { Path = "*.log", Access = FortranFileAccess.Read, BufferSize = 0 }],
         };
-        var sut = TestFortran.CreateIO(options, providers: [new MemoryFileProvider()]);
+        var sut = TestFortran.CreateIO(options, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         var log = Request("run.log");
         var other = Request("run.dat");
 
@@ -226,7 +226,7 @@ public unsafe class FortranFileRuleTests
 
         // Act
         var options = settings.GetSection("FortranIO").Get<FortranIOOptions>().ShouldNotBeNull();
-        var sut = TestFortran.CreateIO(options, providers: [new DiskFileProvider(), new MemoryFileProvider()], ruleConditions: conditions);
+        var sut = TestFortran.CreateIO(options, providers: [new DiskFileProvider(), new MemoryFileProvider(FortranHeap.Native)], ruleConditions: conditions);
 
         // Assert
         (options.MemoryMode, options.BufferSize, options.ByteOrder).ShouldBe((FortranFileMemoryMode.Snapshot, 4096, FortranByteOrder.BigEndian));

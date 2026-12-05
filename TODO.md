@@ -151,12 +151,6 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO` is made from `FortranIOOptions`, with the heaps
       `PENDING.md` plans, *A context's native memory comes from one
       heap*.
-- [ ] **A provider's constructor still has a default.**
-      `MemoryFileProvider(FortranHeap? heap = null)` takes the system's
-      own heap where it is given none, where `FortranIO` and
-      `FortranContext` now have every service said. Close by: its heap
-      required, and any other provider's parameter looked at the same
-      way, with the tests that make one changed.
 - [ ] **Whether a `FortranIO` is given an interface as a heap is.** A
       heap is `IFortranHeap`, one call, so that a host's own serves with
       nothing of the runtime's under it. `IFortranIO` would let a host

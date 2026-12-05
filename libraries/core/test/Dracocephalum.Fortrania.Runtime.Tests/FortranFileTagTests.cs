@@ -17,7 +17,7 @@ public unsafe class FortranFileTagTests
     {
         // Arrange: files are only read by the sandbox's contexts, and logs
         // by every context.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "table.dat", Records(1));
         memory.Mount("run.log", Records(1));
         var options = new FortranIOOptions
@@ -49,7 +49,7 @@ public unsafe class FortranFileTagTests
     {
         // Arrange: two groups kept from changes, each by a rule of its own,
         // and one context of neither.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.dat", Records(1));
         var options = new FortranIOOptions
         {
@@ -93,7 +93,7 @@ public unsafe class FortranFileTagTests
             DefaultProvider = nameof(MemoryFileProvider),
             Rules = [new FortranFileRule { Tags = ["sandbox"], Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared }],
         };
-        using var shared = TestFortran.CreateIO(options, providers: [new MemoryFileProvider()]);
+        using var shared = TestFortran.CreateIO(options, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var maker = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, FortranHeap.Native, shared);
         using var another = new FortranContext(new FortranContextOptions { Tag = "sandbox" }, FortranHeap.Native, shared);
         using var outside = new FortranContext(new FortranContextOptions(), FortranHeap.Native, shared);

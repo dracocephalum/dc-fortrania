@@ -66,7 +66,7 @@ public class FortranIOThreadTests
     {
         // Arrange: a FortranIO that counts the units on each file, which
         // being synchronized makes it do.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "records", new byte[RecordLength]);
         using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = true }, providers: [memory]);
         using var stop = new CancellationTokenSource();
@@ -272,7 +272,7 @@ public class FortranIOThreadTests
 
         private static SharedFile InMemory(byte[] bytes, FortranIOOptions options)
         {
-            var memory = new MemoryFileProvider();
+            var memory = new MemoryFileProvider(FortranHeap.Native);
             MakeFile(memory, "records", bytes);
             options.DefaultProvider = nameof(MemoryFileProvider);
             return new SharedFile(TestFortran.CreateIO(options, providers: [memory]), "records");
@@ -280,7 +280,7 @@ public class FortranIOThreadTests
 
         private static SharedFile Mounted(byte[] bytes)
         {
-            var memory = new MemoryFileProvider();
+            var memory = new MemoryFileProvider(FortranHeap.Native);
             memory.Mount("records", new Memory<byte>(bytes));
             return new SharedFile(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [memory]), "records");
         }

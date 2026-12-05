@@ -51,7 +51,7 @@ public class FortranContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var shared = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         var sut = new FortranContext(new FortranContextOptions(), heap, shared);
         sut.StateMemory.Allocate(16);
         sut.IO.FileClosing += (in FortranFileClosing _) => throw new InvalidOperationException("The host's own.");

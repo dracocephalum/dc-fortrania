@@ -9,7 +9,7 @@ public unsafe class DelegatingFortranFileProviderTests
     public void Open_WhenADerivedProviderChangesTheRequest_ShouldHandTheChangedOneOn()
     {
         // Arrange
-        var files = new MemoryFileProvider();
+        var files = new MemoryFileProvider(FortranHeap.Native);
         var sut = new PrefixingProvider(files);
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
         int exist;
@@ -30,7 +30,7 @@ public unsafe class DelegatingFortranFileProviderTests
     public void Open_WhenADerivedProviderWrapsTheFile_ShouldSeeEveryRecordAndNoItem()
     {
         // Arrange
-        var sut = new PrefixingProvider(new MemoryFileProvider());
+        var sut = new PrefixingProvider(new MemoryFileProvider(FortranHeap.Native));
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(PrefixingProvider) }, providers: [sut]));
         var first = 1;
         var second = 2;

@@ -2577,12 +2577,29 @@ services after them, every one of them said, and refuse one left
 through a container, and nothing is made behind it. A `FortranIO` given
 no providers has none, and one whose options name no default provider
 has no default one, where it once made a provider of the disk's files
-for itself. The system's own heap is said too, `FortranHeap.Native`.
+for itself. The system's own heap is said too, `FortranHeap.Native`, to
+a provider of files in memory as to these.
 The one parameter that may be left out is the last of a `FortranIO`'s,
 `ruleConditions`, what the conditions its rules name stand for: it is
 code, which no settings hold, so a host with no such rule has nothing to
 register. The program a translation emits says all of it for itself, the
 disk's provider as the default one, and so needs no package of hosting.
+
+**A method opens with a verb, and two kinds are left that do not.** The
+C# rules ask it, and a pass over the code renamed what was named for
+what it returns, `TypeOf` to `ResolveType` and its like. Two kinds stay
+as they are, each decided and not overlooked:
+
+- **A method of the emitter named for the node it makes**, `Binary`,
+  `Element`, `Variable`, `Condition`: some hundred of them, each read
+  where a tree is put together, `Binary(left, operation, right)`, where
+  the class says what is being done and a verb before every one would
+  say it a hundred times more. The rules allow the shape, a factory
+  under a class that supplies the verb.
+- **`Fortran.AddrOf`**, which is public and written into every
+  translation that has a text constant. It is named as the operation it
+  stands for is said, and renaming it would change every translation
+  for the sake of its spelling.
 
 **What a running program hands its host is one kind of exception, and
 what a host does wrong is the platform's.** The test is whether a host

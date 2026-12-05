@@ -155,7 +155,7 @@ public unsafe class FortranIOContextConsoleTests
         // Arrange
         var screen = new StringWriter();
         var provider = new ScreenFileProvider(screen);
-        var files = new MemoryFileProvider();
+        var files = new MemoryFileProvider(FortranHeap.Native);
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { ConsoleProvider = nameof(ScreenFileProvider), DefaultProvider = nameof(MemoryFileProvider) }, providers: [provider, files])) { NewLine = "\n" };
         WriteLine(io, 6, "to the screen");
 

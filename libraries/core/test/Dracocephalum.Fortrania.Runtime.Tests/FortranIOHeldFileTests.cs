@@ -15,7 +15,7 @@ public unsafe class FortranIOHeldFileTests
     public void Snapshot_WhenTheProviderIsNotTheDisks_ShouldBeWrittenBackThroughIt()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "table.bin", Records(2));
         using var heap = new PoisoningHeap();
         using var sut = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot }, providers: [memory], heap: heap);
@@ -44,7 +44,7 @@ public unsafe class FortranIOHeldFileTests
     public void CopyOnWrite_WhenTheProviderIsNotTheDisks_ShouldKeepItsFileAsItWas(FortranFileMemoryMode mode)
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.bin", Records(2));
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = mode, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
         using var sut = TestFortran.CreateIO(options, providers: [memory]);
@@ -70,7 +70,7 @@ public unsafe class FortranIOHeldFileTests
     public void Read_WhenTheProviderGivesAFileThatCanBeWritten_ShouldStillRefuseAWrite()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.bin", Records(2));
         using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Access = FortranFileAccess.Read }, providers: [memory]));
         long value = -1, seen = 0;
@@ -91,7 +91,7 @@ public unsafe class FortranIOHeldFileTests
     public void Constructor_WhenFilesAreToBeMappedFromAProviderThatHasNoFileOfTheSystems_ShouldRefuse()
     {
         // Arrange
-        MemoryFileProvider[] memory = [new()];
+        MemoryFileProvider[] memory = [new(FortranHeap.Native)];
         var byRule = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Rules = [new FortranFileRule { Path = "*.bsp", MemoryMode = FortranFileMemoryMode.Mapped }] };
 
         // Act & Assert
@@ -105,7 +105,7 @@ public unsafe class FortranIOHeldFileTests
     public void Dispose_WhenAFileIsKept_ShouldLetGoOfItAndOpenNothingMore()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         memory.Mount("table.bin", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.CopyOnWrite, MemoryRetention = FortranFileMemoryRetention.UntilCleared };
@@ -136,7 +136,7 @@ public unsafe class FortranIOHeldFileTests
     {
         // Arrange: a snapshot written to, kept from changes, or only read,
         // with its unit left open.
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "table.bin", Records(2));
         using var heap = new PoisoningHeap();
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = access, MemoryRetention = FortranFileMemoryRetention.UntilCleared };

@@ -20,10 +20,10 @@ public class FortranIOContextLocalTests
     public unsafe void Local_WhenItHasADefaultProvider_ShouldTakeEveryFileAndLeaveTheSharedOneUnasked()
     {
         // Arrange
-        var shared = new MemoryFileProvider();
+        var shared = new MemoryFileProvider(FortranHeap.Native);
         shared.Mount("table.dat", Records(1, 1000));
         shared.Mount("other.dat", Records(1, 1000));
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         own.Mount("table.dat", Records(1, 5000));
         using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [shared]);
         using var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [own]);
@@ -47,11 +47,11 @@ public class FortranIOContextLocalTests
     public unsafe void Local_WhenItHasNoDefaultProvider_ShouldTakeWhatItsRulesTakeAndLeaveTheRest()
     {
         // Arrange
-        var shared = new MemoryFileProvider();
+        var shared = new MemoryFileProvider(FortranHeap.Native);
         shared.Mount("a.in", Records(1, 1000));
         shared.Mount("c.in", Records(1, 1000));
         shared.Mount("b.dat", Records(1, 2000));
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         own.Mount("a.in", Records(1, 5000));
         using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [shared]);
         using var local = TestFortran.CreateIO(WithoutDefault, providers: [own]);
@@ -76,7 +76,7 @@ public class FortranIOContextLocalTests
     public void Local_WhenARuleTakesOnlyTheStreamsMounted_ShouldStandInForRegisteringThem()
     {
         // Arrange: what Register does, through a FortranIO of its own.
-        var shared = new MemoryFileProvider();
+        var shared = new MemoryFileProvider(FortranHeap.Native);
         shared.Mount("input.txt", "SHARED\n"u8.ToArray());
         var streams = new StreamFileProvider();
         streams.Mount("input.txt", new MemoryStream("LOCAL\n"u8.ToArray()));
@@ -105,13 +105,13 @@ public class FortranIOContextLocalTests
     public unsafe void Local_WhenChangedOrClearedWhileAUnitIsOpen_ShouldLeaveTheUnitWithTheOneThatOpenedIt()
     {
         // Arrange: a file of one name in both.
-        var shared = new MemoryFileProvider();
+        var shared = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(shared, "table.dat", Records(1, 1000));
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "table.dat", Records(1, 5000));
         using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [shared]);
         using var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [own]);
-        using var another = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var another = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var io = new FortranIOContext(sharedIO) { Local = local };
         long read = 0, written = 7;
 
@@ -135,9 +135,9 @@ public class FortranIOContextLocalTests
     public void Local_WhenItIsTheOwnOfTwoContextsAndMovedBetweenThem_ShouldCountEachContextsUnitsInIt()
     {
         // Arrange
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "table.dat", Records(1, 1000));
-        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [own]);
         var first = new FortranIOContext(sharedIO) { Local = local };
         using var second = new FortranIOContext(sharedIO) { Local = local };
@@ -148,7 +148,7 @@ public class FortranIOContextLocalTests
         second.Open(Caller, 11, file: "table.dat"u8).ShouldBe(0);
         var both = local.FileEntries.Single().UnitCount;
         first.Local = null;
-        second.Local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        second.Local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         second.Close(Caller, 11).ShouldBe(0);
         var one = local.FileEntries.Single().UnitCount;
         first.Dispose();
@@ -163,9 +163,9 @@ public class FortranIOContextLocalTests
     public void Local_WhenItSaysNobodyElseMayHaveAFile_ShouldRefuseAnotherContextOfItAndNoneOfTheShared()
     {
         // Arrange
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "ledger.dat", Records(1, 1000));
-        var shared = new MemoryFileProvider();
+        var shared = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(shared, "ledger.dat", Records(1, 1000));
         using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [shared]);
         using var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), Share = FortranFileShare.None }, providers: [own]);
@@ -186,10 +186,10 @@ public class FortranIOContextLocalTests
     public async Task Local_WhenTwoContextsUseOneAtOnce_ShouldOpenReadAndCloseWithoutAMiss()
     {
         // Arrange: one held in memory, so that both have one copy.
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "table.dat", Records(64, 1000));
         var options = new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read };
-        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var local = TestFortran.CreateIO(options, providers: [own]);
         var token = TestContext.Current.CancellationToken;
 
@@ -207,7 +207,7 @@ public class FortranIOContextLocalTests
     public void Local_WhenEachCallIsGivenOneOfItsOwn_ShouldKeepNoneOfThoseItIsDoneWith()
     {
         // Arrange
-        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         using var io = new FortranIOContext(sharedIO);
 
         // Act: twenty calls, each through a FortranIO of its own that is
@@ -231,7 +231,7 @@ public class FortranIOContextLocalTests
     public void Constructor_WhenProvidersAreGivenAndNoneIsNamedTheDefault_ShouldHaveNoneAndTheOneItMakesOtherwise()
     {
         // Act
-        using var given = TestFortran.CreateIO(providers: [new MemoryFileProvider(), new NullFileProvider()]);
+        using var given = TestFortran.CreateIO(providers: [new MemoryFileProvider(FortranHeap.Native), new NullFileProvider()]);
         using var made = TestFortran.CreateIO();
 
         // Assert: which was given first says nothing.
@@ -247,7 +247,7 @@ public class FortranIOContextLocalTests
         var options = new FortranIOOptions { Rules = [new FortranFileRule { Path = "*.in" }] };
 
         // Act
-        var act = () => TestFortran.CreateIO(options, providers: [new MemoryFileProvider()]);
+        var act = () => TestFortran.CreateIO(options, providers: [new MemoryFileProvider(FortranHeap.Native)]);
 
         // Assert
         act.ShouldThrow<ArgumentException>().Message.ShouldStartWith("Rule 1:");
@@ -257,7 +257,7 @@ public class FortranIOContextLocalTests
     public void Open_WhenTheSharedOneHasNoDefaultProvider_ShouldFailWhatNoRuleTakes()
     {
         // Arrange
-        var memory = new MemoryFileProvider();
+        var memory = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(memory, "a.in", [1]);
         MakeFile(memory, "b.dat", [1]);
         using var shared = TestFortran.CreateIO(WithoutDefault, providers: [memory]);
@@ -291,9 +291,9 @@ public class FortranIOContextLocalTests
     public unsafe void Read_WhenTheOneThatOpenedTheFileIsDisposedUnderIt_ShouldFailWithAStatusAndStillClose()
     {
         // Arrange: a snapshot, held by the context's own.
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "table.dat", Records(1, 1000));
-        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider()]);
+        using var sharedIO = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [new MemoryFileProvider(FortranHeap.Native)]);
         var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), MemoryMode = FortranFileMemoryMode.Snapshot, Access = FortranFileAccess.Read }, providers: [own]);
         using var io = new FortranIOContext(sharedIO) { Local = local };
         long read = 0;
@@ -314,7 +314,7 @@ public class FortranIOContextLocalTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CallThroughOneOfItsOwn(FortranIOContext io)
     {
-        var own = new MemoryFileProvider();
+        var own = new MemoryFileProvider(FortranHeap.Native);
         MakeFile(own, "table.dat", [1]);
         var local = TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, providers: [own]);
         io.Local = local;
