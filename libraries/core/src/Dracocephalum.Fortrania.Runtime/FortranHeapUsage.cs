@@ -15,7 +15,7 @@ internal
 #else
 public
 #endif
-enum FortranHeapUse
+enum FortranHeapUsage
 {
     /// <summary>What program units keep between calls: <see cref="StateMemory"/>.</summary>
     SavedState,

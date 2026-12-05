@@ -48,7 +48,7 @@ public unsafe class HeapBenchmarks
         long sum = 0;
         for (var unit = 0; unit < Units; unit++)
         {
-            var block = heap.Allocate(FortranHeapUse.SavedState, SizeOf(unit), 16);
+            var block = heap.Allocate(FortranHeapUsage.SavedState, SizeOf(unit), 16);
             block[0] = 1;
             sum += (nint)block & 15;
         }

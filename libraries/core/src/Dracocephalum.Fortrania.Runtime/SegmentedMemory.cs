@@ -245,7 +245,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         while (_capacity < length)
         {
             var size = SizeOf(_pieceCount);
-            var block = _heap.Rent(FortranHeapUse.Files, size, alignment: 64, zeroed: false);
+            var block = _heap.Rent(FortranHeapUsage.Files, size, alignment: 64, zeroed: false);
             var piece = (nint)block.Address;
             if (_pieceCount == _pieces.Length)
             {

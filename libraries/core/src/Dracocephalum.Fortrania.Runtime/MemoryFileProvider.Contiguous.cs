@@ -185,7 +185,7 @@ sealed partial class MemoryFileProvider
             var wanted = Math.Max(bytes, Math.Max(capacity * 2, FirstBytes));
             if (_extent is null)
             {
-                Volatile.Write(ref _extent, new Extent(heap.Rent(FortranHeapUse.Files, wanted, Alignment), wanted));
+                Volatile.Write(ref _extent, new Extent(heap.Rent(FortranHeapUsage.Files, wanted, Alignment), wanted));
                 Hold(wanted);
             }
             else if (!IsShared)
@@ -200,7 +200,7 @@ sealed partial class MemoryFileProvider
             }
             else
             {
-                var longer = new Extent(heap.Rent(FortranHeapUse.Files, wanted, Alignment), wanted);
+                var longer = new Extent(heap.Rent(FortranHeapUsage.Files, wanted, Alignment), wanted);
 
                 // Counted, and the count known to every thread, before a
                 // byte is copied.

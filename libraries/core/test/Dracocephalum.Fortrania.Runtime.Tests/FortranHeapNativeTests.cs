@@ -15,13 +15,13 @@ public unsafe class FortranHeapNativeTests
     {
         // Arrange: a block is taken, dirtied and given back first, so that
         // what the next one is given may well be memory that was used.
-        using (var dirtied = FortranHeap.Native.Rent(FortranHeapUse.Files, 300_000, alignment))
+        using (var dirtied = FortranHeap.Native.Rent(FortranHeapUsage.Files, 300_000, alignment))
         {
             new Span<byte>(dirtied.Address, 300_000).Fill(0xEE);
         }
 
         // Act
-        using var sut = FortranHeap.Native.Rent(FortranHeapUse.Files, 300_000, alignment, zeroed: true);
+        using var sut = FortranHeap.Native.Rent(FortranHeapUsage.Files, 300_000, alignment, zeroed: true);
 
         // Assert
         ((nuint)sut.Address % (nuint)alignment).ShouldBe((nuint)0);
@@ -37,7 +37,7 @@ public unsafe class FortranHeapNativeTests
     {
         // Arrange: other blocks are taken between, so that the block has to
         // move as it grows and comes to lie otherwise to its alignment.
-        using var sut = FortranHeap.Native.Rent(FortranHeapUse.Files, 16, alignment);
+        using var sut = FortranHeap.Native.Rent(FortranHeapUsage.Files, 16, alignment);
         var between = new List<FortranHeapBlock>();
         var length = 16;
         Fill(sut.Address, 0, length);
@@ -53,7 +53,7 @@ public unsafe class FortranHeapNativeTests
                 Check(sut.Address, Math.Min(length, next));
                 Fill(sut.Address, Math.Min(length, next), next);
                 length = next;
-                between.Add(FortranHeap.Native.Rent(FortranHeapUse.Files, 1000 + (round * 777), alignment: 16));
+                between.Add(FortranHeap.Native.Rent(FortranHeapUsage.Files, 1000 + (round * 777), alignment: 16));
             }
         }
         finally
@@ -75,7 +75,7 @@ public unsafe class FortranHeapNativeTests
         var before = process.WorkingSet64;
 
         // Act
-        using var sut = FortranHeap.Native.Rent(FortranHeapUse.Files, Bytes, alignment: 16, zeroed: true);
+        using var sut = FortranHeap.Native.Rent(FortranHeapUsage.Files, Bytes, alignment: 16, zeroed: true);
         sut.Address[0] = 1;
         sut.Address[Bytes - 1] = 1;
         process.Refresh();

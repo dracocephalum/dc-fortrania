@@ -979,7 +979,7 @@ caller at a time and takes no lock.
   units of it read 0.25 to 0.26 of taking a block of the system's for
   each, where it read 0.20 to 0.25, some ten nanoseconds a unit, once,
   for the object a chunk now is and a use that is looked up.
-- **A heap is told what the memory is for**, `FortranHeapUse`, with
+- **A heap is told what the memory is for**, `FortranHeapUsage`, with
   every block and again when it is given back: saved state, working
   buffers, or what is held of a file. One that keeps the memory of each
   use apart, pinned arrays for one and the system's for another, chooses

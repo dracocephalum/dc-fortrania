@@ -57,13 +57,13 @@ public unsafe class StateLayoutBenchmarks : IDisposable
         for (var unit = 0; unit < SmallUnits; unit++)
         {
             _systemSmall[unit] = (nint)NativeMemory.AllocZeroed((nuint)SmallSize(unit));
-            _carvedSmall[unit] = (nint)_heap.Allocate(FortranHeapUse.SavedState, SmallSize(unit), 16);
+            _carvedSmall[unit] = (nint)_heap.Allocate(FortranHeapUsage.SavedState, SmallSize(unit), 16);
         }
 
         for (var unit = 0; unit < LargeUnits; unit++)
         {
             _systemLarge[unit] = (nint)NativeMemory.AllocZeroed((nuint)LargeSize(unit));
-            _carvedLarge[unit] = (nint)_heap.Allocate(FortranHeapUse.SavedState, LargeSize(unit), 16);
+            _carvedLarge[unit] = (nint)_heap.Allocate(FortranHeapUsage.SavedState, LargeSize(unit), 16);
             for (var index = 0; index < LargeSize(unit) / sizeof(double); index++)
             {
                 ((double*)_systemLarge[unit])[index] = index;

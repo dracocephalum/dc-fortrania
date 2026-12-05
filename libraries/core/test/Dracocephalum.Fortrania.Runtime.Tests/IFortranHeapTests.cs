@@ -32,7 +32,7 @@ public unsafe class IFortranHeapTests
         sut.Dispose();
 
         // Assert
-        (heap.Rented(FortranHeapUse.SavedState), heap.Rented(FortranHeapUse.WorkingBuffers), heap.Rented(FortranHeapUse.Files)).ShouldBe((1, 1, 0));
+        (heap.Rented(FortranHeapUsage.SavedState), heap.Rented(FortranHeapUsage.WorkingBuffers), heap.Rented(FortranHeapUsage.Files)).ShouldBe((1, 1, 0));
         (held, heap.Live, heap.DisposedTwice).ShouldBe((2, 0, 0));
     }
 
@@ -57,8 +57,8 @@ public unsafe class IFortranHeapTests
         // Assert
         read.ShouldBe(written);
         held.ShouldBeGreaterThan(0);
-        heap.Rented(FortranHeapUse.Files).ShouldBeGreaterThan(0);
-        (heap.Rented(FortranHeapUse.SavedState), heap.Live, heap.DisposedTwice).ShouldBe((0, 0, 0));
+        heap.Rented(FortranHeapUsage.Files).ShouldBeGreaterThan(0);
+        (heap.Rented(FortranHeapUsage.SavedState), heap.Live, heap.DisposedTwice).ShouldBe((0, 0, 0));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public unsafe class IFortranHeapTests
 
         // Assert
         new ReadOnlySpan<byte>(record, 4).ToArray().ShouldBe([1, 2, 3, 4]);
-        (heap.Rented(FortranHeapUse.Files), heap.Live, heap.DisposedTwice).ShouldBe((1, 0, 0));
+        (heap.Rented(FortranHeapUsage.Files), heap.Live, heap.DisposedTwice).ShouldBe((1, 0, 0));
         held.ShouldBeLessThanOrEqualTo(1);
     }
 
@@ -94,7 +94,7 @@ public unsafe class IFortranHeapTests
     // memory, and a count of what is taken for each use and given back.
     private sealed class OwnHeap : IFortranHeap
     {
-        private readonly ConcurrentDictionary<FortranHeapUse, int> _rented = new();
+        private readonly ConcurrentDictionary<FortranHeapUsage, int> _rented = new();
         private int _live;
         private int _disposedTwice;
 
@@ -104,11 +104,11 @@ public unsafe class IFortranHeapTests
 
         public int DisposedTwice => _disposedTwice;
 
-        public int Rented(FortranHeapUse use) => _rented.GetValueOrDefault(use);
+        public int Rented(FortranHeapUsage usage) => _rented.GetValueOrDefault(usage);
 
-        public IFortranHeapBlock Rent(FortranHeapUse use, long bytes, int alignment = 16, bool zeroed = false)
+        public IFortranHeapBlock Rent(FortranHeapUsage usage, long bytes, int alignment = 16, bool zeroed = false)
         {
-            _rented.AddOrUpdate(use, 1, static (_, count) => count + 1);
+            _rented.AddOrUpdate(usage, 1, static (_, count) => count + 1);
             Interlocked.Increment(ref _live);
             return new OwnBlock(this, bytes, alignment, zeroed);
         }
