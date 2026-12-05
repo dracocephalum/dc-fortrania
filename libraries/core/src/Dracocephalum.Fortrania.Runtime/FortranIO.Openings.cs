@@ -156,7 +156,7 @@ sealed partial class FortranIO
         ref readonly var request = ref connection.Request;
         var treatment = request.Treatment;
         var writes = treatment.Access == FortranFileAccess.ReadWrite;
-        var key = new FileKey(connection.Provider, connection.Identity);
+        var key = new FileKey(connection.Provider, connection.ProviderIdentity);
 
         // A scratch file is no file another unit can ask for, and holds
         // nothing against another: it is counted nowhere. Nor is any file
@@ -385,13 +385,16 @@ sealed partial class FortranIO
         // it says how it has its file, and takes it then for plain.
         public Holding Holding { get; set; }
 
-        // What its provider calls the file, by which two names are one
-        // file; a scratch file's is its own and no other's.
-        public string Identity => _identity ??= _request.Status == FortranFileStatus.Scratch ? _request.Name : Provider.Identify(in _request);
+        // What its provider calls the file, by which two names of that
+        // provider's are one file: half of what a connection's identity
+        // is, the provider being the other. A scratch file's is its own
+        // and no other's.
+        public string ProviderIdentity => _identity ??= _request.Status == FortranFileStatus.Scratch ? _request.Name : Provider.Identify(in _request);
 
-        // Whether another is of the same file as its provider tells one
-        // from another: the same provider, and the same identity of its
-        // giving. What an identity is is the provider's to say: of a disk,
+        // Whether another is of the same file. A connection's identity is
+        // its provider and what that provider calls the file, both: one
+        // name is two files with two providers. What a provider calls a
+        // file is the provider's to say: of a disk,
         // the full path, so that two paths to one file, a link's say, are
         // two files here. A scratch file is like no other.
         public bool HasSameIdentityAs(IFortranFileConnection other) =>
@@ -401,7 +404,7 @@ sealed partial class FortranIO
             Provider == other.Provider
             && _request.Status != FortranFileStatus.Scratch
             && other._request.Status != FortranFileStatus.Scratch
-            && Identity == other.Identity;
+            && ProviderIdentity == other.ProviderIdentity;
 
         public bool Exists() => IO.Exists(Provider, in _request);
 
