@@ -72,7 +72,7 @@ public class FortranIOConnectionTests
         isSame.ShouldBeTrue();
         second.ShouldBeSameAs(first);
         second!.HasSameIdentityAs(same!).ShouldBeFalse();
-        second.ProviderIdentity.ShouldBe("second.bin");
+        second.Identity.ShouldBe(new FortranIO.FileKey(files, "second.bin"));
     }
 
     [Fact]
