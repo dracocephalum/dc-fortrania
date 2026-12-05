@@ -17,7 +17,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("text", Encoding.ASCII.GetBytes("one\ntwo\r\nthree\rfour\r\r\nsix"));
+        io.Mount("text", Encoding.ASCII.GetBytes("one\ntwo\r\nthree\rfour\r\r\nsix"));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
@@ -41,7 +41,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         var text = new string('x', length) + "\r\n" + "next" + "\n";
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("text", Encoding.ASCII.GetBytes(text));
+        io.Mount("text", Encoding.ASCII.GetBytes(text));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
@@ -60,7 +60,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         var text = new string('x', 4095) + "\r\nnext\n";
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("text", Encoding.ASCII.GetBytes(text));
+        io.Mount("text", Encoding.ASCII.GetBytes(text));
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act & Assert
@@ -74,7 +74,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO()) { NewLine = "\n" };
-        io.Register("text", stream);
+        io.Mount("text", stream);
         io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
         // Act
@@ -92,7 +92,7 @@ public unsafe class FortranIOContextTextTests
         // Arrange
         using var stream = new MemoryStream(Encoding.ASCII.GetBytes("one\ntwo\nthree\n"));
         using var io = new FortranIOContext(TestFortran.CreateIO()) { NewLine = "\n" };
-        io.Register("text", stream);
+        io.Mount("text", stream);
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
         ReadLine(io, 11, 8).ShouldBe("one");
 
@@ -175,7 +175,7 @@ public unsafe class FortranIOContextTextTests
         using var output = new StringWriter();
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO()) { Output = output, NewLine = "\n" };
-        io.Register("log", stream);
+        io.Mount("log", stream);
 
         // Act
         io.Open(Caller, 6, file: "log"u8).ShouldBe(0);
@@ -219,7 +219,7 @@ public unsafe class FortranIOContextTextTests
     {
         // Arrange
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("text", new byte[4]);
+        io.Mount("text", new byte[4]);
         io.Open(Caller, 11, file: "text"u8, status: "OLD"u8).ShouldBe(0);
 
         // Act
@@ -295,7 +295,7 @@ public unsafe class FortranIOContextTextTests
         using var output = new StringWriter();
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO()) { Output = output, NewLine = "\n" };
-        io.Register("text", stream);
+        io.Mount("text", stream);
         io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
 
         // Act

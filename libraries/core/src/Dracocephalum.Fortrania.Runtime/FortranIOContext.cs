@@ -56,25 +56,14 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     private static readonly FortranByteOrder MachineOrder = BitConverter.IsLittleEndian ? FortranByteOrder.LittleEndian : FortranByteOrder.BigEndian;
 
-    // What a file name stands for where the host registered nothing under
-    // it here, which other contexts may share.
+    // What a file name stands for where the context's own FortranIO does
+    // not say, which other contexts may share.
     private readonly FortranIO _io;
 
     // The units a program is most likely to use are found without a
     // dictionary; any other number is as good a unit, and only slower.
     private readonly Unit?[] _fast = new Unit?[FastUnits];
     private readonly Dictionary<int, Unit> _others = new();
-
-    // Streams the host has given names. A name here is that stream, and
-    // no provider is asked.
-    private readonly Dictionary<string, Stream> _streams = new(StringComparer.Ordinal);
-
-    // Bytes the host has given names, to be read and not written.
-    private readonly Dictionary<string, ReadOnlyMemory<byte>> _images = new(StringComparer.Ordinal);
-
-    // Which requests a registered name answers, where its host gave it a
-    // condition; a name without one here answers all.
-    private readonly Dictionary<string, FortranFileRequestPredicate> _conditions = new(StringComparer.Ordinal);
 
     // The units a program starts with: standard error, input and output.
     private readonly HashSet<int> _standard = new() { 0, 5, 6 };
@@ -101,7 +90,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
     /// <param name="io">What decides what a file name stands for, which other contexts may have been given too; its maker's to dispose.</param>
-    public FortranIOContext(FortranIO io)
+    internal FortranIOContext(FortranIO io)
     {
         ArgumentNullException.ThrowIfNull(io);
         _io = io;
@@ -123,9 +112,10 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// It takes what its rules give a provider, and leaves the rest to the
     /// shared one: all of it, where it has a default provider, and only
     /// what a rule takes where it has none,
-    /// <see cref="FortranIOOptions.DefaultProvider"/>. Bytes and streams
-    /// registered here come before it, and the screen and the keyboard are
-    /// the shared one's.
+    /// <see cref="FortranIOOptions.DefaultProvider"/>. The screen and the
+    /// keyboard are the shared one's. It is how a host names a stream or
+    /// bytes for one context alone: mounted in a provider of this one's,
+    /// <see cref="StreamFileProvider"/> or <see cref="MemoryFileProvider"/>.
     /// </para>
     /// <para>
     /// Setting it says where the next <c>OPEN</c> goes, and nothing more: a
@@ -219,63 +209,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// names none. Records are counted from one.
     /// </summary>
     public int CurrentRecord { get; private set; }
-
-    /// <summary>
-    /// Gives a stream a file name. From then on the name is that stream to
-    /// every statement of this context: it exists, can be opened, and is
-    /// read and written at any record, and no provider is asked about it.
-    /// The stream is left open when its unit is closed.
-    /// </summary>
-    /// <param name="name">The name, as the program will give it; case and spelling count.</param>
-    /// <param name="stream">A stream that can seek and be read. Nothing else may use it while it is registered.</param>
-    /// <param name="condition">
-    /// Which requests the name is that stream to, by the program unit that
-    /// asks say; all of them when left <see langword="null"/>. A request
-    /// it does not take goes to the providers as if nothing were
-    /// registered.
-    /// </param>
-    public void Register(string name, Stream stream, FortranFileRequestPredicate? condition = null)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        ArgumentNullException.ThrowIfNull(stream);
-        if (!stream.CanSeek || !stream.CanRead)
-        {
-            throw new ArgumentException("A stream taken for a file has to seek and be readable.", nameof(stream));
-        }
-
-        _images.Remove(name);
-        _streams[name] = stream;
-        SetCondition(name, condition);
-    }
-
-    /// <summary>
-    /// Gives bytes held in memory a file name. From then on the name is, to
-    /// this context, a file of those bytes that exists, can be opened and
-    /// read at any record, and cannot be written, and no provider is asked
-    /// about it. The bytes are not copied, and the
-    /// same ones may be registered with any number of instances and read
-    /// by all of them at once.
-    /// </summary>
-    /// <param name="name">The name, as the program will give it; case and spelling count.</param>
-    /// <param name="bytes">The file's contents, which must not change while they are registered.</param>
-    /// <param name="condition">
-    /// Which requests the name is those bytes to, by the program unit that
-    /// asks say; all of them when left <see langword="null"/>. A request
-    /// it does not take goes to the providers as if nothing were
-    /// registered.
-    /// </param>
-    public void Register(string name, ReadOnlyMemory<byte> bytes, FortranFileRequestPredicate? condition = null)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        _streams.Remove(name);
-        _images[name] = bytes;
-        SetCondition(name, condition);
-    }
-
-    /// <summary>Takes a name back from a stream or from bytes. A unit connected to them stays connected.</summary>
-    /// <param name="name">The name they were registered under.</param>
-    /// <returns>Whether the name was registered.</returns>
-    public bool Unregister(string name) => _conditions.Remove(name) | _streams.Remove(name) | _images.Remove(name);
 
     /// <summary><c>OPEN</c>: connects a unit to a file. A specifier that is left out is passed as empty.</summary>
     /// <param name="programUnit">The program unit the statement is in.</param>
@@ -405,10 +338,9 @@ sealed unsafe partial class FortranIOContext : IDisposable
             ByteOrder = said.Value,
         };
 
-        // What the host registered here under the name comes before any
-        // provider. Otherwise the shared input and output says once which
-        // provider gives the file and how it is treated, and that provider
-        // answers everything about it.
+        // The context's own input and output, and then the shared one,
+        // says once which provider gives the file and how it is treated,
+        // and that provider answers everything about it.
         IFortranFileProvider? provider = null;
         FortranIO.Opening? opening = null;
         var io = _io;
@@ -416,12 +348,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         FortranFile opened;
         try
         {
-            var isRegistered = !isScratch && IsRegistered(in request);
-            if (!isRegistered)
-            {
-                io = Resolve(ref request, out provider);
-            }
-
+            io = Resolve(ref request, out provider);
             identity = provider is null || isScratch ? name : provider.Identify(in request);
 
             if (connected is not null)
@@ -436,35 +363,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
             RemoveStandard(unit);
 
-            if (isRegistered && _images.TryGetValue(name, out var image))
-            {
-                if (wanted == FortranFileStatus.New)
-                {
-                    return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
-                }
-
-                if (wanted == FortranFileStatus.Replace)
-                {
-                    return Fail(NotPermitted, $"The file {name} is held in memory for reading and cannot be replaced.");
-                }
-
-                opened = new MemoryFile(image);
-            }
-            else if (isRegistered && _streams.TryGetValue(name, out var stream))
-            {
-                if (wanted == FortranFileStatus.New)
-                {
-                    return Fail(FileExists, $"The file {name} exists, and was to be opened as new.");
-                }
-
-                if (wanted == FortranFileStatus.Replace)
-                {
-                    stream.SetLength(0);
-                }
-
-                opened = new StreamFile(stream, leaveOpen: true);
-            }
-            else if (provider is null)
+            if (provider is null)
             {
                 return Fail(NoSuchFile, isScratch ? "No provider gives a scratch file." : $"No provider takes the file {name}.");
             }
@@ -593,12 +492,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             if (asked.Length > 0)
             {
                 var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Name = asked };
-                if (IsRegistered(in request))
-                {
-                    connected = FindByIdentity(asked, provider: null);
-                    exists = true;
-                }
-                else if (Resolve(ref request, out var provider) is var io && provider is not null)
+                if (Resolve(ref request, out var provider) is var io && provider is not null)
                 {
                     // Asked of the file as the rule that takes it holds
                     // it, which may have one of its own a program made.
@@ -768,7 +662,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
     }
 
-    /// <summary>Closes every unit. Scratch files are deleted, and what was registered is left as it is.</summary>
+    /// <summary>Closes every unit. Scratch files are deleted.</summary>
     /// <remarks>
     /// Every unit is closed whatever one of them throws, a handler of
     /// <see cref="FileClosing"/> or a file that cannot write what it still
@@ -928,24 +822,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
         _ => SystemFailure,
     };
 
-    // Whether the host registered a stream or bytes here under the name a
-    // request has, for requests such as this one.
-    private bool IsRegistered(in FortranFileRequest request) =>
-        (_streams.ContainsKey(request.Name) || _images.ContainsKey(request.Name))
-        && (!_conditions.TryGetValue(request.Name, out var condition) || condition(in request));
-
-    private void SetCondition(string name, FortranFileRequestPredicate? condition)
-    {
-        if (condition is null)
-        {
-            _conditions.Remove(name);
-        }
-        else
-        {
-            _conditions[name] = condition;
-        }
-    }
-
     private Unit? Find(int unit) => (uint)unit < FastUnits ? _fast[unit] : _others.GetValueOrDefault(unit);
 
     // Which FortranIO takes a request, and through which provider and how:
@@ -1011,7 +887,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     // The unit a file is connected to: a file is the same one where the
-    // same provider, or what was registered here, calls it the same.
+    // same provider calls it the same.
     private Unit? FindByIdentity(string identity, IFortranFileProvider? provider)
     {
         foreach (var unit in _fast)
@@ -1091,7 +967,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // stand for by now.
         if (unit.Provider is null)
         {
-            Unregister(unit.Name);
             return;
         }
 
@@ -1160,8 +1035,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // was opened on it.
         public FortranStandardUnit Standard { get; init; }
 
-        // Who opened the file; none where it is a stream or bytes the
-        // host registered here.
+        // Who opened the file.
         public IFortranFileProvider? Provider { get; } = provider;
 
         // How the file was treated when it was opened, which a CLOSE that
@@ -1169,13 +1043,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public FortranFileTreatment Treatment { get; init; }
 
         // Its place among the units that have the file, given up when it
-        // lets go of the file; none for a file a host registered.
+        // lets go of the file.
         public FortranIO.Opening? Opening { get; init; }
 
         // The FortranIO the file was opened through, which it is closed
         // and deleted through whatever Local says by then: the shared one
-        // for a file a host registered here, and for the screen and the
-        // keyboard, whose provider is its console's.
+        // for the screen and the keyboard, whose provider is its console's.
         public FortranIO IO { get; } = io;
 
         public string Name { get; } = name;

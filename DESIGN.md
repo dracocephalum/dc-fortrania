@@ -1428,14 +1428,14 @@ another.
 given a name.** What a name stands for is asked in two places, the
 context's own first.
 
-- **What a host registered with the context.** A seekable stream
-  registered under a name is that file from then on to every statement of
-  that context, and is left open when its unit is closed. A stream has one
-  position, so it serves one context. Bytes held in memory can be
-  registered too, as a file to read and not to write: every read says
-  where it reads, nothing is kept between reads, and so one copy of a
-  large file in memory can be registered with any number of contexts and
-  read by all of them at once.
+- **A `FortranIO` of the context's own**, `FortranIOContext.Local`,
+  where its host gave it one: what its rules take is its, and the rest
+  is left to the next. It is how a host names a stream or bytes for one
+  context alone, mounted in a provider of that `FortranIO`'s. A context
+  once kept such names itself, `Register`, outside everything a
+  `FortranIO` decides: no rule took such a file, and it was not held,
+  counted, synchronized or listed. That is gone, since the one way does
+  all of it.
 - **The context's `FortranIO`**, whose rules say which of its providers
   gives the file and how it is treated. That provider answers everything
   about the file: whether it exists, under what name it is the same file
@@ -1603,9 +1603,6 @@ they stand:
   reference sources a few routines open nearly every file for all the
   others. A condition on the library or on the context tells more than
   the program unit.
-- **A stream or bytes registered with a condition** are that file only to
-  the requests it takes, and to any other the name is as if nothing were
-  registered.
 - **The byte order of the options is the last asked, and a rule's the
   first.** A rule's says what the file holds, before what an `OPEN` or the
   context says; the options' is for every context that says none, after
@@ -1900,8 +1897,7 @@ file, and what lets a host see what is open.
   the units that have a provider's own file, one for each file held in
   memory, and one for each file a program deleted that is kept from
   being found. A file treated in two ways is two entries. The screen
-  and keyboard, and what a context registered under a name, are no file
-  of the `FortranIO`'s and are not among them.
+  and keyboard are no file of the `FortranIO`'s and are not among them.
 - **An entry says which file, how it is held, what a program did to it,
   how many units have it, and whether it is kept**, as of the moment it
   was given. It keeps nothing alive.
@@ -2003,7 +1999,7 @@ disk, memory, a host's own.
 before its file is: by a `CLOSE`, by an `OPEN` that connects the unit to
 another file, and for every unit still connected when the context is
 disposed. It is of the context and of no provider, so it is the same for
-a file on disk, one kept in memory, and a stream a host registered.
+a file on disk, one kept in memory, and a stream a host mounted.
 
 - **A handler is told which unit, which file and which program unit**,
   whether the file is gone with the closing, deleted or scratch, and
@@ -2122,9 +2118,9 @@ given back while shared, some 4,000 reads found the byte; with a write
 not done again, one or two were lost in each run.
 
 `MemoryFileBenchmarks` reads records of 64 bytes by number, here and
-there over a file of 64 KB, against the same bytes as one array
-registered with the context, and writes records of a file that long
-already, three runs:
+there over a file of 64 KB, against the same bytes as one array, which
+was registered with the context then and is mounted now, and writes
+records of a file that long already, three runs:
 
 | A run of 64 records | Pieces | One block | The baseline again |
 |---|---|---|---|
@@ -2231,8 +2227,8 @@ never copied, and what the memory is says what the file is:
   there to start from is mounted and copied on write, and there is no
   call that copies bytes in.
 - **The same memory may be mounted with any number of providers**, and
-  read by any number of contexts at once, as bytes registered with one
-  context are by it; written by several, it is as any file shared is,
+  read by any number of contexts at once; written by several, it is as
+  any file shared is,
   under *What several threads may do at once is one boundary*.
 - **The files programs make come from the provider's heap**, given when
   it is made, and are laid out as it says. One provider is both: memory
@@ -2286,7 +2282,7 @@ holds names, and for each one stream or what makes one:
 
 **A context may have a `FortranIO` of its own, asked before the shared
 one.** `FortranIOContext.Local` is none unless a host sets it, between
-calls into a program, as it registers a stream:
+calls into a program:
 
     var streams = new StreamFileProvider();
     streams.Mount("input.txt", stream);
@@ -2425,7 +2421,7 @@ whichever context, and two writes to it come one after the other.
 
 | What is shared | The first rule | Written by several |
 |---|---|---|
-| Bytes registered with a context | holds | not written |
+| Bytes a host mounts to be read only | holds | not written |
 | A snapshot of a file | holds | as the third rule says; not written under `Read` |
 | A file under `CopyOnWrite`, however it is held | holds: what it leaves when it is first written is kept while another unit may be in it | as the third rule says |
 | A disk file mapped into memory | holds, unless another program makes the file shorter | as the third rule says; not written under `Read` |
@@ -2480,7 +2476,7 @@ in every type. Three rules:
 | `DiskFileProvider`, `ConsoleFileProvider`, `NullFileProvider` | nothing | nothing they keep | nothing |
 | `FortranIO` | its options, read once; a heap; its providers; what its rules' conditions name | what it holds of files in memory | nothing; what is kept in memory is let go through `FileEntries` |
 | `FortranContext` | its options, read once; a heap; a `FortranIO` | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `BufferArena`; each library, the first time it is asked for | nothing of its own |
-| `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; streams and bytes under names; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
+| `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
 | `FortranHeapContext` | the heap | every chunk and block it took | nothing |
 | `StateMemory`, `BufferArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
 | A translated library | the context | nothing: its state is the context's memory | nothing |
@@ -2504,6 +2500,12 @@ in every type. Three rules:
   output, each kept in a field. Another library is asked of the context
   the first time a call needs it. It is not disposable, since it holds
   nothing that is its own.
+- **What only a context makes, only a context can make.** A
+  `FortranIOContext`, a `FortranHeapContext`, a `StateMemory` and a
+  `BufferArena` have no public constructor: a host has them of its
+  `FortranContext`, and one made by itself would be of no context, with
+  nothing a translated library could be made over. They are public as
+  types, since translated code and a host call them.
 - **What the process holds is nothing of a context's.** The native heap,
   the descriptions of libraries and program units, and the null files
   are one each for the process and keep nothing. The one table that

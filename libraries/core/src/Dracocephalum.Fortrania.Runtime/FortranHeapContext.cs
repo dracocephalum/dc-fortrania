@@ -68,7 +68,7 @@ sealed unsafe class FortranHeapContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranHeapContext"/> class.</summary>
     /// <param name="heap">Where its memory comes from; the system's own is <see cref="FortranHeap.Native"/>.</param>
-    public FortranHeapContext(FortranHeap heap)
+    internal FortranHeapContext(FortranHeap heap)
     {
         ArgumentNullException.ThrowIfNull(heap);
         _heap = heap;

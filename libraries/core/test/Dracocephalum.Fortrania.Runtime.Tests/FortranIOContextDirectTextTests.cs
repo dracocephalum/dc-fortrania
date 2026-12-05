@@ -163,9 +163,9 @@ public unsafe class FortranIOContextDirectTextTests
     {
         // Arrange
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("text", new MemoryStream());
-        io.Register("records", new MemoryStream(new byte[16]));
-        io.Register("fixed", new ReadOnlyMemory<byte>(Encoding.ASCII.GetBytes("12      ")));
+        io.Mount("text", new MemoryStream());
+        io.Mount("records", new MemoryStream(new byte[16]));
+        io.Mount("fixed", new ReadOnlyMemory<byte>(Encoding.ASCII.GetBytes("12      ")));
         io.Open(Caller, 11, file: "text"u8).ShouldBe(0);
         io.Open(Caller, 12, file: "records"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         io.Open(Caller, 13, file: "fixed"u8, access: "DIRECT"u8, form: "FORMATTED"u8, recl: 8).ShouldBe(0);
@@ -188,7 +188,7 @@ public unsafe class FortranIOContextDirectTextTests
     private static FortranIOContext Open(MemoryStream stream)
     {
         var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, form: "FORMATTED"u8, recl: 8).ShouldBe(0);
         return io;
     }

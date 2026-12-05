@@ -305,7 +305,7 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
         double value = 2.5;
         int number = 7;
@@ -341,7 +341,7 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var stream = new MemoryStream(new byte[32]);
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16).ShouldBe(0);
         io.Open(Caller, 12, file: Name(), status: "NEW"u8).ShouldBe(0);
         long* items = stackalloc long[3];
@@ -365,7 +365,7 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         long* items = stackalloc long[2];
 
@@ -385,7 +385,7 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var stream = new MemoryStream([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
         byte* record = stackalloc byte[8];
         new Span<byte>(record, 8).Fill(0xff);
@@ -406,7 +406,7 @@ public unsafe class FortranIOContextTests
         // Arrange
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO()) { RecordLengthUnit = 4 };
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
         long* items = stackalloc long[2];
 
@@ -418,52 +418,6 @@ public unsafe class FortranIOContextTests
         // Assert
         status.ShouldBe(0);
         stream.Length.ShouldBe(32);
-    }
-
-    [Fact]
-    public void Register_WhenAStreamHasAName_ShouldLetItBeInquiredAboutOpenedAndLeftOpenOnClose()
-    {
-        // Arrange
-        using var stream = new MemoryStream(new byte[8]);
-        using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("kernel.bsp", stream);
-        int exist, opened;
-
-        // Act & Assert
-        io.InquireFile(Caller, "kernel.bsp"u8, exist: &exist, opened: &opened).ShouldBe(0);
-        (exist, opened).ShouldBe((1, 0));
-        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
-        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 8).ShouldBe(0);
-        io.Close(Caller, 11).ShouldBe(0);
-        stream.CanRead.ShouldBeTrue();
-        io.Unregister("kernel.bsp").ShouldBeTrue();
-        io.Unregister("kernel.bsp").ShouldBeFalse();
-    }
-
-    [Fact]
-    public void Register_WhenBytesHaveAName_ShouldLetThemBeReadAndNotWritten()
-    {
-        // Arrange
-        byte[] bytes = [1, 2, 3, 4, 5, 6, 7, 8];
-        using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("kernel.bsp", bytes);
-        int exist;
-        byte* record = stackalloc byte[4];
-
-        // Act & Assert
-        io.InquireFile(Caller, "kernel.bsp"u8, exist: &exist).ShouldBe(0);
-        exist.ShouldBe(1);
-        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "NEW"u8).ShouldBe(17);
-        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "REPLACE"u8).ShouldBe(13);
-        io.Open(Caller, 11, file: "kernel.bsp"u8, status: "OLD"u8, access: "DIRECT"u8, recl: 4).ShouldBe(0);
-        Read(io, 11, 2, record, 4).ShouldBe(0);
-        new ReadOnlySpan<byte>(record, 4).ToArray().ShouldBe([5, 6, 7, 8]);
-        Read(io, 11, 3, record, 4).ShouldBe(5002);
-        io.WriteUnformatted(Caller, 11, 1);
-        io.Put(record, 4, 4);
-        io.EndWrite().ShouldBe(13);
-        io.Close(Caller, 11).ShouldBe(0);
-        bytes.ShouldBe([1, 2, 3, 4, 5, 6, 7, 8]);
     }
 
     [Fact]
@@ -482,7 +436,7 @@ public unsafe class FortranIOContextTests
         Parallel.For(0, 8, _ =>
         {
             using var io = new FortranIOContext(TestFortran.CreateIO());
-            io.Register("shared", bytes);
+            io.Mount("shared", bytes);
             io.Open(Caller, 11, file: "shared"u8, status: "OLD"u8, access: "DIRECT"u8, recl: sizeof(int)).ShouldBe(0);
             for (var record = 1; record <= Records; record++)
             {
@@ -496,17 +450,6 @@ public unsafe class FortranIOContextTests
 
         // Assert
         wrong.ShouldBe(0);
-    }
-
-    [Fact]
-    public void Register_WhenTheStreamCannotSeek_ShouldThrow()
-    {
-        // Arrange
-        using var io = new FortranIOContext(TestFortran.CreateIO());
-        using var stream = new System.IO.Compression.DeflateStream(new MemoryStream(), System.IO.Compression.CompressionMode.Decompress);
-
-        // Act & Assert
-        Should.Throw<ArgumentException>(() => io.Register("x", stream));
     }
 
     [Fact]

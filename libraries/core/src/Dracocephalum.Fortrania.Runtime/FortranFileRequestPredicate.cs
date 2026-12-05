@@ -6,8 +6,9 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// A condition on a request for a file: which requests a provider added
-/// with it, or a stream or bytes registered with it, are to answer.
+/// A condition on a request for a file, given to a <see cref="FortranIO"/>
+/// under a name: which requests a rule that names it takes,
+/// <see cref="FortranFileRule.Condition"/>.
 /// </summary>
 /// <param name="request">Which file, and which statement of which program asks.</param>
 /// <returns>Whether the request is one to answer.</returns>

@@ -110,26 +110,6 @@ undecided adds it here rather than mentioning it once in a conversation.
       memory given back when the outermost call returns. Close by: the
       bytes a copy really uses measured over the reference sources'
       tests, and one of these taken if they are far below a whole one.
-- [ ] **A context names streams and bytes in two ways.**
-      `FortranIOContext.Register` gives a stream or bytes a name for one
-      context, asked before any provider, and so outside what the
-      `FortranIO` decides: no rule takes such a file, it is not held,
-      counted or synchronized, and `FileEntries` does not list it. A
-      `FortranIO` of the context's own, `Local`, over a
-      `StreamFileProvider` or a `MemoryFileProvider`, names the same
-      stream or bytes inside all of that. Close by: `Register` and
-      `Unregister` taken out, with what a request's condition did for
-      them given to a rule, and the tests that register moved to a
-      mount; or kept, with the reason written beside them. It is decided
-      with what is `public`, in the cleanup round.
-- [ ] **What only a context makes can be made by anyone.**
-      `FortranIOContext` and `FortranHeapContext` have public
-      constructors, and `StateMemory` one that makes a heap of its own,
-      which it then disposes: the one object that both is given its
-      memory and owns it, by which constructor made it. Tests use them;
-      a host has a `FortranContext`. Close by: the three constructors
-      internal, or the use a host has of each written down, in the
-      cleanup round.
 - [ ] **A file's count of units is kept until a host lists the files.**
       Where `Share` is said or the files are synchronized, a `FortranIO`
       counts the units on each file in a table, and takes a file's

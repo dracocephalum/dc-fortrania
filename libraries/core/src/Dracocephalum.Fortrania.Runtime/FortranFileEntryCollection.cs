@@ -24,8 +24,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// </para>
 /// <para>
 /// A host that wants a stand-in for it in its own tests derives from it.
-/// The screen and keyboard and what a context registered under a name are
-/// not among the files, being no file of the <see cref="FortranIO"/>'s.
+/// The screen and keyboard are not among the files, being no file of the
+/// <see cref="FortranIO"/>'s.
 /// </para>
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
