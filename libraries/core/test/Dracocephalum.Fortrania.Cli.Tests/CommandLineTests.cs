@@ -380,6 +380,29 @@ public sealed class CommandLineTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenToldToWriteAReport_ShouldWriteWhatTheRunReportedWhetherItWasDoneOrNot()
+    {
+        // Arrange: a source that translates, and then one that does not.
+        Put("src/twice.f", Source);
+        Put("fortrania.json", Settings);
+
+        // Act
+        var done = Run("translate", "csharp", "--name", "Example.Toolkit", "--report", "obj/fortrania.sarif");
+        var whenDone = File.ReadAllText(Path.Combine(_root, "obj/fortrania.sarif"));
+        Put("src/twice.f", "      SUBROUTINE TWICE ( X\n      END\n");
+        var failed = Run("translate", "csharp", "--name", "Example.Toolkit", "--report", "obj/fortrania.sarif");
+        using var whenFailed = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(_root, "obj/fortrania.sarif")));
+
+        // Assert
+        (done, failed).ShouldBe((CommandLine.Done, CommandLine.Failed));
+        whenDone.ShouldContain("\"results\": []");
+        var result = whenFailed.RootElement.GetProperty("runs")[0].GetProperty("results")[0];
+        result.GetProperty("level").GetString().ShouldBe("error");
+        result.GetProperty("locations")[0].GetProperty("physicalLocation").GetProperty("artifactLocation").GetProperty("uri").GetString()
+            .ShouldBe(new Uri(Path.GetFullPath(Path.Combine(_root, "src/twice.f"))).AbsoluteUri);
+    }
+
+    [Fact]
     public void Run_WhenGivenAnAssemblyOfPlugins_ShouldHaveThemTakePartAndListTheAssemblyAsRead()
     {
         // Arrange: this assembly, whose one plugin marks every file.
