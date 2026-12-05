@@ -346,7 +346,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             var isTaken = TryResolve(in request, out connection);
             if (connected is not null)
             {
-                if (!connected.IsScratch && connection is not null && connected.Connection is { } has && has.IsSameFile(connection))
+                if (!connected.IsScratch && connection is not null && connected.Connection is { } has && has.HasSameIdentityAs(connection))
                 {
                     return changes ? Fail(BadOption, $"Unit {unit} is connected already, and what OPEN asks would change the connection.") : 0;
                 }
@@ -825,7 +825,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     {
         foreach (var unit in _fast)
         {
-            if (unit is { IsScratch: false, Connection: { } has } && has.IsSameFile(connection))
+            if (unit is { IsScratch: false, Connection: { } has } && has.HasSameIdentityAs(connection))
             {
                 return unit;
             }
@@ -833,7 +833,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         foreach (var unit in _others.Values)
         {
-            if (unit is { IsScratch: false, Connection: { } has } && has.IsSameFile(connection))
+            if (unit is { IsScratch: false, Connection: { } has } && has.HasSameIdentityAs(connection))
             {
                 return unit;
             }

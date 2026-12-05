@@ -377,9 +377,12 @@ sealed partial class FortranIO
         // file; a scratch file's is its own and no other's.
         public string Identity => _identity ??= _request.Status == FortranFileStatus.Scratch ? _request.Name : Provider.Identify(in _request);
 
-        // Whether another is of the same file: where the same provider
-        // calls the two the same. A scratch file is like no other.
-        public bool IsSameFile(Connection other) =>
+        // Whether another is of the same file as its provider tells one
+        // from another: the same provider, and the same identity of its
+        // giving. What an identity is is the provider's to say: of a disk,
+        // the full path, so that two paths to one file, a link's say, are
+        // two files here. A scratch file is like no other.
+        public bool HasSameIdentityAs(Connection other) =>
             Provider == other.Provider
             && _request.Status != FortranFileStatus.Scratch
             && other._request.Status != FortranFileStatus.Scratch
