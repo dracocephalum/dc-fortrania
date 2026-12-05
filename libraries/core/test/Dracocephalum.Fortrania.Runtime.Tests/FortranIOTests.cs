@@ -95,24 +95,6 @@ public unsafe class FortranIOTests
     }
 
     [Fact]
-    public void Open_WhenTheContextRegisteredTheName_ShouldAskNoProvider()
-    {
-        // Arrange
-        var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(RecordingFileProvider) }, providers: [provider]));
-        io.Register("kernel", new byte[8]);
-        int exist;
-
-        // Act
-        io.Open(Caller, 11, file: "kernel"u8, status: "OLD"u8).ShouldBe(0);
-        io.InquireFile(Caller, "kernel"u8, exist: &exist).ShouldBe(0);
-
-        // Assert
-        exist.ShouldBe(1);
-        provider.Asked.ShouldBe(0);
-    }
-
-    [Fact]
     public void Open_WhenTwoContextsAreGivenOneFortranIO_ShouldLetTheSecondFindWhatTheFirstWrote()
     {
         // Arrange
@@ -253,34 +235,6 @@ public unsafe class FortranIOTests
         afterInquire.ShouldBe((-1, 0));
         io.CurrentUnit.ShouldBe(11);
         io.CurrentRecord.ShouldBe(0);
-    }
-
-    [Fact]
-    public void Register_WhenGivenACondition_ShouldBeTheFileOnlyToTheRequestsItTakes()
-    {
-        // Arrange
-        var provider = new RecordingFileProvider();
-        using var io = new FortranIOContext(TestFortran.CreateIO(new FortranIOOptions { DefaultProvider = nameof(RecordingFileProvider) }, providers: [provider]));
-        io.Register(
-            "kernel",
-            new byte[8],
-            (in FortranFileRequest request) => request.ProgramUnit == TestLibrary.ProgramUnits.OPENER.Value);
-        int toOpener;
-        int toWriter;
-
-        // Act
-        io.InquireFile(TestLibrary.ProgramUnits.OPENER.Value, "kernel"u8, exist: &toOpener).ShouldBe(0);
-        io.InquireFile(TestLibrary.ProgramUnits.WRITER.Value, "kernel"u8, exist: &toWriter).ShouldBe(0);
-        var asNewByOpener = io.Open(TestLibrary.ProgramUnits.OPENER.Value, 11, file: "kernel"u8, status: "NEW"u8);
-        var asNewByWriter = io.Open(TestLibrary.ProgramUnits.WRITER.Value, 12, file: "kernel"u8, status: "NEW"u8);
-
-        // Assert: to the one it is the bytes, which are there already; to
-        // the other the name is free, and goes to the provider.
-        toOpener.ShouldBe(1);
-        toWriter.ShouldBe(0);
-        asNewByOpener.ShouldBe(17);
-        asNewByWriter.ShouldBe(0);
-        provider.Opened?.Name.ShouldBe("kernel");
     }
 
     [Fact]

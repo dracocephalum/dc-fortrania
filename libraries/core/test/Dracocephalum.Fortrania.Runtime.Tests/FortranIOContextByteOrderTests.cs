@@ -106,7 +106,7 @@ public unsafe class FortranIOContextByteOrderTests
         byte[] record = [0, 0, 0, 0x2a, 0x3f, 0xf8, 0, 0, 0, 0, 0, 0, (byte)'A', (byte)'B', (byte)'C', 0];
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, access: "DIRECT"u8, recl: 16, convert: "SWAP"u8).ShouldBe(0);
         var number = 42;
         var value = 1.5;
@@ -183,8 +183,8 @@ public unsafe class FortranIOContextByteOrderTests
         // Arrange
         using var stream = new MemoryStream();
         using var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
-        io.Register("text", new MemoryStream());
+        io.Mount("memory", stream);
+        io.Mount("text", new MemoryStream());
         var number = 1;
 
         // Act
@@ -263,7 +263,7 @@ public unsafe class FortranIOContextByteOrderTests
     private static FortranIOContext Open(MemoryStream stream, string convert)
     {
         var io = new FortranIOContext(TestFortran.CreateIO());
-        io.Register("memory", stream);
+        io.Mount("memory", stream);
         io.Open(Caller, 11, file: "memory"u8, form: "UNFORMATTED"u8, convert: System.Text.Encoding.ASCII.GetBytes(convert)).ShouldBe(0);
         return io;
     }

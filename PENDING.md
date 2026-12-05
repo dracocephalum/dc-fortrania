@@ -491,9 +491,9 @@ messages above all. Three things about files are decided and not built:
   they are read into; which memory a program's libraries keep their
   variables in is to join it. Several named contexts are wanted, each its
   own program.
-- A registered stream belongs to one context while it is registered. A
-  stream has a single position, so it is not shared between contexts or
-  read by the caller in the meantime.
+- A stream a host mounts is not read or written by the host while it is
+  mounted. Built: `DESIGN.md`, *A stream a host mounts is the host's
+  too*.
 - What a disk file costs per record, read and written with one system call
   each and no buffer, against a buffered or memory-mapped file, is for the
   benchmark project. A first measurement, of the toolkit's tests that
@@ -810,8 +810,6 @@ mounts is the host's too*.
   takes bytes in order, as the console's is, and read whole where a rule
   holds it as a snapshot.
 - **Whether the provider disposes a stream** is said when it is mounted.
-- **What a context is given by `Register`** stays, for the one run that
-  reads the one stream, and goes through the policy too.
 - **A name that says where to connect**, `tcp://host:port`, is a
   provider of its own and a change to how rules read a name, since a
   pattern takes `/` for a folder's: the platform's `Uri` reads such a
@@ -821,7 +819,7 @@ mounts is the host's too*.
 **A context may have a `FortranIO` of its own, asked before the shared
 one.** It is a plain property of the context's input and output, none
 unless set, which a host sets and sets back between calls into a
-program, as it registers a stream today:
+program:
 
     var streams = new StreamFileProvider();
     context.IO.Local = new FortranIO(options, FortranHeap.Native, [streams]);
@@ -830,7 +828,7 @@ program, as it registers a stream today:
 - **It is asked first, and takes what its rules give a provider.** One
   with no default provider leaves the rest to the shared `FortranIO`,
   and one with a default takes every file; a rule with a condition that
-  asks whether a stream is mounted takes what is registered today. Built:
+  asks whether a stream is mounted takes what is mounted. Built:
   `DESIGN.md`, *A context may have a `FortranIO` of its own, asked
   before the shared one*.
 - **A unit keeps the `FortranIO` that opened its file**, as it keeps the
@@ -841,15 +839,12 @@ program, as it registers a stream today:
 - **Whoever sets it owns it**, and the context never disposes it. One
   disposed under a unit that still has a file of it fails that unit's
   statements with a status, and never reads memory that is gone.
-- **Two files of one name** can then be open at once, one from each, as
-  with a name registered and taken back today; that is said, not
-  refused.
-- **It is what `Register` becomes**, once `StreamFileProvider` is built:
-  everything `Register` does, a provider of streams in a context's own
-  `FortranIO` does too, with snapshots, `CopyOnWrite`, `Share` and
-  `FileClosing` besides. Bytes registered today are read where they lie
-  by any number of contexts at once, and `StreamFileProvider` keeps that.
-  Whether `Register` then goes is the review in `TODO.md`.
+- **Two files of one name** can then be open at once, one from each;
+  that is said, not refused.
+- **It is what `Register` became.** Everything a context's `Register`
+  did, a provider of streams or of memory in a context's own `FortranIO`
+  does too, with snapshots, `CopyOnWrite`, `Share` and `FileClosing`
+  besides, so `Register` is gone. Built.
 
 **Three things follow, and are meant:**
 
@@ -875,8 +870,8 @@ program, as it registers a stream today:
   refused or held as a snapshot.* Refused, when the `FortranIO` is made:
   a host that asked for a mapping wanted what a mapping is.
 - *Whether what a context is given by `Register` stays once there is a
-  provider of streams.* It stays for now, through the policy, and is
-  looked at again: `TODO.md`.
+  provider of streams.* It does not: a context's own `FortranIO` names a
+  stream or bytes for it, and `Register` is gone.
 - *Whether what a `FortranIO` keeps is kept until its last unit is
   closed for every file*, where a file made in memory with no provider
   behind it has nowhere else to be. Decided: as the settings say, for
@@ -956,10 +951,10 @@ as the program runs, serves one caller at a time and takes no lock.
   a store, called once for a file or a record.
 - **A context is given its `FortranIO`**, and makes none of its own:
   the host that made one disposes it, after the contexts. Built.
-- **A stream or bytes registered under a name stay the context's**, and
-  are asked before any provider. A stream has one position and so is
-  one context's, and what a host gives one program it need not give
-  all. The screen and keyboard are to follow the same rule: the
+- **A stream or bytes for one context are mounted in a `FortranIO` of
+  its own**, asked before the shared one. A stream has one position and
+  so is one context's, and what a host gives one program it need not
+  give all. The screen and keyboard are to follow the same rule: the
   context's own first, then the shared providers.
 - **The runtime decides nothing by who asked.** It is to serve any
   program. What it is told of a statement's origin it hands to the host's

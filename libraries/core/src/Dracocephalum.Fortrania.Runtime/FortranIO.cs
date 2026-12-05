@@ -22,9 +22,9 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <remarks>
 /// <para>
 /// It is the shared half of a program's input and output. The other half,
-/// <see cref="FortranIOContext"/>, is one context's: its units, and the
-/// streams and bytes its host registered under a name, which are asked
-/// before anything here.
+/// <see cref="FortranIOContext"/>, is one context's: its units, and a
+/// <see cref="FortranIO"/> of its own where its host gave it one, which is
+/// asked before this.
 /// </para>
 /// <para>
 /// It holds in memory what its rules say is held: one copy of a file for
