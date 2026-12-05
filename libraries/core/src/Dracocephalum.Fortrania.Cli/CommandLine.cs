@@ -39,8 +39,9 @@ internal static class CommandLine
         Usage: fortrania translate csharp --name <project> [settings]... [--summary <file>]
                                           [--reference <assembly or summary>]... [--plugin <assembly>]...
                                           [--force] [--fetch never|once|always] [--inventory <file>]
-                                          [--report <file>] [--namespace <namespace>]
+                                          [--diagnostics <file>] [--namespace <namespace>]
                                           [--scaffold [--entry <program>] [--framework <framework>]]
+               fortrania show diagnostics <file>
                fortrania --version
 
           translate csharp   translates to C# the project the settings files make
@@ -69,7 +70,7 @@ internal static class CommandLine
           --inventory        writes to the file what was read and what the
                              translation is made of, for a build to tell when
                              to translate again; removes it if it fails
-          --report           writes to the file what the run reported, in SARIF:
+          --diagnostics      writes to the file what the run reported, in SARIF:
                              its errors and warnings, and what it found of
                              arguments passed as one storage or widened and of
                              variables off their alignment
@@ -84,6 +85,10 @@ internal static class CommandLine
           --framework        the target framework of a project file written;
                              net10.0 unless given
 
+          show diagnostics   says again the errors and warnings a file written
+                             with --diagnostics holds, as the run said them, for
+                             a build that does not translate again
+
           --version          says which version this is
 
         At a prompt, a word or an option may be shortened to any start of it
@@ -92,15 +97,16 @@ internal static class CommandLine
         start.
         """;
 
-    private static readonly string[] Commands = ["help", "translate"];
+    private static readonly string[] Commands = ["help", "show", "translate"];
     private static readonly string[] Options = ["--help", "--version"];
     private static readonly string[] Targets = ["csharp"];
+    private static readonly string[] Shown = ["diagnostics"];
     private static readonly string[] TranslateOptions =
-        ["--entry", "--fetch", "--force", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--report", "--scaffold", "--summary"];
+        ["--diagnostics", "--entry", "--fetch", "--force", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--scaffold", "--summary"];
 
     // The options followed by a value; --reference and --plugin may be
     // given more than once, and the others once.
-    private static readonly string[] ValuedOptions = ["--entry", "--fetch", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--report", "--summary"];
+    private static readonly string[] ValuedOptions = ["--diagnostics", "--entry", "--fetch", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--summary"];
 
     // What --fetch takes, each spelled in full.
     private static readonly Dictionary<string, FetchPolicy> FetchPolicies = new(StringComparer.Ordinal)
@@ -153,6 +159,15 @@ internal static class CommandLine
                 };
             case "translate":
                 return Refuse(error, "translate is to be followed by what to translate to: csharp.");
+            case "show" when arguments.Length > 1 && !arguments[1].StartsWith('-'):
+                return Resolve(arguments[1], Shown, "what show can show", error) switch
+                {
+                    "diagnostics" when arguments.Length == 3 && !arguments[2].StartsWith('-') => ShowDiagnostics(Path.GetFullPath(arguments[2], workingDirectory), error),
+                    "diagnostics" => Refuse(error, "show diagnostics is to be followed by one file, written with --diagnostics."),
+                    _ => Misused,
+                };
+            case "show":
+                return Refuse(error, "show is to be followed by what to show: diagnostics.");
             default:
                 return Refuse(error, $"{first} takes nothing after it.");
         }
@@ -247,6 +262,7 @@ internal static class CommandLine
 
     private static string DescribeValue(string option) => option switch
     {
+        "--diagnostics" => "the path of the file to write",
         "--entry" => "the name of a main program",
         "--fetch" => "never, once or always",
         "--framework" => "a target framework, net10.0 say",
@@ -254,7 +270,6 @@ internal static class CommandLine
         "--name" => "the project's name",
         "--namespace" => "a namespace",
         "--plugin" => "the path of an assembly of plugins",
-        "--report" => "the path of the file to write",
         "--summary" => "the path of the summary file",
         _ => "the path of an assembly or of a summary file",
     };
@@ -304,8 +319,8 @@ internal static class CommandLine
             error.WriteLine(message);
         }
 
-        if (arguments.Values.GetValueOrDefault("--report") is { } report
-            && !WriteReport(Path.GetFullPath(report, workingDirectory), result, error))
+        if (arguments.Values.GetValueOrDefault("--diagnostics") is { } diagnostics
+            && !WriteDiagnostics(Path.GetFullPath(diagnostics, workingDirectory), result, error))
         {
             return Failed;
         }
@@ -341,19 +356,44 @@ internal static class CommandLine
         Summary = arguments.Values.GetValueOrDefault("--summary") is { } summary ? Path.GetFullPath(summary, workingDirectory) : null,
     };
 
+    // Says the errors and warnings of a file of diagnostics as the run
+    // that wrote it said them, a line each on the same stream, so that a
+    // build that does not translate again shows them as it did. What the
+    // run found that is no warning it never said, and is not said here.
+    private static int ShowDiagnostics(string diagnostics, TextWriter error)
+    {
+        IReadOnlyList<TranslationMessage> messages;
+        try
+        {
+            messages = TranslationDiagnostics.ReadMessages(diagnostics);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            error.WriteLine($"{diagnostics}: error: {exception.Message}");
+            return Failed;
+        }
+
+        foreach (var message in messages)
+        {
+            error.WriteLine(message);
+        }
+
+        return messages.Any(message => message.IsError) ? Failed : Done;
+    }
+
     // What the run reported, for an editor to show and a build that does
     // not translate again to say again. It is written whether the
     // translation was done or not: one that was not has its errors there.
-    private static bool WriteReport(string report, TranslationResult result, TextWriter error)
+    private static bool WriteDiagnostics(string diagnostics, TranslationResult result, TextWriter error)
     {
         try
         {
-            TranslationReport.Write(result, report);
+            TranslationDiagnostics.Write(result, diagnostics);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            error.WriteLine($"{report}: error: {exception.Message}");
+            error.WriteLine($"{diagnostics}: error: {exception.Message}");
             return false;
         }
     }

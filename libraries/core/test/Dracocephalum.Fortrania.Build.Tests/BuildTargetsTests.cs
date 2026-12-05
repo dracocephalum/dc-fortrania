@@ -28,7 +28,7 @@ public sealed class BuildTargetsTests : IDisposable
     private const string CompilerRuns = "/noconfig";
 
     // What a translation and its build leave in the intermediate folder.
-    private static readonly string[] OursInObj = ["*.g.cs", "fortrania.inventory", "fortrania.command", ".fortrania-manifest.json"];
+    private static readonly string[] OursInObj = ["*.g.cs", "fortrania.inventory", "fortrania.command", ".fortrania-manifest.json", "*.fortrania-diagnostics.sarif"];
 
     private const string Library =
         """
@@ -210,6 +210,29 @@ public sealed class BuildTargetsTests : IDisposable
         touched.Output.ShouldContain("Translated: 3 program units, 0 files written");
         added.Code.ShouldBe(0, added.Output);
         added.Output.ShouldContain("Translated: 3 program units, 2 files written");
+    }
+
+    [Fact]
+    public async Task Build_WhenTheTranslationWarnedAndNothingChanged_ShouldSayTheWarningAgainWithoutTranslating()
+    {
+        // Arrange: the program passes one variable as two arguments of a
+        // procedure of the library's that gives one a value, which is
+        // warned of and compiles.
+        Put("Lib/fortran/addto.f", "      SUBROUTINE ADDTO ( A, B )\n      DOUBLE PRECISION A, B\n      A = A + B\n      END\n");
+        Put("App/fortran/both.f", "      SUBROUTINE BOTH ( V )\n      DOUBLE PRECISION V\n      CALL ADDTO ( V, V )\n      END\n");
+        const string Warning = "warning : BOTH passes V as arguments 1 and 2 of ADDTO";
+        var translated = await BuildAsync();
+
+        // Act
+        var unchanged = await BuildAsync();
+
+        // Assert
+        translated.Code.ShouldBe(0, translated.Output);
+        translated.Output.ShouldContain(Warning);
+        unchanged.Code.ShouldBe(0, unchanged.Output);
+        unchanged.Output.ShouldNotContain("Translated:");
+        unchanged.Output.ShouldContain(Warning);
+        Directory.GetFiles(Path.Combine(_root, "App/obj"), "Example.App.fortrania-diagnostics.sarif", SearchOption.AllDirectories).ShouldHaveSingleItem();
     }
 
     [Fact]

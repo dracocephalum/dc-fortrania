@@ -20,7 +20,7 @@ namespace Dracocephalum.Fortrania.Translation;
 /// of the stack each procedure takes is a table and no finding, and is
 /// not here.
 /// </remarks>
-public static class TranslationReport
+public static class TranslationDiagnostics
 {
     /// <summary>The rule of a call that passes one variable, or two parts of one array, as two arguments.</summary>
     public const string AliasedArgumentsRule = "aliased-arguments";
@@ -110,6 +110,54 @@ public static class TranslationReport
         writer.WriteEndObject();
     }
 
+    /// <summary>
+    /// Reads the errors and warnings a file of diagnostics holds, in the
+    /// order they were written: what the run that wrote it said. What that
+    /// run found that is no warning is not among them.
+    /// </summary>
+    /// <param name="path">A file <see cref="Write(TranslationResult, string)"/> wrote.</param>
+    /// <returns>The messages, each with the file and line it had.</returns>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="JsonException">The file is not one of diagnostics.</exception>
+    public static IReadOnlyList<TranslationMessage> ReadMessages(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        using var stream = File.OpenRead(path);
+        using var document = JsonDocument.Parse(stream);
+        var messages = new List<TranslationMessage>();
+        try
+        {
+            foreach (var run in document.RootElement.GetProperty("runs").EnumerateArray())
+            {
+                foreach (var result in run.GetProperty("results").EnumerateArray())
+                {
+                    var level = result.GetProperty("level").GetString();
+                    if (level is not ("error" or "warning"))
+                    {
+                        continue;
+                    }
+
+                    string? file = null;
+                    var line = 0;
+                    if (result.TryGetProperty("locations", out var locations) && locations.GetArrayLength() > 0)
+                    {
+                        var place = locations[0].GetProperty("physicalLocation");
+                        file = ToPath(place.GetProperty("artifactLocation").GetProperty("uri").GetString());
+                        line = place.TryGetProperty("region", out var region) ? region.GetProperty("startLine").GetInt32() : 0;
+                    }
+
+                    messages.Add(new TranslationMessage(level == "error", file, line, result.GetProperty("message").GetProperty("text").GetString() ?? string.Empty));
+                }
+            }
+        }
+        catch (Exception exception) when (exception is KeyNotFoundException or InvalidOperationException)
+        {
+            throw new JsonException($"The file is not one of diagnostics: {exception.Message}", exception);
+        }
+
+        return messages;
+    }
+
     private static void WriteTool(Utf8JsonWriter writer)
     {
         writer.WriteStartObject("tool");
@@ -179,9 +227,14 @@ public static class TranslationReport
     private static string ToAddress(string file) =>
         Path.IsPathFullyQualified(file) ? new Uri(file).AbsoluteUri : file.Replace('\\', '/');
 
+    // The file an address stands for: the path of one that says a file
+    // of this machine, and the address as it stands otherwise.
+    private static string? ToPath(string? address) =>
+        address is not null && Uri.TryCreate(address, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : address;
+
     private static string GetVersion()
     {
-        var version = typeof(TranslationReport).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
+        var version = typeof(TranslationDiagnostics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
         var metadata = version.IndexOf('+', StringComparison.Ordinal);
         return metadata < 0 ? version : version[..metadata];
     }

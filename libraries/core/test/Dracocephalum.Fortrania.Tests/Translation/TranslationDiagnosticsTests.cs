@@ -5,7 +5,7 @@ using Shouldly;
 namespace Dracocephalum.Fortrania.Tests.Translation;
 
 /// <summary>What a run reported, as the file of it holds it.</summary>
-public class TranslationReportTests
+public class TranslationDiagnosticsTests
 {
     private static readonly string Source = Path.GetFullPath("sources/core/both.f");
 
@@ -61,7 +61,7 @@ public class TranslationReportTests
                 $"widened-argument note {new Uri(Source).AbsoluteUri} 9 BOTH passes R, of a 4-byte type, as argument 2 of TAKES, which takes a DOUBLE PRECISION; it may then be read off a multiple of 8.",
             ]);
         run.GetProperty("tool").GetProperty("driver").GetProperty("rules").EnumerateArray().Select(rule => rule.GetProperty("id").GetString()).ShouldBe(
-            [TranslationReport.AliasedArgumentsRule, TranslationReport.UnalignedVariableRule, TranslationReport.WidenedArgumentRule]);
+            [TranslationDiagnostics.AliasedArgumentsRule, TranslationDiagnostics.UnalignedVariableRule, TranslationDiagnostics.WidenedArgumentRule]);
     }
 
     [Fact]
@@ -82,10 +82,42 @@ public class TranslationReportTests
             [$" warning {new Uri(Source).AbsoluteUri} 7 BOTH passes V as arguments 1 and 2 of ADDTO."]);
     }
 
+    [Fact]
+    public void ReadMessages_WhenAFileOfDiagnosticsIsRead_ShouldGiveItsErrorsAndWarningsAsTheyWereAndNoNote()
+    {
+        // Arrange
+        TranslationMessage[] messages =
+        [
+            new(true, Source, 12, "A constant never ends."),
+            new(false, Source, 0, "The file has no program unit."),
+            new(true, null, 0, "The settings name no sources."),
+        ];
+        var result = new TranslationResult(messages, [], [], 0)
+        {
+            UnalignedPlaces = [new UnalignedPlace("Example", "Core", "BOTH", Source, "D", 4, 8, 3)],
+        };
+        var path = Path.Combine(AppContext.BaseDirectory, "diagnostics-" + Guid.NewGuid().ToString("N"), "run.sarif");
+
+        // Act
+        IReadOnlyList<TranslationMessage> read;
+        try
+        {
+            TranslationDiagnostics.Write(result, path);
+            read = TranslationDiagnostics.ReadMessages(path);
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+        }
+
+        // Assert
+        read.ShouldBe(messages);
+    }
+
     private static JsonDocument Read(TranslationResult result)
     {
         using var stream = new MemoryStream();
-        TranslationReport.Write(result, stream);
+        TranslationDiagnostics.Write(result, stream);
         return JsonDocument.Parse(stream.ToArray());
     }
 
