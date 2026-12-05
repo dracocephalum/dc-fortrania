@@ -1163,7 +1163,7 @@ sealed unsafe partial class FortranIOContext
         ReleaseStandard(index);
 
         FortranFile file;
-        FortranIO.Connection? connection = null;
+        IFortranFileConnection? connection = null;
         try
         {
             switch (source)
@@ -1182,7 +1182,7 @@ sealed unsafe partial class FortranIOContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            connection?.Close();
+            connection?.Dispose();
             _status = Fail(ToStatus(exception), $"Unit {unit} could not be given its screen or keyboard: {exception.Message}");
             return null;
         }

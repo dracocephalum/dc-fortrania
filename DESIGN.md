@@ -1982,25 +1982,66 @@ connection, and this is that seen from the `FortranIO`'s side.
   connection is what a name means to one unit, and that unit's hold;
   an entry of `FileEntries` is what a host sees of a file over every
   context, which it may read and not change.
-- **The file stays the provider's own.** A connection opens it and is
-  closed apart from it, so that a read or a write is a call on the file
-  with nothing between, as before.
-- **A statement makes nothing.** A context's connections are kept for
-  it and given again, as the records of its holds were, and those of the
-  `FortranIO` it was made with are kept with the context, so that one
-  with no `FortranIO` of its own looks nothing up. One that never opens its file,
-  an `INQUIRE`'s, takes no lock.
-- **Measured**, three runs of each against the runtime before,
-  interleaved, each a ratio to a provider's own file opened and
-  disposed: an `OPEN` and a `CLOSE` 4.97 to 5.38 where they were 5.19
-  to 5.41, which is the same, and an `INQUIRE` by file 2.22 to 2.41
-  where it was 2.07, some fifty nanoseconds for the connection taken
-  and given back. Reading and writing records are as they were.
+- **The file is the provider's own object, and the connection's to
+  dispose.** A connection opens it, and a read or a write is a call on
+  the file with nothing between, as before. Disposing the connection
+  disposes the file and gives back the unit's hold on it, in one call,
+  whether a file was opened or not: an `INQUIRE` and an `OPEN` that
+  fails have a connection and no file, and a `CLOSE` that deletes needs
+  the connection after the file is gone. So it could not be the file's
+  to end, and a caller with two things to end in the right order had a
+  way to end one and not the other.
+- **A connection is made for one statement and never given again.**
+  They were kept and given again at first, so that an `OPEN` made
+  nothing. But an `OPEN` makes a unit and a file besides, and an
+  `INQUIRE` its strings, so one small object more was all that was
+  saved; and what it cost was a disposed connection that could come
+  back as another file's, which is what kept it from being disposable,
+  and a `FortranIO` of a context's own kept alive by connections that
+  waited.
+- **Two connections are asked whether they are equivalent, and are not
+  compared as equal.** `IsEquivalentTo` says that they are of one file,
+  which is less than that they are one: each is a unit's own with what
+  that unit may do and a file of its own to dispose, so a list that
+  takes one out by equality would take out another unit's. A scratch
+  file's is equivalent to none, itself among them.
 - **The screen and the keyboard are connections too**, which their
   provider opens as they are: nothing of them is held or counted.
 
-It is the runtime's own for now, and is what an interface for a
-`FortranIO` would be made of: `TODO.md` has that.
+**A `FortranIO` is an interface of one call, as a heap is.**
+`IFortranIO.TryResolve` gives an `IFortranFileConnection`, and a
+context, its `Local` and its constructor take the interface: an input
+and output that is a host's own from the ground up implements those two
+and derives from nothing. `FortranIO` is the runtime's own, providers
+and rules.
+
+- **Most hosts want a provider and not this.** One that has files of
+  its own to give, a store, an archive, a network, writes an
+  `IFortranFileProvider` and gives it to a `FortranIO`, which then
+  holds, shares and synchronizes those files as its rules say. An
+  `IFortranIO` is for what decides otherwise which file a name is and
+  how it is had: another policy whole, or a stand-in that records what
+  a program opened.
+- **A connection says the byte order its input and output would have.**
+  An `OPEN` asks the file, the statement and the context first, and what
+  the name was resolved by last; that is the connection's to say, a
+  context not knowing which of two answered.
+- **Two connections are compared by asking one of them**,
+  `IsEquivalentTo`, and what an identity is is its giver's to say.
+  The runtime's own compares the provider and the name the provider
+  gives a file to be known by. Of a disk that is the full path, so two
+  paths to one file, a link's say, are two files: `TODO.md` has what
+  that costs and what would mend it.
+- **`FileEntries` is not on it.** A context never lists files; a host
+  does, and has the class it made.
+- **Measured**, three runs against the runtime before any of this,
+  interleaved, each a ratio to a provider's own file opened and
+  disposed: an `OPEN` and a `CLOSE` 5.46 to 5.52 where they were 5.07
+  to 5.47, and an `INQUIRE` by file 2.22 to 2.25 where it was 2.02 to
+  2.19. That is some thirty nanoseconds a statement, the one object
+  made, and under what the tool takes for a finding. With connections
+  kept and given again the two read level with before. Reading and
+  writing records are as they were.
 
 **Who else may have a file is a setting, `Share`.** `FortranFileShare`
 is beside `FortranFileAccess` as the platform's `FileShare` is beside

@@ -62,8 +62,8 @@ sealed partial class FortranIO
     // provider, or the options do, as it is to be treated. A context asks
     // once for a statement, and asks everything else of what it is given;
     // nothing, where no provider takes the file, which a context's own
-    // FortranIO leaves to the shared one so. It is the context's to close,
-    // whether it was opened or not.
+    // FortranIO leaves to the shared one so. It is the context's to
+    // dispose, whether it was opened or not.
     internal bool TryResolve(in FortranFileRequest request, [NotNullWhen(true)] out Connection? connection)
     {
         if (Resolve(in request, out var treatment) is not { } provider)
@@ -72,8 +72,16 @@ sealed partial class FortranIO
             return false;
         }
 
-        connection = GetUnits(request.IO).Rent(this, provider, request with { Treatment = treatment });
+        connection = new Connection(GetUnits(request.IO), this, provider, request with { Treatment = treatment });
         return true;
+    }
+
+    /// <inheritdoc/>
+    bool IFortranIO.TryResolve(in FortranFileRequest request, [NotNullWhen(true)] out IFortranFileConnection? connection)
+    {
+        var isTaken = TryResolve(in request, out var own);
+        connection = own;
+        return isTaken;
     }
 
     // A context's connections: those of the FortranIO it was made with
@@ -101,7 +109,7 @@ sealed partial class FortranIO
     // one rule does, and for tests of that.
     internal FortranFile OpenFrom(IFortranFileProvider provider, in FortranFileRequest request, out Connection connection)
     {
-        connection = GetUnits(request.IO).Rent(this, provider, request);
+        connection = new Connection(GetUnits(request.IO), this, provider, in request);
         return connection.Open();
     }
 
@@ -260,32 +268,13 @@ sealed partial class FortranIO
             + (share == FortranFileShare.None ? ForNobody : 0);
     }
 
-    // One context's connections, which only that context takes and gives
-    // back, one statement at a time; a host listing the files reads those
-    // that have a file under the same lock, which nobody else takes. A
-    // connection given back is kept for the next statement, so that an
-    // OPEN makes nothing: what a host lists is copied out under the lock,
-    // and a connection used again afterwards changes nothing that was
-    // listed.
+    // One context's connections that have a file, which only that context
+    // adds to and takes from, one statement at a time; a host listing the
+    // files reads it under the same lock, which nobody else takes. What a
+    // host lists is copied out under the lock.
     internal sealed class UnitList
     {
-        // How many connections are kept for the next statements: more
-        // than a program has open at once, mostly.
-        private const int Kept = 16;
-
-        // Those that have a file, read and changed under the lock.
         private readonly List<Connection> _held = [];
-
-        // Those that wait for the next statement, which only the context
-        // takes and gives back, on the thread it runs on: under no lock.
-        private readonly Stack<Connection> _free = new();
-
-        public Connection Rent(FortranIO io, IFortranFileProvider provider, in FortranFileRequest request)
-        {
-            var connection = _free.Count > 0 ? _free.Pop() : new Connection(this);
-            connection.Begin(io, provider, in request);
-            return connection;
-        }
 
         public void Hold(Connection connection, FileKey key, bool writes, FortranFileShare share, FileUse? use)
         {
@@ -311,14 +300,6 @@ sealed partial class FortranIO
             }
         }
 
-        public void Return(Connection connection)
-        {
-            if (_free.Count < Kept)
-            {
-                _free.Push(connection);
-            }
-        }
-
         public void CopyTo(List<OpeningInfo> all)
         {
             lock (_held)
@@ -336,19 +317,32 @@ sealed partial class FortranIO
     // it was asked for and is to be treated, what the unit may do and
     // lets others do, and where it is counted. A context is given one for
     // an OPEN or an INQUIRE, asks it whether the file is there and has it
-    // opened, and closes it, or deletes the file through it, when it is
-    // done; one that is closed is its list's again, for the next.
-    internal sealed class Connection(UnitList units)
+    // opened, and disposes it, or deletes the file through it, when it is
+    // done. It is made for the one statement and never given again.
+    internal sealed class Connection : IFortranFileConnection
     {
-        private FortranFileRequest _request;
+        private readonly FortranFileRequest _request;
         private string? _identity;
-        private bool _isDone = true;
+        private FortranFile? _file;
+        private bool _isDisposed;
 
-        public UnitList Units { get; } = units;
+        public Connection(UnitList units, FortranIO io, IFortranFileProvider provider, in FortranFileRequest request)
+        {
+            Units = units;
+            IO = io;
+            Provider = provider;
+            _request = request;
+        }
 
-        public FortranIO IO { get; private set; } = null!;
+        public UnitList Units { get; }
 
-        public IFortranFileProvider Provider { get; private set; } = null!;
+        public FortranIO IO { get; }
+
+        public IFortranFileProvider Provider { get; }
+
+        // What its FortranIO says of the order of bytes, which an OPEN
+        // asks last.
+        public FortranByteOrder ByteOrder => IO.ByteOrder;
 
         // The request as the statement made it, with how the file is
         // treated, which a CLOSE that deletes it says again: the rules are
@@ -382,7 +376,10 @@ sealed partial class FortranIO
         // giving. What an identity is is the provider's to say: of a disk,
         // the full path, so that two paths to one file, a link's say, are
         // two files here. A scratch file is like no other.
-        public bool HasSameIdentityAs(Connection other) =>
+        public bool IsEquivalentTo(IFortranFileConnection other) =>
+            other is Connection own && IsEquivalentTo(own);
+
+        public bool IsEquivalentTo(Connection other) =>
             Provider == other.Provider
             && _request.Status != FortranFileStatus.Scratch
             && other._request.Status != FortranFileStatus.Scratch
@@ -390,12 +387,21 @@ sealed partial class FortranIO
 
         public bool Exists() => IO.Exists(Provider, in _request);
 
-        // The file, the caller's to dispose before this is closed.
-        public FortranFile Open() => IO.Open(this);
+        // The file, which is this connection's: read and written by the
+        // caller with nothing between, and disposed with the connection.
+        public FortranFile Open()
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (_file is not null)
+            {
+                throw new InvalidOperationException("The connection has its file open already.");
+            }
+
+            return _file = IO.Open(this);
+        }
 
         // Lets go of the file, where it has it, once: the unit is one
-        // fewer on the file. What it stands for is kept, for a file that
-        // is then deleted.
+        // fewer on the file.
         public void Release()
         {
             if (IsHeld && Units.Release(this))
@@ -404,52 +410,37 @@ sealed partial class FortranIO
             }
         }
 
-        // The statement is done with it: it lets go of the file, and is
-        // its list's again.
-        public void Close()
+        // The statement or the unit is done with it: its file is disposed,
+        // where it opened one, and it lets go of the file whatever
+        // disposing it throws.
+        public void Dispose()
         {
-            if (_isDone)
+            if (_isDisposed)
             {
                 return;
             }
 
-            _isDone = true;
-            Release();
-
-            // One that waits is kept for as long as its context is, so
-            // it lets go of the FortranIO and the provider: a context's
-            // own FortranIO that a host is done with is not kept by the
-            // connections it once gave.
-            IO = null!;
-            Provider = null!;
-            Use = null;
-            Units.Return(this);
-        }
-
-        // Deletes the file, for the program unit whose CLOSE says so, and
-        // is done.
-        public void Delete(FortranProgramUnit programUnit)
-        {
+            _isDisposed = true;
+            var file = _file;
+            _file = null;
             try
             {
-                Release();
-                var request = _request with { ProgramUnit = programUnit, Status = default, ByteOrder = default };
-                IO.Delete(Provider, in request);
+                file?.Dispose();
             }
             finally
             {
-                Close();
+                Release();
             }
         }
 
-        internal void Begin(FortranIO io, IFortranFileProvider provider, in FortranFileRequest request)
+        // Deletes the file, for the program unit whose CLOSE says so, and
+        // is done: the file is disposed and let go of first, and is not
+        // deleted where disposing it throws.
+        public void Delete(FortranProgramUnit programUnit)
         {
-            IO = io;
-            Provider = provider;
-            _request = request;
-            Use = null;
-            _identity = null;
-            _isDone = false;
+            Dispose();
+            var request = _request with { ProgramUnit = programUnit, Status = default, ByteOrder = default };
+            IO.Delete(Provider, in request);
         }
     }
 

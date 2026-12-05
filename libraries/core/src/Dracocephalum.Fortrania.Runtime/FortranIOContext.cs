@@ -58,7 +58,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     // What a file name stands for where the context's own FortranIO does
     // not say, which other contexts may share.
-    private readonly FortranIO _io;
+    private readonly IFortranIO _io;
 
     // The units a program is most likely to use are found without a
     // dictionary; any other number is as good a unit, and only slower.
@@ -79,7 +79,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
     /// <summary>Initializes a new instance of the <see cref="FortranIOContext"/> class.</summary>
     /// <param name="io">What decides what a file name stands for, which other contexts may have been given too; its maker's to dispose.</param>
-    internal FortranIOContext(FortranIO io)
+    internal FortranIOContext(IFortranIO io)
     {
         ArgumentNullException.ThrowIfNull(io);
         _io = io;
@@ -88,7 +88,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // The FortranIO this context was made with, and the connections it
     // keeps for this context: the FortranIO's own to read and set, so
     // that it finds them without looking them up.
-    internal FortranIO Shared => _io;
+    internal IFortranIO Shared => _io;
 
     internal FortranIO.UnitList? Connections { get; set; }
 
@@ -123,7 +123,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// still open fails that unit's next statement with a status.
     /// </para>
     /// </remarks>
-    public FortranIO? Local { get; set; }
+    public IFortranIO? Local { get; set; }
 
     /// <summary>
     /// Gets the tag the rules of the <see cref="FortranIO"/> take this
@@ -337,8 +337,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // The context's own input and output, and then the shared one,
         // says once what the name stands for, and that answers everything
         // about the file. It is the unit's once the file is open, and is
-        // closed here where it is not.
-        FortranIO.Connection? connection = null;
+        // disposed here where it is not, its file with it.
+        IFortranFileConnection? connection = null;
         var isConnected = false;
         FortranFile opened;
         try
@@ -346,7 +346,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             var isTaken = TryResolve(in request, out connection);
             if (connected is not null)
             {
-                if (!connected.IsScratch && connection is not null && connected.Connection is { } has && has.HasSameIdentityAs(connection))
+                if (!connected.IsScratch && connection is not null && connected.Connection is { } has && has.IsEquivalentTo(connection))
                 {
                     return changes ? Fail(BadOption, $"Unit {unit} is connected already, and what OPEN asks would change the connection.") : 0;
                 }
@@ -378,7 +378,6 @@ sealed unsafe partial class FortranIOContext : IDisposable
             opened = connection.Open();
             if (!opened.CanSeek && (isDirect.Value || !isFormatted.Value))
             {
-                opened.Dispose();
                 return Fail(OptionConflict, $"The file {name} takes bytes only in the order they come, and cannot be opened for direct access or unformatted.");
             }
 
@@ -392,7 +391,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         {
             if (!isConnected)
             {
-                connection?.Close();
+                connection?.Dispose();
             }
         }
 
@@ -412,7 +411,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         if (order == FortranByteOrder.Default)
         {
-            order = connection.IO.ByteOrder;
+            order = connection.ByteOrder;
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
@@ -502,7 +501,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
                     }
                     finally
                     {
-                        connection.Close();
+                        connection.Dispose();
                     }
                 }
             }
@@ -740,15 +739,30 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // the same, and the units after it are closed as well.
         try
         {
-            unit.File.Dispose();
+            End(unit);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             thrown ??= System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception);
         }
 
-        unit.Connection?.Close();
         return thrown;
+    }
+
+    // Ends a unit's having its file: through its connection, whose file
+    // it is, and which lets go of it whatever disposing it throws; a
+    // screen or keyboard that is a host's writer or reader has none, and
+    // its file is disposed as it is.
+    private static void End(Unit unit)
+    {
+        if (unit.Connection is { } connection)
+        {
+            connection.Dispose();
+        }
+        else
+        {
+            unit.File.Dispose();
+        }
     }
 
     // Tells a host's handlers that a unit is closed, while its file can
@@ -816,16 +830,16 @@ sealed unsafe partial class FortranIOContext : IDisposable
     // otherwise. A context with none of its own asks the shared one and
     // nothing more, as it did before there were any.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool TryResolve(in FortranFileRequest request, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out FortranIO.Connection? connection) =>
+    private bool TryResolve(in FortranFileRequest request, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IFortranFileConnection? connection) =>
         (Local is { } local && local.TryResolve(in request, out connection)) || _io.TryResolve(in request, out connection);
 
     // The unit a file is connected to: a file is the same one where what
     // two names stand for is.
-    private Unit? FindByConnection(FortranIO.Connection connection)
+    private Unit? FindByConnection(IFortranFileConnection connection)
     {
         foreach (var unit in _fast)
         {
-            if (unit is { IsScratch: false, Connection: { } has } && has.HasSameIdentityAs(connection))
+            if (unit is { IsScratch: false, Connection: { } has } && has.IsEquivalentTo(connection))
             {
                 return unit;
             }
@@ -833,7 +847,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         foreach (var unit in _others.Values)
         {
-            if (unit is { IsScratch: false, Connection: { } has } && has.HasSameIdentityAs(connection))
+            if (unit is { IsScratch: false, Connection: { } has } && has.IsEquivalentTo(connection))
             {
                 return unit;
             }
@@ -870,38 +884,27 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Settle(unit);
         }
 
+        // A file whose handler throws is one unit fewer on it all the
+        // same, and is not deleted.
         try
         {
             OnFileClosing(unit, programUnit, delete);
         }
-        finally
+        catch
         {
-            // A file that throws as it is closed is one unit fewer on it
-            // all the same.
-            try
-            {
-                unit.File.Dispose();
-            }
-            finally
-            {
-                // A file that is to be deleted is let go of, and what it
-                // stands for kept until it is.
-                if (delete && !unit.IsScratch)
-                {
-                    unit.Connection?.Release();
-                }
-                else
-                {
-                    unit.Connection?.Close();
-                }
-            }
+            End(unit);
+            throw;
         }
 
         // A file is deleted by what opened it, whatever its name would
-        // stand for by now.
-        if (delete && !unit.IsScratch)
+        // stand for by now: through its connection, which that ends.
+        if (delete && !unit.IsScratch && unit.Connection is { } connection)
         {
-            unit.Connection?.Delete(programUnit);
+            connection.Delete(programUnit);
+        }
+        else
+        {
+            End(unit);
         }
     }
 
@@ -922,14 +925,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     {
         if (_standardUnits[index] is { } unit)
         {
-            try
-            {
-                unit.File.Dispose();
-            }
-            finally
-            {
-                unit.Connection?.Close();
-            }
+            End(unit);
         }
 
         _standardUnits[index] = null;
@@ -953,7 +949,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     }
 
     // One connection of a unit to a file.
-    private sealed class Unit(int number, FortranFile file, FortranIO.Connection? connection, string name, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
+    private sealed class Unit(int number, FortranFile file, IFortranFileConnection? connection, string name, bool isDirect, bool isFormatted, bool isScratch, int recordLength)
     {
         public int Number { get; } = number;
 
@@ -971,7 +967,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         // which it is closed and deleted through whatever a name would
         // stand for by then; none for a screen or keyboard that is a
         // host's writer or reader, or nobody's.
-        public FortranIO.Connection? Connection { get; } = connection;
+        public IFortranFileConnection? Connection { get; } = connection;
 
         public string Name { get; } = name;
 
