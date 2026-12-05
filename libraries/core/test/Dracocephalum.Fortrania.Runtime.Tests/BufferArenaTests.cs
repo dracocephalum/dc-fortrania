@@ -309,7 +309,7 @@ public unsafe class BufferArenaTests
         sut.Push();
 
         // Act
-        var thrown = Should.Throw<InvalidOperationException>(sut.Push);
+        var thrown = Should.Throw<FortranCallbackDepthException>(sut.Push);
 
         // Assert
         thrown.Message.ShouldStartWith("More than 2 calls through a procedure argument are running, one inside another.");
@@ -331,6 +331,6 @@ public unsafe class BufferArenaTests
 
         // Assert
         sut.Depth.ShouldBe(17);
-        Should.Throw<InvalidOperationException>(sut.Push);
+        Should.Throw<FortranCallbackDepthException>(sut.Push);
     }
 }

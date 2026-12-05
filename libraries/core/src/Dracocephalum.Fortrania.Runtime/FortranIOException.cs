@@ -17,7 +17,7 @@ internal
 #else
 public
 #endif
-sealed class FortranIOException : Exception
+sealed class FortranIOException : FortranRuntimeException
 {
     /// <summary>Initializes a new instance of the <see cref="FortranIOException"/> class.</summary>
     public FortranIOException()

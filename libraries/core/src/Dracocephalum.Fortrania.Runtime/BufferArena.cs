@@ -191,14 +191,13 @@ sealed unsafe class BufferArena : IDisposable
     /// argument. <see cref="Pop"/> closes it, and is to be called however
     /// the call ends.
     /// </summary>
-    /// <exception cref="InvalidOperationException">More calls through a procedure argument are running, one inside another, than the context allows.</exception>
+    /// <exception cref="FortranCallbackDepthException">More calls through a procedure argument are running, one inside another, than the context allows.</exception>
     public void Push()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         if (_depth >= _depthLimit)
         {
-            throw new InvalidOperationException(
-                $"More than {_depthLimit - 1} calls through a procedure argument are running, one inside another. A context allows as many as its options say.");
+            throw new FortranCallbackDepthException(_depthLimit - 1);
         }
 
         // Made before anything changes, so that a failure leaves the arena

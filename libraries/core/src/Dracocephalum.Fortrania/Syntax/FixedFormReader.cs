@@ -22,7 +22,7 @@ internal static class FixedFormReader
     /// <summary>Reads every line from <paramref name="reader"/> and groups the lines into statements.</summary>
     /// <param name="reader">The source text.</param>
     /// <returns>The statements and comments of the source.</returns>
-    /// <exception cref="FixedFormSyntaxException">The source breaks a rule of the fixed source form.</exception>
+    /// <exception cref="FortranFixedFormSyntaxException">The source breaks a rule of the fixed source form.</exception>
     public static FixedFormSource Read(TextReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
@@ -56,7 +56,7 @@ internal static class FixedFormReader
                 case FixedFormLineKind.Continuation:
                     if (current is null)
                     {
-                        throw new FixedFormSyntaxException(lineNumber, "A continuation line has no statement to continue.");
+                        throw new FortranFixedFormSyntaxException(lineNumber, "A continuation line has no statement to continue.");
                     }
 
                     // Comments seen since the previous line of this statement
@@ -90,7 +90,7 @@ internal static class FixedFormReader
 
             if (!char.IsAsciiDigit(character))
             {
-                throw new FixedFormSyntaxException(lineNumber, $"The label field holds '{character}', which is not a digit.");
+                throw new FortranFixedFormSyntaxException(lineNumber, $"The label field holds '{character}', which is not a digit.");
             }
 
             label = ((label ?? 0) * 10) + (character - '0');

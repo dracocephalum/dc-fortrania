@@ -16,7 +16,7 @@ internal
 #else
 public
 #endif
-sealed class FortranStopException : Exception
+sealed class FortranStopException : FortranRuntimeException
 {
     /// <summary>Initializes a new instance of the <see cref="FortranStopException"/> class.</summary>
     public FortranStopException()
