@@ -93,12 +93,12 @@ sealed unsafe class FortranHeapContext : IDisposable
     public long GetBytes(FortranHeapUse use) => _bytesByUse[(int)use];
 
     /// <summary>Hands out memory that is the context's for as long as it lives. It is zero.</summary>
+    /// <param name="use">What the memory is for.</param>
     /// <param name="bytes">The bytes wanted; at least one is given.</param>
     /// <param name="alignment">What the address is to be a multiple of: a power of two, 64 at most.</param>
-    /// <param name="use">What the memory is for.</param>
     /// <returns>The address, which never changes.</returns>
     /// <exception cref="ObjectDisposedException">The context's memory has been disposed.</exception>
-    public byte* Allocate(long bytes, int alignment, FortranHeapUse use)
+    public byte* Allocate(FortranHeapUse use, long bytes, int alignment)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
@@ -110,7 +110,7 @@ sealed unsafe class FortranHeapContext : IDisposable
         bytes = Math.Max(bytes, 1);
         if (bytes > LargestPiece)
         {
-            return AllocateBlock(bytes, alignment, zeroed: true, use);
+            return AllocateBlock(use, bytes, alignment, zeroed: true);
         }
 
         ref var taken = ref _taken[(int)use];
@@ -120,7 +120,7 @@ sealed unsafe class FortranHeapContext : IDisposable
         {
             // What is left of the chunk before is left: under a quarter
             // of it, since no piece is larger.
-            var chunk = _heap.Rent(ChunkBytes, use, (int)ChunkAlignment, zeroed: true);
+            var chunk = _heap.Rent(use, ChunkBytes, (int)ChunkAlignment, zeroed: true);
             _chunks.Add(chunk);
             carved = (nint)chunk.Address;
             ReservedBytes += ChunkBytes;
@@ -133,13 +133,13 @@ sealed unsafe class FortranHeapContext : IDisposable
     }
 
     /// <summary>Takes a block of the heap by itself, which <see cref="FreeBlock"/> gives back, or disposing the context.</summary>
+    /// <param name="use">What the memory is for.</param>
     /// <param name="bytes">The bytes wanted; at least one is given.</param>
     /// <param name="alignment">What the address is to be a multiple of: a power of two.</param>
     /// <param name="zeroed">Whether its bytes are to be zero.</param>
-    /// <param name="use">What the memory is for.</param>
     /// <returns>The address, which never changes.</returns>
     /// <exception cref="ObjectDisposedException">The context's memory has been disposed.</exception>
-    public byte* AllocateBlock(long bytes, int alignment, bool zeroed, FortranHeapUse use)
+    public byte* AllocateBlock(FortranHeapUse use, long bytes, int alignment, bool zeroed)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
@@ -149,7 +149,7 @@ sealed unsafe class FortranHeapContext : IDisposable
         }
 
         bytes = Math.Max(bytes, 1);
-        var block = _heap.Rent(bytes, use, alignment, zeroed);
+        var block = _heap.Rent(use, bytes, alignment, zeroed);
         var address = block.Address;
         _blocks.Add((nint)address, (block, bytes, use));
         ReservedBytes += bytes;

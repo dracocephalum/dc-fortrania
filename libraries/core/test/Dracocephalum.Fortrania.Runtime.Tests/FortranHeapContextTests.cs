@@ -12,10 +12,10 @@ public unsafe class FortranHeapContextTests
         using var sut = new FortranHeapContext(heap);
 
         // Act
-        var first = sut.Allocate(24, 8, FortranHeapUse.SavedState);
-        var second = sut.Allocate(1, 1, FortranHeapUse.SavedState);
-        var third = sut.Allocate(100, 64, FortranHeapUse.SavedState);
-        var none = sut.Allocate(0, 16, FortranHeapUse.SavedState);
+        var first = sut.Allocate(FortranHeapUse.SavedState, 24, 8);
+        var second = sut.Allocate(FortranHeapUse.SavedState, 1, 1);
+        var third = sut.Allocate(FortranHeapUse.SavedState, 100, 64);
+        var none = sut.Allocate(FortranHeapUse.SavedState, 0, 16);
 
         // Assert
         heap.Allocated.ShouldBe(1);
@@ -35,13 +35,13 @@ public unsafe class FortranHeapContextTests
         // Arrange
         var heap = new CountingHeap();
         using var sut = new FortranHeapContext(heap);
-        var first = sut.Allocate(8, 8, FortranHeapUse.SavedState);
+        var first = sut.Allocate(FortranHeapUse.SavedState, 8, 8);
         *(long*)first = 42;
 
         // Act
         for (var index = 0; index < 20; index++)
         {
-            sut.Allocate(8000, 16, FortranHeapUse.SavedState);
+            sut.Allocate(FortranHeapUse.SavedState, 8000, 16);
         }
 
         // Assert
@@ -58,7 +58,7 @@ public unsafe class FortranHeapContextTests
         using var sut = new FortranHeapContext(heap);
 
         // Act
-        var large = sut.Allocate(100_000, 16, FortranHeapUse.SavedState);
+        var large = sut.Allocate(FortranHeapUse.SavedState, 100_000, 16);
 
         // Assert
         heap.Allocated.ShouldBe(1);
@@ -72,7 +72,7 @@ public unsafe class FortranHeapContextTests
         // Arrange
         var heap = new CountingHeap();
         using var sut = new FortranHeapContext(heap);
-        var block = sut.AllocateBlock(4096, 64, zeroed: false, FortranHeapUse.WorkingBuffers);
+        var block = sut.AllocateBlock(FortranHeapUse.WorkingBuffers, 4096, 64, zeroed: false);
         var held = (sut.ReservedBytes, sut.GetBytes(FortranHeapUse.WorkingBuffers));
 
         // Act
@@ -93,9 +93,9 @@ public unsafe class FortranHeapContextTests
         // Arrange
         var heap = new CountingHeap();
         var sut = new FortranHeapContext(heap);
-        sut.Allocate(8, 8, FortranHeapUse.SavedState);
-        sut.Allocate(50_000, 8, FortranHeapUse.SavedState);
-        sut.AllocateBlock(64, 64, zeroed: true, FortranHeapUse.WorkingBuffers);
+        sut.Allocate(FortranHeapUse.SavedState, 8, 8);
+        sut.Allocate(FortranHeapUse.SavedState, 50_000, 8);
+        sut.AllocateBlock(FortranHeapUse.WorkingBuffers, 64, 64, zeroed: true);
 
         // Act
         sut.Dispose();
@@ -105,7 +105,7 @@ public unsafe class FortranHeapContextTests
         heap.Allocated.ShouldBe(3);
         heap.Freed.ShouldBe(3);
         sut.ReservedBytes.ShouldBe(0);
-        Should.Throw<ObjectDisposedException>(() => sut.Allocate(8, 8, FortranHeapUse.SavedState));
+        Should.Throw<ObjectDisposedException>(() => sut.Allocate(FortranHeapUse.SavedState, 8, 8));
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public unsafe class FortranHeapContextTests
         using var sut = new FortranHeapContext(FortranHeap.Native);
 
         // Act & Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => sut.Allocate(8, alignment, FortranHeapUse.SavedState));
+        Should.Throw<ArgumentOutOfRangeException>(() => sut.Allocate(FortranHeapUse.SavedState, 8, alignment));
     }
 
     [Fact]

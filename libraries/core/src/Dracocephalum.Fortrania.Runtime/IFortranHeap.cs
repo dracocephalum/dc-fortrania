@@ -48,11 +48,11 @@ interface IFortranHeap
     bool IsManaged { get; }
 
     /// <summary>Takes a block, which is given back by disposing it.</summary>
-    /// <param name="bytes">The bytes wanted; a block of none is still a block.</param>
     /// <param name="use">What the memory is for, by which a heap may choose where it comes from.</param>
+    /// <param name="bytes">The bytes wanted; a block of none is still a block.</param>
     /// <param name="alignment">A power of two the address is to be a multiple of.</param>
     /// <param name="zeroed">Whether the block is to be zeros; otherwise it holds whatever was there.</param>
     /// <returns>The block, the caller's to dispose.</returns>
     /// <exception cref="System.OutOfMemoryException">There is no such block to be had.</exception>
-    IFortranHeapBlock Rent(long bytes, FortranHeapUse use, int alignment = 16, bool zeroed = false);
+    IFortranHeapBlock Rent(FortranHeapUse use, long bytes, int alignment = 16, bool zeroed = false);
 }

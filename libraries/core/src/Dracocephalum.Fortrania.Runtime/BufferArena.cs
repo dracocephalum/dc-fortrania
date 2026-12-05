@@ -255,7 +255,7 @@ sealed unsafe class BufferArena : IDisposable
     // A copy is a block of the context's heap by itself: it is large, and
     // one that was replaced is given back before the context ends. What
     // it holds is written before it is read, so it need not be zero.
-    private nint Allocate(long bytes) => (nint)_heap.AllocateBlock(bytes, Alignment, zeroed: false, FortranHeapUse.WorkingBuffers);
+    private nint Allocate(long bytes) => (nint)_heap.AllocateBlock(FortranHeapUse.WorkingBuffers, bytes, Alignment, zeroed: false);
 
     private void Free(nint copy) => _heap.FreeBlock((byte*)copy);
 

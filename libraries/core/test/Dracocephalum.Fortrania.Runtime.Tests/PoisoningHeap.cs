@@ -29,20 +29,20 @@ internal sealed unsafe class PoisoningHeap : DelegatingFortranHeap, IDisposable
     /// <summary>Gets the number of blocks taken and not given back.</summary>
     public int Live => _live.Count;
 
-    protected internal override void* Allocate(nuint bytes, nuint alignment, bool zeroed, FortranHeapUse use)
+    protected internal override void* Allocate(FortranHeapUse use, nuint bytes, nuint alignment, bool zeroed)
     {
-        var block = base.Allocate(bytes, alignment, zeroed, use);
+        var block = base.Allocate(use, bytes, alignment, zeroed);
         _live[(nint)block] = bytes;
         return block;
     }
 
-    protected internal override void Free(void* block, nuint bytes, FortranHeapUse use)
+    protected internal override void Free(FortranHeapUse use, void* block, nuint bytes)
     {
         if (_isDisposed)
         {
             // What a test left to the collector comes here later, and is
             // the system's to take back.
-            base.Free(block, bytes, use);
+            base.Free(use, block, bytes);
             return;
         }
 
@@ -65,7 +65,7 @@ internal sealed unsafe class PoisoningHeap : DelegatingFortranHeap, IDisposable
         _isDisposed = true;
         while (_kept.TryTake(out var kept))
         {
-            base.Free((void*)kept.Block, kept.Bytes, FortranHeapUse.Files);
+            base.Free(FortranHeapUse.Files, (void*)kept.Block, kept.Bytes);
         }
     }
 }

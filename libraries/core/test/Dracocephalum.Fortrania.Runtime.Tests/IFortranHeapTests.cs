@@ -106,7 +106,7 @@ public unsafe class IFortranHeapTests
 
         public int Rented(FortranHeapUse use) => _rented.GetValueOrDefault(use);
 
-        public IFortranHeapBlock Rent(long bytes, FortranHeapUse use, int alignment = 16, bool zeroed = false)
+        public IFortranHeapBlock Rent(FortranHeapUse use, long bytes, int alignment = 16, bool zeroed = false)
         {
             _rented.AddOrUpdate(use, 1, static (_, count) => count + 1);
             Interlocked.Increment(ref _live);

@@ -125,7 +125,7 @@ sealed unsafe partial class FortranIO
         length = file.Length;
 
         // A page's alignment, so that the block lies as a mapping would.
-        var memory = Heap.Rent(length, FortranHeapUse.Files, Environment.SystemPageSize);
+        var memory = Heap.Rent(FortranHeapUse.Files, length, Environment.SystemPageSize);
         try
         {
             var address = memory.Address;
@@ -157,7 +157,7 @@ sealed unsafe partial class FortranIO
     // has it yet.
     private IFortranHeapBlock ReadToEnd(FortranFile file, out long length)
     {
-        var memory = Heap.Rent(FirstInOrderBytes, FortranHeapUse.Files, Environment.SystemPageSize);
+        var memory = Heap.Rent(FortranHeapUse.Files, FirstInOrderBytes, Environment.SystemPageSize);
         try
         {
             long done = 0;

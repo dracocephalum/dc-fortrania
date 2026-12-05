@@ -11,7 +11,7 @@ public unsafe class FortranHeapBlockTests
         var heap = new CountingHeap();
 
         // Act
-        using var sut = heap.Rent(100, FortranHeapUse.Files, alignment: 4096, zeroed: true);
+        using var sut = heap.Rent(FortranHeapUse.Files, 100, alignment: 4096, zeroed: true);
 
         // Assert
         (sut.Length, sut.IsDisposed, sut.ClearsOnDispose).ShouldBe((100L, false, false));
@@ -26,7 +26,7 @@ public unsafe class FortranHeapBlockTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var sut = heap.Rent(16, FortranHeapUse.Files);
+        var sut = heap.Rent(FortranHeapUse.Files, 16);
 
         // Act
         sut.Dispose();
@@ -42,13 +42,13 @@ public unsafe class FortranHeapBlockTests
     {
         // Arrange
         var heap = new KeepingHeap();
-        var sut = heap.Rent(8, FortranHeapUse.Files);
+        var sut = heap.Rent(FortranHeapUse.Files, 8);
         sut.Address[3] = 42;
 
         // Act
         sut.Dispose();
         var left = heap.LastFreed[3];
-        var clearing = heap.Rent(8, FortranHeapUse.Files);
+        var clearing = heap.Rent(FortranHeapUse.Files, 8);
         clearing.ClearsOnDispose = true;
         clearing.Address[3] = 42;
         clearing.Dispose();
@@ -64,7 +64,7 @@ public unsafe class FortranHeapBlockTests
         // Arrange: a heap put around the system's sees a block made longer
         // as one taken and one given back.
         var heap = new CountingHeap();
-        var sut = heap.Rent(8, FortranHeapUse.Files, alignment: 64);
+        var sut = heap.Rent(FortranHeapUse.Files, 8, alignment: 64);
         sut.Address[7] = 42;
 
         // Act
@@ -86,7 +86,7 @@ public unsafe class FortranHeapBlockTests
     public void Resize_WhenTheHeapIsTheSystems_ShouldKeepWhatTheBlockHeld()
     {
         // Arrange
-        using var sut = FortranHeap.Native.Rent(16, FortranHeapUse.Files);
+        using var sut = FortranHeap.Native.Rent(FortranHeapUse.Files, 16);
         new Span<byte>(sut.Address, 16).Fill(7);
 
         // Act
@@ -104,13 +104,13 @@ public unsafe class FortranHeapBlockTests
     [InlineData(8, 0)]
     [InlineData(8, 24)]
     public void Rent_WhenTheLengthOrTheAlignmentIsNone_ShouldRefuse(long bytes, int alignment) =>
-        Should.Throw<ArgumentOutOfRangeException>(() => FortranHeap.Native.Rent(bytes, FortranHeapUse.Files, alignment));
+        Should.Throw<ArgumentOutOfRangeException>(() => FortranHeap.Native.Rent(FortranHeapUse.Files, bytes, alignment));
 
     [Fact]
     public void Rent_WhenNoBytesAreWanted_ShouldStillGiveABlock()
     {
         // Act
-        using var sut = FortranHeap.Native.Rent(0, FortranHeapUse.Files);
+        using var sut = FortranHeap.Native.Rent(FortranHeapUse.Files, 0);
 
         // Assert
         sut.Length.ShouldBe(0);
@@ -130,13 +130,13 @@ public unsafe class FortranHeapBlockTests
 
         public byte* LastFreed => (byte*)_freed[^1].Block;
 
-        protected internal override void Free(void* block, nuint bytes, FortranHeapUse use) => _freed.Add(((nint)block, bytes));
+        protected internal override void Free(FortranHeapUse use, void* block, nuint bytes) => _freed.Add(((nint)block, bytes));
 
         public void Release()
         {
             foreach (var (block, bytes) in _freed)
             {
-                base.Free((void*)block, bytes, FortranHeapUse.Files);
+                base.Free(FortranHeapUse.Files, (void*)block, bytes);
             }
 
             _freed.Clear();

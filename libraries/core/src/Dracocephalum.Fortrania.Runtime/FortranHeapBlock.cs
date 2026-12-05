@@ -36,13 +36,13 @@ sealed unsafe class FortranHeapBlock : IFortranHeapBlock
     private byte* _address;
     private int _isDisposed;
 
-    internal FortranHeapBlock(FortranHeap heap, byte* address, long length, int alignment, FortranHeapUse use)
+    internal FortranHeapBlock(FortranHeap heap, FortranHeapUse use, byte* address, long length, int alignment)
     {
         Heap = heap;
+        Use = use;
         _address = address;
         Length = length;
         Alignment = alignment;
-        Use = use;
     }
 
     /// <summary>Gets the heap the block was taken from, and goes back to.</summary>
@@ -89,7 +89,7 @@ sealed unsafe class FortranHeapBlock : IFortranHeapBlock
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
-        _address = (byte*)Heap.Reallocate(_address, (nuint)Math.Max(Length, 1), (nuint)Math.Max(bytes, 1), (nuint)Alignment, Use);
+        _address = (byte*)Heap.Reallocate(Use, _address, (nuint)Math.Max(Length, 1), (nuint)Math.Max(bytes, 1), (nuint)Alignment);
         Length = bytes;
     }
 
@@ -106,6 +106,6 @@ sealed unsafe class FortranHeapBlock : IFortranHeapBlock
             NativeMemory.Clear(_address, (nuint)Length);
         }
 
-        Heap.Free(_address, (nuint)Math.Max(Length, 1), Use);
+        Heap.Free(Use, _address, (nuint)Math.Max(Length, 1));
     }
 }
