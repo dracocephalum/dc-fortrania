@@ -1959,6 +1959,49 @@ file, and what lets a host see what is open.
   `OPEN` makes nothing, and a listing copies what it needs out of the
   records while they are its.
 
+**What a name stands for to a statement is a connection, and a context
+asks a `FortranIO` for nothing else.** An `OPEN` or an `INQUIRE` asks
+once, `TryResolve`, and is given what the name stands for there, or
+nothing where no provider takes the file, which a context's own
+`FortranIO` leaves to the shared one so. Everything after that is asked
+of the connection: whether the file is there, whether it is the file
+another stands for, to open it, to close it and to delete it. FORTRAN's
+own word for what an `OPEN` makes between a unit and a file is a
+connection, and this is that seen from the `FortranIO`'s side.
+
+- **It was five things passed back and forth.** A context was given a
+  provider and a treatment, worked out the file's identity itself, and
+  handed all three back with a list of its units to have the file
+  opened, taking a record of its hold in return; it kept the provider on
+  each unit to tell one file from another, and the treatment to say the
+  request again at a `CLOSE` that deletes. Half of what a `FortranIO`
+  does was done by its caller, and what it is made of, providers,
+  treatments and its count of units, showed there.
+- **Each type has one thing to say about a file.** A provider is where
+  bytes come from; a `FortranFile` is the bytes of one that is open; a
+  connection is what a name means to one unit, and that unit's hold;
+  an entry of `FileEntries` is what a host sees of a file over every
+  context, which it may read and not change.
+- **The file stays the provider's own.** A connection opens it and is
+  closed apart from it, so that a read or a write is a call on the file
+  with nothing between, as before.
+- **A statement makes nothing.** A context's connections are kept for
+  it and given again, as the records of its holds were, and those of the
+  `FortranIO` it was made with are kept with the context, so that one
+  with no `FortranIO` of its own looks nothing up. One that never opens its file,
+  an `INQUIRE`'s, takes no lock.
+- **Measured**, three runs of each against the runtime before,
+  interleaved, each a ratio to a provider's own file opened and
+  disposed: an `OPEN` and a `CLOSE` 4.97 to 5.38 where they were 5.19
+  to 5.41, which is the same, and an `INQUIRE` by file 2.22 to 2.41
+  where it was 2.07, some fifty nanoseconds for the connection taken
+  and given back. Reading and writing records are as they were.
+- **The screen and the keyboard are connections too**, which their
+  provider opens as they are: nothing of them is held or counted.
+
+It is the runtime's own for now, and is what an interface for a
+`FortranIO` would be made of: `TODO.md` has that.
+
 **Who else may have a file is a setting, `Share`.** `FortranFileShare`
 is beside `FortranFileAccess` as the platform's `FileShare` is beside
 its `FileAccess`, in the options or a rule:

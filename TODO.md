@@ -151,14 +151,17 @@ undecided adds it here rather than mentioning it once in a conversation.
       `FortranIO` is made from `FortranIOOptions`, with the heaps
       `PENDING.md` plans, *A context's native memory comes from one
       heap*.
-- [ ] **Whether a `FortranIO` is given an interface as a heap is.** A
-      heap is `IFortranHeap`, one call, so that a host's own serves with
-      nothing of the runtime's under it. `IFortranIO` would let a host
-      put a stand-in in its tests and register it as a container
-      expects, and would fix what a `FortranIO` offers a context, which
-      is wide: every `OPEN`, the files held, the units counted. Close
-      by: the interface with what a context calls of it, or the reason
-      a `FortranIO` is a class alone written in `DESIGN.md`.
+- [ ] **A `FortranIO` is not yet an interface as a heap is.** What a
+      context asks of one is now one call, `TryResolve`, and what it is
+      given, a connection, `DESIGN.md`, *What a name stands for to a
+      statement is a connection*; both are the runtime's own. Close by:
+      `IFortranIO` with `TryResolve` and its byte order, and
+      `IFortranFileConnection` with whether the file is there, whether
+      it is another's, `Open`, `Close` and `Delete`; a context and its
+      `Local` taking the first; and `FileEntries` left on the class,
+      being a host's and no context's. Decided with it: what a
+      connection says of the `FortranIO` it is of, whose byte order an
+      `OPEN` asks last.
 - [ ] **A heap cannot be put around a host's own.**
       `DelegatingFortranHeap` is put around a `FortranHeap` and hands on
       its two calls for a bare block, which a heap that is only an

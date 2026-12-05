@@ -41,7 +41,7 @@ sealed unsafe partial class FortranIO
     // though its provider has none; one a program deleted under
     // CopyOnWrite is not, though its provider has it; and any other is as
     // its provider says.
-    internal bool Exists(IFortranFileProvider provider, in FortranFileRequest request)
+    private bool Exists(IFortranFileProvider provider, in FortranFileRequest request)
     {
         // A file's identity is worked out only where something is held
         // that it could be.
@@ -123,7 +123,7 @@ sealed unsafe partial class FortranIO
     }
 
     // Deletes a file as the treatment it was opened with says.
-    internal void Delete(IFortranFileProvider provider, in FortranFileRequest request)
+    private void Delete(IFortranFileProvider provider, in FortranFileRequest request)
     {
         var treatment = request.Treatment;
         if (treatment.Access == FortranFileAccess.Read)

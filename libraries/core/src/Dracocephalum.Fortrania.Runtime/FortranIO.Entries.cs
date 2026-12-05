@@ -38,7 +38,7 @@ sealed unsafe partial class FortranIO
         // having it, a scratch file one of its own; those with a file held
         // here are counted for its entry.
         var openings = new List<OpeningInfo>();
-        foreach (var list in _unitLists.Keys)
+        foreach (var (_, list) in _unitLists)
         {
             list.CopyTo(openings);
         }

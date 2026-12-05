@@ -1163,7 +1163,7 @@ sealed unsafe partial class FortranIOContext
         ReleaseStandard(index);
 
         FortranFile file;
-        IFortranFileProvider? provider = null;
+        FortranIO.Connection? connection = null;
         try
         {
             switch (source)
@@ -1176,13 +1176,13 @@ sealed unsafe partial class FortranIOContext
                     break;
                 default:
                     var request = new FortranFileRequest { IO = this, ProgramUnit = programUnit, Unit = unit, StandardUnit = which };
-                    provider = _io.Resolve(in request, out _);
-                    file = provider?.Open(in request) ?? FortranFile.NullConsole;
+                    file = _io.TryResolve(in request, out connection) ? connection.Open() : FortranFile.NullConsole;
                     break;
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
+            connection?.Close();
             _status = Fail(ToStatus(exception), $"Unit {unit} could not be given its screen or keyboard: {exception.Message}");
             return null;
         }
@@ -1193,7 +1193,7 @@ sealed unsafe partial class FortranIOContext
             FortranStandardUnit.Output => "stdout",
             _ => "stderr",
         };
-        var made = new Unit(unit, file, _io, provider, name, string.Empty, isDirect: false, isFormatted: true, isScratch: false, recordLength: 0) { Standard = which };
+        var made = new Unit(unit, file, connection, name, isDirect: false, isFormatted: true, isScratch: false, recordLength: 0) { Standard = which };
         _standardUnits[index] = made;
         _standardSources[index] = source;
         return made;
