@@ -372,10 +372,10 @@ waits for another.
 **A run writes what it reported to a file**, in SARIF, the format the
 tools around a build read: the C# compiler writes it, an editor shows it,
 and a host of repositories shows its results on the lines of a pull
-request. The command takes where to write it, as it takes where the
-inventory goes. Each result has its level, the source file and line, and
-the text. A format of our own would be smaller and easier to read by eye,
-and was not taken: nothing would read it.
+request. The command takes where to write it, `--report`, as it takes
+where the inventory goes. Each result has its level, the source file and
+line, and the text. Built: `DESIGN.md`, *The command is `fortrania`, and
+its first word what to do*.
 
 **The build package says them again where it does not translate.** A
 project is translated only where something it was made from changed, and
@@ -389,7 +389,8 @@ the procedure declares, and the variables that lie off their alignment,
 which only the translator's caller can ask for today. Each is a result
 of its own kind there, a note where it is no warning. How much stack
 each procedure can take is a table and not a finding, and goes to a file
-of its own if it is wanted.
+of its own if it is wanted. Built, each under a rule named for what it
+is, which a code takes the place of when the codes below are designed.
 
 **Each kind of message is to have a code, errors and warnings alike.**
 Not before the set has been designed as a whole: a code is a promise,

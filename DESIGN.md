@@ -3332,7 +3332,7 @@ layout already, for what is never published.
     fortrania translate csharp --name <project> [settings]... [--summary <file>]
                                [--reference <assembly or summary>]... [--plugin <assembly>]...
                                [--force] [--fetch never|once|always] [--inventory <file>]
-                               [--namespace <namespace>]
+                               [--report <file>] [--namespace <namespace>]
                                [--scaffold [--entry <program>] [--framework <framework>]]
     fortrania --version
 
@@ -3378,6 +3378,33 @@ layout already, for what is never published.
   builds* has it. It holds every path in full, so it is the build's own
   and lies in its intermediate folder, where the summary, which is
   embedded and committed, holds none.
+- **`--report` writes what the run reported to a file**, in SARIF, the
+  format the tools around a build read: the C# compiler writes it, an
+  editor shows it against the source, and a host of repositories shows
+  it on the lines of a pull request. A format of our own would be
+  smaller and was not taken, since nothing would read it. The lines the
+  command prints are as they were; the file is beside them, for what
+  comes after the run.
+  - **Every error and warning is a result**, with its level, its file
+    and its line. A message has no rule yet, the messages having no
+    codes; the file holds a result without one as readily as with one.
+  - **What the run found that is no warning is a note of its own
+    rule:** a call that passes one storage as two arguments,
+    `aliased-arguments`; a variable off its type's alignment,
+    `unaligned-variable`; a call that passes a 4-byte number where 8
+    bytes are read, `widened-argument`. Only the translator's caller
+    could ask for these before. A call that is warned of besides is
+    said once, as the warning.
+  - **What is in it is what someone is to look at:** a list that is
+    empty means there is nothing to. So how much of the stack each
+    procedure takes is not there, being a row for every procedure
+    whether or not anything is the matter; a chain that takes more than
+    a limit would be, and is `TODO.md`'s.
+  - **It is written whether the translation was done or not**, a
+    failed one having its errors there, and holds every path in full,
+    so it is the build's own and lies in its intermediate folder as the
+    inventory does. A program that translates through `Translator`
+    writes one with `TranslationReport.Write`.
 - **The first word is what to do, and the second what to translate to.**
   Another thing to do, `build` or `run` say, is a word
   beside `translate`, and another target a word beside `csharp`, each

@@ -39,7 +39,7 @@ internal static class CommandLine
         Usage: fortrania translate csharp --name <project> [settings]... [--summary <file>]
                                           [--reference <assembly or summary>]... [--plugin <assembly>]...
                                           [--force] [--fetch never|once|always] [--inventory <file>]
-                                          [--namespace <namespace>]
+                                          [--report <file>] [--namespace <namespace>]
                                           [--scaffold [--entry <program>] [--framework <framework>]]
                fortrania --version
 
@@ -69,6 +69,10 @@ internal static class CommandLine
           --inventory        writes to the file what was read and what the
                              translation is made of, for a build to tell when
                              to translate again; removes it if it fails
+          --report           writes to the file what the run reported, in SARIF:
+                             its errors and warnings, and what it found of
+                             arguments passed as one storage or widened and of
+                             variables off their alignment
           --namespace        the namespace of the project's classes, over what
                              its settings say
           --scaffold         writes a project file of the project's name beside
@@ -92,11 +96,11 @@ internal static class CommandLine
     private static readonly string[] Options = ["--help", "--version"];
     private static readonly string[] Targets = ["csharp"];
     private static readonly string[] TranslateOptions =
-        ["--entry", "--fetch", "--force", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--scaffold", "--summary"];
+        ["--entry", "--fetch", "--force", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--report", "--scaffold", "--summary"];
 
     // The options followed by a value; --reference and --plugin may be
     // given more than once, and the others once.
-    private static readonly string[] ValuedOptions = ["--entry", "--fetch", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--summary"];
+    private static readonly string[] ValuedOptions = ["--entry", "--fetch", "--framework", "--inventory", "--name", "--namespace", "--plugin", "--reference", "--report", "--summary"];
 
     // What --fetch takes, each spelled in full.
     private static readonly Dictionary<string, FetchPolicy> FetchPolicies = new(StringComparer.Ordinal)
@@ -250,6 +254,7 @@ internal static class CommandLine
         "--name" => "the project's name",
         "--namespace" => "a namespace",
         "--plugin" => "the path of an assembly of plugins",
+        "--report" => "the path of the file to write",
         "--summary" => "the path of the summary file",
         _ => "the path of an assembly or of a summary file",
     };
@@ -299,6 +304,12 @@ internal static class CommandLine
             error.WriteLine(message);
         }
 
+        if (arguments.Values.GetValueOrDefault("--report") is { } report
+            && !WriteReport(Path.GetFullPath(report, workingDirectory), result, error))
+        {
+            return Failed;
+        }
+
         if (arguments.Values.GetValueOrDefault("--inventory") is { } inventory
             && !WriteInventory(Path.GetFullPath(inventory, workingDirectory), loaded.Select(file => file.Path), result, error))
         {
@@ -329,6 +340,23 @@ internal static class CommandLine
         Settings = [.. loaded.Select(file => file.Settings)],
         Summary = arguments.Values.GetValueOrDefault("--summary") is { } summary ? Path.GetFullPath(summary, workingDirectory) : null,
     };
+
+    // What the run reported, for an editor to show and a build that does
+    // not translate again to say again. It is written whether the
+    // translation was done or not: one that was not has its errors there.
+    private static bool WriteReport(string report, TranslationResult result, TextWriter error)
+    {
+        try
+        {
+            TranslationReport.Write(result, report);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"{report}: error: {exception.Message}");
+            return false;
+        }
+    }
 
     // What a build reads to tell when to translate again, a line a file:
     // "read" for what the translation was made from, the settings files and
