@@ -302,7 +302,7 @@ public sealed class TranslatorVariantTests : IDisposable
         Put("core/core.f", Base);
         Put("one/plat.f", Plat(1));
         Put("two/plat.f", Plat(2));
-        FileSettings[] variants = second is null
+        TranslationOptions.FileOptions[] variants = second is null
             ? [Variant(first, null, "one/*.f")]
             : [Variant(first, null, "one/*.f"), Variant(second, null, "two/*.f")];
 
@@ -321,7 +321,7 @@ public sealed class TranslatorVariantTests : IDisposable
         Put("xyz/plat.f", Plat(1));
 
         // Act
-        var result = Translate(new SourceSettings { Name = "Core", Files = [Variant("xyz", null, "xyz/*.f")] });
+        var result = Translate(new TranslationOptions.SourceOptions { Name = "Core", Files = [Variant("xyz", null, "xyz/*.f")] });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -339,10 +339,10 @@ public sealed class TranslatorVariantTests : IDisposable
                   END
             """);
         Put("xyz/plat.f", Plat(3));
-        var source = new SourceSettings
+        var source = new TranslationOptions.SourceOptions
         {
             Name = "Core",
-            Files = [new FileSettings { Paths = ["core/*.f"] }, Variant("xyz", null, "xyz/*.f"), new FileSettings { Paths = ["more/*.f"] }],
+            Files = [new TranslationOptions.FileOptions { Paths = ["core/*.f"] }, Variant("xyz", null, "xyz/*.f"), new TranslationOptions.FileOptions { Paths = ["more/*.f"] }],
         };
 
         // Act
@@ -363,20 +363,20 @@ public sealed class TranslatorVariantTests : IDisposable
         """;
 
     // A source of core/*.f, with files for other platforms after them.
-    private static SourceSettings Source(params FileSettings[] variants) =>
-        new() { Name = "Core", Files = [new FileSettings { Paths = ["core/*.f"] }, .. variants] };
+    private static TranslationOptions.SourceOptions Source(params TranslationOptions.FileOptions[] variants) =>
+        new() { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/*.f"] }, .. variants] };
 
-    private static FileSettings Variant(string? system, Architecture? architecture, params string[] paths) =>
+    private static TranslationOptions.FileOptions Variant(string? system, Architecture? architecture, params string[] paths) =>
         new() { OSPlatform = system, ProcessArchitecture = architecture, Paths = [.. paths] };
 
-    private TranslationResult Translate(SourceSettings source) => Translator.Run(
+    private TranslationResult Translate(TranslationOptions.SourceOptions source) => Translator.Run(
         new TranslationProject
         {
             Name = "Example.Toolkit",
-            Settings = [new TranslationSettings { Folder = _root, Output = "out", Sources = [source] }],
+            Settings = [new TranslationOptions { Folder = _root, Output = "out", Sources = [source] }],
             Summary = Path.Combine(_root, "out", ProjectSummary.GetFileName("Example.Toolkit")),
         },
-        new TranslationOptions());
+        new TranslationRunOptions());
 
     private TranslatedProgram Compile() =>
         TranslatedProgram.FromSources(Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));

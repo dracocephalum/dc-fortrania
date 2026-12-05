@@ -1337,7 +1337,7 @@ this section's plan:
   public. Two settings switch a pass of the translator's off,
   `inlineTextConstants` and `plainArrayLoops`, and a third,
   `allowsArgumentAliasing`, the part of one that keeps arguments in
-  locals.
+  locals; all three are in the settings' `emit`.
 
 **Opened to others last.** Once the tree has settled under the C# writer,
 it is the published interface for tools of others: its types public in

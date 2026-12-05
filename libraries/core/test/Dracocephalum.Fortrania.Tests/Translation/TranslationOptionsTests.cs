@@ -5,7 +5,7 @@ using Shouldly;
 
 namespace Dracocephalum.Fortrania.Tests.Translation;
 
-public class TranslationSettingsTests
+public class TranslationOptionsTests
 {
     [Fact]
     public void Parse_WhenTheTextIsASettingsFile_ShouldReadEverySource()
@@ -25,7 +25,7 @@ public class TranslationSettingsTests
             """;
 
         // Act
-        var settings = TranslationSettings.Parse(Json);
+        var settings = TranslationOptions.Parse(Json);
 
         // Assert
         settings.Namespace.ShouldBe("Example.Tools");
@@ -38,10 +38,36 @@ public class TranslationSettingsTests
     }
 
     [Fact]
+    public void Parse_WhenTheFileSaysHowTheCodeIsWritten_ShouldReadItFromItsGroupAndRefuseItAtTheRoot()
+    {
+        // Arrange
+        const string Grouped =
+            """
+            {
+              "output": ".",
+              "emit": { "inlineTextConstants": true, "plainArrayLoops": true, "allowsArgumentAliasing": true },
+            }
+            """;
+        const string AtTheRoot =
+            """
+            { "output": ".", "plainArrayLoops": true }
+            """;
+
+        // Act
+        var emit = TranslationOptions.Parse(Grouped).Emit;
+        var unset = TranslationOptions.Parse("""{ "output": "." }""").Emit;
+
+        // Assert
+        (emit.InlineTextConstants, emit.PlainArrayLoops, emit.AllowsArgumentAliasing).ShouldBe((true, true, true));
+        (unset.InlineTextConstants, unset.PlainArrayLoops, unset.AllowsArgumentAliasing).ShouldBe((false, false, false));
+        Should.Throw<JsonException>(() => TranslationOptions.Parse(AtTheRoot));
+    }
+
+    [Fact]
     public void Parse_WhenNothingButSourcesIsGiven_ShouldLeaveTheRestAsItIsByDefault()
     {
         // Act
-        var settings = TranslationSettings.Parse("""{ "sources": [ { "name": "S", "files": [ { "paths": [ "a.f" ] } ] } ] }""");
+        var settings = TranslationOptions.Parse("""{ "sources": [ { "name": "S", "files": [ { "paths": [ "a.f" ] } ] } ] }""");
 
         // Assert
         settings.Output.ShouldBeNull();
@@ -72,7 +98,7 @@ public class TranslationSettingsTests
             """;
 
         // Act
-        var files = TranslationSettings.Parse(Json).Sources[0].Files;
+        var files = TranslationOptions.Parse(Json).Sources[0].Files;
 
         // Assert
         files.Select(entry => entry.OSPlatform).ShouldBe([null, "windows", "macos", null]);
@@ -104,7 +130,7 @@ public class TranslationSettingsTests
     public void Parse_WhenTheTextIsNotSettings_ShouldThrow(string json)
     {
         // Act & Assert
-        Should.Throw<JsonException>(() => TranslationSettings.Parse(json));
+        Should.Throw<JsonException>(() => TranslationOptions.Parse(json));
     }
 
     [Fact]
@@ -120,12 +146,12 @@ public class TranslationSettingsTests
         try
         {
             // Act
-            var settings = TranslationSettings.Load(path);
+            var settings = TranslationOptions.Load(path);
 
             // Assert
             settings.Variables["SOURCES"].Path.ShouldBe("shared");
             settings.LocalVariables["Sources"].ShouldBe("mine");
-            TranslationSettings.GetLocalFile(path).ShouldBe(Path.Combine(folder, "example.fortrania.local.json"));
+            TranslationOptions.GetLocalFile(path).ShouldBe(Path.Combine(folder, "example.fortrania.local.json"));
         }
         finally
         {
@@ -143,7 +169,7 @@ public class TranslationSettingsTests
         try
         {
             // Act
-            var settings = TranslationSettings.Load(path);
+            var settings = TranslationOptions.Load(path);
 
             // Assert
             settings.Output.ShouldBe("there");

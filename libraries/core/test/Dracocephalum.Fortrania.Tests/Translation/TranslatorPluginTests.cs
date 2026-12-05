@@ -77,7 +77,7 @@ public sealed class TranslatorPluginTests : IDisposable
         project.Settings[0].Plugins = [assembly, Path.GetRelativePath(_root, assembly)];
 
         // Act
-        var result = Translator.Run(project, new TranslationOptions { PluginAssemblies = [assembly] });
+        var result = Translator.Run(project, new TranslationRunOptions { PluginAssemblies = [assembly] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -95,7 +95,7 @@ public sealed class TranslatorPluginTests : IDisposable
         project.Settings[0].Plugins = ["plugins/missing.dll"];
 
         // Act
-        var result = Translator.Run(project, new TranslationOptions());
+        var result = Translator.Run(project, new TranslationRunOptions());
 
         // Assert
         result.Messages.ShouldHaveSingleItem().Text.ShouldBe($"There is no plugin assembly {Path.Combine(_root, "plugins", "missing.dll")}.");
@@ -237,12 +237,12 @@ public sealed class TranslatorPluginTests : IDisposable
         result.Messages.ShouldHaveSingleItem().ShouldBe(new TranslationMessage(false, null, 0, "Reported."));
     }
 
-    private TranslationResult Translate(params ITranslationPlugin[] plugins) => Translator.Run(Project(), new TranslationOptions { Plugins = plugins });
+    private TranslationResult Translate(params ITranslationPlugin[] plugins) => Translator.Run(Project(), new TranslationRunOptions { Plugins = plugins });
 
     private TranslationProject Project() => new()
     {
         Name = "Example.Toolkit",
-        Settings = [new TranslationSettings { Folder = _root, Output = "out", Sources = [new SourceSettings { Name = "Core", Files = [new FileSettings { Paths = ["*.f"] }] }] }],
+        Settings = [new TranslationOptions { Folder = _root, Output = "out", Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["*.f"] }] }] }],
         Summary = Path.Combine(_root, "out", ProjectSummary.GetFileName("Example.Toolkit")),
     };
 

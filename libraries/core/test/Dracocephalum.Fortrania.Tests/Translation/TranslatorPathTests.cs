@@ -25,7 +25,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/x/y/notes.txt", NotFortran);
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/**/*.f"] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/**/*.f"] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -43,7 +43,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/one/deeper/a.f", NotFortran);
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/?w?/a.f", "lib/o*e/a.f"] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/?w?/a.f", "lib/o*e/a.f"] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -58,7 +58,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/x/y/b.for", Unit("B"));
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/**"] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/**"] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -77,7 +77,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/draft.f", NotFortran);
 
         // Act
-        var result = Translate(new FileSettings
+        var result = Translate(new TranslationOptions.FileOptions
         {
             Paths = ["lib/**/*.f"],
             Ignores = ["**/test_*.f", "glob:draft.f", "regex:^x/y/"],
@@ -98,7 +98,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/x/test_b.f", Unit("B"));
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/**/*.f"], Ignores = ["test_*.f"] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/**/*.f"], Ignores = ["test_*.f"] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -113,7 +113,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("old/b.f", NotFortran);
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/*.f", "old/*.f"], Ignores = ["b.f"] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/*.f", "old/*.f"], Ignores = ["b.f"] });
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -129,7 +129,7 @@ public sealed class TranslatorPathTests : IDisposable
         Put("lib/a.f", NotFortran);
 
         // Act
-        var result = Translate(new FileSettings { Paths = ["lib/*.f"], Ignores = [ignore] });
+        var result = Translate(new TranslationOptions.FileOptions { Paths = ["lib/*.f"], Ignores = [ignore] });
 
         // Assert
         result.Succeeded.ShouldBeFalse();
@@ -144,14 +144,14 @@ public sealed class TranslatorPathTests : IDisposable
               END
         """;
 
-    private TranslationResult Translate(FileSettings files) => Translator.Run(
+    private TranslationResult Translate(TranslationOptions.FileOptions files) => Translator.Run(
         new TranslationProject
         {
             Name = "Example.Toolkit",
-            Settings = [new TranslationSettings { Folder = _root, Output = "out", Sources = [new SourceSettings { Name = "Core", Files = [files] }] }],
+            Settings = [new TranslationOptions { Folder = _root, Output = "out", Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [files] }] }],
             Summary = Path.Combine(_root, "out", ProjectSummary.GetFileName("Example.Toolkit")),
         },
-        new TranslationOptions());
+        new TranslationRunOptions());
 
     private void Put(string path, string text)
     {
