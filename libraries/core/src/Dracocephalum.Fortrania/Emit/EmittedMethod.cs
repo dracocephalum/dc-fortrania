@@ -13,4 +13,4 @@ namespace Dracocephalum.Fortrania.Emit;
 /// The compiler's library is the runtime's, and not among them.
 /// </param>
 /// <param name="CallsThroughArgument">Whether the method calls a procedure it was passed, which is whatever its caller gave it.</param>
-public sealed record EmittedMethod(string Name, long StackBytes, IReadOnlyList<EmittedCall> Calls, bool CallsThroughArgument);
+internal sealed record EmittedMethod(string Name, long StackBytes, IReadOnlyList<EmittedCall> Calls, bool CallsThroughArgument);

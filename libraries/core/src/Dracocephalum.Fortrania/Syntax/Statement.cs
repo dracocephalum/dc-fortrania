@@ -11,7 +11,7 @@ namespace Dracocephalum.Fortrania.Syntax;
     "Naming",
     "CA1716:Identifiers should not match keywords",
     Justification = "Each node is named for the FORTRAN statement it stands for, and CALL, DO, ELSE, END, RETURN and STOP are among them.")]
-public abstract record Statement
+internal abstract record Statement
 {
     private Statement()
     {

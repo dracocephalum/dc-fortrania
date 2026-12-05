@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// Writes an analysed program unit as C# source: one file that adds the
 /// unit's procedures to the class the options name.
 /// </summary>
-public sealed class CSharpEmitter
+internal sealed class CSharpEmitter
 {
     /// <summary>The name of the method a main program becomes when the source gives it none.</summary>
     public const string MainProgramName = "MAIN";

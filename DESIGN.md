@@ -3115,6 +3115,17 @@ and the build's own targets took its place.
   a plugin that needs it, and the tree the writers work on waits for *A
   tree between the analysis and the writers*, in `PENDING.md`, before any
   plugin sees it.
+- **What the translator's assembly makes public is what runs a
+  translation and what a plugin is handed**, and nothing of how it
+  translates: `Translator`, its options and the settings, the projects,
+  the result with its messages and what it found of a program's layout,
+  and the plugin's interface, context and files. The lexer, the
+  statements, the symbols, the analysis and the writers are internal,
+  since a type made public is a promise to keep, and nothing outside the
+  translator is written against them. A plugin loses nothing by it: it
+  never was handed any of them. One that comes to need a part of the
+  analysis is given it through its context, as the bullet above says,
+  and that part is made public then.
 
 **A path may name a variable, so that a shared settings file names no
 machine.** Wherever the settings give a path, `$(Name)` stands for a value

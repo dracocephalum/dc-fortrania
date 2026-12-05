@@ -3,7 +3,7 @@ using Dracocephalum.Fortrania.Syntax;
 namespace Dracocephalum.Fortrania.Analysis;
 
 /// <content>Decides what each name stands for, once every declaration and use has been read.</content>
-public static partial class SymbolTableBuilder
+internal static partial class SymbolTableBuilder
 {
     private sealed partial class Builder
     {

@@ -7,6 +7,6 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// </summary>
 /// <param name="Statements">The statements, in source order.</param>
 /// <param name="TrailingComments">The comment and blank lines after the last statement, as written.</param>
-public sealed record FixedFormSource(
+internal sealed record FixedFormSource(
     IReadOnlyList<FixedFormStatement> Statements,
     IReadOnlyList<string> TrailingComments);

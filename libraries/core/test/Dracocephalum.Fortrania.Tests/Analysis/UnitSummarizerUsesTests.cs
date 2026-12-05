@@ -55,7 +55,7 @@ public class UnitSummarizerUsesTests
     [InlineData("CALL OTHER ( X * 2 )", Read)]
     [InlineData("Y = DFUN ( X )", None)]
     [InlineData("Y = DFUN ( -X )", Read)]
-    public void Summarize_WhenStatementUsesAScalarArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
+    internal void Summarize_WhenStatementUsesAScalarArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
         UsesOf("X", statement).ShouldBe(expected);
 
     [Theory]
@@ -64,7 +64,7 @@ public class UnitSummarizerUsesTests
     [InlineData("DO J = 1, I", Read)]
     [InlineData("DO J = 1, 3, I", Read)]
     [InlineData("DO WHILE ( I .GT. 0 )", Read)]
-    public void Summarize_WhenLoopUsesAnArgument_ShouldSayHow(string header, ArgumentUses expected) =>
+    internal void Summarize_WhenLoopUsesAnArgument_ShouldSayHow(string header, ArgumentUses expected) =>
         UsesOf("I", header, "END DO").ShouldBe(expected);
 
     [Theory]
@@ -77,7 +77,7 @@ public class UnitSummarizerUsesTests
     [InlineData("CALL S ( A ( 2 ) )", Both)]
     [InlineData("CALL OTHER ( A ( 2 ) )", None)]
     [InlineData("CALL OTHER ( A ( 2 ) + 1 )", Read)]
-    public void Summarize_WhenStatementUsesAnArrayArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
+    internal void Summarize_WhenStatementUsesAnArrayArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
         UsesOf("A", statement).ShouldBe(expected);
 
     [Theory]
@@ -97,7 +97,7 @@ public class UnitSummarizerUsesTests
     [InlineData("INQUIRE ( UNIT = 7, NAME = C )", Written)]
     [InlineData("INQUIRE ( 7, ACCESS = C )", Written)]
     [InlineData("CALL S ( C ( 2: ) )", Both)]
-    public void Summarize_WhenStatementUsesACharacterArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
+    internal void Summarize_WhenStatementUsesACharacterArgument_ShouldSayHow(string statement, ArgumentUses expected) =>
         UsesOf("C", statement).ShouldBe(expected);
 
     [Theory]
@@ -117,7 +117,7 @@ public class UnitSummarizerUsesTests
     [InlineData("READ ( 7, REC = I ) Y", Read)]
     [InlineData("CLOSE ( I )", Read)]
     [InlineData("REWIND I", Read)]
-    public void Summarize_WhenControlListNamesAnArgument_ShouldSayWhetherItIsStoredInto(string statement, ArgumentUses expected) =>
+    internal void Summarize_WhenControlListNamesAnArgument_ShouldSayWhetherItIsStoredInto(string statement, ArgumentUses expected) =>
         UsesOf("I", statement).ShouldBe(expected);
 
     [Fact]

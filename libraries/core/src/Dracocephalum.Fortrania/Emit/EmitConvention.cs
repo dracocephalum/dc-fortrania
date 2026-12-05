@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// procedure is the same under every convention. Derive from this type to
 /// match the output of another translator or the habits of a code base.
 /// </summary>
-public abstract class EmitConvention
+internal abstract class EmitConvention
 {
     /// <summary>
     /// Gets Fortrania's own convention: a procedure keeps the name FORTRAN

@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// What a token is. There is no kind for a keyword: <c>IF</c>, <c>DO</c> and
 /// <c>CALL</c> are a <see cref="Name"/> until the parser says otherwise.
 /// </summary>
-public enum TokenKind
+internal enum TokenKind
 {
     /// <summary>A run of letters, digits, underscores and dollar signs that starts with a letter.</summary>
     Name,

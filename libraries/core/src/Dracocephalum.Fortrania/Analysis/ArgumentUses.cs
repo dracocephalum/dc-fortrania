@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// may be written first, so that the caller's value never matters.
 /// </summary>
 [Flags]
-public enum ArgumentUses
+internal enum ArgumentUses
 {
     /// <summary>The argument is never touched.</summary>
     None = 0,

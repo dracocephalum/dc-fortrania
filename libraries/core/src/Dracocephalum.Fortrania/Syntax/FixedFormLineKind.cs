@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// The role a single line plays in fixed-form FORTRAN 77 source, as decided by
 /// its first six columns alone.
 /// </summary>
-public enum FixedFormLineKind
+internal enum FixedFormLineKind
 {
     /// <summary>A comment line, or a line that is blank in every significant column.</summary>
     Comment,

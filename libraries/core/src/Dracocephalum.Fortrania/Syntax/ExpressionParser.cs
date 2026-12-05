@@ -10,7 +10,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// operator as in <c>A ** -B</c>, and it refuses a complex constant and an
 /// alternate-return argument, neither of which is supported yet.
 /// </remarks>
-public static class ExpressionParser
+internal static class ExpressionParser
 {
     // Binding powers, lowest first. A binary operator with powers (left,
     // right) continues an expression when its left power is at least the

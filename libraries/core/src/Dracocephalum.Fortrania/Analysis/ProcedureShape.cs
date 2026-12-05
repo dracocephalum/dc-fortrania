@@ -12,7 +12,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// The type of each argument the calls pass, in order;
 /// <see langword="null"/> for one that is itself a procedure.
 /// </param>
-public sealed record ProcedureShape(DataType? ResultType, IReadOnlyList<DataType?> Arguments)
+internal sealed record ProcedureShape(DataType? ResultType, IReadOnlyList<DataType?> Arguments)
 {
     /// <summary>Tells whether <paramref name="other"/> is the same shape.</summary>
     /// <param name="other">Another shape, or <see langword="null"/>.</param>

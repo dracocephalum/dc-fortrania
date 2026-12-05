@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Syntax;
     "Naming",
     "CA1720:Identifier contains type name",
     Justification = "The members are named for the FORTRAN types they stand for, and INTEGER is one of them.")]
-public enum DataType
+internal enum DataType
 {
     /// <summary><c>INTEGER</c>.</summary>
     Integer,

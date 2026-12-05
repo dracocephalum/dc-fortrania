@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// Thrown when a program unit uses something the emitter cannot translate
 /// yet. The unit is valid FORTRAN; the gap is the emitter's.
 /// </summary>
-public sealed class UnsupportedConstructException : Exception
+internal sealed class UnsupportedConstructException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="UnsupportedConstructException"/> class.</summary>
     public UnsupportedConstructException()

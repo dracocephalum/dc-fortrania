@@ -11,7 +11,7 @@ namespace Dracocephalum.Fortrania.Syntax;
     "Naming",
     "CA1716:Identifiers should not match keywords",
     Justification = "Each node is named for the construct it stands for, and an IF and a loop are among them.")]
-public abstract record Construct
+internal abstract record Construct
 {
     private Construct()
     {

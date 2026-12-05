@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Analysis;
 
 /// <summary>What a name stands for throughout one program unit.</summary>
-public enum SymbolKind
+internal enum SymbolKind
 {
     /// <summary>
     /// A variable or an array, a dummy argument that is one, or the name of a

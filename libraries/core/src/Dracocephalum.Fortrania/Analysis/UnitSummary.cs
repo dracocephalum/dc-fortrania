@@ -13,7 +13,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// each <c>ENTRY</c> in order. Empty for a main program or block data.
 /// </param>
 /// <param name="Calls">Every call and function reference to another program unit, in the order written.</param>
-public sealed record UnitSummary(
+internal sealed record UnitSummary(
     UnitKind Kind,
     string? Name,
     IReadOnlyList<ProcedureInterface> EntryPoints,

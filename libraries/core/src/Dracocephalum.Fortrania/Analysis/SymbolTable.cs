@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// Every name of one program unit, declared or only used, with the include
 /// files the unit names already drawn in.
 /// </summary>
-public sealed class SymbolTable
+internal sealed class SymbolTable
 {
     private readonly Dictionary<string, Symbol> _byName;
 

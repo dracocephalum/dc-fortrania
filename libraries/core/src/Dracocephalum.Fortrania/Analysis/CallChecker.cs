@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// refuses the ones no translation can honour. A call that only bends the
 /// rules passes; which those are is said where the check is.
 /// </summary>
-public static class CallChecker
+internal static class CallChecker
 {
     /// <summary>
     /// Checks every call of <paramref name="unit"/> whose procedure

@@ -11,7 +11,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// Tokens index into this text, not into the source's.
 /// </param>
 /// <param name="Tokens">The tokens, in order.</param>
-public sealed record TokenizedStatement(
+internal sealed record TokenizedStatement(
     FixedFormStatement Source,
     string Text,
     IReadOnlyList<Token> Tokens)

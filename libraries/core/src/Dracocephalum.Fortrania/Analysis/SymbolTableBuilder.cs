@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// <see cref="SymbolTable"/>: what it declares about each name, and what
 /// each name turns out to stand for once every use of it has been seen.
 /// </summary>
-public static partial class SymbolTableBuilder
+internal static partial class SymbolTableBuilder
 {
     // Include files may name include files; this many deep is a loop.
     private const int MaximumIncludeDepth = 16;

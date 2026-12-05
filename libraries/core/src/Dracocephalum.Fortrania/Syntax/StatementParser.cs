@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// not handle is reported as unsupported, never skipped; PENDING.md lists
 /// them under <i>FORTRAN 77 that Fortrania does not handle yet</i>.
 /// </summary>
-public static class StatementParser
+internal static class StatementParser
 {
     private const string FunctionKeyword = "FUNCTION";
 

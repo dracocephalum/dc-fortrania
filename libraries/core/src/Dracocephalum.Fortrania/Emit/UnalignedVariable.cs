@@ -8,4 +8,4 @@ namespace Dracocephalum.Fortrania.Emit;
 /// <param name="Offset">Where it begins, in bytes from the start of the storage it shares.</param>
 /// <param name="Alignment">The alignment its type has, in bytes, which the offset is not a multiple of.</param>
 /// <param name="Line">The one-based number of the line the variable is declared on.</param>
-public sealed record UnalignedVariable(string Name, long Offset, int Alignment, int Line);
+internal sealed record UnalignedVariable(string Name, long Offset, int Alignment, int Line);

@@ -10,7 +10,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// followed by a parenthesized list, which FORTRAN writes the same way for a
 /// function call and for an array element.
 /// </remarks>
-public abstract record Expression
+internal abstract record Expression
 {
     private Expression()
     {

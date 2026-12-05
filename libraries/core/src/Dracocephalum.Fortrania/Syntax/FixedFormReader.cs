@@ -9,7 +9,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// across. It reads columns and nothing else; what a statement means is the
 /// lexer's and the parser's business.
 /// </summary>
-public static class FixedFormReader
+internal static class FixedFormReader
 {
     // Zero-based index of column 7, where the statement field starts.
     private const int StatementFieldIndex = 6;

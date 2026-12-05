@@ -14,7 +14,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// double precision <c>PI</c> only seven good digits, and an integer is 32
 /// bits, with anything that does not fit an error and never a wrap.
 /// </remarks>
-public sealed class ConstantEvaluator
+internal sealed class ConstantEvaluator
 {
     private readonly SymbolTable _table;
     private readonly Dictionary<string, Constant> _values = new(StringComparer.Ordinal);

@@ -12,7 +12,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// <c>RETURN</c> or <c>STOP</c> that stands in no block. That is all there
 /// is while the language as read has no <c>GO TO</c>.
 /// </remarks>
-public sealed class EntryLayout
+internal sealed class EntryLayout
 {
     private EntryLayout(IReadOnlyList<EntryBody> bodies, bool isDisjoint)
     {

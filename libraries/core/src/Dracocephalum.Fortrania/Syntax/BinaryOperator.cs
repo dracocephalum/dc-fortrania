@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Syntax;
 
 /// <summary>An operator that takes two operands.</summary>
-public enum BinaryOperator
+internal enum BinaryOperator
 {
     /// <summary><c>+</c>.</summary>
     Add,

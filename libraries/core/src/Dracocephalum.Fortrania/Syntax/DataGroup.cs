@@ -7,4 +7,4 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// </summary>
 /// <param name="Targets">What is initialized.</param>
 /// <param name="Values">What it is initialized with.</param>
-public sealed record DataGroup(IReadOnlyList<DataTarget> Targets, IReadOnlyList<DataValue> Values);
+internal sealed record DataGroup(IReadOnlyList<DataTarget> Targets, IReadOnlyList<DataValue> Values);

@@ -13,7 +13,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// Gives the procedure of the other library a name is called by, or
 /// <see langword="null"/> when it defines none of that name.
 /// </param>
-public sealed record LibraryReference(string Namespace, string ClassName, Func<string, ProcedureInterface?> FindProcedure)
+internal sealed record LibraryReference(string Namespace, string ClassName, Func<string, ProcedureInterface?> FindProcedure)
 {
     /// <summary>Gets the other library's class by a name that is the same from any namespace.</summary>
     public string QualifiedName => $"global::{Namespace}.{ClassName}";

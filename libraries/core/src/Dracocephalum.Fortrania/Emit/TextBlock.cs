@@ -17,7 +17,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// gives zeros and not the constant after it. A constant that occurs
 /// again, in any unit of the library, has the place it was given first.
 /// </remarks>
-public sealed class TextBlock
+internal sealed class TextBlock
 {
     private const int Alignment = 8;
 

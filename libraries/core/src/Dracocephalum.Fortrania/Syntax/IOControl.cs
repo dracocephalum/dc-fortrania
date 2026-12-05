@@ -11,4 +11,4 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// the second the format.
 /// </param>
 /// <param name="Value">The value, or <see langword="null"/> for an asterisk: the default unit, or list-directed formatting.</param>
-public sealed record IOControl(string? Keyword, Expression? Value);
+internal sealed record IOControl(string? Keyword, Expression? Value);

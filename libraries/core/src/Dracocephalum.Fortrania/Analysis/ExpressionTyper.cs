@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// Works out the type of an expression of one program unit, checking on the
 /// way that every operator and function is given operands it can take.
 /// </summary>
-public sealed class ExpressionTyper
+internal sealed class ExpressionTyper
 {
     private readonly SymbolTable _table;
     private readonly Dictionary<string, int> _statementFunctionArguments;

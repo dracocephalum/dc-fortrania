@@ -9,7 +9,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// the translator does not support yet, so that nothing is ever translated
 /// wrongly in silence.
 /// </summary>
-public sealed class FortranAnalysisException : Exception
+internal sealed class FortranAnalysisException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="FortranAnalysisException"/> class.</summary>
     public FortranAnalysisException()

@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// One item in the list an input or output statement transfers. The two
 /// kinds are nested here and nothing else can derive from this type.
 /// </summary>
-public abstract record IOItem
+internal abstract record IOItem
 {
     private IOItem()
     {

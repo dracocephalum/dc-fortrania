@@ -13,7 +13,7 @@ public class UnitSummarizerTests
     [InlineData("      INTEGER FUNCTION FUN ( )", UnitKind.Function, "FUN")]
     [InlineData("      BLOCK DATA TABLES", UnitKind.BlockData, "TABLES")]
     [InlineData("      BLOCK DATA", UnitKind.BlockData, null)]
-    public void Summarize_WhenUnitIsOfAKind_ShouldSayWhichAndNameIt(string first, UnitKind kind, string? name)
+    internal void Summarize_WhenUnitIsOfAKind_ShouldSayWhichAndNameIt(string first, UnitKind kind, string? name)
     {
         // Act
         var summary = Summarize(first, "      END");

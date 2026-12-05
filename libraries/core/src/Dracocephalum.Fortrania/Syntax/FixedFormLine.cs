@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// Only columns 1 to 72 are significant; anything beyond is the historical
 /// sequence field and is ignored. Tab-form source is not recognized.
 /// </remarks>
-public static class FixedFormLine
+internal static class FixedFormLine
 {
     /// <summary>The last column the standard treats as part of a statement.</summary>
     public const int LastSignificantColumn = 72;

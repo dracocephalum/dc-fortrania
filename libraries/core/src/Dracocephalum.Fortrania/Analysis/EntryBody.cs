@@ -17,7 +17,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// such a use, since nothing was passed for the argument; programs have
 /// them all the same, in branches never taken.
 /// </param>
-public sealed record EntryBody(ParsedStatement Entry, IReadOnlyList<Construct> Statements, IReadOnlyList<string> StrayArguments)
+internal sealed record EntryBody(ParsedStatement Entry, IReadOnlyList<Construct> Statements, IReadOnlyList<string> StrayArguments)
 {
     /// <summary>Gets the name the entry point is called by, in upper case.</summary>
     public string Name => Entry.Statement.ProcedureHeading().Name;

@@ -38,7 +38,7 @@ public class ExpressionTyperTests
     [InlineData("-I", DataType.Integer)]
     [InlineData("+D", DataType.DoublePrecision)]
     [InlineData(".NOT. L", DataType.Logical)]
-    public void TypeOf_WhenExpressionIsAPrimaryOrHasASign_ShouldReturnItsType(string expression, DataType expected) =>
+    internal void TypeOf_WhenExpressionIsAPrimaryOrHasASign_ShouldReturnItsType(string expression, DataType expected) =>
         TypeOf(expression).ShouldBe(expected);
 
     [Theory]
@@ -64,7 +64,7 @@ public class ExpressionTyperTests
     [InlineData("L .OR. I .GT. J", DataType.Logical)]
     [InlineData("L .EQV. M", DataType.Logical)]
     [InlineData("L .NEQV. .NOT. M", DataType.Logical)]
-    public void TypeOf_WhenOperatorCombinesTwoOperands_ShouldReturnTheResultType(string expression, DataType expected) =>
+    internal void TypeOf_WhenOperatorCombinesTwoOperands_ShouldReturnTheResultType(string expression, DataType expected) =>
         TypeOf(expression).ShouldBe(expected);
 
     [Theory]
@@ -78,7 +78,7 @@ public class ExpressionTyperTests
     [InlineData("DFUN ( )", DataType.DoublePrecision)]
     [InlineData("CFUN ( IFUN, DA )", DataType.Character)]
     [InlineData("SF ( E, 2 )", DataType.DoublePrecision)]
-    public void TypeOf_WhenNameIsGivenSubscriptsOrArguments_ShouldReturnTheTypeOfTheName(string expression, DataType expected) =>
+    internal void TypeOf_WhenNameIsGivenSubscriptsOrArguments_ShouldReturnTheTypeOfTheName(string expression, DataType expected) =>
         TypeOf(expression).ShouldBe(expected);
 
     [Theory]
@@ -110,7 +110,7 @@ public class ExpressionTyperTests
     [InlineData("AIMAG ( Z )", DataType.Real)]
     [InlineData("ISHFT ( I, 8 )", DataType.Integer)]
     [InlineData("BTEST ( I, 3 )", DataType.Logical)]
-    public void TypeOf_WhenFunctionIsIntrinsic_ShouldReturnWhatItGivesForThoseArguments(string expression, DataType expected) =>
+    internal void TypeOf_WhenFunctionIsIntrinsic_ShouldReturnWhatItGivesForThoseArguments(string expression, DataType expected) =>
         TypeOf(expression).ShouldBe(expected);
 
     [Theory]

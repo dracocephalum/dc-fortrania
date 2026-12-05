@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Analysis;
 
 /// <summary>What a program unit is.</summary>
-public enum UnitKind
+internal enum UnitKind
 {
     /// <summary>A main program, with or without a <c>PROGRAM</c> statement.</summary>
     MainProgram,
