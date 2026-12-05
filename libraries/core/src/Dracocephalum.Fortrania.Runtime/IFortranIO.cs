@@ -39,8 +39,9 @@ interface IFortranIO
     /// <summary>Says what a request's name stands for here.</summary>
     /// <param name="request">Which file, and which statement of which program asks: an <c>OPEN</c>, or an <c>INQUIRE</c> by file, which says no unit.</param>
     /// <param name="connection">
-    /// What the name stands for, the caller's to close when the statement
-    /// or the unit is done with it, whether its file was opened or not.
+    /// What the name stands for, the caller's to dispose when the
+    /// statement or the unit is done with it, whether its file was opened
+    /// or not.
     /// </param>
     /// <returns>
     /// Whether the file is this one's to say anything of. Where it is not,

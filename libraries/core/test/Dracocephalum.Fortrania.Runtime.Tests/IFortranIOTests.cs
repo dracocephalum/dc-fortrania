@@ -34,13 +34,14 @@ public unsafe class IFortranIOTests
         var none = io.Open(Caller, 12, file: "none.bin"u8, status: "OLD"u8);
         io.Close(Caller, 11).ShouldBe(0);
 
-        // Assert: every connection given was closed, the two of an
-        // INQUIRE and the one of an OPEN that failed among them.
+        // Assert: every connection given was disposed, the two of an
+        // INQUIRE and the one of an OPEN that failed among them, and the
+        // file one opened with it.
         before.ShouldBe((1, 0));
         new ReadOnlySpan<byte>(record, 4).ToArray().ShouldBe([1, 2, 3, 4]);
         whileOpen.ShouldBe((1, 11, 1));
         none.ShouldNotBe(0);
-        (sut.Given, sut.Closed, sut.Held).ShouldBe((4, 4, 0));
+        (sut.Given, sut.Closed, sut.Held, sut.FilesDisposed).ShouldBe((4, 4, 0, 1));
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public unsafe class IFortranIOTests
 
     // Files that are arrays under names, and nothing of the runtime's:
     // no provider, no rule. It counts the connections it gives, those
-    // closed, and those that have a file.
+    // disposed, those that have a file, and the files disposed.
     private sealed class OwnIO : IFortranIO
     {
         private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
@@ -90,6 +91,8 @@ public unsafe class IFortranIOTests
         public int Closed { get; private set; }
 
         public int Held { get; private set; }
+
+        public int FilesDisposed { get; private set; }
 
         public byte[] this[string name]
         {
@@ -116,8 +119,8 @@ public unsafe class IFortranIOTests
 
         private sealed class OwnConnection(OwnIO owner, string name) : IFortranFileConnection
         {
-            private bool _isHeld;
-            private bool _isClosed;
+            private FortranFile? _file;
+            private bool _isDisposed;
 
             public FortranByteOrder ByteOrder => FortranByteOrder.Default;
 
@@ -132,30 +135,31 @@ public unsafe class IFortranIOTests
                     throw new FileNotFoundException($"There is no file {Name}.", Name);
                 }
 
-                _isHeld = true;
                 owner.Held++;
-                return new MemoryFile(bytes);
+                return _file = new MemoryFile(bytes);
             }
 
-            public void Close()
+            public void Dispose()
             {
-                if (_isClosed)
+                if (_isDisposed)
                 {
                     return;
                 }
 
-                _isClosed = true;
+                _isDisposed = true;
                 owner.Closed++;
-                if (_isHeld)
+                if (_file is { } file)
                 {
+                    file.Dispose();
+                    owner.FilesDisposed++;
                     owner.Held--;
                 }
             }
 
             public void Delete(FortranProgramUnit programUnit)
             {
+                Dispose();
                 owner._files.Remove(Name);
-                Close();
             }
 
             private string Name { get; } = name;

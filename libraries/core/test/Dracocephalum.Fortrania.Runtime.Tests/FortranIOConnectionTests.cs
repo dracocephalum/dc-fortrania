@@ -6,8 +6,8 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
 /// What a file name stands for to a context, as a <see cref="FortranIO"/>
-/// gives it: asked whether the file is there, opened, closed and deleted
-/// through, and counted only while it has the file.
+/// gives it: asked whether the file is there, opened, disposed and
+/// deleted through, and counted only while it has the file.
 /// </summary>
 public class FortranIOConnectionTests
 {
@@ -26,7 +26,7 @@ public class FortranIOConnectionTests
     }
 
     [Fact]
-    public void Open_WhenAConnectionIsOpenedAndClosed_ShouldCountTheUnitOnlyWhileItHasTheFile()
+    public void Open_WhenAConnectionIsOpenedAndDisposed_ShouldCountTheUnitOnlyWhileItHasTheFileAndDisposeTheFile()
     {
         // Arrange: a FortranIO that counts the units on each file.
         var files = new MemoryFileProvider(FortranHeap.Native);
@@ -39,19 +39,20 @@ public class FortranIOConnectionTests
         var beforeOpen = (connection!.Exists(), CountUnits(sut));
         var file = connection.Open();
         var whileOpen = (file.Length, CountUnits(sut));
-        file.Dispose();
-        connection.Close();
-        connection.Close();
+        connection.Dispose();
+        connection.Dispose();
 
-        // Assert: asking whether it is there counts nobody, and closing
-        // twice takes one unit off and no more.
+        // Assert: asking whether it is there counts nobody; disposing
+        // twice takes one unit off and no more; and one that is disposed
+        // opens nothing.
         beforeOpen.ShouldBe((true, 0));
         whileOpen.ShouldBe((3, 1));
         CountUnits(sut).ShouldBe(0);
+        Should.Throw<ObjectDisposedException>(() => connection.Open());
     }
 
     [Fact]
-    public void TryResolve_WhenAConnectionWasClosed_ShouldGiveItAgainForTheNextStatement()
+    public void IsEquivalentTo_WhenTwoConnectionsAreOfOneFileOrOfTwo_ShouldSayWhich()
     {
         // Arrange
         var files = new MemoryFileProvider(FortranHeap.Native);
@@ -59,20 +60,19 @@ public class FortranIOConnectionTests
         MakeFile(files, "second.bin", [1]);
         using var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, FortranHeap.Native, [files]);
         using var io = new FortranIOContext(sut);
-        sut.TryResolve(Request(io, "first.bin"), out var first).ShouldBeTrue();
-        sut.TryResolve(Request(io, "first.bin"), out var same).ShouldBeTrue();
-        var isSame = first!.IsEquivalentTo(same!);
-        first.Close();
 
         // Act
+        sut.TryResolve(Request(io, "first.bin"), out var first).ShouldBeTrue();
+        sut.TryResolve(Request(io, "first.bin"), out var same).ShouldBeTrue();
         sut.TryResolve(Request(io, "second.bin"), out var second).ShouldBeTrue();
+        sut.TryResolve(Request(io, string.Empty) with { Status = FortranFileStatus.Scratch }, out var scratch).ShouldBeTrue();
 
-        // Assert: nothing is made for a statement after the first, and
-        // what stood for one file stands for the next.
-        isSame.ShouldBeTrue();
-        second.ShouldBeSameAs(first);
-        second!.IsEquivalentTo(same!).ShouldBeFalse();
-        second.Identity.ShouldBe(new FortranIO.FileKey(files, "second.bin"));
+        // Assert: each statement is given a connection of its own; two
+        // of one file are equivalent and are two; a scratch file's is
+        // like no other, itself among them.
+        same.ShouldNotBeSameAs(first);
+        (first!.IsEquivalentTo(same!), first.IsEquivalentTo(second!), scratch!.IsEquivalentTo(scratch)).ShouldBe((true, false, false));
+        second!.Identity.ShouldBe("second.bin");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class FortranIOConnectionTests
         using var sut = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider), IsSynchronized = true }, FortranHeap.Native, [files]);
         using var io = new FortranIOContext(sut);
         sut.TryResolve(Request(io, "table.bin"), out var connection).ShouldBeTrue();
-        connection!.Open().Dispose();
+        connection!.Open();
 
         // Act
         connection.Delete(Caller);
