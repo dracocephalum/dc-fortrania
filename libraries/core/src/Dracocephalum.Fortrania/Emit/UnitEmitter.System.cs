@@ -28,7 +28,7 @@ internal sealed partial class UnitEmitter
     // The context's method for a name, where the name is one of these and
     // no library of the program defines a procedure of it.
     private string? SystemMethod(string name) =>
-        _findProcedure(name) is null && OwnerOf(name) is null && SystemProcedures.TryGetValue(name, out var procedure)
+        _findProcedure(name) is null && FindOwner(name) is null && SystemProcedures.TryGetValue(name, out var procedure)
             ? procedure.Method
             : null;
 

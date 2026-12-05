@@ -297,7 +297,7 @@ sealed partial class FortranIO : IDisposable
             return _console;
         }
 
-        var rules = request.Tag is { } tag ? _tagged.GetOrAdd(tag, RulesOf, _rules) : _untagged;
+        var rules = request.Tag is { } tag ? _tagged.GetOrAdd(tag, FilterRules, _rules) : _untagged;
         foreach (var rule in rules)
         {
             if (rule.Takes(in request))
@@ -311,11 +311,11 @@ sealed partial class FortranIO : IDisposable
     }
 
     // The rule a file was taken by, where one was.
-    internal FortranFileRule? RuleAt(int index) => index < 0 ? null : Rules[index];
+    internal FortranFileRule? GetRule(int index) => index < 0 ? null : Rules[index];
 
     // The rules a context of a tag is asked by, in their order: those that
     // name no tag and those that name it.
-    private static Rule[] RulesOf(string tag, Rule[] rules) =>
+    private static Rule[] FilterRules(string tag, Rule[] rules) =>
         Array.FindAll(rules, rule => rule.Tags is null || rule.Tags.Contains(tag));
 
     // Whether a provider can give its files as a treatment says: any can

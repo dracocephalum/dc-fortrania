@@ -278,7 +278,7 @@ public unsafe class FortranIOContextConsoleTests
         {
             for (var line = 0; line < Lines; line++)
             {
-                expected.Add(LineOf(index, line));
+                expected.Add(MakeLine(index, line));
             }
         }
 
@@ -290,7 +290,7 @@ public unsafe class FortranIOContextConsoleTests
                 using var io = new FortranIOContext(shared) { Output = writer, NewLine = "\n" };
                 for (var line = 0; line < Lines; line++)
                 {
-                    WriteLine(io, 6, LineOf(index, line));
+                    WriteLine(io, 6, MakeLine(index, line));
                 }
             }
             catch (Exception exception)
@@ -314,7 +314,7 @@ public unsafe class FortranIOContextConsoleTests
             .ShouldBe(expected.Order(StringComparer.Ordinal));
     }
 
-    private static string LineOf(int index, int line) => $"context {index} line {line:D4} {new string((char)('a' + index), 40)}";
+    private static string MakeLine(int index, int line) => $"context {index} line {line:D4} {new string((char)('a' + index), 40)}";
 
     private static void WriteLine(FortranIOContext io, int unit, string text, FortranProgramUnit? from = null)
     {

@@ -175,7 +175,7 @@ sealed partial class FortranIO
         // it forbids none of them.
         public int TryAdd(bool writes, FortranFileShare share)
         {
-            var delta = DeltaOf(writes, share);
+            var delta = GetDelta(writes, share);
             while (true)
             {
                 var state = Volatile.Read(ref _state);
@@ -208,11 +208,11 @@ sealed partial class FortranIO
             }
         }
 
-        public void Remove(bool writes, FortranFileShare share) => Interlocked.Add(ref _state, -DeltaOf(writes, share));
+        public void Remove(bool writes, FortranFileShare share) => Interlocked.Add(ref _state, -GetDelta(writes, share));
 
         public bool TryRetire() => Interlocked.CompareExchange(ref _state, Gone, 0) == 0;
 
-        private static long DeltaOf(bool writes, FortranFileShare share) =>
+        private static long GetDelta(bool writes, FortranFileShare share) =>
             One
             + (writes ? Writer : 0)
             + (share == FortranFileShare.Read ? ForReading : 0)

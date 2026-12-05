@@ -56,7 +56,7 @@ public static partial class Translator
 
                 foreach (var unit in source.Units)
                 {
-                    var storage = StorageOf(unit.Table);
+                    var storage = CreateStorageLookup(unit.Table);
 
                     // A call of a procedure the unit was passed reaches
                     // whatever its caller passed, of which nothing is known:
@@ -72,7 +72,7 @@ public static partial class Translator
 
                     foreach (var call in unit.Summary.Calls)
                     {
-                        if (FindOwner(source, call.Name) is { } owner && EffectsOf(owner, call.Name) is { } effects)
+                        if (FindOwner(source, call.Name) is { } owner && FindEffects(owner, call.Name) is { } effects)
                         {
                             foreach (var (first, second) in FindPairs(call, storage, (first, second) =>
                                 IsWritten(effects, first, second) && (IsKeptInALocal(owner, call.Name, first) || IsKeptInALocal(owner, call.Name, second))))
@@ -164,7 +164,7 @@ public static partial class Translator
         // What a procedure does with each of its arguments, counting what
         // it passes them on to: worked out for one translated now, and read
         // from its summary otherwise.
-        private IReadOnlyList<ArgumentUses>? EffectsOf(Source owner, string name) =>
+        private IReadOnlyList<ArgumentUses>? FindEffects(Source owner, string name) =>
             owner.Summarized.TryGetValue(name, out var summarized)
                 ? [.. summarized.Arguments.Select(argument => argument.Uses)]
                 : _effects.TryGetValue(owner.Project, out var effects) ? effects.Find(name) : null;
@@ -172,14 +172,14 @@ public static partial class Translator
         // Gives the storage a name of a unit stands for: itself, or one
         // name for all that an EQUIVALENCE lays over each other, however
         // the statements chain them.
-        private static Func<string, string> StorageOf(SymbolTable table)
+        private static Func<string, string> CreateStorageLookup(SymbolTable table)
         {
             var roots = new Dictionary<string, string>(StringComparer.Ordinal);
             string Find(string name) => roots.TryGetValue(name, out var root) && root != name ? roots[name] = Find(root) : name;
 
             foreach (var set in table.Equivalences)
             {
-                var names = set.Select(NameOf).OfType<string>().ToList();
+                var names = set.Select(FindName).OfType<string>().ToList();
                 foreach (var name in names.Skip(1))
                 {
                     var (from, to) = (Find(name), Find(names[0]));
@@ -193,12 +193,12 @@ public static partial class Translator
             return Find;
         }
 
-        private static string? NameOf(Expression expression) => expression switch
+        private static string? FindName(Expression expression) => expression switch
         {
             Expression.Name name => name.Identifier,
             Expression.Reference reference => reference.Identifier,
-            Expression.Substring substring => NameOf(substring.Target),
-            Expression.Parenthesized inner => NameOf(inner.Inner),
+            Expression.Substring substring => FindName(substring.Target),
+            Expression.Parenthesized inner => FindName(inner.Inner),
             _ => null,
         };
     }

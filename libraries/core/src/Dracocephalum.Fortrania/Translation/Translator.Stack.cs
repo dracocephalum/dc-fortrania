@@ -27,11 +27,11 @@ public static partial class Translator
             {
                 foreach (var (name, (unit, method)) in source.Methods)
                 {
-                    var depth = DepthOf(source, name);
+                    var depth = GetDepth(source, name);
 
                     // A variant's method, or the base's, is known by a name
                     // derived from its procedure's.
-                    var platform = source.PlatformOf(unit);
+                    var platform = source.FindPlatform(unit);
                     var heading = unit.Summary.EntryPoints.FirstOrDefault(entry => entry.Name == name || platform?.GetMethodName(entry.Name) == name);
                     var takesProcedures = heading is not null && heading.Arguments.Any(argument =>
                         argument.Kind is DummyArgumentKind.Function or DummyArgumentKind.Subroutine or DummyArgumentKind.Procedure);
@@ -64,7 +64,7 @@ public static partial class Translator
         // was passed is called, with the deepest of those passed on top.
         // Which of its procedure arguments the callee calls there is not
         // told apart, so the figure is an upper bound.
-        private Depth DepthOf(Source source, string name)
+        private Depth GetDepth(Source source, string name)
         {
             var key = (source, name);
             if (_depths.TryGetValue(key, out var known))
@@ -92,9 +92,9 @@ public static partial class Translator
                     continue;
                 }
 
-                var reached = DepthOf(owner, call.Name);
+                var reached = GetDepth(owner, call.Name);
                 isRecursive |= reached.IsRecursive;
-                if (call.Passes.Count > 0 && ThroughDepthOf(owner, call.Name) is { } through && FindDeepest(source, call.Passes) is { } passed)
+                if (call.Passes.Count > 0 && FindThroughDepth(owner, call.Name) is { } through && FindDeepest(source, call.Passes) is { } passed)
                 {
                     isRecursive |= through.IsRecursive || passed.IsRecursive;
                     if (through.Bytes + passed.Bytes > reached.Bytes)
@@ -118,7 +118,7 @@ public static partial class Translator
         // How deep beneath a procedure one it was passed can be called: at
         // its own level where it calls one, and beneath a callee it passes
         // one on to. Null where it never calls what it is passed.
-        private Depth? ThroughDepthOf(Source source, string name)
+        private Depth? FindThroughDepth(Source source, string name)
         {
             var key = (source, name);
             if (_throughDepths.TryGetValue(key, out var known))
@@ -140,7 +140,7 @@ public static partial class Translator
             var deepest = method.CallsThroughArgument ? new Depth(0, [], false) : null;
             foreach (var call in method.Calls.Where(call => call.PassesOnArgument))
             {
-                if (FindOwner(source, call.Name) is { } owner && ThroughDepthOf(owner, call.Name) is { } through && (deepest is null || through.Bytes > deepest.Bytes))
+                if (FindOwner(source, call.Name) is { } owner && FindThroughDepth(owner, call.Name) is { } through && (deepest is null || through.Bytes > deepest.Bytes))
                 {
                     deepest = through;
                 }
@@ -164,7 +164,7 @@ public static partial class Translator
                     continue;
                 }
 
-                var depth = DepthOf(owner, name);
+                var depth = GetDepth(owner, name);
                 if (deepest is null || depth.Bytes > deepest.Bytes)
                 {
                     deepest = depth;

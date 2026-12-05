@@ -87,7 +87,7 @@ public class FortranIOThreadTests
 
     // What the writer of a record writes the time it does: a byte of its
     // own, never zero, and never another writer's.
-    private static byte ValueOf(int writer, int time) => (byte)((0x10 * (writer + 1)) + (time & 7));
+    private static byte GetValue(int writer, int time) => (byte)((0x10 * (writer + 1)) + (time & 7));
 
     private static bool IsWriters(byte value, int writer) => value == 0 || (value & 0xF8) == 0x10 * (writer + 1);
 
@@ -147,7 +147,7 @@ public class FortranIOThreadTests
         var failed = 0;
         for (var time = 0; time < Times; time++)
         {
-            new Span<byte>(record, RecordLength).Fill(ValueOf(writer, time));
+            new Span<byte>(record, RecordLength).Fill(GetValue(writer, time));
             for (var number = writer; number < RecordCount; number += Writers)
             {
                 io.WriteUnformatted(Caller, 11, number + 1);
@@ -195,7 +195,7 @@ public class FortranIOThreadTests
         var lost = 0;
         for (var number = 0; number < RecordCount; number++)
         {
-            var last = ValueOf(number % Writers, Times - 1);
+            var last = GetValue(number % Writers, Times - 1);
             if (Read(io, number, record) != 0 || new ReadOnlySpan<byte>(record, RecordLength).IndexOfAnyExcept(last) >= 0)
             {
                 lost++;

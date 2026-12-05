@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 /// </summary>
 internal static class KeptFiles
 {
-    public static IReadOnlyList<string> NamesOf(FortranIO io) =>
+    public static IReadOnlyList<string> GetNames(FortranIO io) =>
         [.. io.FileEntries.Where(IsChangedAndKept).Select(entry => entry.Name)];
 
     public static bool TryOpenRead(FortranIO io, string name, [NotNullWhen(true)] out Stream? stream)

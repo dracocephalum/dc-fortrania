@@ -19,7 +19,7 @@ internal static partial class SymbolTableBuilder
                 throw assigned.Error($"{entry.Name} is assigned to, and it is {Describe(kind)}.");
             }
 
-            return entry.ToSymbol(kind, TypeOf(entry, kind));
+            return entry.ToSymbol(kind, ResolveType(entry, kind));
         }
 
         // The order is the order of certainty: what a declaration settles
@@ -125,7 +125,7 @@ internal static partial class SymbolTableBuilder
             return SymbolKind.Subroutine;
         }
 
-        private TypeSpecification? TypeOf(Draft entry, SymbolKind kind)
+        private TypeSpecification? ResolveType(Draft entry, SymbolKind kind)
         {
             switch (kind)
             {

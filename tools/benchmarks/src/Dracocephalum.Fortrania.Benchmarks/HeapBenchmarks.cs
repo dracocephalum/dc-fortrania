@@ -27,7 +27,7 @@ public unsafe class HeapBenchmarks
         long sum = 0;
         for (var unit = 0; unit < Units; unit++)
         {
-            var block = (byte*)NativeMemory.AllocZeroed((nuint)SizeOf(unit));
+            var block = (byte*)NativeMemory.AllocZeroed((nuint)GetSize(unit));
             block[0] = 1;
             sum += (nint)block & 15;
             _blocks[unit] = (nint)block;
@@ -48,7 +48,7 @@ public unsafe class HeapBenchmarks
         long sum = 0;
         for (var unit = 0; unit < Units; unit++)
         {
-            var block = heap.Allocate(FortranHeapUsage.SavedState, SizeOf(unit), 16);
+            var block = heap.Allocate(FortranHeapUsage.SavedState, GetSize(unit), 16);
             block[0] = 1;
             sum += (nint)block & 15;
         }
@@ -57,5 +57,5 @@ public unsafe class HeapBenchmarks
     }
 
     // From 16 bytes to 2048, the small ones the most.
-    private static int SizeOf(int unit) => 16 << (unit % 8);
+    private static int GetSize(int unit) => 16 << (unit % 8);
 }

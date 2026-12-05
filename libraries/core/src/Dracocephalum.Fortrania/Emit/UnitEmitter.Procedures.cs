@@ -159,7 +159,7 @@ internal sealed partial class UnitEmitter
 
         var forwarder = (Name: $"_{MemberStem}_passes_{target.Name}", Type: PointerType(target.ResultType, types));
         var returns = target.ResultType is { } result ? ResultType(result) : "void";
-        var library = new TreeExpression.Call($"context.Get<{OwnerOf(target.Name)?.QualifiedName ?? _options.ClassName}>", []);
+        var library = new TreeExpression.Call($"context.Get<{FindOwner(target.Name)?.QualifiedName ?? _options.ClassName}>", []);
         var forwarded = new TreeExpression.MemberCall(
             library,
             _options.Convention.ProcedureName(target.Name),
@@ -204,7 +204,7 @@ internal sealed partial class UnitEmitter
         var at = new SourceLocation(_line, null);
         var shape = new ProcedureShape(
             dummy.Kind == SymbolKind.ExternalFunction ? dummy.Type!.Type : null,
-            [.. arguments.Select(argument => _typer.TypeOfArgument(argument, at))]);
+            [.. arguments.Select(argument => _typer.ResolveArgumentType(argument, at))]);
 
         var needed = ProcedureType(shape);
         TreeExpression name = new TreeExpression.Local(Local(dummy));

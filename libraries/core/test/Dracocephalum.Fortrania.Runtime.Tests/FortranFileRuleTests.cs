@@ -274,7 +274,7 @@ public unsafe class FortranFileRuleTests
             // Assert: what the program did is gone with the file's unit,
             // and the next to ask finds the disk as it is.
             (during, after, exists, existsMade).ShouldBe((-1L, 1000L, 1, 0));
-            (held, heap.Live, KeptFiles.NamesOf(sut).Count).ShouldBe((0, 0, 0));
+            (held, heap.Live, KeptFiles.GetNames(sut).Count).ShouldBe((0, 0, 0));
             File.ReadAllBytes(path).ShouldBe(Records(2));
         }
         finally

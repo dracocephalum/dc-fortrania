@@ -145,7 +145,7 @@ sealed unsafe partial class FortranIO
 
         public override string ProviderName => first.Key.Provider.Name;
 
-        public override FortranFileRule? Rule => IO.RuleAt(first.Request.Treatment.RuleIndex);
+        public override FortranFileRule? Rule => IO.GetRule(first.Request.Treatment.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => mode;
 
@@ -200,7 +200,7 @@ sealed unsafe partial class FortranIO
 
         public override string ProviderName => _file.Provider.Name;
 
-        public override FortranFileRule? Rule => IO.RuleAt(_file.RuleIndex);
+        public override FortranFileRule? Rule => IO.GetRule(_file.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => _file.MemoryMode;
 
@@ -268,7 +268,7 @@ sealed unsafe partial class FortranIO
 
         public override string ProviderName => _block.Key.Provider.Name;
 
-        public override FortranFileRule? Rule => IO.RuleAt(_block.Key.RuleIndex);
+        public override FortranFileRule? Rule => IO.GetRule(_block.Key.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => FortranFileMemoryMode.Snapshot;
 
@@ -320,7 +320,7 @@ sealed unsafe partial class FortranIO
 
         public override string ProviderName => key.Provider.Name;
 
-        public override FortranFileRule? Rule => IO.RuleAt(key.RuleIndex);
+        public override FortranFileRule? Rule => IO.GetRule(key.RuleIndex);
 
         public override FortranFileMemoryMode MemoryMode => FortranFileMemoryMode.None;
 

@@ -91,22 +91,22 @@ internal sealed partial class UnitEmitter
     // beyond the columns that count.
     private static bool IsBlankComment(string line) => line.Length == 0 || line[0] is ' ' or '\t';
 
-    private static IEnumerable<string> CommentsOf(ParsedStatement statement) =>
+    private static IEnumerable<string> GetComments(ParsedStatement statement) =>
         statement.Source.LeadingComments.Concat(statement.Source.InteriorComments);
 
     // A statement's comments, where the statement's code goes: at the top of
     // the method while nothing executable has been met, before the code
     // from then on.
-    private void WriteCommentsOf(ParsedStatement statement, bool isExecutable)
+    private void WriteComments(ParsedStatement statement, bool isExecutable)
     {
         if (_isInPreamble && !isExecutable)
         {
-            WriteComments(_preamble, CommentsOf(statement));
+            WriteComments(_preamble, GetComments(statement));
             return;
         }
 
         _isInPreamble = false;
-        WriteComments(_body, CommentsOf(statement));
+        WriteComments(_body, GetComments(statement));
     }
 
     // Whether a statement does something when run, as against declaring

@@ -128,7 +128,7 @@ internal static class ScalarLocalPass
         // The locals' names: the scalar's with a suffix no FORTRAN name
         // can have, and an underscore in front where the method has that
         // name already.
-        var taken = NamesOf(method);
+        var taken = CollectNames(method);
         foreach (var use in kept.Values)
         {
             use.Local = taken.Contains(use.Name + Suffix) ? "_" + use.Name + Suffix : use.Name + Suffix;
@@ -223,7 +223,7 @@ internal static class ScalarLocalPass
     // passed on.
     private static void MeasureSimple(TreeStatement statement, Dictionary<string, Use> uses, Func<TreeStatement, bool> reenters, bool isInLoop, bool isHeader)
     {
-        var target = TargetOf(statement);
+        var target = FindTarget(statement);
         var counts = Count(statement, uses);
         if (reenters(statement))
         {
@@ -304,7 +304,7 @@ internal static class ScalarLocalPass
                         .Union(kept.Values.Where(use => comesBack && use.IsSaved))
                         .OrderBy(use => use.Order)
                         .ToList();
-                    var target = TargetOf(statement);
+                    var target = FindTarget(statement);
 
                     // What the statement calls is to see the value, and
                     // what it stores is to be seen after; unless the
@@ -356,7 +356,7 @@ internal static class ScalarLocalPass
             : node;
 
     // The scalar a statement stores to through its address, where it does.
-    private static string? TargetOf(TreeStatement statement) => statement switch
+    private static string? FindTarget(TreeStatement statement) => statement switch
     {
         TreeStatement.Assign { Target: TreeExpression.Dereference { Address: TreeExpression.Local { Name: var name } } } => name,
         TreeStatement.Advance { Target: TreeExpression.Dereference { Address: TreeExpression.Local { Name: var name } } } => name,
@@ -431,7 +431,7 @@ internal static class ScalarLocalPass
 
     // Every name the method declares or is given, for a local's name to
     // differ from.
-    private static HashSet<string> NamesOf(TreeMethod method)
+    private static HashSet<string> CollectNames(TreeMethod method)
     {
         var names = new HashSet<string>(method.Parameters.Select(parameter => parameter[(parameter.LastIndexOf(' ') + 1)..]), StringComparer.Ordinal);
 

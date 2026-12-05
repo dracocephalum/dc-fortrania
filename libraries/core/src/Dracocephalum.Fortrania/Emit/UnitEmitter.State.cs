@@ -130,7 +130,7 @@ internal sealed partial class UnitEmitter
 
     // The bytes one element takes: for character data its length.
     private long ElementSize(Symbol symbol) => symbol.Type!.Type == DataType.Character
-        ? ConstantLengthOf(symbol)
+        ? GetConstantLength(symbol)
         : symbol.Type.Type.GetStorageSize();
 
     private TreeStatement.Declare KeptDeclaration(Symbol symbol) => PlacedDeclaration(symbol, "_state", _offsets[symbol.Name]);

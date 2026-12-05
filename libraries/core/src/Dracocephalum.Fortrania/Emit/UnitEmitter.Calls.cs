@@ -107,7 +107,7 @@ internal sealed partial class UnitEmitter
 
         // A procedure of another library is called on that library's
         // instance, which this one finds in the context they share.
-        var owner = OwnerOf(name) is { } other ? other.Accessor + "." : string.Empty;
+        var owner = FindOwner(name) is { } other ? other.Accessor + "." : string.Empty;
         return new TreeExpression.Call($"{owner}{_options.Convention.ProcedureName(name)}", [.. addresses, .. lengths]) { Procedure = name };
     }
 
@@ -131,7 +131,7 @@ internal sealed partial class UnitEmitter
             // A character variable or a whole character array is its own
             // address already, with the length of one element.
             case Expression.Name name when _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, Type.Type: DataType.Character } text:
-                return (new TreeExpression.Local(IsOwnArgument(text) ? text.Name.ToCSharpLocal() : Local(text)), LengthNodeOf(text));
+                return (new TreeExpression.Local(IsOwnArgument(text) ? text.Name.ToCSharpLocal() : Local(text)), GetLengthNode(text));
 
             // An argument of a statement function is a value of the local
             // function's own, and has an address there.
@@ -206,7 +206,7 @@ internal sealed partial class UnitEmitter
         {
             // Nor is a concatenation joined to be measured.
             var length = reference.Arguments[0] is Expression.Name name && _table.Find(name.Identifier) is { Kind: SymbolKind.Variable } measured
-                ? LengthNodeOf(measured)
+                ? GetLengthNode(measured)
                 : IsConcatenation(reference.Arguments[0])
                     ? JoinedLength(reference.Arguments[0])
                     : Value(reference.Arguments[0]).LengthNode!;

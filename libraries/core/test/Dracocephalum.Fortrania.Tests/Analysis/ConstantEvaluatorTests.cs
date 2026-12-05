@@ -18,7 +18,7 @@ public class ConstantEvaluatorTests
     public void ValueOf_WhenConstantIsDoublePrecision_ShouldComputeAsTheReferenceCompilerDoes(string definition, double expected)
     {
         // Act
-        var value = ValueOf($"      DOUBLE PRECISION {NameIn(definition)}", definition);
+        var value = GetValue($"      DOUBLE PRECISION {NameIn(definition)}", definition);
 
         // Assert
         value.ShouldBeOfType<Constant.DoublePrecision>().Value.ShouldBe(expected);
@@ -35,7 +35,7 @@ public class ConstantEvaluatorTests
     public void ValueOf_WhenConstantIsReal_ShouldComputeInSinglePrecision(string definition, float expected)
     {
         // Act
-        var value = ValueOf($"      REAL {NameIn(definition)}", definition);
+        var value = GetValue($"      REAL {NameIn(definition)}", definition);
 
         // Assert
         value.ShouldBeOfType<Constant.Real>().Value.ShouldBe(expected);
@@ -59,7 +59,7 @@ public class ConstantEvaluatorTests
     public void ValueOf_WhenConstantIsInteger_ShouldTruncateTowardZeroAndKeepTo32Bits(string definition, int expected)
     {
         // Act
-        var value = ValueOf($"      INTEGER {NameIn(definition)}", definition);
+        var value = GetValue($"      INTEGER {NameIn(definition)}", definition);
 
         // Assert
         value.ShouldBeOfType<Constant.Integer>().Value.ShouldBe(expected);
@@ -76,7 +76,7 @@ public class ConstantEvaluatorTests
     public void ValueOf_WhenConstantIsCharacter_ShouldCutOrPadToItsLength(string declaration, string definition, string expected)
     {
         // Act
-        var value = ValueOf($"      {declaration}", definition);
+        var value = GetValue($"      {declaration}", definition);
 
         // Assert
         value.ShouldBeOfType<Constant.Character>().Value.ShouldBe(expected);
@@ -95,7 +95,7 @@ public class ConstantEvaluatorTests
     public void ValueOf_WhenConstantIsLogical_ShouldCompareAndCombine(string definition, bool expected)
     {
         // Act
-        var value = ValueOf($"      LOGICAL {NameIn(definition)}", definition);
+        var value = GetValue($"      LOGICAL {NameIn(definition)}", definition);
 
         // Assert
         value.ShouldBeOfType<Constant.Logical>().Value.ShouldBe(expected);
@@ -119,13 +119,13 @@ public class ConstantEvaluatorTests
         var evaluator = new ConstantEvaluator(table);
 
         // Act
-        var size = evaluator.ValueOf(table.Find("SIZE").ShouldNotBeNull());
-        var scale = evaluator.ValueOf(table.Find("SCALE").ShouldNotBeNull());
+        var size = evaluator.GetValue(table.Find("SIZE").ShouldNotBeNull());
+        var scale = evaluator.GetValue(table.Find("SCALE").ShouldNotBeNull());
 
         // Assert
         size.ShouldBe(new Constant.Integer(106));
         scale.ShouldBe(new Constant.DoublePrecision(26 * 1.0E-1));
-        evaluator.ValueOf(table.Find("SIZE").ShouldNotBeNull()).ShouldBeSameAs(size);
+        evaluator.GetValue(table.Find("SIZE").ShouldNotBeNull()).ShouldBeSameAs(size);
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public class ConstantEvaluatorTests
         var table = Build(["      SUBROUTINE S ( VAR )", "      INTEGER VAR", $"      {declaration}", $"      PARAMETER ( {definition} )", "      END"]);
 
         // Act & Assert
-        var exception = Should.Throw<FortranAnalysisException>(() => new ConstantEvaluator(table).ValueOf(table.Find("BAD").ShouldNotBeNull()));
+        var exception = Should.Throw<FortranAnalysisException>(() => new ConstantEvaluator(table).GetValue(table.Find("BAD").ShouldNotBeNull()));
         exception.Line.ShouldBe(3);
     }
 
@@ -225,16 +225,16 @@ public class ConstantEvaluatorTests
         var evaluator = new ConstantEvaluator(table);
 
         // Act & Assert
-        Should.Throw<ArgumentException>(() => evaluator.ValueOf(table.Find("V").ShouldNotBeNull()));
-        Should.Throw<ArgumentException>(() => evaluator.ValueOf(other.Find("N").ShouldNotBeNull()));
+        Should.Throw<ArgumentException>(() => evaluator.GetValue(table.Find("V").ShouldNotBeNull()));
+        Should.Throw<ArgumentException>(() => evaluator.GetValue(other.Find("N").ShouldNotBeNull()));
     }
 
     private static string NameIn(string definition) => definition[..definition.IndexOf(' ', StringComparison.Ordinal)];
 
-    private static Constant ValueOf(string declaration, string definition)
+    private static Constant GetValue(string declaration, string definition)
     {
         var table = Build(["      SUBROUTINE S", declaration, $"      PARAMETER ( {definition} )", "      END"]);
-        return new ConstantEvaluator(table).ValueOf(table.Find(NameIn(definition)).ShouldNotBeNull());
+        return new ConstantEvaluator(table).GetValue(table.Find(NameIn(definition)).ShouldNotBeNull());
     }
 
     private static SymbolTable Build(string[] lines)

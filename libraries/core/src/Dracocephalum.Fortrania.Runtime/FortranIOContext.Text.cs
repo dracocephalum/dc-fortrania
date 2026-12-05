@@ -955,7 +955,7 @@ sealed unsafe partial class FortranIOContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ObjectDisposedException)
         {
-            _status = Fail(StatusOf(exception), $"A record could not be written: {exception.Message}");
+            _status = Fail(ToStatus(exception), $"A record could not be written: {exception.Message}");
         }
 
         _lineLength = 0;
@@ -1183,7 +1183,7 @@ sealed unsafe partial class FortranIOContext
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            _status = Fail(StatusOf(exception), $"Unit {unit} could not be given its screen or keyboard: {exception.Message}");
+            _status = Fail(ToStatus(exception), $"Unit {unit} could not be given its screen or keyboard: {exception.Message}");
             return null;
         }
 

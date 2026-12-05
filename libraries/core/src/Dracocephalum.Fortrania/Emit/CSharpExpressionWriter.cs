@@ -51,7 +51,7 @@ internal static class CSharpExpressionWriter
             case TreeExpression.Binary binary:
                 // The right side is held one level tighter, so that what
                 // the tree groups to the right stays grouped: a - (b - c).
-                var level = LevelOf(binary);
+                var level = GetLevel(binary);
                 return $"{WriteAt(binary.Left, level)} {Spell(binary.Operator)} {WriteAt(binary.Right, level + 1)}";
             case TreeExpression.Sum sum:
                 return WriteSum(sum);
@@ -85,10 +85,10 @@ internal static class CSharpExpressionWriter
     }
 
     /// <summary>Writes an expression where one that binds at least so strongly is needed, in parentheses when it binds less.</summary>
-    public static string WriteAt(TreeExpression node, Level needed) => LevelOf(node) >= needed ? Write(node) : $"({Write(node)})";
+    public static string WriteAt(TreeExpression node, Level needed) => GetLevel(node) >= needed ? Write(node) : $"({Write(node)})";
 
     /// <summary>Says how strongly an expression binds as it is written.</summary>
-    public static Level LevelOf(TreeExpression node) => node switch
+    public static Level GetLevel(TreeExpression node) => node switch
     {
         // A negative number is written with its sign, which is an operator.
         TreeExpression.Integer { Value: < 0 } => Level.Unary,
@@ -109,7 +109,7 @@ internal static class CSharpExpressionWriter
         TreeExpression.Sum => Level.Additive,
         TreeExpression.Product => Level.Multiplicative,
         TreeExpression.Conditional => Level.Conditional,
-        TreeExpression.Noted noted => LevelOf(noted.Inner),
+        TreeExpression.Noted noted => GetLevel(noted.Inner),
 
         _ => Level.Primary,
     };

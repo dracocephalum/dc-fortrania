@@ -54,7 +54,7 @@ internal sealed class ConstantEvaluator
     /// The expression that defines it is not constant, has no value, or has
     /// a type the constant cannot take.
     /// </exception>
-    public Constant ValueOf(Symbol constant)
+    public Constant GetValue(Symbol constant)
     {
         ArgumentNullException.ThrowIfNull(constant);
 
@@ -277,7 +277,7 @@ internal sealed class ConstantEvaluator
                 return ParseLiteral(literal, at);
 
             case Expression.Name name:
-                return _table.Find(name.Identifier) is { Kind: SymbolKind.Constant } symbol ? ValueOf(symbol) : null;
+                return _table.Find(name.Identifier) is { Kind: SymbolKind.Constant } symbol ? GetValue(symbol) : null;
 
             case Expression.Parenthesized parenthesized:
                 return Evaluate(parenthesized.Inner, at);
@@ -360,7 +360,7 @@ internal sealed class ConstantEvaluator
                 return value;
 
             case DataType.Character when value is Constant.Character text:
-                var length = LengthOf(constant, text, at);
+                var length = GetLength(constant, text, at);
                 return text.Value.Length == length
                     ? text
                     : new Constant.Character(text.Value.Length > length ? text.Value[..length] : text.Value.PadRight(length));
@@ -370,7 +370,7 @@ internal sealed class ConstantEvaluator
         }
     }
 
-    private int LengthOf(Symbol constant, Constant.Character value, SourceLocation at)
+    private int GetLength(Symbol constant, Constant.Character value, SourceLocation at)
     {
         switch (constant.Type!.Length)
         {
