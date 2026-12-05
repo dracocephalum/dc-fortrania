@@ -6,4 +6,4 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// </summary>
 /// <param name="Body">The statements, in source order, with every block closed within the file.</param>
 /// <param name="TrailingComments">The comment and blank lines after the last statement, as written.</param>
-public sealed record IncludeFile(IReadOnlyList<Construct> Body, IReadOnlyList<string> TrailingComments);
+internal sealed record IncludeFile(IReadOnlyList<Construct> Body, IReadOnlyList<string> TrailingComments);

@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// The procedures of a program, by the names they are called by: every
 /// subroutine and function of the units added, and every entry of theirs.
 /// </summary>
-public sealed class ProcedureCatalogue
+internal sealed class ProcedureCatalogue
 {
     private readonly Dictionary<string, ProcedureInterface> _byName = new(StringComparer.Ordinal);
 

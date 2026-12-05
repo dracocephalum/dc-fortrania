@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Syntax;
 
 /// <summary>What kind of statement a statement is, as far as its own text can say.</summary>
-public enum StatementKind
+internal enum StatementKind
 {
     /// <summary>A statement with no tokens, such as a line that holds only a label.</summary>
     Empty,

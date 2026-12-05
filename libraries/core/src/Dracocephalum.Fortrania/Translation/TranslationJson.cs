@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Dracocephalum.Fortrania.Translation;
 
 /// <summary>How the translator reads and writes JSON: one definition, used wherever it does.</summary>
-public static class TranslationJson
+internal static class TranslationJson
 {
     /// <summary>Gets the options every use of JSON in the translator goes through.</summary>
     public static JsonSerializerOptions Default { get; } = Configure(new JsonSerializerOptions());

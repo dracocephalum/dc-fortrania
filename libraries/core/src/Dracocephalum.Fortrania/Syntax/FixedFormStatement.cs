@@ -14,7 +14,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// <param name="Line">The one-based number of the initial line.</param>
 /// <param name="LeadingComments">The comment and blank lines that precede the statement, as written.</param>
 /// <param name="InteriorComments">The comment and blank lines that sit between its continuation lines, as written.</param>
-public sealed record FixedFormStatement(
+internal sealed record FixedFormStatement(
     int? Label,
     string Text,
     int Line,

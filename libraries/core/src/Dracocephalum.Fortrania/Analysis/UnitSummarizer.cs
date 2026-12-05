@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// know about it: how each of its entry points is called, what it does with
 /// its arguments, and what it calls in turn.
 /// </summary>
-public static class UnitSummarizer
+internal static class UnitSummarizer
 {
     /// <summary>Summarizes the program unit <paramref name="table"/> describes.</summary>
     /// <param name="table">The names of a program unit.</param>

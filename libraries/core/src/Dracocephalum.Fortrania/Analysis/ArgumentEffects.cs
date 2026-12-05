@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// What each procedure of a program does with each of its arguments, counting
 /// what the procedures it passes them on to do, however far down.
 /// </summary>
-public sealed class ArgumentEffects
+internal sealed class ArgumentEffects
 {
     private const ArgumentUses Both = ArgumentUses.Read | ArgumentUses.Written;
 

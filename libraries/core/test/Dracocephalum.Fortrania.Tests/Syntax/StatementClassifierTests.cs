@@ -60,7 +60,7 @@ public class StatementClassifierTests
     [InlineData("GO TO ( 10, 20 ), I", StatementKind.GoTo)]
     [InlineData("ASSIGN 10 TO I", StatementKind.AssignLabel)]
     [InlineData("END", StatementKind.End)]
-    public void Classify_WhenStatementIsControlFlow_ShouldReturnItsKind(string text, StatementKind expected)
+    internal void Classify_WhenStatementIsControlFlow_ShouldReturnItsKind(string text, StatementKind expected)
     {
         // Act
         var kind = Classify(text);
@@ -87,7 +87,7 @@ public class StatementClassifierTests
     [InlineData("SAVE FIRST", StatementKind.Save)]
     [InlineData("DATA FIRST / .TRUE. /", StatementKind.Data)]
     [InlineData("INCLUDE 'zzctr.inc'", StatementKind.Include)]
-    public void Classify_WhenStatementIsSpecification_ShouldReturnItsKind(string text, StatementKind expected)
+    internal void Classify_WhenStatementIsSpecification_ShouldReturnItsKind(string text, StatementKind expected)
     {
         // Act
         var kind = Classify(text);
@@ -107,7 +107,7 @@ public class StatementClassifierTests
     [InlineData("LOGICAL FUNCTION FAILED ()", StatementKind.Function)]
     [InlineData("ENTRY SETERR ( STATUS )", StatementKind.Entry)]
     [InlineData("BLOCK DATA", StatementKind.BlockData)]
-    public void Classify_WhenStatementOpensProgramUnit_ShouldReturnItsKind(string text, StatementKind expected)
+    internal void Classify_WhenStatementOpensProgramUnit_ShouldReturnItsKind(string text, StatementKind expected)
     {
         // Act
         var kind = Classify(text, startsProgramUnit: true);
@@ -139,7 +139,7 @@ public class StatementClassifierTests
     [InlineData("BACKSPACE LUN", StatementKind.Backspace)]
     [InlineData("END FILE LUN", StatementKind.EndFile)]
     [InlineData("FORMAT ( 1X, A )", StatementKind.Format)]
-    public void Classify_WhenStatementIsInputOrOutput_ShouldReturnItsKind(string text, StatementKind expected)
+    internal void Classify_WhenStatementIsInputOrOutput_ShouldReturnItsKind(string text, StatementKind expected)
     {
         // Act
         var kind = Classify(text);

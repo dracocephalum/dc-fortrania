@@ -23,7 +23,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// a procedure of another program unit, each place once.
 /// <see cref="ArgumentEffects"/> follows these.
 /// </param>
-public sealed record DummyArgument(
+internal sealed record DummyArgument(
     string Name,
     DummyArgumentKind Kind,
     DataType? Type,

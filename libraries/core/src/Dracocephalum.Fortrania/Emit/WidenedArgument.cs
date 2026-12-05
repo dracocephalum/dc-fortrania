@@ -9,4 +9,4 @@ namespace Dracocephalum.Fortrania.Emit;
 /// <param name="Procedure">The procedure called, in upper case.</param>
 /// <param name="Argument">The one-based position of the argument.</param>
 /// <param name="Line">The one-based number of the line the call is on.</param>
-public sealed record WidenedArgument(string Variable, string Procedure, int Argument, int Line);
+internal sealed record WidenedArgument(string Variable, string Procedure, int Argument, int Line);

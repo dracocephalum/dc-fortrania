@@ -7,4 +7,4 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// at most the last.
 /// </param>
 /// <param name="Body">What the arm holds, which may be nothing.</param>
-public sealed record IfBranch(ParsedStatement Header, IReadOnlyList<Construct> Body);
+internal sealed record IfBranch(ParsedStatement Header, IReadOnlyList<Construct> Body);

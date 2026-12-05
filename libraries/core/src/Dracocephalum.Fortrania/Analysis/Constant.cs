@@ -16,7 +16,7 @@ namespace Dracocephalum.Fortrania.Analysis;
     "Naming",
     "CA1716:Identifiers should not match keywords",
     Justification = "Each kind is named for the FORTRAN type it holds, and INTEGER is one of them.")]
-public abstract record Constant
+internal abstract record Constant
 {
     private Constant()
     {

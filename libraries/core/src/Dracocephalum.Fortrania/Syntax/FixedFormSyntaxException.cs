@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// before any statement is parsed: a continuation line with nothing to
 /// continue, or a label field that holds something other than digits.
 /// </summary>
-public sealed class FixedFormSyntaxException : Exception
+internal sealed class FixedFormSyntaxException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="FixedFormSyntaxException"/> class.</summary>
     public FixedFormSyntaxException()

@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Analysis;
 
 /// <summary>What a call passes as one of its arguments.</summary>
-public enum ActualArgumentKind
+internal enum ActualArgumentKind
 {
     /// <summary>
     /// A value with nowhere to store another: a constant, named or not, or

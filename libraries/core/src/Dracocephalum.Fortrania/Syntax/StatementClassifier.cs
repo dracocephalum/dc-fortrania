@@ -10,7 +10,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// <see cref="StatementKind.Assignment"/>, and telling them apart is left to
 /// whoever knows what has been declared.
 /// </remarks>
-public static class StatementClassifier
+internal static class StatementClassifier
 {
     private const string FunctionKeyword = "FUNCTION";
 

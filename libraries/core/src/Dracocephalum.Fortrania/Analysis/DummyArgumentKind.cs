@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Analysis;
 
 /// <summary>What a procedure takes a dummy argument to be.</summary>
-public enum DummyArgumentKind
+internal enum DummyArgumentKind
 {
     /// <summary>A single value.</summary>
     Variable,

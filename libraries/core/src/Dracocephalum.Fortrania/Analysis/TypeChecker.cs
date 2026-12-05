@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// place it stands in: what is assigned against what it is assigned to, a
 /// condition, a subscript, a loop bound.
 /// </summary>
-public static class TypeChecker
+internal static class TypeChecker
 {
     /// <summary>Checks the program unit <paramref name="table"/> describes.</summary>
     /// <param name="table">The names of a program unit.</param>

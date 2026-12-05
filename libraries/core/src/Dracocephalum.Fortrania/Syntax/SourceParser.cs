@@ -5,7 +5,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// units, and within each, every block <c>IF</c> and <c>DO</c> holding what
 /// lies between it and its end.
 /// </summary>
-public static class SourceParser
+internal static class SourceParser
 {
     /// <summary>Parses a file of program units.</summary>
     /// <param name="source">The file, split into statements.</param>

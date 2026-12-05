@@ -95,7 +95,7 @@ public class LexerTests
     [InlineData("<=", TokenKind.LessOrEqual)]
     [InlineData(">", TokenKind.GreaterThan)]
     [InlineData(">=", TokenKind.GreaterOrEqual)]
-    public void Tokenize_WhenTextIsOperatorOrPunctuation_ShouldReturnItsKind(string text, TokenKind expected)
+    internal void Tokenize_WhenTextIsOperatorOrPunctuation_ShouldReturnItsKind(string text, TokenKind expected)
     {
         // Act
         var statement = Tokenize(text);

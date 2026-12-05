@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// One item in the list of names a <c>DATA</c> statement initializes. The two
 /// kinds are nested here and nothing else can derive from this type.
 /// </summary>
-public abstract record DataTarget
+internal abstract record DataTarget
 {
     private DataTarget()
     {

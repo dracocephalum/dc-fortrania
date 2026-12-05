@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// wrong place. It also reports a construct the translator does not support
 /// yet, so that nothing is ever translated wrongly in silence.
 /// </summary>
-public sealed class FortranSyntaxException : Exception
+internal sealed class FortranSyntaxException : Exception
 {
     /// <summary>Initializes a new instance of the <see cref="FortranSyntaxException"/> class.</summary>
     public FortranSyntaxException()

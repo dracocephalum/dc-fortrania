@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// The class every program unit becomes methods of. It is emitted as a
 /// partial class, one file per program unit.
 /// </param>
-public sealed record EmitOptions(string Namespace, string ClassName)
+internal sealed record EmitOptions(string Namespace, string ClassName)
 {
     /// <summary>Gets the convention the emitted procedures follow; Fortrania's own unless set.</summary>
     public EmitConvention Convention { get; init; } = EmitConvention.Fortrania;

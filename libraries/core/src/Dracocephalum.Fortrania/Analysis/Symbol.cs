@@ -26,7 +26,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// <param name="IsStatementFunction">Whether the unit defines it as a statement function.</param>
 /// <param name="IncludeFile">The include file that first declared it, as named in the <c>INCLUDE</c> statement, or <see langword="null"/> when the program unit's own text did.</param>
 /// <param name="Line">The one-based number of the line the name first appears on, in <paramref name="IncludeFile"/> when that is not <see langword="null"/>.</param>
-public sealed record Symbol(
+internal sealed record Symbol(
     string Name,
     SymbolKind Kind,
     TypeSpecification? Type,

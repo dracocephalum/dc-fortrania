@@ -14,7 +14,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// after a length, as in <c>REAL*8 E1</c>, which reads as the number
 /// <c>8E1</c>.
 /// </remarks>
-public static class Lexer
+internal static class Lexer
 {
     private const char Apostrophe = '\'';
     private const char Quote = '"';

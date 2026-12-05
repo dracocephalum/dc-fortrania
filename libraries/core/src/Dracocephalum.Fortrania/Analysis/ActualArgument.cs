@@ -9,7 +9,7 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// The variable, array or procedure passed, by its name in the calling unit;
 /// <see langword="null"/> for a <see cref="ActualArgumentKind.Value"/>.
 /// </param>
-public sealed record ActualArgument(ActualArgumentKind Kind, DataType? Type, string? Name)
+internal sealed record ActualArgument(ActualArgumentKind Kind, DataType? Type, string? Name)
 {
     /// <summary>
     /// Gets the subscripts of an <see cref="ActualArgumentKind.ArrayElement"/>
