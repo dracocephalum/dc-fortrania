@@ -136,9 +136,11 @@ repository has more projects to translate again:
   argument, needs the same pair.
 - **The context keeps what it was asked for, and nothing adds itself.**
   `Get<T>()` stays for a host: the program's one library of a class,
-  made with what it calls into the first time it is asked for. A
-  constructor adds nothing, `Add` goes, and translated code asks the
-  context for no library.
+  made with what it calls into the first time it is asked for, by the
+  method each class has for it, `Create(context)`, which the translator
+  writes knowing what the class's constructor takes. A constructor adds
+  nothing, `Add` goes, a second library of a class is refused by
+  nothing, and translated code asks the context for no library.
 - **Two libraries that call each other are refused**, each named, with
   the advice to declare them as one. Sources of one library call each
   other as they like. It can only happen within a project, where the
@@ -146,9 +148,24 @@ repository has more projects to translate again:
 
 **A second library of one class in a context is then allowed, and is half
 apart.** It has what it saves to itself, its `SAVE` and `DATA`, and shares
-what is the context's: files, working buffers and `COMMON`. Its memory
-goes back with the context and not before. What is wholly apart is
-another context, and the documents are to say so.
+what is the context's: files and their units, working buffers and
+`COMMON`. Its memory goes back with the context and not before. What is
+wholly apart is another context. Keeping it right is its maker's, and
+not checked:
+
+- **Each constructor says so in its remarks**, on every translated
+  class: whoever makes a library by hand, and not by `Get<T>()`, sees to
+  it that the libraries of a program are made on one another, and gets
+  two copies of what a library saves where two are made, which may be
+  what is wanted.
+- **What works so is a library that keeps what it knows in `SAVE` and
+  opens no file**: two generators of random numbers, two solvers each
+  with a problem of its own, where FORTRAN has the routines copied under
+  other names. What does not is one that keeps it in `COMMON`, which the
+  two share, or that keeps a table of the files it opened, which neither
+  knows of the other's: the same file opened by both is FORTRAN's fault
+  of one file on two units, and a `STOP` in either ends the program of
+  both.
 
 Open:
 
