@@ -106,6 +106,108 @@ costs, were to be measured before the defaults are fixed, and are for
 Windows: *Measurements still to make*, *Saved state*, has the answers and
 what is left.
 
+## A library is given what it calls into, and asks its context for none
+
+A translated library is made over a context, adds itself to it, and asks
+it for each library it calls into, `context.Get<T>()`. So a library needs
+its context to find the others, the context holds every library so that
+they can be found, and a second library of one class in a context is
+refused. Planned, and to be built before the translated library's
+repository has more projects to translate again:
+
+- **A library is given the libraries it calls into, in its constructor.**
+  The translator knows which they are. It is given only those that none
+  of the others reaches, and reads the rest from them, each library
+  showing what it was made on as it shows its context: so a library with
+  no reference takes the context, `new SpiceLib(context)`, and one made
+  on it takes that library alone. Whoever makes the libraries by hand
+  cannot then give two of them different libraries of one class.
+- **Its references are of one context, or the constructor refuses.** What
+  a context holds for all its libraries is then theirs together: the
+  files and their units, the working buffers, and `COMMON` storage when
+  that is built, which FORTRAN shares by name across a program.
+- **A procedure passed as an argument carries what it belongs to.** It is
+  an address today, of a method that is given the context and asks it
+  for the library. It becomes the address and the object, as a text
+  argument is its address and its length, and the method is given the
+  object: the call reaches the instance that passed the procedure, and
+  costs no lookup. A host that passes a method of its own passes any
+  object with it. A later standard's internal procedure, passed as an
+  argument, needs the same pair.
+- **The context keeps what it was asked for, and nothing adds itself.**
+  `Get<T>()` stays for a host: the program's one library of a class,
+  made with what it calls into the first time it is asked for, by the
+  method each class has for it, `Create(context)`, which the translator
+  writes knowing what the class's constructor takes. A constructor adds
+  nothing, `Add` goes, a second library of a class is refused by
+  nothing, and translated code asks the context for no library.
+- **Two libraries that call each other are refused**, each named, with
+  the advice to declare them as one. Sources of one library call each
+  other as they like. It can only happen within a project, where the
+  settings chose the split.
+
+**A second library of one class in a context is then allowed, and is half
+apart.** It has what it saves to itself, its `SAVE` and `DATA`, and shares
+what is the context's: files and their units, working buffers and
+`COMMON`. Its memory goes back with the context and not before. What is
+wholly apart is another context. Keeping it right is its maker's, and
+not checked:
+
+- **Each constructor says so in its remarks**, on every translated
+  class: whoever makes a library by hand, and not by `Get<T>()`, sees to
+  it that the libraries of a program are made on one another, and gets
+  two copies of what a library saves where two are made, which may be
+  what is wanted.
+- **What works so is a library that keeps what it knows in `SAVE` and
+  opens no file**: two generators of random numbers, two solvers each
+  with a problem of its own, where FORTRAN has the routines copied under
+  other names. What does not is one that keeps it in `COMMON`, which the
+  two share, or that keeps a table of the files it opened, which neither
+  knows of the other's: the same file opened by both is FORTRAN's fault
+  of one file on two units, and a `STOP` in either ends the program of
+  both.
+
+**It is a way of using a translation that is supported, with what it
+shares as its limit**, and that is why nothing refuses it: what a program
+does with two libraries of a class is its author's to decide, who knows
+the FORTRAN. The documents are to have this table, since it is the whole
+of the choice:
+
+| | They share | Each has its own |
+|---|---|---|
+| Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, working buffers, `COMMON` | what a library saves, its `SAVE` and `DATA` |
+| Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, working buffers, `COMMON`, what a library saves |
+| A group of contexts, to come | what is declared shared, `COMMON` or a coarray | everything else |
+
+- **Files and the screen are not kept apart for two libraries in one
+  context, on purpose.** A library that asks whether a file is open is
+  told of the other's unit, and what both write to the screen comes as
+  it is written. Units and a screen of its own are most of what a
+  context is, so a library that wants them wants a context.
+- **Sharing by choice is the group's**, `ROADMAP.md` under coarrays:
+  contexts that share what they are told to and nothing else. It is to
+  be designed when the next standard is, since coarrays, a pool of
+  contexts and this use want the same thing of it.
+
+Open:
+
+- **How the working buffers are pushed and popped for a host's method**,
+  which is given the host's object and no context.
+- **Whether a library can be disposed.** Each program unit's saved state
+  is a block of its own, so a library could give its blocks back, and
+  the test a routine already makes on first use could refuse a library
+  that was disposed, at no cost to a call. But the files it opened stay
+  the context's, open until that ends, and what it shares is not its to
+  free; so it would give back memory and nothing else. Not planned
+  until a host is seen to need it.
+- **An interface for the context.** With this built a context is where a
+  library runs and no longer where it finds the others, which is what an
+  interface of it would have to be of. To be looked at with the group of
+  contexts that `ROADMAP.md` has under coarrays.
+
+It changes every translated class, so a committed translation is made
+again once for it.
+
 ## One caller at a time, and a pool of contexts
 
 A context is not safe for two callers at once, since the routines of its
