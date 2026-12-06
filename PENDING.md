@@ -167,6 +167,28 @@ not checked:
   of one file on two units, and a `STOP` in either ends the program of
   both.
 
+**It is a way of using a translation that is supported, with what it
+shares as its limit**, and that is why nothing refuses it: what a program
+does with two libraries of a class is its author's to decide, who knows
+the FORTRAN. The documents are to have this table, since it is the whole
+of the choice:
+
+| | They share | Each has its own |
+|---|---|---|
+| Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, working buffers, `COMMON` | what a library saves, its `SAVE` and `DATA` |
+| Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, working buffers, `COMMON`, what a library saves |
+| A group of contexts, to come | what is declared shared, `COMMON` or a coarray | everything else |
+
+- **Files and the screen are not kept apart for two libraries in one
+  context, on purpose.** A library that asks whether a file is open is
+  told of the other's unit, and what both write to the screen comes as
+  it is written. Units and a screen of its own are most of what a
+  context is, so a library that wants them wants a context.
+- **Sharing by choice is the group's**, `ROADMAP.md` under coarrays:
+  contexts that share what they are told to and nothing else. It is to
+  be designed when the next standard is, since coarrays, a pool of
+  contexts and this use want the same thing of it.
+
 Open:
 
 - **How the working buffers are pushed and popped for a host's method**,
