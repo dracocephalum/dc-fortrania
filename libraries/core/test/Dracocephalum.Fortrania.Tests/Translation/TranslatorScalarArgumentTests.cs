@@ -61,7 +61,7 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
 
         // Act
         var result = Translate();
-        var plain = Translate(allowsArgumentAliasing: true, output: "plain");
+        var plain = Translate(isAliasingAllowed: true, output: "plain");
 
         // Assert
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
@@ -356,10 +356,10 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
         result.AliasedPlaces.ShouldHaveSingleItem().Project.ShouldBe("Example.App");
         var warning = result.Messages.ShouldHaveSingleItem();
         warning.IsError.ShouldBeFalse();
-        warning.Text.ShouldBe("BOTH passes V as arguments 1 and 2 of ADDTO, which may give one of them a value. FORTRAN 77 forbids it, and ADDTO is translated in another project, Example.Toolkit, to rely on that; pass a copy, or translate that project with \"allowsArgumentAliasing\": true.");
+        warning.Text.ShouldBe("BOTH passes V as arguments 1 and 2 of ADDTO, which may give one of them a value. FORTRAN 77 forbids it, and ADDTO is translated in another project, Example.Toolkit, to rely on that; pass a copy, or translate that project with \"argumentAliasing\": \"allowed\" under \"emit\".");
     }
 
-    private TranslationProject Project(string name, string output, string source, string files, bool allowsArgumentAliasing = false) => new()
+    private TranslationProject Project(string name, string output, string source, string files, bool isAliasingAllowed = false) => new()
     {
         Name = name,
         Settings =
@@ -368,15 +368,15 @@ public sealed class TranslatorScalarArgumentTests : IDisposable
             {
                 Folder = _root,
                 Output = output,
-                Emit = { AllowsArgumentAliasing = allowsArgumentAliasing },
+                Emit = { ArgumentAliasing = isAliasingAllowed ? TranslationOptions.ArgumentAliasing.Allowed : TranslationOptions.ArgumentAliasing.Forbidden },
                 Sources = [new TranslationOptions.SourceOptions { Name = source, Files = [new TranslationOptions.FileOptions { Paths = [files] }] }],
             },
         ],
         Summary = Path.Combine(_root, output, ProjectSummary.GetFileName(name)),
     };
 
-    private TranslationResult Translate(bool allowsArgumentAliasing = false, string output = "out") =>
-        Translator.Run(Project("Example.Toolkit", output, "Core", "core/*.f", allowsArgumentAliasing), new TranslationRunOptions());
+    private TranslationResult Translate(bool isAliasingAllowed = false, string output = "out") =>
+        Translator.Run(Project("Example.Toolkit", output, "Core", "core/*.f", isAliasingAllowed), new TranslationRunOptions());
 
     private double[] Run(string output, string body) => TranslatedProgram
         .FromSources(Directory.GetFiles(Path.Combine(_root, output), "*.cs", SearchOption.AllDirectories)

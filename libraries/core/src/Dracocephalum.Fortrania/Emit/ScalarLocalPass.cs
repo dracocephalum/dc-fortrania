@@ -47,7 +47,7 @@ namespace Dracocephalum.Fortrania.Emit;
 internal static class ScalarLocalPass
 {
     /// <summary>The setting that leaves every argument behind its address, as a translation's settings file spells it.</summary>
-    public const string Setting = "allowsArgumentAliasing";
+    public const string Setting = "\"argumentAliasing\": \"allowed\"";
 
     private const string Suffix = "_value";
 

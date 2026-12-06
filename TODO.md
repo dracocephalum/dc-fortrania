@@ -9,18 +9,6 @@ undecided adds it here rather than mentioning it once in a conversation.
 
 ## Decisions pending
 
-- [ ] **The translator's tunables have a group, and no one way of
-      naming.** What changes the code a translation writes is under the
-      settings' `emit`, `DESIGN.md`, *What is translated is set out in
-      settings files*: `inlineTextConstants`, `plainArrayLoops` and
-      `allowsArgumentAliasing` today. Each was added on its own, with a
-      name of its own making, two of them a choice with no word that
-      says so and one an `allows`. Those the plan has to come join them:
-      the run length a copy is done at once from, a translation fixed to
-      one place for working buffers, the setting that clears or fills
-      every local, and the warnings silenced. Close by: one way of
-      naming them, the ones for speed told from the rest, each saying
-      what it costs and what it gives, before a release fixes the names.
 - [ ] **The plan still speaks in the reference sources' words.**
       `PENDING.md` was written beside the library Fortrania was made to
       translate, and says kernels, the kernel pool and the toolkit where a
@@ -38,8 +26,7 @@ undecided adds it here rather than mentioning it once in a conversation.
       record costs to read, under input and output, under the
       measurements and under mapped files; the page that cannot be
       touched around the arena and the setting that clears every local,
-      which are here too; and the tunables of the first entry above,
-      which the plan lists under its settings. Close by: each said once
+      which are here too. Close by: each said once
       and pointed at, as its stage of `ROADMAP.md` is taken up.
 - [ ] **Where the publishing pipeline runs.** `PENDING.md`, *Before
       Fortrania is published*, has what weighs in it. Close by: choosing,

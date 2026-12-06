@@ -500,8 +500,8 @@ says so:
   of. A caller outside every translation, a host's own code, is not seen
   at all, and has to keep the rule as a FORTRAN caller would.
 - **A setting leaves every argument behind its address**,
-  `allowsArgumentAliasing` under `emit`, for sources that break the rule where the
-  translator cannot see it.
+  `"argumentAliasing": "allowed"` under `emit`, for sources that break
+  the rule where the translator cannot see it.
 - **A method that ends by an exception stores nothing back.** That is a
   procedure it called stopping the program, after which FORTRAN has no
   values either.
@@ -605,8 +605,8 @@ gains a second way beside it, under a remark that says so:
   where that is under sixteen; a longer fill is the runtime's alone,
   with no loop beside it; a longer copy keeps both, since whether two
   arrays overlap is not known until the program runs.
-- **A setting writes the loop alone**, `plainArrayLoops` under `emit`, and the
-  remark above each such loop names it.
+- **A setting writes the loop alone**, `"arrayLoopForm": "plain"` under
+  `emit`, and the remark above each such loop names it.
 - **Otherwise the program chooses as it runs.** The runtime's copy is
   taken for sixteen elements or more, where it is from a sixth faster
   than the loop to six times as fast over a thousand, and not where the target starts inside the source
@@ -671,8 +671,8 @@ with the constant written beside the number as a note:
 - **The bytes are in the assembly**, as a literal's are, so nothing is
   made when a program starts, and a procedure that stores into a
   constant it was passed fails as it did.
-- **A setting writes them the old way**, `inlineTextConstants` under `emit`: each
-  constant where it is used, as the FORTRAN has it, for a small program
+- **A setting writes them the old way**, `"textConstantPlacement":
+  "inline"` under `emit`: each constant where it is used, as the FORTRAN has it, for a small program
   or for whoever reads the translation.
 
 **Where a method keeps its working buffers is the context's to say.** The
@@ -3061,12 +3061,24 @@ elsewhere refuses such a file.
   that the root of a file is its sources and its folders and nothing a
   reader has to tell from them:
 
-      "emit": { "inlineTextConstants": true, "plainArrayLoops": true }
+      "emit": { "textConstantPlacement": "inline", "arrayLoopForm": "plain" }
 
-  Three are there today, `inlineTextConstants`, `plainArrayLoops` and
-  `allowsArgumentAliasing`, each said where it shapes the code, and a
-  remark the translator writes beside what one of them would change
-  names it under its group.
+  **A key there names a question about the code, and its value is the
+  answer.** None is a yes or a no, so one with a third answer reads as
+  the rest do, and one that is a number says what it counts. The answer
+  of a file that gives none is the first, and for these three it is the
+  fastest:
+
+  | Key | Answers | The first gives | The other gives |
+  |---|---|---|---|
+  | `textConstantPlacement` | `block`, `inline` | a method with hundreds of constants that stays fast, and its frame small | each constant where it is used, as the FORTRAN reads |
+  | `arrayLoopForm` | `bulk`, `plain` | a long copy, fill or search done by the runtime, several times as fast | the loop alone, some lines shorter |
+  | `argumentAliasing` | `forbidden`, `allowed` | scalar arguments kept in locals, faster wherever one is used in a loop | sources that pass one storage as two arguments, which FORTRAN 77 forbids, run as they were written |
+
+  Each is said where it shapes the code, and a remark the translator
+  writes beside what one of them would change names the key and the
+  answer under its group. A setting that is not for speed says so in
+  its row when it joins them.
 - **In code the file is `TranslationOptions`, and what one run is told
   `TranslationRunOptions`.** The words of the documents stay: a
   settings file holds settings. The classes are named as the platform
