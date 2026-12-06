@@ -99,9 +99,9 @@ internal sealed class TranslatedProgram
     }
 
     /// <summary>
-    /// Translates several libraries that may call each other, each to a
-    /// class of its name in one namespace, one C# file per program unit and
-    /// one per class.
+    /// Translates several libraries, each of which may call into those
+    /// given before it, each to a class of its name in one namespace, one
+    /// C# file per program unit and one per class.
     /// </summary>
     public static IReadOnlyList<string> TranslateLibraries(params (string ClassName, string Fortran)[] libraries)
     {
@@ -141,7 +141,10 @@ internal sealed class TranslatedProgram
                 References =
                 [
                     .. parsed
-                        .Where(other => other.ClassName != library.ClassName)
+                        .TakeWhile(other => other.ClassName != library.ClassName)
+                        .Where(other => library.Summaries.Any(summary => summary.Calls.Any(call =>
+                            other.Catalogue.Find(call.Name) is not null
+                            || call.Arguments.Any(argument => argument.Name is { } name && other.Catalogue.Find(name) is not null))))
                         .Select(other => new LibraryReference(Namespace, other.ClassName, other.Catalogue.Find)),
                 ],
             };
@@ -155,7 +158,7 @@ internal sealed class TranslatedProgram
     }
 
     /// <summary>
-    /// Translates several libraries that may call each other and compiles
+    /// Translates several libraries, each calling into those before it, and compiles
     /// them with <paramref name="driver"/>, the members of a static class
     /// named <c>Driver</c> in their namespace.
     /// </summary>

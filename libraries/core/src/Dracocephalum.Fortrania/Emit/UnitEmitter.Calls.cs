@@ -66,7 +66,9 @@ internal sealed partial class UnitEmitter
                     passes.Add(passed.Name);
                 }
 
-                addresses.Add(PassedProcedure(passed, dummy));
+                var (pointer, target) = PassedProcedure(passed, dummy);
+                addresses.Add(pointer);
+                addresses.Add(target);
                 continue;
             }
 

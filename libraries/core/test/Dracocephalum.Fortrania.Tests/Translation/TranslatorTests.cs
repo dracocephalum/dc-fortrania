@@ -117,7 +117,7 @@ public sealed class TranslatorTests : IDisposable
         library.ShouldNotContain("ProjectReference");
         library.ShouldNotContain("TreatWarningsAsErrors");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs").ShouldNotContain("ToolMain");
-        Text("out/Example.Tool/Generated/ToolMain/ToolMain.g.cs").ShouldContain("_library_Core");
+        Text("out/Example.Tool/Generated/ToolMain/ToolMain.g.cs").ShouldContain("libraryCore");
 
         var program = Text("out/Example.Tool/Example.Tool.csproj");
         program.ShouldContain("<OutputType>Exe</OutputType>");
@@ -379,20 +379,40 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenTranslationsCallEachOtherBothWays_ShouldRefuseAndSuggestOne()
+    public void Run_WhenTranslationsCallEachOtherBothWays_ShouldRefuseAndSuggestOneLibrary()
     {
         // Arrange
         Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
         Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
 
-        // Act
+        // Act: as two projects, as two libraries of one, and as one library.
         var apart = Translate(Settings(Project("PA", Source("A", "a/*.f")), Project("PB", Source("B", "b/*.f"))));
         var together = Translate(Settings(Project("PAB", Source("A", "a/*.f"), Source("B", "b/*.f"))));
+        var asOne = Translate(Settings(Project("POne", Source("AB", "a/*.f", "b/*.f"))));
 
         // Assert
         apart.Succeeded.ShouldBeFalse();
         apart.Messages.ShouldHaveSingleItem().Text.ShouldStartWith("The project PA calls into itself by way of the projects it calls into");
-        together.Succeeded.ShouldBeTrue();
+        together.Succeeded.ShouldBeFalse();
+        together.Messages.ShouldHaveSingleItem().Text.ShouldBe(
+            "The libraries A and B of the project PAB call each other, and a library is made on those it calls into; declare their sources as one library.");
+        asOne.Succeeded.ShouldBeTrue(string.Join('\n', asOne.Messages));
+    }
+
+    [Fact]
+    public void Run_WhenThreeLibrariesCallInARing_ShouldRefuseThem()
+    {
+        // Arrange: A calls B, B calls C and C calls A, none of them the next one back.
+        Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
+        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      CALL CONE ( N )\n      END\n");
+        Put("c/c.f", "      SUBROUTINE CONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
+
+        // Act
+        var result = Translate(Settings(Project("Ring", Source("A", "a/*.f"), Source("B", "b/*.f"), Source("C", "c/*.f"))));
+
+        // Assert
+        result.Succeeded.ShouldBeFalse();
+        result.Messages.ShouldAllBe(message => message.Text.Contains("call each other"));
     }
 
     [Fact]
@@ -1780,12 +1800,11 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenAProjectIsMadeOfTwoSettingsFiles_ShouldTranslateThemAsOneWhoseSourcesCallEachOtherBothWays()
+    public void Run_WhenAProjectIsMadeOfTwoSettingsFiles_ShouldTranslateThemAsOneWhoseSourcesCallAcrossThem()
     {
-        // Arrange: each settings file's source calls into the other's, which
-        // two projects could not do.
+        // Arrange: one settings file's source calls into the other's.
         Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
-        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
+        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      N = N + 1\n      END\n");
         var project = new TranslationProject
         {
             Name = "Example.Both",

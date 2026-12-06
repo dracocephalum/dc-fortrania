@@ -3,35 +3,21 @@ using Shouldly;
 namespace Dracocephalum.Fortrania.Tests.Emit;
 
 /// <summary>
-/// Runs two translated libraries as one program. Every expected value is
-/// what the reference compiler's program printed for the two linked
-/// together.
+/// Runs two translated libraries as one program, one made on the other.
+/// Every expected value of a whole run is what the reference compiler's
+/// program printed for the two linked together.
 /// </summary>
 public class CSharpEmitterLibrariesTests
 {
     private const string Driver =
         """
-            private static int[] Run(string made)
+            private static int[] Run(bool isMadeByHand)
             {
                 var name = System.Text.Encoding.UTF8.GetBytes(
                     System.IO.Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin"));
                 var results = new int[5];
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                App app;
-                switch (made)
-                {
-                    case "app first":
-                        app = new App(context);
-                        _ = new Core(context);
-                        break;
-                    case "core first":
-                        _ = new Core(context);
-                        app = new App(context);
-                        break;
-                    default:
-                        app = context.Get<App>();
-                        break;
-                }
+                var app = isMadeByHand ? new App(new Core(context)) : context.Get<App>();
 
                 fixed (byte* file = name)
                 fixed (int* first = results)
@@ -42,24 +28,46 @@ public class CSharpEmitterLibrariesTests
                 return results;
             }
 
-            public static int[] CoreFirst() => Run("core first");
+            public static int[] MadeByHand() => Run(isMadeByHand: true);
 
-            public static int[] AppFirst() => Run("app first");
-
-            public static int[] NoneMade() => Run("none");
+            public static int[] NoneMade() => Run(isMadeByHand: false);
 
             public static bool[] Asked()
             {
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                var made = new Core(context);
+                var none = !context.TryGet<Core>(out _);
                 var app = context.Get<App>();
                 return
                 [
-                    ReferenceEquals(context.Get<Core>(), made),
+                    none,
                     ReferenceEquals(context.Get<App>(), app),
+                    ReferenceEquals(context.Get<Core>(), app.Core),
                     ReferenceEquals(app.Context, context),
-                    ReferenceEquals(made.Context, context),
+                    ReferenceEquals(app.Core.Context, context),
                 ];
+            }
+
+            // A second library of a class in one context, with a library made
+            // on it: the two keep what they save apart.
+            public static int[] SecondOfAClass()
+            {
+                var name = System.Text.Encoding.UTF8.GetBytes(
+                    System.IO.Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin"));
+                var results = new int[5];
+                using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                var first = context.Get<Core>();
+                var second = new App(new Core(context));
+                int three = 3, kept = 0;
+                first.CPUT(&three);
+
+                fixed (byte* file = name)
+                fixed (int* into = results)
+                {
+                    second.ARUN(file, name.Length, into);
+                }
+
+                first.CGET(&kept);
+                return [results[0], kept, ReferenceEquals(second.Core, first) ? 1 : 0];
             }
 
             public static int[] TwoPrograms()
@@ -77,60 +85,139 @@ public class CSharpEmitterLibrariesTests
             }
         """;
 
+    private const string TwoContextsDriver =
+        """
+            public static string OfTwoContexts()
+            {
+                using var one = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions(), FortranHeap.Native, []));
+                using var other = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions(), FortranHeap.Native, []));
+                try
+                {
+                    _ = new Both(new Left(one), new Right(other));
+                    return "made";
+                }
+                catch (ArgumentException exception)
+                {
+                    return exception.ParamName ?? "no name";
+                }
+            }
+
+            public static int OfOneContext()
+            {
+                using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions(), FortranHeap.Native, []));
+                var both = new Both(new Left(context), new Right(context));
+                int n = 0;
+                both.BSUM(&n);
+                return n;
+            }
+        """;
+
+    private const string Left = "      SUBROUTINE LONE ( N )\n      INTEGER N\n      N = 1\n      END\n";
+
+    private const string Right = "      SUBROUTINE RTWO ( N )\n      INTEGER N\n      N = 2\n      END\n";
+
+    private const string Both =
+        "      SUBROUTINE BSUM ( N )\n      INTEGER N, A, B\n      CALL LONE ( A )\n      CALL RTWO ( B )\n      N = A + B\n      END\n";
+
     private static readonly Lazy<TranslatedProgram> Program = new(() =>
         TranslatedProgram.CompileLibraries(Driver, ("Core", LibrariesSample.Core), ("App", LibrariesSample.App)));
 
-    [Fact]
-    public void Run_WhenOneLibraryCallsAnother_ShouldShareItsStateItsUnitsAndPassProceduresEitherWay() =>
-        Program.Value.Run<int[]>("CoreFirst").ShouldBe([12, 1234, 13, 9, 7]);
+    private static readonly Lazy<TranslatedProgram> Three = new(() =>
+        TranslatedProgram.CompileLibraries(TwoContextsDriver, ("Left", Left), ("Right", Right), ("Both", Both)));
 
     [Fact]
-    public void Run_WhenTheLibrariesAreMadeInTheOtherOrder_ShouldFindEachOtherAllTheSame() =>
-        Program.Value.Run<int[]>("AppFirst").ShouldBe([12, 1234, 13, 9, 7]);
+    public void Run_WhenOneLibraryCallsAnother_ShouldShareItsStateItsUnitsAndPassProceduresOfEither() =>
+        Program.Value.Run<int[]>("MadeByHand").ShouldBe([12, 1234, 13, 9, 7]);
 
     [Fact]
-    public void Run_WhenNoLibraryWasMadeByHand_ShouldHaveTheContextMakeEachWhenItIsFirstAskedFor() =>
+    public void Run_WhenNoLibraryWasMadeByHand_ShouldHaveTheContextMakeEachWithThoseItCallsInto() =>
         Program.Value.Run<int[]>("NoneMade").ShouldBe([12, 1234, 13, 9, 7]);
 
     [Fact]
-    public void Run_WhenALibraryIsAskedOfItsContext_ShouldGiveTheOneThereIsAndEachShouldKnowItsContext() =>
-        Program.Value.Run<bool[]>("Asked").ShouldBe([true, true, true, true]);
+    public void Run_WhenALibraryIsAskedOfItsContext_ShouldMakeItOnTheContextsOwnAndEachShouldKnowItsContext() =>
+        Program.Value.Run<bool[]>("Asked").ShouldBe([true, true, true, true, true]);
+
+    // The second library adds 5 and 7 to what it saves and the first 3 to
+    // its own, and neither is the other.
+    [Fact]
+    public void Run_WhenASecondLibraryOfAClassIsMadeInAContext_ShouldKeepWhatEachSavesApart() =>
+        Program.Value.Run<int[]>("SecondOfAClass").ShouldBe([12, 3, 0]);
 
     [Fact]
     public void Run_WhenThereAreTwoPrograms_ShouldKeepTheLibrariesOfEachApart() =>
         Program.Value.Run<int[]>("TwoPrograms").ShouldBe([5, 7]);
 
     [Fact]
-    public void Emit_WhenAProcedureBelongsToAnotherLibrary_ShouldCallItOnThatLibrarysInstance()
+    public void Run_WhenALibraryIsGivenLibrariesOfTwoContexts_ShouldRefuseAndNameTheSecond() =>
+        Three.Value.Run<string>("OfTwoContexts").ShouldBe("libraryRight");
+
+    [Fact]
+    public void Run_WhenALibraryIsGivenTwoLibrariesOfOneContext_ShouldCallIntoEach() =>
+        Three.Value.Run<int>("OfOneContext").ShouldBe(3);
+
+    [Fact]
+    public void Emit_WhenAProcedureBelongsToAnotherLibrary_ShouldCallItOnTheLibraryItWasGiven()
     {
         // Act
         var files = TranslatedProgram.TranslateLibraries(("Core", LibrariesSample.Core), ("App", LibrariesSample.App));
         var caller = files.Single(file => file.Contains("public void ARUN("));
-        var appClass = files.Single(file => file.Contains("public App(FortranContext context)"));
+        var appClass = files.Single(file => file.Contains("public App("));
 
         // Assert
         caller.ShouldContain("_Core.CPUT(Arg(&_i1, 5));");
         caller.ShouldContain("_Core.COPEN(name, name_len, Arg(&_i1, 31));");
-        caller.ShouldContain("@out[4] = _Core.CBACK(Arg(&_i1, 2));");
-        caller.ShouldContain("private static int _ARUN_passes_ATRIPL(FortranContext context, int* a1)");
-        caller.ShouldContain("context.Arena.Push();");
-        caller.ShouldContain("return context.Get<App>().ATRIPL(a1);");
-        caller.ShouldContain("context.Arena.Pop();");
-        caller.ShouldContain("private static int _ARUN_passes_CTWICE(FortranContext context, int* a1)");
-        caller.ShouldContain("context.Arena.Push();");
-        caller.ShouldContain("return context.Get<global::Translated.Core>().CTWICE(a1);");
-        caller.ShouldContain("context.Arena.Pop();");
-        appClass.ShouldContain("private global::Translated.Core? _library_Core;");
-        appClass.ShouldContain("private global::Translated.Core _Core => _library_Core ??= _context.Get<global::Translated.Core>();");
+        appClass.ShouldContain("private readonly global::Translated.Core _Core;");
+        appClass.ShouldContain("public App(global::Translated.Core libraryCore)");
+        appClass.ShouldContain("var context = libraryCore.Context;");
+        appClass.ShouldContain("_Core = libraryCore;");
+        appClass.ShouldContain("public global::Translated.Core Core => _Core;");
+        appClass.ShouldContain("static App IFortranLibrary<App>.Create(FortranContext context) => new(context.Get<global::Translated.Core>());");
+        appClass.ShouldNotContain("context.Add(");
     }
 
     [Fact]
-    public void Emit_WhenALibraryRefersToNoOther_ShouldWriteNothingForOthers()
+    public void Emit_WhenAProcedureIsPassed_ShouldPassTheLibraryThatHasItAndForwardToThatOne()
     {
         // Act
-        var files = TranslatedProgram.TranslateLibraries(("Core", "      SUBROUTINE ALONE ( N )\n      INTEGER N\n      N = 1\n      END\n"));
+        var caller = TranslatedProgram.TranslateLibraries(("Core", LibrariesSample.Core), ("App", LibrariesSample.App))
+            .Single(file => file.Contains("public void ARUN("));
+
+        // Assert: its own procedure goes with itself, the other library's with that library.
+        caller.ShouldContain("@out[2] = _Core.CAPPLY(&_ARUN_passes_ATRIPL, this, Arg(&_i1, 4));");
+        caller.ShouldContain("@out[3] = _Core.CAPPLY(&_ARUN_passes_CTWICE, _Core, Arg(&_i1, 4));");
+        caller.ShouldContain("private static int _ARUN_passes_ATRIPL(object target, int* a1)");
+        caller.ShouldContain("App library = Unsafe.As<App>(target);");
+        caller.ShouldContain("return library.ATRIPL(a1);");
+        caller.ShouldContain("private static int _ARUN_passes_CTWICE(object target, int* a1)");
+        caller.ShouldContain("global::Translated.Core library = Unsafe.As<global::Translated.Core>(target);");
+        caller.ShouldContain("return library.CTWICE(a1);");
+        caller.ShouldContain("library.Context.Arena.Push();");
+        caller.ShouldContain("library.Context.Arena.Pop();");
+    }
+
+    [Fact]
+    public void Emit_WhenALibraryCallsIntoTwoThatNeitherReaches_ShouldTakeBothAndHoldThemToOneContext()
+    {
+        // Act
+        var both = TranslatedProgram.TranslateLibraries(("Left", Left), ("Right", Right), ("Both", Both))
+            .Single(file => file.Contains("public Both("));
 
         // Assert
-        files.ShouldAllBe(file => !file.Contains("_library"));
+        both.ShouldContain("public Both(global::Translated.Left libraryLeft, global::Translated.Right libraryRight)");
+        both.ShouldContain("if (!ReferenceEquals(libraryRight.Context, context))");
+        both.ShouldContain("=> new(context.Get<global::Translated.Left>(), context.Get<global::Translated.Right>());");
+    }
+
+    [Fact]
+    public void Emit_WhenALibraryRefersToNoOther_ShouldBeMadeOverItsContextAlone()
+    {
+        // Act
+        var core = TranslatedProgram.TranslateLibraries(("Core", "      SUBROUTINE ALONE ( N )\n      INTEGER N\n      N = 1\n      END\n"))
+            .Single(file => file.Contains("public Core("));
+
+        // Assert
+        core.ShouldContain("public Core(FortranContext context)");
+        core.ShouldContain("static Core IFortranLibrary<Core>.Create(FortranContext context) => new(context);");
+        core.ShouldNotContain("ReferenceEquals");
     }
 }

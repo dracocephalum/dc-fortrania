@@ -23,27 +23,64 @@ public class FortranContextTests
     }
 
     [Fact]
-    public void Get_WhenALibraryWasMadeByHand_ShouldGiveThatOne()
+    public void Get_WhenALibraryWasMadeByItsConstructor_ShouldNotKnowItAndMakeAnother()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var made = new FirstLibrary(context);
 
-        // Act & Assert
-        context.Get<FirstLibrary>().ShouldBeSameAs(made);
+        // Act
+        var wasKnown = context.TryGet<FirstLibrary>(out _);
+        var own = context.Get<FirstLibrary>();
+
+        // Assert
+        wasKnown.ShouldBeFalse();
+        own.ShouldNotBeSameAs(made);
+        own.Context.ShouldBeSameAs(made.Context);
     }
 
     [Fact]
-    public void Get_WhenALibraryDoesNotAddItselfWhenMade_ShouldAddIt()
+    public void Get_WhenALibraryCallsIntoAnother_ShouldMakeItOnTheContextsOwnOfThatClass()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
 
         // Act
-        var library = context.Get<Forgetful>();
+        var dependent = context.Get<Dependent>();
 
         // Assert
-        context.Get<Forgetful>().ShouldBeSameAs(library);
+        dependent.First.ShouldBeSameAs(context.Get<FirstLibrary>());
+        context.Get<Dependent>().ShouldBeSameAs(dependent);
+    }
+
+    [Fact]
+    public void TryGet_WhenTheContextMadeNoLibraryOfTheClass_ShouldGiveNoneAndMakeNone()
+    {
+        // Arrange
+        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
+        context.Get<FirstLibrary>();
+
+        // Act
+        var found = context.TryGet<SecondLibrary>(out var library);
+
+        // Assert
+        (found, library).ShouldBe((false, null));
+        context.TryGet<SecondLibrary>(out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void TryGet_WhenTheContextMadeALibraryOfTheClass_ShouldGiveIt()
+    {
+        // Arrange
+        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
+        var made = context.Get<Wrapped<double>>();
+
+        // Act
+        var found = context.TryGet<Wrapped<double>>(out var library);
+
+        // Assert
+        found.ShouldBeTrue();
+        library.ShouldBeSameAs(made);
     }
 
     [Fact]
@@ -62,17 +99,6 @@ public class FortranContextTests
 
         // Assert
         (thrown.Message, heap.Allocated, heap.Freed).ShouldBe(("The host's own.", 1, 1));
-    }
-
-    [Fact]
-    public void Add_WhenTheProgramHasALibraryOfThatClass_ShouldThrow()
-    {
-        // Arrange
-        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        _ = new FirstLibrary(context);
-
-        // Act & Assert
-        Should.Throw<InvalidOperationException>(() => new FirstLibrary(context));
     }
 
     [Fact]
@@ -352,11 +378,7 @@ public class FortranContextTests
 
     private sealed class FirstLibrary : IFortranLibrary<FirstLibrary>
     {
-        public FirstLibrary(FortranContext context)
-        {
-            Context = context;
-            context.Add(this);
-        }
+        public FirstLibrary(FortranContext context) => Context = context;
 
         public FortranContext Context { get; }
 
@@ -365,16 +387,20 @@ public class FortranContextTests
 
     private sealed class SecondLibrary : IFortranLibrary<SecondLibrary>
     {
-        private SecondLibrary(FortranContext context) => context.Add(this);
+        private SecondLibrary()
+        {
+        }
 
-        public static SecondLibrary Create(FortranContext context) => new(context);
+        public static SecondLibrary Create(FortranContext context) => new();
     }
 
     private sealed class Wrapped<T> : IFortranLibrary<Wrapped<T>>
     {
-        private Wrapped(FortranContext context) => context.Add(this);
+        private Wrapped()
+        {
+        }
 
-        public static Wrapped<T> Create(FortranContext context) => new(context);
+        public static Wrapped<T> Create(FortranContext context) => new();
     }
 
     [Fact]
@@ -434,8 +460,12 @@ public class FortranContextTests
         }
     }
 
-    private sealed class Forgetful : IFortranLibrary<Forgetful>
+    // A library that calls into another, as the translator writes one: it
+    // is given the other, and its context is the other's.
+    private sealed class Dependent(FirstLibrary first) : IFortranLibrary<Dependent>
     {
-        public static Forgetful Create(FortranContext context) => new();
+        public FirstLibrary First { get; } = first;
+
+        public static Dependent Create(FortranContext context) => new(context.Get<FirstLibrary>());
     }
 }

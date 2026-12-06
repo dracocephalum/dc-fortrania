@@ -104,26 +104,67 @@ internal sealed class CSharpEmitter
             file.Line($"private readonly int {PlatformVariant.GetChoiceField(unit)};");
         }
 
-        // Another library of the program is asked of the context when it
-        // is first called, which makes it if nothing has, and not when
-        // this one is made, so that the libraries of a program need no
-        // order and may call each other both ways.
+        // Another library of the program is given when this one is made,
+        // so what a library calls into is said by its constructor and
+        // found by nothing: the libraries of a program are made in the
+        // order they call, and two that call each other are refused when
+        // they are translated.
         foreach (var reference in _options.References)
         {
-            file.Line($"private {reference.QualifiedName}? _library{reference.Accessor};");
+            file.Line($"private readonly {reference.QualifiedName} {reference.Accessor};");
         }
+
+        // Those it is given, and those it reads from them.
+        var given = _options.References.Where(reference => reference.ReadFrom is null).ToList();
 
         file.Blank();
-        foreach (var reference in _options.References)
+        file.Line($"/// <summary>Initializes a new instance of the <see cref=\"{name}\"/> class as part of a program.</summary>");
+        if (given.Count == 0)
         {
-            file.Line($"private {reference.QualifiedName} {reference.Accessor} => _library{reference.Accessor} ??= _context.Get<{reference.QualifiedName}>();");
-            file.Blank();
+            file.Line("/// <param name=\"context\">What the libraries of the program share. It is disposed by whoever made it, and the instance is not to be used after that.</param>");
+        }
+        else
+        {
+            foreach (var reference in given)
+            {
+                file.Line($"/// <param name=\"{reference.Parameter}\">The program's library of that class, which this one calls into. Its context is this one's.</param>");
+            }
         }
 
-        file.Line($"/// <summary>Initializes a new instance of the <see cref=\"{name}\"/> class as part of a program.</summary>");
-        file.Line("/// <param name=\"context\">What the libraries of the program share. It is disposed by whoever made it, and the instance is not to be used after that.</param>");
-        file.Open($"public {name}(FortranContext context)");
-        file.Line("ArgumentNullException.ThrowIfNull(context);");
+        file.Line("/// <remarks>");
+        file.Line("/// A context makes the libraries of a program itself, each once, by its <c>Get</c>. Whoever");
+        file.Line("/// makes one here sees to it that they are made on one another: a second library of a class");
+        file.Line("/// has what it keeps between calls to itself, and shares the context's files and units,");
+        file.Line("/// which may be what is wanted and is checked by nothing.");
+        file.Line("/// </remarks>");
+        if (given.Count == 0)
+        {
+            file.Open($"public {name}(FortranContext context)");
+            file.Line("ArgumentNullException.ThrowIfNull(context);");
+        }
+        else
+        {
+            file.Open($"public {name}({string.Join(", ", given.Select(reference => $"{reference.QualifiedName} {reference.Parameter}"))})");
+            foreach (var reference in given)
+            {
+                file.Line($"ArgumentNullException.ThrowIfNull({reference.Parameter});");
+            }
+
+            file.Line($"var context = {given[0].Parameter}.Context;");
+            foreach (var reference in given.Skip(1))
+            {
+                file.Open($"if (!ReferenceEquals({reference.Parameter}.Context, context))");
+                file.Line($"throw new ArgumentException(\"The libraries are of two contexts, and those of a program are of one.\", nameof({reference.Parameter}));");
+                file.Close();
+                file.Blank();
+            }
+
+            foreach (var reference in _options.References)
+            {
+                file.Line($"{reference.Accessor} = {reference.ReadFrom ?? reference.Parameter};");
+            }
+        }
+
         file.Line("_context = context;");
         file.Line("_stateMemory = context.StateMemory;");
         file.Line("_io = context.IO;");
@@ -153,14 +194,23 @@ internal sealed class CSharpEmitter
             }
         }
 
-        file.Line("context.Add(this);");
         file.Close();
         file.Blank();
         file.Line("/// <summary>Gets the context of the program this library is part of.</summary>");
         file.Line("public FortranContext Context => _context;");
         file.Blank();
+        foreach (var reference in _options.References)
+        {
+            file.Line($"/// <summary>Gets the library of that class this one calls into, which it was made on.</summary>");
+            file.Line($"public {reference.QualifiedName} {reference.ClassName} => {reference.Accessor};");
+            file.Blank();
+        }
+
         file.Line("/// <inheritdoc/>");
-        file.Line($"static {name} IFortranLibrary<{name}>.Create(FortranContext context) => new(context);");
+        var made = given.Count == 0
+            ? "context"
+            : string.Join(", ", given.Select(reference => $"context.Get<{reference.QualifiedName}>()"));
+        file.Line($"static {name} IFortranLibrary<{name}>.Create(FortranContext context) => new({made});");
         file.Close();
         return file.ToString();
     }
