@@ -90,7 +90,7 @@ internal sealed class CSharpEmitter
         // from the stack on each call. On the class, it holds for every
         // method of every file of it.
         file.Line("[SkipLocalsInit]");
-        file.Open($"public unsafe partial class {name} : IFortranLibrary<{name}>");
+        file.Open($"public unsafe partial class {name} : FortranLibrary, IFortranLibrary<{name}>");
         file.Line("private readonly FortranContext _context;");
         file.Line("private readonly StateMemory _stateMemory;");
         file.Line("private readonly FortranIOContext _io;");
@@ -137,28 +137,19 @@ internal sealed class CSharpEmitter
         file.Line("/// has what it keeps between calls to itself, and shares the context's files and units,");
         file.Line("/// which may be what is wanted and is checked by nothing.");
         file.Line("/// </remarks>");
+
+        // The class every library derives from takes the context, or the
+        // libraries this one is given, which it holds to one context.
         if (given.Count == 0)
         {
-            file.Open($"public {name}(FortranContext context)");
-            file.Line("ArgumentNullException.ThrowIfNull(context);");
+            file.Line($"public {name}(FortranContext context)");
+            file.Open("    : base(context)");
         }
         else
         {
-            file.Open($"public {name}({string.Join(", ", given.Select(reference => $"{reference.QualifiedName} {reference.Parameter}"))})");
-            foreach (var reference in given)
-            {
-                file.Line($"ArgumentNullException.ThrowIfNull({reference.Parameter});");
-            }
-
-            file.Line($"var context = {given[0].Parameter}.Context;");
-            foreach (var reference in given.Skip(1))
-            {
-                file.Open($"if (!ReferenceEquals({reference.Parameter}.Context, context))");
-                file.Line($"throw new ArgumentException(\"The libraries are of two contexts, and those of a program are of one.\", nameof({reference.Parameter}));");
-                file.Close();
-                file.Blank();
-            }
-
+            file.Line($"public {name}({string.Join(", ", given.Select(reference => $"{reference.QualifiedName} {reference.Parameter}"))})");
+            file.Open($"    : base({string.Join(", ", given.Select(reference => reference.Parameter))})");
+            file.Line("var context = Context;");
             foreach (var reference in _options.References)
             {
                 file.Line($"{reference.Accessor} = {reference.ReadFrom ?? reference.Parameter};");
@@ -195,9 +186,6 @@ internal sealed class CSharpEmitter
         }
 
         file.Close();
-        file.Blank();
-        file.Line("/// <summary>Gets the context of the program this library is part of.</summary>");
-        file.Line("public FortranContext Context => _context;");
         file.Blank();
         foreach (var reference in _options.References)
         {

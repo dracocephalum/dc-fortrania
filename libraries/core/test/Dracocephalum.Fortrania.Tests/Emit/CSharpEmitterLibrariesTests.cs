@@ -98,7 +98,7 @@ public class CSharpEmitterLibrariesTests
                 }
                 catch (ArgumentException exception)
                 {
-                    return exception.ParamName ?? "no name";
+                    return exception.Message;
                 }
             }
 
@@ -148,8 +148,8 @@ public class CSharpEmitterLibrariesTests
         Program.Value.Run<int[]>("TwoPrograms").ShouldBe([5, 7]);
 
     [Fact]
-    public void Run_WhenALibraryIsGivenLibrariesOfTwoContexts_ShouldRefuseAndNameTheSecond() =>
-        Three.Value.Run<string>("OfTwoContexts").ShouldBe("libraryRight");
+    public void Run_WhenALibraryIsGivenLibrariesOfTwoContexts_ShouldRefuseAndNameBoth() =>
+        Three.Value.Run<string>("OfTwoContexts").ShouldStartWith("The library Right is of another context than Left, and the libraries of a program are of one.");
 
     [Fact]
     public void Run_WhenALibraryIsGivenTwoLibrariesOfOneContext_ShouldCallIntoEach() =>
@@ -168,7 +168,9 @@ public class CSharpEmitterLibrariesTests
         caller.ShouldContain("_Core.COPEN(name, name_len, Arg(&_i1, 31));");
         appClass.ShouldContain("private readonly global::Translated.Core _Core;");
         appClass.ShouldContain("public App(global::Translated.Core libraryCore)");
-        appClass.ShouldContain("var context = libraryCore.Context;");
+        appClass.ShouldContain("public unsafe partial class App : FortranLibrary, IFortranLibrary<App>");
+        appClass.ShouldContain("    : base(libraryCore)");
+        appClass.ShouldNotContain("public FortranContext Context");
         appClass.ShouldContain("_Core = libraryCore;");
         appClass.ShouldContain("public global::Translated.Core Core => _Core;");
         appClass.ShouldContain("static App IFortranLibrary<App>.Create(FortranContext context) => new(context.GetOrCreate<global::Translated.Core>());");
@@ -204,7 +206,7 @@ public class CSharpEmitterLibrariesTests
 
         // Assert
         both.ShouldContain("public Both(global::Translated.Left libraryLeft, global::Translated.Right libraryRight)");
-        both.ShouldContain("if (!ReferenceEquals(libraryRight.Context, context))");
+        both.ShouldContain("    : base(libraryLeft, libraryRight)");
         both.ShouldContain("=> new(context.GetOrCreate<global::Translated.Left>(), context.GetOrCreate<global::Translated.Right>());");
     }
 
@@ -217,6 +219,7 @@ public class CSharpEmitterLibrariesTests
 
         // Assert
         core.ShouldContain("public Core(FortranContext context)");
+        core.ShouldContain("    : base(context)");
         core.ShouldContain("static Core IFortranLibrary<Core>.Create(FortranContext context) => new(context);");
         core.ShouldNotContain("ReferenceEquals");
     }

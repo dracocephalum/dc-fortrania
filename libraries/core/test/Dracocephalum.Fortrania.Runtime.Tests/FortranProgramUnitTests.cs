@@ -27,7 +27,7 @@ public unsafe class FortranProgramUnitTests
 
         // Assert
         second.ShouldBeSameAs(first);
-        FortranLibrary.Get(typeof(TestLibrary)).ShouldBeSameAs(first);
+        FortranLibraryInfo.Get(typeof(TestLibrary)).ShouldBeSameAs(first);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public unsafe class FortranProgramUnitTests
     public void ProgramUnits_WhenALibraryHasClassesForThem_ShouldListThemByName()
     {
         // Act
-        var units = FortranLibrary.Get(typeof(TestLibrary)).ProgramUnits;
+        var units = FortranLibraryInfo.Get(typeof(TestLibrary)).ProgramUnits;
 
         // Assert
         units.Select(unit => unit.Name).ShouldBe(["CALLER", "OPENER", "WRITER"]);
@@ -47,7 +47,7 @@ public unsafe class FortranProgramUnitTests
 
     [Fact]
     public void ProgramUnits_WhenAClassIsNoTranslatedLibrary_ShouldBeEmpty() =>
-        FortranLibrary.Get(typeof(FortranProgramUnitTests)).ProgramUnits.ShouldBeEmpty();
+        FortranLibraryInfo.Get(typeof(FortranProgramUnitTests)).ProgramUnits.ShouldBeEmpty();
 
     [Fact]
     public void CurrentProgramUnit_BeforeAnyStatement_ShouldBeNothing()

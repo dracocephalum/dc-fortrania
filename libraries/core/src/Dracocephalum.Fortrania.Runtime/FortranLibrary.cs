@@ -4,80 +4,66 @@
 #nullable enable
 
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Reflection;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// What a translated library is, apart from any program that runs it: the
-/// class the translator emitted for it. There is one for a class in a
-/// process, shared by every context, where an instance of the class is one
-/// context's own.
+/// What every class the translator emits for a library derives from: the
+/// library's context, and the making of a library over a context or on
+/// the libraries it calls into. What a library computes, and what it keeps
+/// between calls, is its own class's.
 /// </summary>
 /// <remarks>
-/// It never changes and may be read from any thread. Two of them are the
-/// same library exactly when they are the same object.
+/// What a library's class is, apart from any instance of it, its name and
+/// its program units, is <see cref="FortranLibraryInfo"/>.
 /// </remarks>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-sealed class FortranLibrary
+abstract class FortranLibrary : IFortranLibrary
 {
-    private static readonly ConcurrentDictionary<Type, FortranLibrary> Known = new();
-
-    private IReadOnlyList<FortranProgramUnit>? _programUnits;
-
-    private FortranLibrary(Type type) => Type = type;
-
-    /// <summary>Gets the class the translator emitted for the library.</summary>
-    public Type Type { get; }
-
-    /// <summary>Gets the library's name, which is its class's.</summary>
-    public string Name => Type.Name;
-
-    /// <summary>
-    /// Gets the library's program units, by name. They are read from the
-    /// classes nested in the library's the first time this is asked for,
-    /// which makes the instance of each that no statement has made yet; a
-    /// class that is no translated library has none.
-    /// </summary>
-    public IReadOnlyList<FortranProgramUnit> ProgramUnits => _programUnits ??= ReadProgramUnits();
-
-    /// <summary>Gives the one description of a library there is in the process.</summary>
-    /// <param name="type">The class the translator emitted for the library.</param>
-    /// <returns>The same object each time it is asked for the same class.</returns>
-    public static FortranLibrary Get(Type type)
+    /// <summary>Initializes a new instance of the <see cref="FortranLibrary"/> class over a context, as a library that calls into no other is made.</summary>
+    /// <param name="context">What the libraries of the program share. It is disposed by whoever made it, and the library is not to be used after that.</param>
+    protected FortranLibrary(FortranContext context)
     {
-        ArgumentNullException.ThrowIfNull(type);
-        return Known.GetOrAdd(type, static type => new FortranLibrary(type));
+        ArgumentNullException.ThrowIfNull(context);
+        Context = context;
     }
 
-    /// <inheritdoc/>
-    public override string ToString() => Name;
-
-    private FortranProgramUnit[] ReadProgramUnits()
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FortranLibrary"/> class
+    /// on the libraries it calls into, whose context is then its own.
+    /// </summary>
+    /// <param name="first">The first of the libraries it is made on.</param>
+    /// <param name="others">The rest of them, none where it is made on one.</param>
+    /// <exception cref="ArgumentException">
+    /// One of them is of another context than the first: the libraries of
+    /// a program are of one, which is what lets them share its files and
+    /// units.
+    /// </exception>
+    protected FortranLibrary(FortranLibrary first, params ReadOnlySpan<FortranLibrary> others)
     {
-        const BindingFlags Nested = BindingFlags.Public | BindingFlags.NonPublic;
-        if (Type.GetNestedType(FortranProgramUnit.ContainerName, Nested) is not { } container)
+        ArgumentNullException.ThrowIfNull(first);
+        foreach (var other in others)
         {
-            return [];
-        }
-
-        var units = new List<FortranProgramUnit>();
-        foreach (var type in container.GetNestedTypes(Nested))
-        {
-            if (type.IsSubclassOf(typeof(FortranProgramUnit))
-                && type.GetField(FortranProgramUnit.InstanceName, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is FortranProgramUnit unit)
+            if (other is null)
             {
-                units.Add(unit);
+                throw new ArgumentNullException(nameof(others));
+            }
+
+            if (!ReferenceEquals(other.Context, first.Context))
+            {
+                throw new ArgumentException(
+                    $"The library {other.GetType().Name} is of another context than {first.GetType().Name}, and the libraries of a program are of one.",
+                    nameof(others));
             }
         }
 
-        units.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
-        return [.. units];
+        Context = first.Context;
     }
+
+    /// <inheritdoc/>
+    public FortranContext Context { get; }
 }

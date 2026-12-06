@@ -40,7 +40,7 @@ abstract class FortranProgramUnit
     /// <summary>The name of the field of a program unit's class that holds its one instance.</summary>
     public const string InstanceName = "Value";
 
-    private FortranLibrary? _library;
+    private FortranLibraryInfo? _library;
 
     /// <summary>Initializes a new instance of the <see cref="FortranProgramUnit"/> class, which a program unit's own class does once.</summary>
     protected FortranProgramUnit()
@@ -49,7 +49,7 @@ abstract class FortranProgramUnit
 
     /// <summary>Gets the library the program unit is of.</summary>
     /// <exception cref="InvalidOperationException">The class is not nested as the translator nests a program unit's.</exception>
-    public FortranLibrary Library => _library ??= ReadLibrary();
+    public FortranLibraryInfo Library => _library ??= ReadLibrary();
 
     /// <summary>Gets the name of the method the program unit became, as a stack trace shows it: its FORTRAN name, unless the translation's settings name methods otherwise.</summary>
     public string Name => GetType().Name;
@@ -59,8 +59,8 @@ abstract class FortranProgramUnit
 
     // A program unit's class is nested in the one that holds them all, and
     // that one in the library's.
-    private FortranLibrary ReadLibrary() =>
+    private FortranLibraryInfo ReadLibrary() =>
         GetType().DeclaringType is { Name: ContainerName, DeclaringType: { } library }
-            ? FortranLibrary.Get(library)
+            ? FortranLibraryInfo.Get(library)
             : throw new InvalidOperationException($"{GetType()} is not nested in a library's {ContainerName} as a program unit's class is.");
 }

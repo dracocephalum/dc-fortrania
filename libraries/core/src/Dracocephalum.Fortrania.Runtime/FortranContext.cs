@@ -47,7 +47,7 @@ sealed partial class FortranContext : IDisposable
     private static FortranContext?[] _contexts = new FortranContext?[8];
     private static int[] _turns = new int[8];
 
-    private object?[] _libraries = new object?[4];
+    private IFortranLibrary?[] _libraries = new IFortranLibrary?[4];
     private nint _handle;
     private bool _isDisposed;
 

@@ -209,7 +209,7 @@ public class CSharpEmitterTests
         file.ShouldContain(
             """
             [SkipLocalsInit]
-            public unsafe partial class C : IFortranLibrary<C>
+            public unsafe partial class C : FortranLibrary, IFortranLibrary<C>
             {
                 private readonly FortranContext _context;
                 private readonly StateMemory _stateMemory;
@@ -220,15 +220,12 @@ public class CSharpEmitterTests
         file.ShouldContain(
             """
                 public C(FortranContext context)
+                    : base(context)
                 {
-                    ArgumentNullException.ThrowIfNull(context);
                     _context = context;
                     _stateMemory = context.StateMemory;
                     _io = context.IO;
                 }
-
-                /// <summary>Gets the context of the program this library is part of.</summary>
-                public FortranContext Context => _context;
 
                 /// <inheritdoc/>
                 static C IFortranLibrary<C>.Create(FortranContext context) => new(context);
