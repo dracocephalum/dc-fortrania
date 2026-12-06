@@ -45,12 +45,12 @@ public class TranslationOptionsTests
             """
             {
               "output": ".",
-              "emit": { "textConstantPlacement": "inline", "arrayLoopForm": "plain", "argumentAliasing": "allowed" },
+              "emit": { "textConstantPooling": "disabled", "arrayLoopOptimization": "disabled", "argumentAliasing": "allowed" },
             }
             """;
         const string AtTheRoot =
             """
-            { "output": ".", "arrayLoopForm": "plain" }
+            { "output": ".", "arrayLoopOptimization": "disabled" }
             """;
 
         // Act
@@ -58,10 +58,10 @@ public class TranslationOptionsTests
         var unset = TranslationOptions.Parse("""{ "output": "." }""").Emit;
 
         // Assert
-        (emit.TextConstantPlacement, emit.ArrayLoopForm, emit.ArgumentAliasing).ShouldBe(
-            (TranslationOptions.TextConstantPlacement.Inline, TranslationOptions.ArrayLoopForm.Plain, TranslationOptions.ArgumentAliasing.Allowed));
-        (unset.TextConstantPlacement, unset.ArrayLoopForm, unset.ArgumentAliasing).ShouldBe(
-            (TranslationOptions.TextConstantPlacement.Block, TranslationOptions.ArrayLoopForm.Bulk, TranslationOptions.ArgumentAliasing.Forbidden));
+        (emit.TextConstantPooling, emit.ArrayLoopOptimization, emit.ArgumentAliasing).ShouldBe(
+            (TranslationOptions.TextConstantPooling.Disabled, TranslationOptions.ArrayLoopOptimization.Disabled, TranslationOptions.ArgumentAliasing.Allowed));
+        (unset.TextConstantPooling, unset.ArrayLoopOptimization, unset.ArgumentAliasing).ShouldBe(
+            (TranslationOptions.TextConstantPooling.Enabled, TranslationOptions.ArrayLoopOptimization.Enabled, TranslationOptions.ArgumentAliasing.Forbidden));
         Should.Throw<JsonException>(() => TranslationOptions.Parse(AtTheRoot));
     }
 

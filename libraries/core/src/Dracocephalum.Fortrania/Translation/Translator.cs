@@ -1156,14 +1156,14 @@ public static partial class Translator
 
                 // In the order of the files' names, so that a constant has
                 // the same place however the units came to be read.
-                var text = source.Part.Settings.Emit.TextConstantPlacement == TranslationOptions.TextConstantPlacement.Inline ? null : new TextBlock();
+                var text = source.Part.Settings.Emit.TextConstantPooling == TranslationOptions.TextConstantPooling.Disabled ? null : new TextBlock();
                 foreach (var (name, emitted) in source.Emitted.OrderBy(unit => unit.Key, StringComparer.Ordinal))
                 {
                     source.Files[name] = CSharpEmitter.WriteWithPlaces(
                         emitted,
                         procedure => _places.TryGetValue((source, procedure), out var place) ? place : null,
                         text,
-                        source.Part.Settings.Emit.ArrayLoopForm == TranslationOptions.ArrayLoopForm.Plain,
+                        source.Part.Settings.Emit.ArrayLoopOptimization == TranslationOptions.ArrayLoopOptimization.Disabled,
                         procedure => _whyOnStack.TryGetValue((source, procedure), out var why) && why.Count > 0 ? why : null,
                         HasCore,
                         source.Part.Settings.Emit.ArgumentAliasing == TranslationOptions.ArgumentAliasing.Allowed ? null : (entry, position) => IsAliased(source, entry, position),

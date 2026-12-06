@@ -335,7 +335,7 @@ internal sealed class CSharpEmitter
         file.Line("// of its own costs the just-in-time compiler several calls to write in line, and a method with");
         file.Line("// hundreds of them uses up what that compiler allows one method, which leaves it slow and with a");
         file.Line("// large frame. To have each constant written where it is used instead, as the FORTRAN has it,");
-        file.Line("// set \"textConstantPlacement\": \"inline\" under \"emit\" in the translation's settings and translate again.");
+        file.Line("// set \"textConstantPooling\": \"disabled\" under \"emit\" in the translation's settings and translate again.");
         file.Line($"private static readonly byte* {TextBlockPass.BlockField} = global::Dracocephalum.Fortrania.Runtime.Fortran.AddrOf(");
         for (var index = 0; index < literals.Count; index++)
         {

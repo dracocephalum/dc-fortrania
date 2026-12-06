@@ -275,41 +275,44 @@ public sealed class TranslationOptions
         public IDictionary<string, string> Variables { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>Where a character constant is written.</summary>
-    public enum TextConstantPlacement
+    /// <summary>
+    /// Whether the character constants of a library are gathered in one
+    /// block, each once.
+    /// </summary>
+    public enum TextConstantPooling
     {
         /// <summary>
-        /// In one block the library keeps, which a method reaches by the
-        /// constant's place there, with the constant beside it as a note.
-        /// It keeps a method with hundreds of constants fast and its
-        /// frame small.
+        /// They are: a method reaches a constant by its place in the
+        /// block, with the constant beside it as a note. It keeps a method
+        /// with hundreds of constants fast and its frame small.
         /// </summary>
-        Block,
+        Enabled,
 
         /// <summary>
-        /// Where it is used, as a literal of its own. The constants read
-        /// as the FORTRAN does, which suits a small program, and a method
-        /// with many of them is slower.
+        /// Each is written where it is used, as a literal of its own. The
+        /// constants read as the FORTRAN does, which suits a small
+        /// program, and a method with many of them is slower.
         /// </summary>
-        Inline,
+        Disabled,
     }
 
     /// <summary>
-    /// How a <c>DO</c> loop is written that only copies one array to
-    /// another, gives every element of one the same value, or looks
-    /// through one for a value.
+    /// Whether a <c>DO</c> loop that only copies one array to another,
+    /// gives every element of one the same value, or looks through one
+    /// for a value is given to the runtime.
     /// </summary>
-    public enum ArrayLoopForm
+    public enum ArrayLoopOptimization
     {
         /// <summary>
-        /// With the runtime's copy, fill or search beside the loop, taken
-        /// where the run is long. It is several times as fast for a long
-        /// array, and some lines longer at each such loop.
+        /// It is: the runtime's copy, fill or search stands beside the
+        /// loop and is taken where the run is long. It is several times
+        /// as fast for a long array, and some lines longer at each such
+        /// loop.
         /// </summary>
-        Bulk,
+        Enabled,
 
-        /// <summary>As the loop alone.</summary>
-        Plain,
+        /// <summary>The loop is written alone.</summary>
+        Disabled,
     }
 
     /// <summary>
@@ -339,21 +342,21 @@ public sealed class TranslationOptions
 
     /// <summary>
     /// What changes the code a translation writes, and neither what is
-    /// translated nor where. Each is named for a question about the code,
-    /// and its values are the answers; the answer of settings that give
-    /// none is the first, which is the fastest.
+    /// translated nor where. Each is named for what the translator does
+    /// or what the sources may do, and its values are words; the answer
+    /// of settings that give none is the first, which is the fastest.
     /// </summary>
     public sealed class EmitOptions
     {
-        /// <summary>Gets or sets where a character constant is written; in the library's block unless set.</summary>
-        public TextConstantPlacement TextConstantPlacement { get; set; }
+        /// <summary>Gets or sets whether the character constants are gathered in one block; they are unless set.</summary>
+        public TextConstantPooling TextConstantPooling { get; set; }
 
         /// <summary>
-        /// Gets or sets how a <c>DO</c> loop that only copies, fills or
-        /// looks through an array is written; with the runtime's way
-        /// beside it unless set.
+        /// Gets or sets whether a <c>DO</c> loop that only copies, fills
+        /// or looks through an array is given to the runtime; it is
+        /// unless set.
         /// </summary>
-        public ArrayLoopForm ArrayLoopForm { get; set; }
+        public ArrayLoopOptimization ArrayLoopOptimization { get; set; }
 
         /// <summary>
         /// Gets or sets whether two arguments of a procedure of these
