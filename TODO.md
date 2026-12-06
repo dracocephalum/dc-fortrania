@@ -56,6 +56,16 @@ undecided adds it here rather than mentioning it once in a conversation.
       stands alone, `PENDING.md`, *What the command does not do yet*.
       Close by: the workflow, and trusted publishing set up on the
       nuget.org account, before the first release.
+- [ ] **What the packages show a caller is reviewed whole before the
+      first release without a label.** That release is the first whose
+      surface is promised; until it, a public member is changed for
+      nothing. Much went internal in the round before the diagnostics
+      file, the translator's syntax, analysis and emitting, the
+      contexts' constructors, and it was done a part at a time, never
+      as one list. Close by: every public type and member of the three
+      packages listed, each kept for a caller that can be named, a
+      host, a plugin or translated code, and the rest made internal, in
+      a change of its own before the label comes off.
 - [ ] **Nothing stops a version that was released from being built
       again.** `Version.props` holds the next release's number and is
       raised by hand after a release; a ci build made before it is raised
