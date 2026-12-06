@@ -376,31 +376,29 @@ public class FortranContextTests
 
     private sealed class FakeClock : TimeProvider;
 
-    private sealed class FirstLibrary : IFortranLibrary<FirstLibrary>
+    private sealed class FirstLibrary(FortranContext context) : FortranLibrary(context), IFortranLibrary<FirstLibrary>
     {
-        public FirstLibrary(FortranContext context) => Context = context;
-
-        public FortranContext Context { get; }
-
         public static FirstLibrary Create(FortranContext context) => new(context);
     }
 
-    private sealed class SecondLibrary : IFortranLibrary<SecondLibrary>
+    private sealed class SecondLibrary : FortranLibrary, IFortranLibrary<SecondLibrary>
     {
-        private SecondLibrary()
+        private SecondLibrary(FortranContext context)
+            : base(context)
         {
         }
 
-        public static SecondLibrary Create(FortranContext context) => new();
+        public static SecondLibrary Create(FortranContext context) => new(context);
     }
 
-    private sealed class Wrapped<T> : IFortranLibrary<Wrapped<T>>
+    private sealed class Wrapped<T> : FortranLibrary, IFortranLibrary<Wrapped<T>>
     {
-        private Wrapped()
+        private Wrapped(FortranContext context)
+            : base(context)
         {
         }
 
-        public static Wrapped<T> Create(FortranContext context) => new();
+        public static Wrapped<T> Create(FortranContext context) => new(context);
     }
 
     [Fact]
@@ -462,7 +460,7 @@ public class FortranContextTests
 
     // A library that calls into another, as the translator writes one: it
     // is given the other, and its context is the other's.
-    private sealed class Dependent(FirstLibrary first) : IFortranLibrary<Dependent>
+    private sealed class Dependent(FirstLibrary first) : FortranLibrary(first), IFortranLibrary<Dependent>
     {
         public FirstLibrary First { get; } = first;
 
