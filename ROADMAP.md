@@ -36,28 +36,6 @@ changes is changed here first, and `PENDING.md` follows.
   with it, and how the runtime's objects come by one another, are
   written down and held by tests. `DESIGN.md` has each.
 
-## A first release
-
-What stands between the code as it is and packages on nuget.org. The
-cleanup round against the C# rules is done, and with it the file of what
-a run reported and one way of naming the settings under `emit`. Left, in
-this order, since each changes what the next looks at:
-
-1. **A translated library says what made it:** the build package tags
-   the package of a project it translates, and a scaffold writes that
-   package's page. `PENDING.md`, *A library translated with Fortrania
-   says so*.
-2. **The release pipeline**, which publishes the packages and attaches
-   the command, as a program that stands alone, to the release on the
-   repository's host; and the check that a released version is not built
-   again. `TODO.md` has each, and `PENDING.md`, *What the command does
-   not do yet*, the program.
-
-It needs: the translated library's repository to have committed a
-translation made with the packages, which is the proof that they serve.
-`PENDING.md`, *Before Fortrania is published*, has what is settled of the
-pipelines.
-
 ## All of FORTRAN 77
 
 Fortrania translates the FORTRAN 77 that its reference sources use, and
@@ -86,12 +64,39 @@ the reference sources happen never to use.
 - **Conformance tests against a reference compiler**, so that the
   language is covered by tests of its own and not by one library's.
 
-It needs: *A first release*, so that the tree is finished and its passes
-are known to hold. `PENDING.md`, *FORTRAN 77 that Fortrania does not handle yet*, *Jumps:
+It needs: nothing of the stages here, and the first release waits for
+it. `PENDING.md`, *FORTRAN 77 that Fortrania does not handle yet*, *Jumps:
 what FORTRAN 77 allows is what the target language allows*,
 *Storage of two gigabytes or more in a program unit*, *Conformance tests
 against a reference compiler* and *A tree between the analysis and the
 writers*.
+
+## A first release
+
+What stands between a translator of all of FORTRAN 77 and packages on
+nuget.org with no label after their version: the first release is of
+the whole language and not of what one library uses. A release with a
+label may come before it, where a translated library needs a released
+package to refer to. The
+cleanup round against the C# rules is done, and with it the file of what
+a run reported and one way of naming the settings under `emit`. Left, in
+this order, since each changes what the next looks at:
+
+1. **A translated library says what made it:** the build package tags
+   the package of a project it translates, and a scaffold writes that
+   package's page. `PENDING.md`, *A library translated with Fortrania
+   says so*.
+2. **The release pipeline**, which publishes the packages and attaches
+   the command, as a program that stands alone, to the release on the
+   repository's host; and the check that a released version is not built
+   again. `TODO.md` has each, and `PENDING.md`, *What the command does
+   not do yet*, the program.
+
+It needs: *All of FORTRAN 77*, and the translated library's repository
+to have committed a translation made with the packages, which is the
+proof that they serve.
+`PENDING.md`, *Before Fortrania is published*, has what is settled of the
+pipelines.
 
 ## FORTRAN before 77
 
@@ -143,9 +148,12 @@ Not planned in any detail.
   to them, which the target language has close counterparts for; working
   with C; procedure pointers; stream input and output.
 - **Fortran 2008 and 2018:** submodules, `BLOCK`, `DO CONCURRENT`, and
-  more of working with C. Coarrays, which make one program of several
-  images running side by side, are a runtime of their own and are left
-  out until something needs them.
+  more of working with C. Coarrays make one program of several images
+  running side by side. An image is close to what a context is already,
+  a copy of a program's state, so they are seen as a group of contexts,
+  of a number fixed when it is made, that reach one another's memory,
+  each on a thread of its own. *Fortran 90 and 95* is designed with that
+  group in mind, and it is built when something needs it.
 
 It needs: *Fortran 90 and 95*.
 
