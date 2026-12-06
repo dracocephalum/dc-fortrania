@@ -8,7 +8,9 @@ namespace Dracocephalum.Fortrania.Emit;
 /// Writes what a program unit keeps between calls. Kept are the variables
 /// the unit declares <c>SAVE</c> or initializes with <c>DATA</c>, and local
 /// arrays too large for the stack, which may be kept because the language
-/// has no recursion. They lie in one block of the instance's memory per
+/// has no recursion; a place for a made character value that is too large
+/// for the stack lies there with them. They lie in one block of the
+/// instance's memory per
 /// unit, handed out on the first call and given the <c>DATA</c> values
 /// then. Inside the method each is a pointer into the block, and from there
 /// on is written exactly as a dummy argument is.
@@ -179,12 +181,25 @@ internal sealed partial class UnitEmitter
         ];
     }
 
-    // The lines that open a method that names kept variables. A method that
-    // names none does not ask for the block.
+    // Gives a place in the unit's block for a made character value that is
+    // too long for the stack, as an address in the block. Each method has
+    // its own: the block is sized once every method of the unit is
+    // written, so a place is added to it as a method asks.
+    private TreeExpression.Sum KeepBuffer(int bytes)
+    {
+        Reserve(bytes, 1);
+        var place = _stateSize;
+        _stateSize = (int)((_stateSize + (long)bytes + 7) / 8 * 8);
+        return Add(Plus(new TreeExpression.Local("_state")), Plus(new TreeExpression.Integer(place)));
+    }
+
+    // The lines that open a method that names kept variables, or makes a
+    // character value that is kept for its length. A method that does
+    // neither does not ask for the block.
     private void WriteStateAccess(List<TreeStatement> file)
     {
         var kept = _table.Symbols.Where(symbol => IsKept(symbol) && _named.Contains(symbol)).ToList();
-        if (kept.Count == 0)
+        if (kept.Count == 0 && !_buffers.Exists(bytes => bytes > StackLimit))
         {
             return;
         }

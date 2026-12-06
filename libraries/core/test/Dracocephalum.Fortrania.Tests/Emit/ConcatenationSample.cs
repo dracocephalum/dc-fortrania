@@ -83,6 +83,17 @@ internal static class ConcatenationSample
               OUT ( 32:35 ) = UPPER ( TAG ( 2 ) )
               END
 
+              INTEGER FUNCTION CLONG ( N )
+              IMPLICIT NONE
+              INTEGER N, CCOUNT
+              CHARACTER*5000 LONG
+              LONG = ' '
+              LONG ( N:N ) = 'x'
+              LONG ( 5000:5000 ) = 'x'
+              CLONG = CCOUNT ( 'x' // LONG // 'xx', 'x' )
+             .      + CCOUNT ( LONG ( 2: ) // 'a' // LONG, 'a' )
+              END
+
               SUBROUTINE CFOLD ( OUT, N )
               IMPLICIT NONE
               CHARACTER*(*) OUT

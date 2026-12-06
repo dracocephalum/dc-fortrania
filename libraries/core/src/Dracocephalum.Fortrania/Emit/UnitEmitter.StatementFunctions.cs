@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dracocephalum.Fortrania.Analysis;
 using Dracocephalum.Fortrania.Syntax;
 
@@ -139,6 +140,15 @@ internal sealed partial class UnitEmitter
         // One that calls no procedure of the program needs nothing of the
         // instance, and says so, which also has the compiler refuse a
         // capture written by mistake.
+        // A statement function is a local function that may be static,
+        // and has the stack alone for what it makes.
+        if (_buffers.Any(bytes => bytes > StackLimit))
+        {
+            throw Unsupported(string.Create(
+                CultureInfo.InvariantCulture,
+                $"a statement function that makes a character value of more than {StackLimit} bytes"));
+        }
+
         var body = new List<TreeStatement>();
         WriteScratch(body);
         body.Add(new TreeStatement.Return(value.Node));
