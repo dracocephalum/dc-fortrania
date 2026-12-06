@@ -122,7 +122,7 @@ public sealed class TranslatorTests : IDisposable
         var program = Text("out/Example.Tool/Example.Tool.csproj");
         program.ShouldContain("<OutputType>Exe</OutputType>");
         program.ShouldContain("<ProjectReference Include=\"../Example.Toolkit/Example.Toolkit.csproj\" />");
-        Text("out/Example.Tool/Program.cs").ShouldContain("context.Get<ToolMain>().TOOL();");
+        Text("out/Example.Tool/Program.cs").ShouldContain("context.GetOrCreate<ToolMain>().TOOL();");
         Text("out/Example.Tool/Generated/ToolMain/TOOL.g.cs").ShouldContain("_Core.CPUT(Arg(&_i1, 5));");
 
         var compiled = TranslatedProgram.FromSources(
@@ -229,7 +229,7 @@ public sealed class TranslatorTests : IDisposable
         refused.Messages.ShouldHaveSingleItem().Text.ShouldBe("The project Example.Tool has 2 main programs, OTHER, TOOL; name the one its program starts with as the entry.");
         refused.Written.ShouldBeEmpty();
         accepted.Succeeded.ShouldBeTrue();
-        Text("out/Example.Tool/Program.cs").ShouldContain("context.Get<ToolMain>().OTHER();");
+        Text("out/Example.Tool/Program.cs").ShouldContain("context.GetOrCreate<ToolMain>().OTHER();");
         File.Exists(Path.Combine(_root, "out/Example.Toolkit/Program.cs")).ShouldBeFalse();
     }
 
@@ -863,7 +863,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
-                    context.Get<Example.Toolkit.Core>().TOP(&result);
+                    context.GetOrCreate<Example.Toolkit.Core>().TOP(&result);
                     return (result, context.Arena.Bytes);
                 }
             }
@@ -946,7 +946,7 @@ public sealed class TranslatorTests : IDisposable
                 public static int Check()
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                    return context.Get<Example.Toolkit.Core>().CHECK();
+                    return context.GetOrCreate<Example.Toolkit.Core>().CHECK();
                 }
             }
             """;
@@ -1036,7 +1036,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var i = 3;
-                    return context.Get<Example.Toolkit.Core>().COUNT(AddrOf("U"u8), 1, AddrOf("J2000   "u8), 8, AddrOf("J2000"u8), 5, &i);
+                    return context.GetOrCreate<Example.Toolkit.Core>().COUNT(AddrOf("U"u8), 1, AddrOf("J2000   "u8), 8, AddrOf("J2000"u8), 5, &i);
                 }
             }
             """;
@@ -1101,7 +1101,7 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var target = stackalloc byte[10];
                     var n = 3;
-                    context.Get<Example.Toolkit.Core>().TURN(AddrOf("ABC"u8), 3, target, 10, &n);
+                    context.GetOrCreate<Example.Toolkit.Core>().TURN(AddrOf("ABC"u8), 3, target, 10, &n);
                     return Encoding.ASCII.GetString(target, 10);
                 }
             }
@@ -1174,7 +1174,7 @@ public sealed class TranslatorTests : IDisposable
                 public static string Run(string what, int count, int shift)
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                    var library = context.Get<Example.Toolkit.Core>();
+                    var library = context.GetOrCreate<Example.Toolkit.Core>();
                     var a = stackalloc double[40];
                     for (var index = 0; index < 40; index++)
                     {
@@ -1220,7 +1220,7 @@ public sealed class TranslatorTests : IDisposable
 
                     var count = 18;
                     var last = 0;
-                    context.Get<Example.Toolkit.Core>().COPY(a + 3, &count, a, &last);
+                    context.GetOrCreate<Example.Toolkit.Core>().COPY(a + 3, &count, a, &last);
                     return last + ":" + string.Join(",", new System.Span<double>(a, 16).ToArray());
                 }
             }
@@ -1294,7 +1294,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var first = 5.0;
-                    return context.Get<Example.Toolkit.Core>().KNOWN(&first);
+                    return context.GetOrCreate<Example.Toolkit.Core>().KNOWN(&first);
                 }
             }
             """;
@@ -1948,9 +1948,9 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
-                    context.Get<Example.Kit.SmallLib>().SMALL(&x);
+                    context.GetOrCreate<Example.Kit.SmallLib>().SMALL(&x);
                     var small = context.Arena.Bytes;
-                    context.Get<Example.Kit.CallerLib>().CALLER(&x);
+                    context.GetOrCreate<Example.Kit.CallerLib>().CALLER(&x);
                     return [small, context.Arena.Bytes, (long)x];
                 }
             }
@@ -2030,7 +2030,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
-                    context.Get<Example.Toolkit.Core>().OUTER(&n);
+                    context.GetOrCreate<Example.Toolkit.Core>().OUTER(&n);
                     return [n, context.Arena.Depth];
                 }
             }
@@ -2077,7 +2077,7 @@ public sealed class TranslatorTests : IDisposable
                     int n = 1;
                     try
                     {
-                        context.Get<Example.Toolkit.Core>().STOPS(&n);
+                        context.GetOrCreate<Example.Toolkit.Core>().STOPS(&n);
                         return [-1, context.Arena.Depth];
                     }
                     catch (FortranStopException stop)
@@ -2130,7 +2130,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
-                    context.Get<Example.Toolkit.FirstLib>().PLAIN(&n);
+                    context.GetOrCreate<Example.Toolkit.FirstLib>().PLAIN(&n);
                     return [n, context.Arena.Depth];
                 }
             }

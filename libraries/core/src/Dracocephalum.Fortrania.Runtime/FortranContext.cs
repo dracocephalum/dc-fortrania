@@ -244,7 +244,7 @@ sealed partial class FortranContext : IDisposable
     /// one, and makes none.
     /// </summary>
     /// <remarks>
-    /// The context knows the libraries its <see cref="Get{T}"/> made and
+    /// The context knows the libraries its <see cref="GetOrCreate{T}"/> made and
     /// no other: one made by its constructor is its maker's alone. So this
     /// also tells whether a library at hand is the program's, by comparing
     /// the two.
@@ -277,7 +277,7 @@ sealed partial class FortranContext : IDisposable
     /// <typeparam name="T">The library's class.</typeparam>
     /// <returns>The library.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public T Get<T>()
+    public T GetOrCreate<T>()
         where T : class, IFortranLibrary<T>
     {
         var libraries = _libraries;

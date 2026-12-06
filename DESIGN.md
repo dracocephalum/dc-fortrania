@@ -902,7 +902,7 @@ runs and not where it finds the others.
 other.** Every emitted class says how it is made over a context, through a
 static member its interface requires, `Create`, which the translator writes
 knowing what the class's constructor takes: it asks the context for each
-library the class is given. So `Get` needs no reflection and nothing
+library the class is given. So `GetOrCreate` needs no reflection and nothing
 registered beforehand, it is to the context what resolving a singleton is
 to a container, and a program is one object to its host, the context,
 whose libraries pull in what they call into. `TryGet` gives the library
@@ -911,7 +911,7 @@ of a class where the context has made one, and makes none.
 - **A constructor adds nothing to the context.** A library made by its
   constructor is its maker's alone, and asking the context for one of its
   class makes another. A library added itself when it was made, and one
-  made by hand first was the one `Get` gave; that went with the lookup,
+  made by hand first was the one `GetOrCreate` gave; that went with the lookup,
   since a library that is given what it calls into has no use for being
   found.
 - **A second library of a class in one context is allowed, with what it
@@ -2722,7 +2722,7 @@ The runtime needs no container, and nothing in it is in the way of one:
   every context of a scope: the third rule, with nothing written for it.
 - **A context is made for a scope or for each use,** from its options
   and the `FortranIO`, and disposed with the scope.
-- **A library is asked of its context,** `context.Get<T>()`, which a
+- **A library is asked of its context,** `context.GetOrCreate<T>()`, which a
   host registers as a service of the scope where it wants a library
   injected by its type.
 - **A provider is disposable where it holds anything:**

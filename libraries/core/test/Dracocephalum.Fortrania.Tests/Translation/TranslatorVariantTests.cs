@@ -49,13 +49,13 @@ public sealed class TranslatorVariantTests : IDisposable
             public static int OnTheMachine()
             {
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                return context.Get<Example.Toolkit.Core>().WHICH();
+                return context.GetOrCreate<Example.Toolkit.Core>().WHICH();
             }
 
             private static int On(string system)
             {
                 using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system) }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                return context.Get<Example.Toolkit.Core>().WHICH();
+                return context.GetOrCreate<Example.Toolkit.Core>().WHICH();
             }
         }
         """;
@@ -206,7 +206,7 @@ public sealed class TranslatorVariantTests : IDisposable
                 private static int Run(string system, BufferPlacement placement)
                 {
                     using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), BufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                    return context.Get<Example.Toolkit.Core>().RUN();
+                    return context.GetOrCreate<Example.Toolkit.Core>().RUN();
                 }
             }
             """;

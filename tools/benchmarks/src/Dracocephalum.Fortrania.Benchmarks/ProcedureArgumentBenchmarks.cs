@@ -40,7 +40,7 @@ public unsafe class ProcedureArgumentBenchmarks : IDisposable
     {
         _io = new FortranIO(new FortranIOOptions(), FortranHeap.Native, []);
         _context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _library = _context.Get<Library>();
+        _library = _context.GetOrCreate<Library>();
     }
 
     [GlobalCleanup]
@@ -125,7 +125,7 @@ public unsafe class ProcedureArgumentBenchmarks : IDisposable
         context.Arena.Push();
         try
         {
-            return context.Get<Library>().Half(a1);
+            return context.GetOrCreate<Library>().Half(a1);
         }
         finally
         {
@@ -147,7 +147,7 @@ public unsafe class ProcedureArgumentBenchmarks : IDisposable
         }
     }
 
-    private static double ForwardByContextAlone(FortranContext context, double* a1) => context.Get<Library>().Half(a1);
+    private static double ForwardByContextAlone(FortranContext context, double* a1) => context.GetOrCreate<Library>().Half(a1);
 
     private static double ForwardByTargetAlone(object target, double* a1) => Unsafe.As<Library>(target).Half(a1);
 

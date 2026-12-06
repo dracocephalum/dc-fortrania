@@ -1116,7 +1116,7 @@ public static partial class Translator
         // The call a program makes of its main program, its class named in
         // full where it lies in a namespace other than the program's.
         private static string StartWith(Project project, Source source, Unit unit) =>
-            $"context.Get<{(source.Namespace == project.Namespace ? source.ClassName : $"global::{source.Namespace}.{source.ClassName}")}>().{unit.Name}();";
+            $"context.GetOrCreate<{(source.Namespace == project.Namespace ? source.ClassName : $"global::{source.Namespace}.{source.ClassName}")}>().{unit.Name}();";
 
         private void Emit()
         {

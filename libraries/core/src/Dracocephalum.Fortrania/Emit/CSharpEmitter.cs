@@ -132,7 +132,7 @@ internal sealed class CSharpEmitter
         }
 
         file.Line("/// <remarks>");
-        file.Line("/// A context makes the libraries of a program itself, each once, by its <c>Get</c>. Whoever");
+        file.Line("/// A context makes the libraries of a program itself, each once, by its <c>GetOrCreate</c>. Whoever");
         file.Line("/// makes one here sees to it that they are made on one another: a second library of a class");
         file.Line("/// has what it keeps between calls to itself, and shares the context's files and units,");
         file.Line("/// which may be what is wanted and is checked by nothing.");
@@ -209,7 +209,7 @@ internal sealed class CSharpEmitter
         file.Line("/// <inheritdoc/>");
         var made = given.Count == 0
             ? "context"
-            : string.Join(", ", given.Select(reference => $"context.Get<{reference.QualifiedName}>()"));
+            : string.Join(", ", given.Select(reference => $"context.GetOrCreate<{reference.QualifiedName}>()"));
         file.Line($"static {name} IFortranLibrary<{name}>.Create(FortranContext context) => new({made});");
         file.Close();
         return file.ToString();

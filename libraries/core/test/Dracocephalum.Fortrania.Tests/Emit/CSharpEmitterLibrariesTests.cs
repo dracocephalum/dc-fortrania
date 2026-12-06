@@ -17,7 +17,7 @@ public class CSharpEmitterLibrariesTests
                     System.IO.Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin"));
                 var results = new int[5];
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                var app = isMadeByHand ? new App(new Core(context)) : context.Get<App>();
+                var app = isMadeByHand ? new App(new Core(context)) : context.GetOrCreate<App>();
 
                 fixed (byte* file = name)
                 fixed (int* first = results)
@@ -36,12 +36,12 @@ public class CSharpEmitterLibrariesTests
             {
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                 var none = !context.TryGet<Core>(out _);
-                var app = context.Get<App>();
+                var app = context.GetOrCreate<App>();
                 return
                 [
                     none,
-                    ReferenceEquals(context.Get<App>(), app),
-                    ReferenceEquals(context.Get<Core>(), app.Core),
+                    ReferenceEquals(context.GetOrCreate<App>(), app),
+                    ReferenceEquals(context.GetOrCreate<Core>(), app.Core),
                     ReferenceEquals(app.Context, context),
                     ReferenceEquals(app.Core.Context, context),
                 ];
@@ -55,7 +55,7 @@ public class CSharpEmitterLibrariesTests
                     System.IO.Path.Combine(AppContext.BaseDirectory, Guid.NewGuid().ToString("N") + ".bin"));
                 var results = new int[5];
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                var first = context.Get<Core>();
+                var first = context.GetOrCreate<Core>();
                 var second = new App(new Core(context));
                 int three = 3, kept = 0;
                 first.CPUT(&three);
@@ -171,7 +171,7 @@ public class CSharpEmitterLibrariesTests
         appClass.ShouldContain("var context = libraryCore.Context;");
         appClass.ShouldContain("_Core = libraryCore;");
         appClass.ShouldContain("public global::Translated.Core Core => _Core;");
-        appClass.ShouldContain("static App IFortranLibrary<App>.Create(FortranContext context) => new(context.Get<global::Translated.Core>());");
+        appClass.ShouldContain("static App IFortranLibrary<App>.Create(FortranContext context) => new(context.GetOrCreate<global::Translated.Core>());");
         appClass.ShouldNotContain("context.Add(");
     }
 
@@ -205,7 +205,7 @@ public class CSharpEmitterLibrariesTests
         // Assert
         both.ShouldContain("public Both(global::Translated.Left libraryLeft, global::Translated.Right libraryRight)");
         both.ShouldContain("if (!ReferenceEquals(libraryRight.Context, context))");
-        both.ShouldContain("=> new(context.Get<global::Translated.Left>(), context.Get<global::Translated.Right>());");
+        both.ShouldContain("=> new(context.GetOrCreate<global::Translated.Left>(), context.GetOrCreate<global::Translated.Right>());");
     }
 
     [Fact]

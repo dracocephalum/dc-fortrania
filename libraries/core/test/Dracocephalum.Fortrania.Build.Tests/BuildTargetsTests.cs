@@ -76,7 +76,7 @@ public sealed class BuildTargetsTests : IDisposable
         using var context = new FortranContext(FortranContextOptions.Standalone, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
         try
         {
-            context.Get<Example.App.AppMain>().TOOL();
+            context.GetOrCreate<Example.App.AppMain>().TOOL();
             return 0;
         }
         catch (FortranStopException stop)
