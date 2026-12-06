@@ -275,46 +275,91 @@ public sealed class TranslationOptions
         public IDictionary<string, string> Variables { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Where a character constant is written.</summary>
+    public enum TextConstantPlacement
+    {
+        /// <summary>
+        /// In one block the library keeps, which a method reaches by the
+        /// constant's place there, with the constant beside it as a note.
+        /// It keeps a method with hundreds of constants fast and its
+        /// frame small.
+        /// </summary>
+        Block,
+
+        /// <summary>
+        /// Where it is used, as a literal of its own. The constants read
+        /// as the FORTRAN does, which suits a small program, and a method
+        /// with many of them is slower.
+        /// </summary>
+        Inline,
+    }
+
+    /// <summary>
+    /// How a <c>DO</c> loop is written that only copies one array to
+    /// another, gives every element of one the same value, or looks
+    /// through one for a value.
+    /// </summary>
+    public enum ArrayLoopForm
+    {
+        /// <summary>
+        /// With the runtime's copy, fill or search beside the loop, taken
+        /// where the run is long. It is several times as fast for a long
+        /// array, and some lines longer at each such loop.
+        /// </summary>
+        Bulk,
+
+        /// <summary>As the loop alone.</summary>
+        Plain,
+    }
+
+    /// <summary>
+    /// Whether two arguments of a procedure may be the same storage where
+    /// one of them is given a value.
+    /// </summary>
+    public enum ArgumentAliasing
+    {
+        /// <summary>
+        /// They may not, as FORTRAN 77 has it. A method keeps its scalar
+        /// arguments in locals while it runs, as a compiler of the
+        /// language may, which is faster wherever one is used in a loop.
+        /// A call of the translation that is seen to break the rule has
+        /// the procedure keep those arguments behind their addresses, and
+        /// is listed in the run's result.
+        /// </summary>
+        Forbidden,
+
+        /// <summary>
+        /// They may. Every argument is read and written through its
+        /// address each time, for sources that break the rule where the
+        /// translator cannot see it: in calls from outside the
+        /// translation.
+        /// </summary>
+        Allowed,
+    }
+
     /// <summary>
     /// What changes the code a translation writes, and neither what is
-    /// translated nor where: each a choice between two ways of writing the
-    /// same program, with what it costs and what it gives.
+    /// translated nor where. Each is named for a question about the code,
+    /// and its values are the answers; the answer of settings that give
+    /// none is the first, which is the fastest.
     /// </summary>
     public sealed class EmitOptions
     {
-        /// <summary>
-        /// Gets or sets a value indicating whether each character constant is
-        /// written where it is used, as a literal of its own. Unless set, a
-        /// library keeps its constants in one block and a method reaches each
-        /// by its place there, with the constant beside it as a note. That is
-        /// what keeps a method with hundreds of constants fast and its frame
-        /// small; written where they are used, the constants read as the
-        /// FORTRAN does, which suits a small program.
-        /// </summary>
-        public bool InlineTextConstants { get; set; }
+        /// <summary>Gets or sets where a character constant is written; in the library's block unless set.</summary>
+        public TextConstantPlacement TextConstantPlacement { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating whether a <c>DO</c> loop that only
-        /// copies one array to another, or gives every element of one the same
-        /// value, is written as the loop alone. Unless set, such a loop has the
-        /// runtime's copy or fill beside it, taken where the run is long: that
-        /// is several times as fast for a long array and makes the code some
-        /// lines longer at each such loop.
+        /// Gets or sets how a <c>DO</c> loop that only copies, fills or
+        /// looks through an array is written; with the runtime's way
+        /// beside it unless set.
         /// </summary>
-        public bool PlainArrayLoops { get; set; }
+        public ArrayLoopForm ArrayLoopForm { get; set; }
 
         /// <summary>
-        /// Gets or sets a value indicating whether two arguments of a procedure
-        /// of these sources may be the same storage where one of them is given
-        /// a value, which FORTRAN 77 forbids. Unless set, a method keeps its
-        /// scalar arguments in locals while it runs, as a compiler of the
-        /// language may, which is faster wherever one is used in a loop; a call
-        /// of the translation that is seen to break the rule has the procedure
-        /// keep those arguments behind their addresses, and is listed in the
-        /// run's result. Set, every argument is read and written through its
-        /// address each time, for sources that break the rule where the
-        /// translator cannot see it: in calls from outside the translation.
+        /// Gets or sets whether two arguments of a procedure of these
+        /// sources may be the same storage where one of them is given a
+        /// value; not unless set, as FORTRAN 77 has it.
         /// </summary>
-        public bool AllowsArgumentAliasing { get; set; }
+        public ArgumentAliasing ArgumentAliasing { get; set; }
     }
 }

@@ -45,12 +45,12 @@ public class TranslationOptionsTests
             """
             {
               "output": ".",
-              "emit": { "inlineTextConstants": true, "plainArrayLoops": true, "allowsArgumentAliasing": true },
+              "emit": { "textConstantPlacement": "inline", "arrayLoopForm": "plain", "argumentAliasing": "allowed" },
             }
             """;
         const string AtTheRoot =
             """
-            { "output": ".", "plainArrayLoops": true }
+            { "output": ".", "arrayLoopForm": "plain" }
             """;
 
         // Act
@@ -58,8 +58,10 @@ public class TranslationOptionsTests
         var unset = TranslationOptions.Parse("""{ "output": "." }""").Emit;
 
         // Assert
-        (emit.InlineTextConstants, emit.PlainArrayLoops, emit.AllowsArgumentAliasing).ShouldBe((true, true, true));
-        (unset.InlineTextConstants, unset.PlainArrayLoops, unset.AllowsArgumentAliasing).ShouldBe((false, false, false));
+        (emit.TextConstantPlacement, emit.ArrayLoopForm, emit.ArgumentAliasing).ShouldBe(
+            (TranslationOptions.TextConstantPlacement.Inline, TranslationOptions.ArrayLoopForm.Plain, TranslationOptions.ArgumentAliasing.Allowed));
+        (unset.TextConstantPlacement, unset.ArrayLoopForm, unset.ArgumentAliasing).ShouldBe(
+            (TranslationOptions.TextConstantPlacement.Block, TranslationOptions.ArrayLoopForm.Bulk, TranslationOptions.ArgumentAliasing.Forbidden));
         Should.Throw<JsonException>(() => TranslationOptions.Parse(AtTheRoot));
     }
 
