@@ -944,7 +944,7 @@ public sealed class TranslatorTests : IDisposable
         Text("out/Example.Toolkit/Generated/Core/TWO.g.cs").ShouldContain("_text + 8 /* \"2* /\\\"q\" */, 5);");
         var block = Text("out/Example.Toolkit/Generated/Core/Core.Text.g.cs");
         block.ShouldContain("\"first\\0\\0\\02*/\\\"q\\0\\0\\0\"u8);");
-        block.ShouldContain("set \"textConstantPlacement\": \"inline\" under \"emit\" in the translation's settings");
+        block.ShouldContain("set \"textConstantPooling\": \"disabled\" under \"emit\" in the translation's settings");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs").ShouldNotContain("_textBlock");
 
         var compiled = TranslatedProgram.FromSources(
@@ -963,7 +963,7 @@ public sealed class TranslatorTests : IDisposable
                   END
             """);
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
-        settings[0].Part.Emit.TextConstantPlacement = TranslationOptions.TextConstantPlacement.Inline;
+        settings[0].Part.Emit.TextConstantPooling = TranslationOptions.TextConstantPooling.Disabled;
 
         // Act
         var result = Translate(settings);
@@ -1212,7 +1212,7 @@ public sealed class TranslatorTests : IDisposable
         // Assert
         result.Succeeded.ShouldBeTrue();
         var copy = Text("out/Example.Toolkit/Generated/Core/COPY.g.cs");
-        copy.ShouldContain("/* A long run is done at once and a short one by the loop; \"arrayLoopForm\": \"plain\" under \"emit\" in the translation's settings writes the loop alone. */");
+        copy.ShouldContain("/* A long run is done at once and a short one by the loop; \"arrayLoopOptimization\": \"disabled\" under \"emit\" in the translation's settings writes the loop alone. */");
         copy.ShouldContain("if (ShouldMoveElements(a, b, _last1))");
         copy.ShouldContain("i = MoveElements(a, b, _last1);");
         copy.ShouldContain("b[i - 1] = a[i - 1];");
@@ -1279,7 +1279,7 @@ public sealed class TranslatorTests : IDisposable
             }
             """;
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
-        settings[0].Part.Emit.ArrayLoopForm = keepsLoops ? TranslationOptions.ArrayLoopForm.Plain : TranslationOptions.ArrayLoopForm.Bulk;
+        settings[0].Part.Emit.ArrayLoopOptimization = keepsLoops ? TranslationOptions.ArrayLoopOptimization.Disabled : TranslationOptions.ArrayLoopOptimization.Enabled;
 
         // Act
         var result = Translate(settings);
@@ -1291,12 +1291,12 @@ public sealed class TranslatorTests : IDisposable
         if (keepsLoops)
         {
             known.ShouldNotContain("Elements(");
-            known.ShouldNotContain("arrayLoopForm");
+            known.ShouldNotContain("arrayLoopOptimization");
             known.ShouldMatch(@"for \(i = 1; i <= (n|24); i \+= 1\)");
         }
         else
         {
-            known.ShouldContain("/* A loop that fills, done at once; \"arrayLoopForm\": \"plain\" under \"emit\" in the translation's settings writes the loop. */");
+            known.ShouldContain("/* A loop that fills, done at once; \"arrayLoopOptimization\": \"disabled\" under \"emit\" in the translation's settings writes the loop. */");
             known.ShouldContain("i = FillElements(b, 20, 2.0);");
             known.ShouldMatch(@"i = FillElements\(c, (n|24), \*v\);");
             known.ShouldNotContain("LongRun");

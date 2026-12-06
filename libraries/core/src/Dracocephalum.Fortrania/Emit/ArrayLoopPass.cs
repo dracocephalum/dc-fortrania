@@ -41,7 +41,7 @@ namespace Dracocephalum.Fortrania.Emit;
 internal static class ArrayLoopPass
 {
     /// <summary>The setting that leaves such loops as they are, as a translation's settings file spells it.</summary>
-    public const string Setting = "\"arrayLoopForm\": \"plain\"";
+    public const string Setting = "\"arrayLoopOptimization\": \"disabled\"";
 
     private const string ShouldMove = "ShouldMoveElements";
     private const string Move = "MoveElements";
