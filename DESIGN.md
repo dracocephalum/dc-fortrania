@@ -868,6 +868,20 @@ program, and see the same unit under the same number. Two contexts are two
 programs that know nothing of each other, on as many threads. The class's
 one file that belongs to no unit holds that constructor.
 
+**Every translated class derives from `FortranLibrary`, and is an
+`IFortranLibrary`.** What is the same for every library is the runtime's
+and written once: its context, `Context`, the refusal of a context that
+is not there, and the making of a library on those it calls into, which
+holds them to one context. What a library computes and what it keeps
+between calls is its own class's, with the context's memory, its input
+and output and its working buffers kept in fields of its own as they
+were, since its procedures read them on every call. `IFortranLibrary` is
+what every library is, whatever its class, for code that holds libraries
+of several; `IFortranLibrary<TSelf>` adds how a context makes one of a
+class. What a library's class is apart from any instance, its name and
+its program units, is `FortranLibraryInfo`, which had the name
+`FortranLibrary` until an instance's base class took it.
+
 **A library is given the libraries it calls into, and asks its context for
 none.** The emitter is told which other libraries the one it writes calls,
 and a name the library does not define itself is looked for in them. Such
@@ -886,7 +900,8 @@ runs and not where it finds the others.
   of another project was made on is in that project's summary, with its
   procedures.
 - **Those it is given are of one context, or the constructor refuses**,
-  naming the first that is of another. What a context holds for all its
+  naming the library that is of another and the one it differs from; the
+  class every library derives from does it. What a context holds for all its
   libraries is then theirs together: the files and their units, the
   working buffers, and `COMMON` storage when that is translated, which
   FORTRAN shares by name across a program.
@@ -1315,7 +1330,7 @@ What the class is, and what was left out:
   library's class directly, where the method has that name. A unit with
   `ENTRY` statements has one, and so has a unit written for several
   platforms, in the file of the methods that choose between its variants.
-- **`FortranLibrary.ProgramUnits` lists a library's**, by looking at what
+- **`FortranLibraryInfo.ProgramUnits` lists a library's**, by looking at what
   is nested in its class, so nothing is searched.
 - **It says nothing of which program is running.** The instance is the
   same for every context; the context is known to the runtime already,

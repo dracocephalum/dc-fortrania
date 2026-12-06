@@ -309,7 +309,7 @@ public sealed class TranslatorTests : IDisposable
 
         // Assert
         result.Succeeded.ShouldBeTrue();
-        Text("out/Example.Core/Generated/Core/CoreLibrary.g.cs").ShouldContain("public unsafe partial class CoreLibrary : IFortranLibrary<CoreLibrary>");
+        Text("out/Example.Core/Generated/Core/CoreLibrary.g.cs").ShouldContain("public unsafe partial class CoreLibrary : FortranLibrary, IFortranLibrary<CoreLibrary>");
     }
 
     [Fact]

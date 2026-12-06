@@ -6,20 +6,19 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// A translated library, which a context can make for itself the first
-/// time it is asked for. Every class the translator emits is one.
+/// A translated library as one program has it: an instance of a class the
+/// translator emitted, made over a context. It is what every such
+/// instance is, whatever its class, for code that holds libraries of
+/// several classes; <see cref="IFortranLibrary{TSelf}"/> adds how a
+/// context makes one of a class.
 /// </summary>
-/// <typeparam name="TSelf">The library's own class.</typeparam>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
 public
 #endif
-interface IFortranLibrary<TSelf>
-    where TSelf : class, IFortranLibrary<TSelf>
+interface IFortranLibrary
 {
-    /// <summary>Makes the library as part of a program.</summary>
-    /// <param name="context">What the libraries of the program share.</param>
-    /// <returns>The library, made on the context's libraries of the classes it calls into.</returns>
-    static abstract TSelf Create(FortranContext context);
+    /// <summary>Gets the context of the program the library is part of.</summary>
+    FortranContext Context { get; }
 }
