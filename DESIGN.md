@@ -858,32 +858,84 @@ counting only what the translation takes itself:
 **A translated library computes, and is handed everything else.** What the
 libraries a FORTRAN program is linked from share, they share because they
 are one process: one set of units, one screen and keyboard. Here that is a
-`FortranContext`, and a translated class is made over one: its constructor
-takes the context, keeps the context's memory and its input and output,
-and adds itself to the context. Beyond what its routines keep between
-calls, an instance owns nothing and decides nothing; whoever makes the
-context chooses where files come from and where the screen goes, and
+`FortranContext`, and a translated class is made over one: a library that
+calls into no other takes the context in its constructor, and keeps the
+context's memory and its input and output. Beyond what its routines keep
+between calls, an instance owns nothing and decides nothing; whoever makes
+the context chooses where files come from and where the screen goes, and
 disposes it. Two libraries made over one context are two parts of one
 program, and see the same unit under the same number. Two contexts are two
 programs that know nothing of each other, on as many threads. The class's
 one file that belongs to no unit holds that constructor.
 
-**A call into another library is a call on that library's instance.** The
-emitter is told which other libraries the one it writes may call, and a
-name the library does not define itself is looked for in them. Such a call
-is written on a member of the class that gives the other library, and that
-member asks the context for it the first time it is used and keeps it. It
-is asked then and not when the class is made, so the libraries of a program
-need no order, and two may call each other, as two libraries linked into
-one FORTRAN program may.
+**A library is given the libraries it calls into, and asks its context for
+none.** The emitter is told which other libraries the one it writes calls,
+and a name the library does not define itself is looked for in them. Such
+a call is written on a field of the class that holds the other library,
+which the constructor was given. So what a library calls into is said by
+its constructor and found by nothing, and the context is where a library
+runs and not where it finds the others.
 
-**A context makes a library the first time it is asked for it.** Every
-emitted class says how it is made over a context, through a static member
-its interface requires, so `Get` needs no reflection and nothing registered
-beforehand: it is to the context what resolving a singleton is to a
-container. A program is then one object to its host, the context, and
-whatever it calls pulls in what it needs. A library made by hand first is
-the one `Get` gives, which leaves room for a class derived from a library's.
+- **It is given only those that none of the others reaches, and reads the
+  rest from them.** Each class has a property for every library it was
+  made on, as it has its context: a test program that calls its
+  utilities, and with them the library they are written for, takes the
+  utilities alone, `new TSpiceMain(testUtil)`, and reads the library from
+  them. Whoever makes the libraries of a program by hand cannot then give
+  two of them different libraries of one class. Which library a library
+  of another project was made on is in that project's summary, with its
+  procedures.
+- **Those it is given are of one context, or the constructor refuses**,
+  naming the first that is of another. What a context holds for all its
+  libraries is then theirs together: the files and their units, the
+  working buffers, and `COMMON` storage when that is translated, which
+  FORTRAN shares by name across a program.
+- **Two libraries that call each other are refused when they are
+  translated**, each named, with the advice to declare their sources as
+  one library: neither could be made first. It can only happen within a
+  project, where the settings chose the split, and projects that call
+  each other were refused already. Sources of one library call each other
+  as they like. They were allowed while a library asked its context for
+  the other on first use; no library translated so far had them.
+
+**A context makes a library the first time it is asked for it, and knows no
+other.** Every emitted class says how it is made over a context, through a
+static member its interface requires, `Create`, which the translator writes
+knowing what the class's constructor takes: it asks the context for each
+library the class is given. So `GetOrCreate` needs no reflection and nothing
+registered beforehand, it is to the context what resolving a singleton is
+to a container, and a program is one object to its host, the context,
+whose libraries pull in what they call into. `TryGet` gives the library
+of a class where the context has made one, and makes none.
+
+- **A constructor adds nothing to the context.** A library made by its
+  constructor is its maker's alone, and asking the context for one of its
+  class makes another. A library added itself when it was made, and one
+  made by hand first was the one `GetOrCreate` gave; that went with the lookup,
+  since a library that is given what it calls into has no use for being
+  found.
+- **A second library of a class in one context is allowed, with what it
+  shares as its limit**, and each constructor says so in its remarks:
+  whoever makes one sees to it that the libraries of a program are made
+  on one another. What a program does with two libraries of a class is
+  its author's to decide, who knows the FORTRAN, and this is the whole of
+  the choice:
+
+  | | They share | Each has its own |
+  |---|---|---|
+  | Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, working buffers, `COMMON` when it is translated | what a library saves, its `SAVE` and `DATA` |
+  | Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, working buffers, what a library saves |
+
+- **What works so is a library that keeps what it knows in `SAVE` and
+  opens no file**: two generators of random numbers, two solvers each
+  with a problem of its own, where FORTRAN has the routines copied under
+  other names. What does not is one that keeps a table of the files it
+  opened, which neither knows of the other's: a library that asks whether
+  a file is open is told of the other's unit, and a `STOP` in either ends
+  the program of both. Files and the screen are not kept apart for them
+  on purpose: units and a screen of its own are most of what a context
+  is, so a library that wants them wants a context.
+- **Its memory goes back with the context**, and not before.
 
 **A context can be named by a number, and none is there by default.**
 Code that is not .NET cannot hold an object, so a context gives a handle
@@ -1110,21 +1162,50 @@ capture written by mistake. Not translated yet are a statement function of
 type `CHARACTER`, an argument of assumed length, and a logical argument
 passed on to a procedure.
 
-**A procedure is passed as a function pointer that takes the program's
-context first.** C# gives no address of an instance method, so the unit
-that passes a procedure of the program has a static forwarder to it in its
-own file, which takes the context and then the procedure's arguments, finds
-the procedure's library in the context, and calls it; the forwarder's
-address is what is passed. Calling through the pointer is an indirect call
-with the context in front. Nothing is allocated, as a delegate over an
-instance method would be on every pass. It is the context in front and not
-the library, because the procedure passed may belong to another library
-than the one that calls it, a routine of the program's own handed to a
-routine of the library it uses, and the context is what both have. Finding
-a library in a context is one load from a list, at a place fixed for the
-library's class. The same argument lets a layer above bridge to anything
-else: it keeps a native pointer or a delegate where the forwarder it passes
-can find it.
+**A procedure is passed as its address and what it belongs to.** C# gives
+no address of an instance method, so the unit that passes a procedure of
+the program has a static forwarder to it in its own file, and passes two
+values, as a text is its address and its length: the forwarder's address,
+and the library that has the procedure. The forwarder takes that object
+first and then the procedure's arguments, and calls the procedure on it.
+A unit that is passed a procedure has a parameter for each, the second
+named for the first, `udstep` and `udstep_target`, and calls through the
+pointer with what came with it in front.
+
+- **Nothing is allocated, and nothing is looked up.** A delegate over an
+  instance method would be made on every pass. The forwarder was given the
+  context in front, and asked it for the procedure's library, one load
+  from a list; it is given the library now, which costs nothing and
+  reaches the instance that passed the procedure, where a context has two
+  of a class.
+- **It is an `object`, since whoever calls through the pointer cannot know
+  whose it is**: the procedure passed may belong to another library than
+  the one that calls it, a routine of the program's own handed to a
+  routine of the library it uses. The forwarder knows, and takes it as
+  its library without a check, `Unsafe.As`: a forwarder is private to the
+  translation, which always passes it with the library it is of, so a
+  wrong object there is a fault of the translator's and not of a
+  program's.
+- **A host passes a method of its own with any object**, which the method
+  is given first: its own state, the context, a delegate that a layer
+  above it calls. A layer that takes procedures of another form, a
+  pointer with nothing in front as a C program has it, passes a method of
+  its own with that pointer wrapped as its object.
+- **A procedure is passed on with the object it came with.** A host's
+  method that is itself given a procedure, as a routine that says whether
+  a function passed to it is decreasing is, has both, and calls or passes
+  on the one with the other; nothing checks that it does.
+- **Measured**, `ProcedureArgumentBenchmarks`: a call through the pointer
+  takes 0.87 of what it took where the forwarder only calls, and 0.95 to
+  0.98 with the copy of the arena a forwarder opens, which is most of
+  the call. Neither is a finding by the rule for one; it is not slower.
+  The reference sources' test program runs as fast as it did, 462.7 s
+  summed over its families against 462.6 s, the mean of three runs each.
+
+A forwarder still opens a copy of the arena around the call, since the
+procedure may call back into a library whose chain of calls is still
+running. A host's method that calls back into a library does the same, on
+the context it knows.
 
 **The pointer is typed where the unit calls it, and `void*` where it does
 not.** The language checks nothing about a procedure argument, and a unit
@@ -2641,7 +2722,7 @@ The runtime needs no container, and nothing in it is in the way of one:
   every context of a scope: the third rule, with nothing written for it.
 - **A context is made for a scope or for each use,** from its options
   and the `FortranIO`, and disposed with the scope.
-- **A library is asked of its context,** `context.Get<T>()`, which a
+- **A library is asked of its context,** `context.GetOrCreate<T>()`, which a
   host registers as a service of the scope where it wants a library
   injected by its type.
 - **A provider is disposable where it holds anything:**

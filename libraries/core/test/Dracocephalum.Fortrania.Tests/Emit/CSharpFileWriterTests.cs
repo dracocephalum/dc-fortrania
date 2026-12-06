@@ -25,7 +25,7 @@ public class CSharpFileWriterTests
             ["FortranContext context"],
             [],
             [],
-            [new TreeStatement.Evaluate(new TreeExpression.MemberCall(new TreeExpression.Call("context.Get<Library>", []), "SECOND", []))])
+            [new TreeStatement.Evaluate(new TreeExpression.MemberCall(new TreeExpression.Call("context.GetOrCreate<Library>", []), "SECOND", []))])
         {
             IsPublic = false,
             IsStatic = true,
@@ -82,7 +82,7 @@ public class CSharpFileWriterTests
                     return _state;
                 }
 
-                private static void _FIRST_passes_SECOND(FortranContext context) => context.Get<Library>().SECOND();
+                private static void _FIRST_passes_SECOND(FortranContext context) => context.GetOrCreate<Library>().SECOND();
 
                 // About the first.
                 public void FIRST(int* n)

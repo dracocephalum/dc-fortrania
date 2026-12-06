@@ -117,12 +117,12 @@ public sealed class TranslatorTests : IDisposable
         library.ShouldNotContain("ProjectReference");
         library.ShouldNotContain("TreatWarningsAsErrors");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs").ShouldNotContain("ToolMain");
-        Text("out/Example.Tool/Generated/ToolMain/ToolMain.g.cs").ShouldContain("_library_Core");
+        Text("out/Example.Tool/Generated/ToolMain/ToolMain.g.cs").ShouldContain("libraryCore");
 
         var program = Text("out/Example.Tool/Example.Tool.csproj");
         program.ShouldContain("<OutputType>Exe</OutputType>");
         program.ShouldContain("<ProjectReference Include=\"../Example.Toolkit/Example.Toolkit.csproj\" />");
-        Text("out/Example.Tool/Program.cs").ShouldContain("context.Get<ToolMain>().TOOL();");
+        Text("out/Example.Tool/Program.cs").ShouldContain("context.GetOrCreate<ToolMain>().TOOL();");
         Text("out/Example.Tool/Generated/ToolMain/TOOL.g.cs").ShouldContain("_Core.CPUT(Arg(&_i1, 5));");
 
         var compiled = TranslatedProgram.FromSources(
@@ -229,7 +229,7 @@ public sealed class TranslatorTests : IDisposable
         refused.Messages.ShouldHaveSingleItem().Text.ShouldBe("The project Example.Tool has 2 main programs, OTHER, TOOL; name the one its program starts with as the entry.");
         refused.Written.ShouldBeEmpty();
         accepted.Succeeded.ShouldBeTrue();
-        Text("out/Example.Tool/Program.cs").ShouldContain("context.Get<ToolMain>().OTHER();");
+        Text("out/Example.Tool/Program.cs").ShouldContain("context.GetOrCreate<ToolMain>().OTHER();");
         File.Exists(Path.Combine(_root, "out/Example.Toolkit/Program.cs")).ShouldBeFalse();
     }
 
@@ -379,20 +379,40 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenTranslationsCallEachOtherBothWays_ShouldRefuseAndSuggestOne()
+    public void Run_WhenTranslationsCallEachOtherBothWays_ShouldRefuseAndSuggestOneLibrary()
     {
         // Arrange
         Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
         Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
 
-        // Act
+        // Act: as two projects, as two libraries of one, and as one library.
         var apart = Translate(Settings(Project("PA", Source("A", "a/*.f")), Project("PB", Source("B", "b/*.f"))));
         var together = Translate(Settings(Project("PAB", Source("A", "a/*.f"), Source("B", "b/*.f"))));
+        var asOne = Translate(Settings(Project("POne", Source("AB", "a/*.f", "b/*.f"))));
 
         // Assert
         apart.Succeeded.ShouldBeFalse();
         apart.Messages.ShouldHaveSingleItem().Text.ShouldStartWith("The project PA calls into itself by way of the projects it calls into");
-        together.Succeeded.ShouldBeTrue();
+        together.Succeeded.ShouldBeFalse();
+        together.Messages.ShouldHaveSingleItem().Text.ShouldBe(
+            "The libraries A and B of the project PAB call each other, and a library is made on those it calls into; declare their sources as one library.");
+        asOne.Succeeded.ShouldBeTrue(string.Join('\n', asOne.Messages));
+    }
+
+    [Fact]
+    public void Run_WhenThreeLibrariesCallInARing_ShouldRefuseThem()
+    {
+        // Arrange: A calls B, B calls C and C calls A, none of them the next one back.
+        Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
+        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      CALL CONE ( N )\n      END\n");
+        Put("c/c.f", "      SUBROUTINE CONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
+
+        // Act
+        var result = Translate(Settings(Project("Ring", Source("A", "a/*.f"), Source("B", "b/*.f"), Source("C", "c/*.f"))));
+
+        // Assert
+        result.Succeeded.ShouldBeFalse();
+        result.Messages.ShouldAllBe(message => message.Text.Contains("call each other"));
     }
 
     [Fact]
@@ -843,7 +863,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
-                    context.Get<Example.Toolkit.Core>().TOP(&result);
+                    context.GetOrCreate<Example.Toolkit.Core>().TOP(&result);
                     return (result, context.Arena.Bytes);
                 }
             }
@@ -926,7 +946,7 @@ public sealed class TranslatorTests : IDisposable
                 public static int Check()
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                    return context.Get<Example.Toolkit.Core>().CHECK();
+                    return context.GetOrCreate<Example.Toolkit.Core>().CHECK();
                 }
             }
             """;
@@ -1016,7 +1036,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var i = 3;
-                    return context.Get<Example.Toolkit.Core>().COUNT(AddrOf("U"u8), 1, AddrOf("J2000   "u8), 8, AddrOf("J2000"u8), 5, &i);
+                    return context.GetOrCreate<Example.Toolkit.Core>().COUNT(AddrOf("U"u8), 1, AddrOf("J2000   "u8), 8, AddrOf("J2000"u8), 5, &i);
                 }
             }
             """;
@@ -1081,7 +1101,7 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var target = stackalloc byte[10];
                     var n = 3;
-                    context.Get<Example.Toolkit.Core>().TURN(AddrOf("ABC"u8), 3, target, 10, &n);
+                    context.GetOrCreate<Example.Toolkit.Core>().TURN(AddrOf("ABC"u8), 3, target, 10, &n);
                     return Encoding.ASCII.GetString(target, 10);
                 }
             }
@@ -1154,7 +1174,7 @@ public sealed class TranslatorTests : IDisposable
                 public static string Run(string what, int count, int shift)
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                    var library = context.Get<Example.Toolkit.Core>();
+                    var library = context.GetOrCreate<Example.Toolkit.Core>();
                     var a = stackalloc double[40];
                     for (var index = 0; index < 40; index++)
                     {
@@ -1200,7 +1220,7 @@ public sealed class TranslatorTests : IDisposable
 
                     var count = 18;
                     var last = 0;
-                    context.Get<Example.Toolkit.Core>().COPY(a + 3, &count, a, &last);
+                    context.GetOrCreate<Example.Toolkit.Core>().COPY(a + 3, &count, a, &last);
                     return last + ":" + string.Join(",", new System.Span<double>(a, 16).ToArray());
                 }
             }
@@ -1274,7 +1294,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     var first = 5.0;
-                    return context.Get<Example.Toolkit.Core>().KNOWN(&first);
+                    return context.GetOrCreate<Example.Toolkit.Core>().KNOWN(&first);
                 }
             }
             """;
@@ -1780,12 +1800,11 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenAProjectIsMadeOfTwoSettingsFiles_ShouldTranslateThemAsOneWhoseSourcesCallEachOtherBothWays()
+    public void Run_WhenAProjectIsMadeOfTwoSettingsFiles_ShouldTranslateThemAsOneWhoseSourcesCallAcrossThem()
     {
-        // Arrange: each settings file's source calls into the other's, which
-        // two projects could not do.
+        // Arrange: one settings file's source calls into the other's.
         Put("a/a.f", "      SUBROUTINE AONE ( N )\n      INTEGER N\n      CALL BONE ( N )\n      END\n");
-        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      IF ( N .GT. 0 ) CALL AONE ( N - 1 )\n      END\n");
+        Put("b/b.f", "      SUBROUTINE BONE ( N )\n      INTEGER N\n      N = N + 1\n      END\n");
         var project = new TranslationProject
         {
             Name = "Example.Both",
@@ -1929,9 +1948,9 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
-                    context.Get<Example.Kit.SmallLib>().SMALL(&x);
+                    context.GetOrCreate<Example.Kit.SmallLib>().SMALL(&x);
                     var small = context.Arena.Bytes;
-                    context.Get<Example.Kit.CallerLib>().CALLER(&x);
+                    context.GetOrCreate<Example.Kit.CallerLib>().CALLER(&x);
                     return [small, context.Arena.Bytes, (long)x];
                 }
             }
@@ -2011,7 +2030,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
-                    context.Get<Example.Toolkit.Core>().OUTER(&n);
+                    context.GetOrCreate<Example.Toolkit.Core>().OUTER(&n);
                     return [n, context.Arena.Depth];
                 }
             }
@@ -2058,7 +2077,7 @@ public sealed class TranslatorTests : IDisposable
                     int n = 1;
                     try
                     {
-                        context.Get<Example.Toolkit.Core>().STOPS(&n);
+                        context.GetOrCreate<Example.Toolkit.Core>().STOPS(&n);
                         return [-1, context.Arena.Depth];
                     }
                     catch (FortranStopException stop)
@@ -2111,7 +2130,7 @@ public sealed class TranslatorTests : IDisposable
                 {
                     using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
-                    context.Get<Example.Toolkit.FirstLib>().PLAIN(&n);
+                    context.GetOrCreate<Example.Toolkit.FirstLib>().PLAIN(&n);
                     return [n, context.Arena.Depth];
                 }
             }

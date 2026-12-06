@@ -30,13 +30,15 @@ public class CSharpEmitterProcedureArgumentTests
                 return [integers[0], integers[1], integers[2]];
             }
 
-            private static double Half(FortranContext context, double* x) => *x / 2;
+            // What is passed with the method is given to it first: here what it divides by.
+            private static double Divide(object by, double* x) => *x / (double)by;
 
             public static double[] FromCSharp()
             {
                 using var library = new Standalone();
                 double two = 2.0;
-                return [library.APPLY(&Half, &two), library.RELAY((delegate*<FortranContext, double*, double>)&Half, &two)];
+                object by = 2.0;
+                return [library.APPLY(&Divide, by, &two), library.RELAY((delegate*<object, double*, double>)&Divide, by, &two)];
             }
         """;
 
@@ -51,13 +53,14 @@ public class CSharpEmitterProcedureArgumentTests
         Program.Value.Run<int[]>("Integers").ShouldBe([8, 11, 0]);
 
     // The reference compiler has no part in this one: the function passed
-    // is a static method of the test's own, of the shape the parameter asks.
+    // is a static method of the test's own, of the shape the parameter asks,
+    // and the object passed with it is one of the test's too.
     [Fact]
-    public void Run_WhenAMethodOfTheCallersOwnIsPassed_ShouldCallIt() =>
+    public void Run_WhenAMethodOfTheCallersOwnIsPassed_ShouldCallItWithTheObjectPassedWithIt() =>
         Program.Value.Run<double[]>("FromCSharp").ShouldBe([2.5, 2.5]);
 
     [Fact]
-    public void Emit_WhenAUnitCallsAProcedureItIsPassed_ShouldTypeThePointerAndPassTheInstanceFirst()
+    public void Emit_WhenAUnitCallsAProcedureItIsPassed_ShouldTypeThePointerAndPassWhatCameWithItFirst()
     {
         // Act
         var files = TranslatedProgram.Translate(ProcedureArgumentSample.Source);
@@ -65,16 +68,16 @@ public class CSharpEmitterProcedureArgumentTests
         // Assert
         files[5].ShouldContain(
             """
-                public double APPLY(delegate*<FortranContext, double*, double> f, double* x)
+                public double APPLY(delegate*<object, double*, double> f, object f_target, double* x)
                 {
                     double apply = 0;
                     double _d1 = 0;
-                    apply = f(_context, x) + f(_context, Arg(&_d1, *x + 1.0));
+                    apply = f(f_target, x) + f(f_target, Arg(&_d1, *x + 1.0));
                     return apply;
                 }
             """.ReplaceLineEndings("\n"),
             Case.Sensitive);
-        files[8].ShouldContain("public int COUNTS(delegate*<FortranContext, int*, bool> p, delegate*<FortranContext, byte*, int, int*, byte*> t, int* n)");
+        files[8].ShouldContain("public int COUNTS(delegate*<object, int*, bool> p, object p_target, delegate*<object, byte*, int, int*, byte*> t, object t_target, int* n)");
     }
 
     [Fact]
@@ -86,10 +89,10 @@ public class CSharpEmitterProcedureArgumentTests
         // Assert
         file.ShouldContain(
             """
-                public double RELAY(void* f, double* x)
+                public double RELAY(void* f, object f_target, double* x)
                 {
                     double relay = 0;
-                    relay = APPLY((delegate*<FortranContext, double*, double>)f, x);
+                    relay = APPLY((delegate*<object, double*, double>)f, f_target, x);
                     return relay;
                 }
             """.ReplaceLineEndings("\n"),
@@ -103,9 +106,9 @@ public class CSharpEmitterProcedureArgumentTests
         var file = TranslatedProgram.Translate(ProcedureArgumentSample.Source)[9];
 
         // Assert
-        file.ShouldContain("public double TWOWAY(void* f, double* x, int* n)");
-        file.ShouldContain("twoway = ((delegate*<FortranContext, double*, double>)f)(_context, x);");
-        file.ShouldContain("twoway = ((delegate*<FortranContext, int*, double>)f)(_context, n);");
+        file.ShouldContain("public double TWOWAY(void* f, object f_target, double* x, int* n)");
+        file.ShouldContain("twoway = ((delegate*<object, double*, double>)f)(f_target, x);");
+        file.ShouldContain("twoway = ((delegate*<object, int*, double>)f)(f_target, n);");
     }
 
     [Fact]
@@ -117,25 +120,26 @@ public class CSharpEmitterProcedureArgumentTests
         // Assert
         file.ShouldContain(
             """
-                private static double _DRIVER_passes_SQUARE(FortranContext context, double* a1)
+                private static double _DRIVER_passes_SQUARE(object target, double* a1)
                 {
-                    context.Arena.Push();
+                    Library library = Unsafe.As<Library>(target);
+                    library.Context.Arena.Push();
                     try
                     {
-                        return context.Get<Library>().SQUARE(a1);
+                        return library.SQUARE(a1);
                     }
                     finally
                     {
-                        context.Arena.Pop();
+                        library.Context.Arena.Pop();
                     }
                 }
 
             """.ReplaceLineEndings("\n"));
-        file.ShouldContain("    private static byte* _DRIVER_passes_TAG(FortranContext context, byte* result, int result_len, int* a1)\n");
-        file.ShouldContain("            return context.Get<Library>().TAG(result, result_len, a1);\n");
+        file.ShouldContain("    private static byte* _DRIVER_passes_TAG(object target, byte* result, int result_len, int* a1)\n");
+        file.ShouldContain("            return library.TAG(result, result_len, a1);\n");
         file.Split("private static double _DRIVER_passes_SQUARE").Length.ShouldBe(2);
-        file.ShouldContain("@out[0] = APPLY(&_DRIVER_passes_SQUARE, Arg(&_d1, 2.0));");
-        file.ShouldContain("@out[2] = RELAY((void*)(delegate*<FortranContext, double*, double>)&_DRIVER_passes_SQUARE, Arg(&_d1, 3.0));");
+        file.ShouldContain("@out[0] = APPLY(&_DRIVER_passes_SQUARE, this, Arg(&_d1, 2.0));");
+        file.ShouldContain("@out[2] = RELAY((void*)(delegate*<object, double*, double>)&_DRIVER_passes_SQUARE, this, Arg(&_d1, 3.0));");
     }
 
     [Fact]
@@ -167,10 +171,10 @@ public class CSharpEmitterProcedureArgumentTests
         var files = TranslatedProgram.Translate(Source, new EmitOptions("N", "C") { Convention = EmitConvention.F2c });
 
         // Assert
-        files[1].ShouldContain("(delegate*<FortranContext, byte*, int*, int, void> s, int* n)");
-        files[2].ShouldContain("private static void _BOTH_passes_SHOW(FortranContext context, byte* a1, int* a2, int a1_len)");
-        files[2].ShouldContain("context.Arena.Push();");
-        files[2].ShouldContain("context.Get<C>().show_(a1, a2, a1_len);");
-        files[2].ShouldContain("context.Arena.Pop();");
+        files[1].ShouldContain("(delegate*<object, byte*, int*, int, void> s, object s_target, int* n)");
+        files[2].ShouldContain("private static void _BOTH_passes_SHOW(object target, byte* a1, int* a2, int a1_len)");
+        files[2].ShouldContain("library.Context.Arena.Push();");
+        files[2].ShouldContain("library.show_(a1, a2, a1_len);");
+        files[2].ShouldContain("library.Context.Arena.Pop();");
     }
 }

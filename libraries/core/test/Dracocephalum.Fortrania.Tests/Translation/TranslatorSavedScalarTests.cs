@@ -19,7 +19,7 @@ public sealed class TranslatorSavedScalarTests : IDisposable
             public static double[] Run()
             {
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
-                var core = context.Get<Example.Toolkit.Core>();
+                var core = context.GetOrCreate<Example.Toolkit.Core>();
                 BODY
             }
         }

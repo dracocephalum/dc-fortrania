@@ -304,6 +304,7 @@ internal sealed partial class UnitEmitter
             if (IsProcedure(symbol))
             {
                 addresses.Add($"{OwnProcedureType(symbol)} {name.ToCSharpLocal()}");
+                addresses.Add($"{TargetType} {TargetName(name.ToCSharpLocal())}");
                 continue;
             }
 
@@ -517,6 +518,7 @@ internal sealed partial class UnitEmitter
         if (IsProcedure(symbol))
         {
             file.Add(new TreeStatement.Declare(OwnProcedureType(symbol), name, new TreeExpression.Null()));
+            file.Add(new TreeStatement.Declare(TargetType, TargetName(name), new TreeExpression.Local("this")));
             return;
         }
 

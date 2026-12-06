@@ -151,6 +151,11 @@ public static partial class Translator
         // is called by; empty for a source that is translated.
         public Dictionary<string, ProcedureSummary> Summarized { get; } = new(StringComparer.Ordinal);
 
+        // The libraries a source read from a summary was made on, each by
+        // its namespace and class; empty for a source that is translated,
+        // whose calls say it.
+        public List<string> SummarizedUses { get; } = [];
+
         // The namespace its class is in; one read from a summary has the
         // one the summary gives.
         public string Namespace { get; init; } = part.Namespace;
@@ -241,6 +246,7 @@ public static partial class Translator
             if (!HasErrors)
             {
                 CheckCalls();
+                CheckLibrariesCallOneWay();
                 WorkOutReferences();
                 WorkOutEffects();
                 WorkOutEntries();
@@ -901,6 +907,76 @@ public static partial class Translator
             return [.. Visible(source).Where(owners.Contains)];
         }
 
+        private static string GetQualifiedName(Source source) => source.Namespace + "." + source.ClassName;
+
+        // The libraries a library is made on, which are those it calls
+        // into: of one translated now what its calls reach, and of one read
+        // from a summary what the summary says, as far as they take part.
+        private List<Source> GetMadeOn(Source source) => source.IsSummarized
+            ? [.. source.SummarizedUses.Select(use => _sources.FirstOrDefault(other => GetQualifiedName(other) == use)).OfType<Source>()]
+            : Used(source);
+
+        // What a library's class is told of the libraries it calls into.
+        // It is given only those that none of the others reaches, and
+        // reads the rest from them, each library showing those it was made
+        // on: so whoever makes the libraries of a program by hand cannot
+        // give two of them different libraries of one class.
+        private IReadOnlyList<LibraryReference> ReferTo(Source source)
+        {
+            var used = Used(source);
+
+            HashSet<Source> Reach(Source from)
+            {
+                var reached = new HashSet<Source>();
+                var next = new Queue<Source>(GetMadeOn(from));
+                while (next.TryDequeue(out var other))
+                {
+                    if (reached.Add(other))
+                    {
+                        foreach (var further in GetMadeOn(other))
+                        {
+                            next.Enqueue(further);
+                        }
+                    }
+                }
+
+                return reached;
+            }
+
+            var reach = used.ToDictionary(other => other, Reach);
+            var given = used.Where(other => !used.Any(another => another != other && reach[another].Contains(other))).ToList();
+
+            // The shortest way to a library from one that is given, by
+            // the properties each library has of those it was made on.
+            string? ReadFrom(Source wanted)
+            {
+                if (given.Contains(wanted))
+                {
+                    return null;
+                }
+
+                var seen = new HashSet<Source>();
+                var next = new Queue<(Source Library, string Path)>(given.Select(other => (other, LibraryReference.GetParameter(other.ClassName))));
+                while (next.TryDequeue(out var at))
+                {
+                    foreach (var further in GetMadeOn(at.Library).Where(seen.Add))
+                    {
+                        var path = at.Path + "." + further.ClassName;
+                        if (further == wanted)
+                        {
+                            return path;
+                        }
+
+                        next.Enqueue((further, path));
+                    }
+                }
+
+                return null;
+            }
+
+            return [.. used.Select(other => new LibraryReference(other.Namespace, other.ClassName, other.Catalogue.Find) { ReadFrom = ReadFrom(other) })];
+        }
+
         private void CheckCalls()
         {
             foreach (var source in _sources)
@@ -922,6 +998,38 @@ public static partial class Translator
                         Error(exception.Message, unit.File);
                     }
                 }
+            }
+        }
+
+        // A library is given the libraries it calls into when it is made,
+        // so two that call each other, straight or through others, could
+        // neither be made first. Only sources translated now can: one read
+        // from a summary was made before whatever calls it. It is asked of
+        // the libraries of one project; projects that call each other are
+        // refused as projects.
+        private void CheckLibrariesCallOneWay()
+        {
+            var uses = _sources
+                .Where(source => !source.IsSummarized)
+                .ToDictionary(source => source, source => Used(source).Where(other => other.Project == source.Project).ToList());
+            var done = new HashSet<Source>();
+            var refused = new HashSet<Source>();
+
+            bool Reaches(Source from, Source to, HashSet<Source> seen) =>
+                uses.TryGetValue(from, out var next)
+                && next.Any(other => other == to || (seen.Add(other) && Reaches(other, to, seen)));
+
+            foreach (var source in uses.Keys)
+            {
+                foreach (var other in uses[source].Where(other => !done.Contains(other) && Reaches(other, source, [other])))
+                {
+                    if (refused.Add(source) | refused.Add(other))
+                    {
+                        Error($"The libraries {source.ClassName} and {other.ClassName} of the project {source.Project.Name} call each other, and a library is made on those it calls into; declare their sources as one library.");
+                    }
+                }
+
+                done.Add(source);
             }
         }
 
@@ -954,7 +1062,7 @@ public static partial class Translator
             {
                 if (Reaches(project, project, []))
                 {
-                    Error($"The project {project.Name} calls into itself by way of the projects it calls into; sources that call each other both ways belong in one project.");
+                    Error($"The project {project.Name} calls into itself by way of the projects it calls into; sources that call each other both ways belong in one library of one project.");
                     break;
                 }
             }
@@ -1008,7 +1116,7 @@ public static partial class Translator
         // The call a program makes of its main program, its class named in
         // full where it lies in a namespace other than the program's.
         private static string StartWith(Project project, Source source, Unit unit) =>
-            $"context.Get<{(source.Namespace == project.Namespace ? source.ClassName : $"global::{source.Namespace}.{source.ClassName}")}>().{unit.Name}();";
+            $"context.GetOrCreate<{(source.Namespace == project.Namespace ? source.ClassName : $"global::{source.Namespace}.{source.ClassName}")}>().{unit.Name}();";
 
         private void Emit()
         {
@@ -1016,7 +1124,7 @@ public static partial class Translator
             {
                 var options = new EmitOptions(source.Namespace, source.ClassName)
                 {
-                    References = [.. Used(source).Select(other => new LibraryReference(other.Namespace, other.ClassName, other.Catalogue.Find))],
+                    References = ReferTo(source),
                 };
 
                 var emitter = new CSharpEmitter(options, source.Catalogue.Find);
@@ -1174,7 +1282,7 @@ public static partial class Translator
                 var (own, reach) = WorkOutExtent(source);
                 var options = new EmitOptions(source.Namespace, source.ClassName)
                 {
-                    References = [.. Used(source).Select(other => new LibraryReference(other.Namespace, other.ClassName, other.Catalogue.Find))],
+                    References = ReferTo(source),
                 };
                 var emitter = new CSharpEmitter(options, source.Catalogue.Find);
                 source.Files[FileName(source.ClassName)] = emitter.EmitClass(

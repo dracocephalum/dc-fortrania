@@ -20,6 +20,6 @@ interface IFortranLibrary<TSelf>
 {
     /// <summary>Makes the library as part of a program.</summary>
     /// <param name="context">What the libraries of the program share.</param>
-    /// <returns>The library, which has added itself to the context.</returns>
+    /// <returns>The library, made on the context's libraries of the classes it calls into.</returns>
     static abstract TSelf Create(FortranContext context);
 }

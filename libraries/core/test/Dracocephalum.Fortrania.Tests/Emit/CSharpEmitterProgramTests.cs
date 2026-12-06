@@ -44,7 +44,7 @@ public class CSharpEmitterProgramTests
                 context.IO.NewLine = "\n";
                 try
                 {
-                    context.Get<Library>().DEMO();
+                    context.GetOrCreate<Library>().DEMO();
                     return output + "ran to its end";
                 }
                 catch (FortranStopException stop)

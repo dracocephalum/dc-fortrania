@@ -5,4 +5,4 @@ namespace Dracocephalum.Fortrania.Translation;
 /// <param name="Namespace">The namespace of its class.</param>
 /// <param name="Class">The name of its class.</param>
 /// <param name="Procedures">Its procedures, every entry point among them, in the order of their names.</param>
-internal sealed record SourceSummary(string Name, string Namespace, string Class, IReadOnlyList<ProcedureSummary> Procedures);
+internal sealed record SourceSummary(string Name, string Namespace, string Class, IReadOnlyList<string> Uses, IReadOnlyList<ProcedureSummary> Procedures);

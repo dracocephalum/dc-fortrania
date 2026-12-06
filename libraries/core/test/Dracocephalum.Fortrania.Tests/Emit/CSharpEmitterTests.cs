@@ -225,7 +225,6 @@ public class CSharpEmitterTests
                     _context = context;
                     _stateMemory = context.StateMemory;
                     _io = context.IO;
-                    context.Add(this);
                 }
 
                 /// <summary>Gets the context of the program this library is part of.</summary>

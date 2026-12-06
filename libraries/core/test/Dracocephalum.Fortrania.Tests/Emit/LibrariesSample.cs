@@ -1,9 +1,10 @@
 namespace Dracocephalum.Fortrania.Tests.Emit;
 
 /// <summary>
-/// Two libraries that call each other, as the libraries a FORTRAN program
-/// is linked from do. The results the tests expect are those the reference
-/// compiler gives for the two linked into one program.
+/// Two libraries, the second calling into the first and passing it
+/// procedures of both, as a program calls the library it is linked with.
+/// The results the tests expect are those the reference compiler gives
+/// for the two linked into one program.
 /// </summary>
 internal static class LibrariesSample
 {
@@ -38,11 +39,6 @@ internal static class LibrariesSample
               INTEGER N
               CTWICE = 2 * N
               END
-
-              INTEGER FUNCTION CBACK ( N )
-              INTEGER N, ATRIPL
-              CBACK = ATRIPL ( N ) + 1
-              END
         """;
 
     public const string App =
@@ -54,7 +50,7 @@ internal static class LibrariesSample
 
               SUBROUTINE ARUN ( NAME, OUT )
               CHARACTER*(*) NAME
-              INTEGER OUT ( * ), CAPPLY, CBACK, ATRIPL, CTWICE, V
+              INTEGER OUT ( * ), CAPPLY, ATRIPL, CTWICE, V
               EXTERNAL ATRIPL, CTWICE
               CALL CPUT ( 5 )
               CALL CPUT ( 7 )
@@ -65,7 +61,7 @@ internal static class LibrariesSample
               CLOSE ( 31, STATUS='DELETE' )
               OUT ( 3 ) = CAPPLY ( ATRIPL, 4 )
               OUT ( 4 ) = CAPPLY ( CTWICE, 4 )
-              OUT ( 5 ) = CBACK ( 2 )
+              OUT ( 5 ) = CAPPLY ( ATRIPL, 2 )
               END
         """;
 }

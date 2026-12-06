@@ -26,7 +26,7 @@ the system's own memory and files on disk:
     var options = new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) };
     using var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider()]);
     using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
-    var core = context.Get<Example.Library.Core>();
+    var core = context.GetOrCreate<Example.Library.Core>();
 
 It is written in managed C# with no native code, and depends on nothing
 but the base class library. The translator and the runtime carry one

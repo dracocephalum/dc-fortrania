@@ -78,6 +78,7 @@ public static partial class Translator
             foreach (var ((part, sourceSettings), sourceSummary) in project.Sources.Zip(summary.Sources))
             {
                 var source = new Source(project, part, sourceSettings) { IsSummarized = true, Namespace = sourceSummary.Namespace };
+                source.SummarizedUses.AddRange(sourceSummary.Uses);
                 _sources.Add(source);
                 foreach (var procedure in sourceSummary.Procedures)
                 {
@@ -189,6 +190,7 @@ public static partial class Translator
                     source.Settings.Name,
                     source.Namespace,
                     source.ClassName,
+                    [.. Used(source).Select(GetQualifiedName)],
                     [
                         .. source.Units
                             .Where(unit => unit.Variant is null)

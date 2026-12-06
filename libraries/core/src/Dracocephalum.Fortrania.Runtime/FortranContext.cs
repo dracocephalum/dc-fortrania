@@ -240,30 +240,25 @@ sealed partial class FortranContext : IDisposable
     }
 
     /// <summary>
-    /// Makes a library part of the program. A translated library does this
-    /// itself when it is made, so this is called by nothing else.
+    /// Gives the program's library of a class where the context has made
+    /// one, and makes none.
     /// </summary>
+    /// <remarks>
+    /// The context knows the libraries its <see cref="GetOrCreate{T}"/> made and
+    /// no other: one made by its constructor is its maker's alone. So this
+    /// also tells whether a library at hand is the program's, by comparing
+    /// the two.
+    /// </remarks>
     /// <typeparam name="T">The library's class.</typeparam>
-    /// <param name="library">The library.</param>
-    /// <exception cref="InvalidOperationException">The program has a library of that class already.</exception>
-    public void Add<T>(T library)
+    /// <param name="library">Is set to the library, or to <see langword="null"/> where the context has made none of the class.</param>
+    /// <returns>Whether the context has made a library of the class.</returns>
+    public bool TryGet<T>([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out T? library)
         where T : class, IFortranLibrary<T>
     {
-        ArgumentNullException.ThrowIfNull(library);
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
-
+        var libraries = _libraries;
         var place = Place<T>.Index;
-        if (place >= _libraries.Length)
-        {
-            Array.Resize(ref _libraries, Math.Max(place + 1, _libraries.Length * 2));
-        }
-
-        if (_libraries[place] is not null)
-        {
-            throw new InvalidOperationException($"The program has a library of the class {typeof(T).Name} already.");
-        }
-
-        _libraries[place] = library;
+        library = (uint)place < (uint)libraries.Length ? Unsafe.As<T>(libraries[place]) : null;
+        return library is not null;
     }
 
     /// <summary>
@@ -274,22 +269,22 @@ sealed partial class FortranContext : IDisposable
     /// <remarks>
     /// It is asked for by its type as a service is asked of a container,
     /// and is to the context what a singleton is to one: made once, on
-    /// first use, and the same from then on. It differs in that nothing is
-    /// registered beforehand. A library made by hand before it is first
-    /// asked for, an instance of a class derived from the library's among
-    /// them, is the one that is given.
+    /// first use, with the libraries it calls into, which are asked for
+    /// the same way, and the same from then on. It differs in that nothing
+    /// is registered beforehand. A library made by its constructor is not
+    /// known here, and asking for one of its class makes another.
     /// </remarks>
     /// <typeparam name="T">The library's class.</typeparam>
     /// <returns>The library.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public T Get<T>()
+    public T GetOrCreate<T>()
         where T : class, IFortranLibrary<T>
     {
         var libraries = _libraries;
         var place = Place<T>.Index;
         if ((uint)place < (uint)libraries.Length && libraries[place] is { } library)
         {
-            // Only Add stores at this place, and only a T.
+            // Only Make stores at this place, and only a T.
             return Unsafe.As<T>(library);
         }
 
@@ -352,16 +347,17 @@ sealed partial class FortranContext : IDisposable
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
-        // A library adds itself when it is made; one that did not is added
-        // here.
+        // The library is made with those it calls into, each asked of
+        // this context in turn, and is the program's from here on.
         var made = T.Create(this);
         var place = Place<T>.Index;
-        if ((uint)place >= (uint)_libraries.Length || _libraries[place] is null)
+        if (place >= _libraries.Length)
         {
-            Add(made);
+            Array.Resize(ref _libraries, Math.Max(place + 1, _libraries.Length * 2));
         }
 
-        return Unsafe.As<T>(_libraries[place]!);
+        _libraries[place] = made;
+        return made;
     }
 
     // The place of one class of library in every context's list.

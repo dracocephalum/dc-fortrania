@@ -31,7 +31,7 @@ internal sealed record ProjectSummary(
     IReadOnlyList<SourceSummary> Sources)
 {
     /// <summary>The version of the form written now.</summary>
-    public const int CurrentFormat = 1;
+    public const int CurrentFormat = 2;
 
     /// <summary>What the name of a summary's file ends in, after the name of its project.</summary>
     public const string FileSuffix = ".fortrania-summary.json";
@@ -95,6 +95,7 @@ internal sealed record ProjectSummary(
             text.Append("      \"name\": ").Append(Write(source.Name)).Append(",\n");
             text.Append("      \"namespace\": ").Append(Write(source.Namespace)).Append(",\n");
             text.Append("      \"class\": ").Append(Write(source.Class)).Append(",\n");
+            text.Append("      \"uses\": ").Append(Write(source.Uses)).Append(",\n");
             text.Append("      \"procedures\": [");
             for (var number = 0; number < source.Procedures.Count; number++)
             {

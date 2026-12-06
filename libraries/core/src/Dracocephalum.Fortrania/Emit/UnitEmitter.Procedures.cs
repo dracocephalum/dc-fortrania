@@ -5,14 +5,16 @@ using Dracocephalum.Fortrania.Syntax;
 namespace Dracocephalum.Fortrania.Emit;
 
 /// <content>
-/// Writes procedures passed as arguments. One is passed as the address of
-/// a static method that takes the program's context first, since C# gives
-/// no address of an instance method: a forwarder that finds the procedure's
-/// library in the context and calls the procedure, written in the file of
-/// the unit that passes it. A dummy procedure is a pointer to such a
-/// method. Its type says what it takes where the unit's own calls show
-/// that, and nothing where the unit only passes it on, as the language
-/// itself asks nothing there.
+/// Writes procedures passed as arguments. One is passed as two values, as
+/// a text is its address and its length: the address of a static method,
+/// since C# gives no address of an instance method, and the object the
+/// method is to be given first, which is the library the procedure is of.
+/// The method is a forwarder that calls the procedure on that library,
+/// written in the file of the unit that passes it. A dummy procedure is a
+/// pointer to such a method with its object after it. The pointer's type
+/// says what it takes where the unit's own calls show that, and nothing
+/// where the unit only passes it on, as the language itself asks nothing
+/// there.
 /// </content>
 internal sealed partial class UnitEmitter
 {
@@ -49,19 +51,23 @@ internal sealed partial class UnitEmitter
 
     private string ProcedureType(ProcedureShape? shape) => shape is null
         ? Untyped
-        : PointerType(shape.ResultType, shape.Arguments.Select(type => type is { } data ? AddressType(data) : Untyped));
+        : PointerType(shape.ResultType, shape.Arguments.Select(type => type is { } data ? (AddressType(data), false) : (Untyped, true)));
 
     private static string AddressType(DataType type) => type.ToCSharpStorageType() + "*";
 
-    private const string Context = "FortranContext";
+    private const string TargetType = "object";
 
-    // The type of a pointer to a method that takes the context and then
-    // what a procedure takes, each a type as a parameter has it. A
+    // The name of what a dummy procedure belongs to, which follows it.
+    private static string TargetName(string procedure) => procedure + "_target";
+
+    // The type of a pointer to a method that takes what it belongs to and
+    // then what a procedure takes, each a type as a parameter has it. A
     // character argument, which is the one of type byte*, brings its
-    // length, placed as the convention has it.
-    private string PointerType(DataType? result, IEnumerable<string> arguments)
+    // length, placed as the convention has it, and a procedure what it
+    // belongs to, straight after it.
+    private string PointerType(DataType? result, IEnumerable<(string Type, bool IsProcedure)> arguments)
     {
-        var addresses = new List<string> { Context };
+        var addresses = new List<string> { TargetType };
         var lengths = new List<string>();
 
         if (result == DataType.Character)
@@ -70,10 +76,14 @@ internal sealed partial class UnitEmitter
             addresses.Add("int");
         }
 
-        foreach (var argument in arguments)
+        foreach (var (argument, isProcedure) in arguments)
         {
             addresses.Add(argument);
-            if (argument == "byte*")
+            if (isProcedure)
+            {
+                addresses.Add(TargetType);
+            }
+            else if (argument == "byte*")
             {
                 (_options.Convention.TextLengthsComeLast ? lengths : addresses).Add("int");
             }
@@ -83,11 +93,12 @@ internal sealed partial class UnitEmitter
         return $"delegate*<{string.Join(", ", addresses.Concat(lengths))}, {returns}>";
     }
 
-    // A procedure named as an actual argument: a dummy procedure of this
-    // unit as it came, any other as the address of a forwarder to it. The
-    // pointer is cast where the procedure called takes it as another type
-    // than it has here, which costs nothing when the program runs.
-    private TreeExpression PassedProcedure(Symbol procedure, DummyArgument? dummy)
+    // A procedure named as an actual argument, and what it belongs to: a
+    // dummy procedure of this unit as it came, any other as the address of
+    // a forwarder to it with the library that has it. The pointer is cast
+    // where the procedure called takes it as another type than it has
+    // here, which costs nothing when the program runs.
+    private (TreeExpression Pointer, TreeExpression Target) PassedProcedure(Symbol procedure, DummyArgument? dummy)
     {
         if (_ownArguments is not null)
         {
@@ -99,7 +110,9 @@ internal sealed partial class UnitEmitter
         if (procedure.IsDummyArgument)
         {
             var name = new TreeExpression.Local(Local(procedure));
-            return OwnProcedureType(procedure) == wanted ? name : new TreeExpression.Converted(wanted, name);
+            return (
+                OwnProcedureType(procedure) == wanted ? name : new TreeExpression.Converted(wanted, name),
+                new TreeExpression.Local(TargetName(Local(procedure))));
         }
 
         if (procedure.Kind == SymbolKind.IntrinsicFunction)
@@ -112,9 +125,11 @@ internal sealed partial class UnitEmitter
 
         var forwarder = Forwarder(target);
         var address = new TreeExpression.AddressOf(new TreeExpression.Local(forwarder.Name));
-        return forwarder.Type == wanted
-            ? address
-            : new TreeExpression.Converted(wanted, new TreeExpression.Converted(forwarder.Type, address));
+        return (
+            forwarder.Type == wanted
+                ? address
+                : new TreeExpression.Converted(wanted, new TreeExpression.Converted(forwarder.Type, address)),
+            new TreeExpression.Local(FindOwner(target.Name)?.Accessor ?? "this"));
     }
 
     private (string Name, string Type) Forwarder(ProcedureInterface target)
@@ -124,11 +139,11 @@ internal sealed partial class UnitEmitter
             return known;
         }
 
-        var parameters = new List<string> { $"{Context} context" };
+        var parameters = new List<string> { $"{TargetType} target" };
         var parameterLengths = new List<string>();
         var passed = new List<string>();
         var passedLengths = new List<string>();
-        var types = new List<string>();
+        var types = new List<(string Type, bool IsProcedure)>();
         var lengthsComeLast = _options.Convention.TextLengthsComeLast;
 
         if (target.ResultType == DataType.Character)
@@ -143,14 +158,18 @@ internal sealed partial class UnitEmitter
         {
             var argument = target.Arguments[index];
             var name = string.Create(CultureInfo.InvariantCulture, $"a{index + 1}");
-            var type = argument.Kind is DummyArgumentKind.Variable or DummyArgumentKind.Array
-                ? AddressType(argument.Type!.Value)
-                : ProcedureType(argument.Shape);
+            var isProcedure = argument.Kind is not (DummyArgumentKind.Variable or DummyArgumentKind.Array);
+            var type = isProcedure ? ProcedureType(argument.Shape) : AddressType(argument.Type!.Value);
 
-            types.Add(type);
+            types.Add((type, isProcedure));
             parameters.Add($"{type} {name}");
             passed.Add(name);
-            if (type == "byte*")
+            if (isProcedure)
+            {
+                parameters.Add($"{TargetType} {TargetName(name)}");
+                passed.Add(TargetName(name));
+            }
+            else if (type == "byte*")
             {
                 (lengthsComeLast ? parameterLengths : parameters).Add($"int {name}_len");
                 (lengthsComeLast ? passedLengths : passed).Add($"{name}_len");
@@ -159,7 +178,8 @@ internal sealed partial class UnitEmitter
 
         var forwarder = (Name: $"_{MemberStem}_passes_{target.Name}", Type: PointerType(target.ResultType, types));
         var returns = target.ResultType is { } result ? ResultType(result) : "void";
-        var library = new TreeExpression.Call($"context.Get<{FindOwner(target.Name)?.QualifiedName ?? _options.ClassName}>", []);
+        var owner = FindOwner(target.Name)?.QualifiedName ?? _options.ClassName;
+        var library = new TreeExpression.Local("library");
         var forwarded = new TreeExpression.MemberCall(
             library,
             _options.Convention.ProcedureName(target.Name),
@@ -176,10 +196,13 @@ internal sealed partial class UnitEmitter
                 // the arena of its own, since it may call back into a library
                 // whose chain of calls is still running; the copy is closed
                 // however the call ends.
-                new TreeStatement.Evaluate(new TreeExpression.Call("context.Arena.Push", [])),
+                // What it is given is the library that has the procedure,
+                // which whoever passed it saw to: nothing is checked.
+                new TreeStatement.Declare(owner, "library", new TreeExpression.Call($"Unsafe.As<{owner}>", [new TreeExpression.Local("target")])),
+                new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.Arena.Push", [])),
                 new TreeStatement.TryFinally(
                     [target.ResultType is null ? new TreeStatement.Evaluate(forwarded) : new TreeStatement.Return(forwarded)],
-                    [new TreeStatement.Evaluate(new TreeExpression.Call("context.Arena.Pop", []))]),
+                    [new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.Arena.Pop", []))]),
             ])
         {
             IsPublic = false,
@@ -190,8 +213,8 @@ internal sealed partial class UnitEmitter
         return forwarder;
     }
 
-    // A call of a dummy procedure: through the pointer, with the context
-    // first. The pointer is taken as what this call needs it to be, and
+    // A call of a dummy procedure: through the pointer, with what came
+    // with it first. The pointer is taken as what this call needs it to be, and
     // cast where the method's parameter does not say so already.
     private TreeExpression.Invoke CallThrough(Symbol dummy, IReadOnlyList<Expression> arguments, IEnumerable<TreeExpression> passed)
     {
@@ -209,6 +232,6 @@ internal sealed partial class UnitEmitter
         var needed = ProcedureType(shape);
         TreeExpression name = new TreeExpression.Local(Local(dummy));
         var pointer = OwnProcedureType(dummy) == needed ? name : new TreeExpression.Converted(needed, name);
-        return new TreeExpression.Invoke(pointer, [new TreeExpression.Local("_context"), .. passed]);
+        return new TreeExpression.Invoke(pointer, [new TreeExpression.Local(TargetName(Local(dummy))), .. passed]);
     }
 }
