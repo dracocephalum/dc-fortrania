@@ -18,7 +18,7 @@ namespace Dracocephalum.Fortrania.Translation;
 /// </remarks>
 /// <param name="Format">The version of this form; a reader refuses another.</param>
 /// <param name="Project">The project's name.</param>
-/// <param name="OwnBytes">What the project's own region of working buffers takes.</param>
+/// <param name="OwnBytes">What the project's own region of local buffers takes.</param>
 /// <param name="ReachBytes">What a call into the project can need: its own region and the deepest chain of the projects it refers to.</param>
 /// <param name="References">The projects it refers to, by name.</param>
 /// <param name="Sources">Its sources, in the order of the settings.</param>

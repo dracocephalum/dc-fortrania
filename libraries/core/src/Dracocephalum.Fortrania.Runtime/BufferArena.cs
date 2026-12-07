@@ -32,8 +32,8 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// there until it returns.
 /// </para>
 /// <para>
-/// What is too large for the stack lies in the arena whatever was chosen
-/// for the rest. A project that keeps its buffers on the stack and has
+/// What is too large for the stack lies in the arena unless the context
+/// chose the stack for everything. A project that keeps its buffers on the stack and has
 /// such a buffer has its region all the same, and since nothing opens a
 /// copy for it, a copy is there for it while none is open: the outermost
 /// call uses that one, and a call through a procedure argument the one it
@@ -61,7 +61,7 @@ sealed unsafe class BufferArena : IDisposable
     private const int Alignment = 64;
 
     private readonly FortranHeapContext _heap;
-    private readonly BufferPlacement _chosen;
+    private readonly LocalBufferPlacement _chosen;
     private readonly int _depthLimit;
     private readonly List<BufferRegion> _regions = [];
 
@@ -87,7 +87,7 @@ sealed unsafe class BufferArena : IDisposable
     private int _depth;
     private bool _isDisposed;
 
-    internal BufferArena(FortranHeapContext heap, BufferPlacement chosen, int callbackDepth)
+    internal BufferArena(FortranHeapContext heap, LocalBufferPlacement chosen, int callbackDepth)
     {
         _heap = heap;
         _chosen = chosen;
@@ -132,14 +132,14 @@ sealed unsafe class BufferArena : IDisposable
     /// <param name="reachBytes">What a call into the library can need: what it needs of its region and the deepest chain of the projects it calls into.</param>
     /// <param name="refersTo">The names of the projects it calls into.</param>
     /// <param name="translatedFor">
-    /// What the project was translated for: <see cref="BufferPlacement.Default"/>
+    /// What the project was translated for: <see cref="LocalBufferPlacement.Balanced"/>
     /// when its procedures choose on entry, and otherwise the one place they
     /// know.
     /// </param>
     /// <param name="hasLargeBuffers">Whether a procedure of the project has a buffer too large for the stack, which lies in the region whatever is chosen for the others.</param>
     /// <returns>The region.</returns>
     /// <exception cref="InvalidOperationException">The context asks for one place and the project was translated for the other.</exception>
-    public BufferRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, BufferPlacement translatedFor, bool hasLargeBuffers)
+    public BufferRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, LocalBufferPlacement translatedFor, bool hasLargeBuffers)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentOutOfRangeException.ThrowIfNegative(ownBytes);
@@ -164,16 +164,16 @@ sealed unsafe class BufferArena : IDisposable
         var isNew = region is null;
         if (region is null)
         {
-            if (_chosen != BufferPlacement.Default && translatedFor != BufferPlacement.Default && _chosen != translatedFor)
+            if (_chosen != LocalBufferPlacement.Balanced && translatedFor != LocalBufferPlacement.Balanced && _chosen != translatedFor)
             {
                 throw new InvalidOperationException(
-                    $"The context keeps working buffers in the {Name(_chosen)}, and {project} was translated for the {Name(translatedFor)} alone.");
+                    $"The context keeps local buffers in the {Name(_chosen)}, and {project} was translated for the {Name(translatedFor)} alone.");
             }
 
             // The context's choice where it made one, else the project's,
             // and the stack where neither did.
-            var place = _chosen != BufferPlacement.Default ? _chosen : translatedFor;
-            region = new BufferRegion(project, ownBytes, reachBytes, refersTo.ToArray(), isOnStack: place != BufferPlacement.Arena, hasLargeBuffers);
+            var place = _chosen != LocalBufferPlacement.Balanced ? _chosen : translatedFor;
+            region = new BufferRegion(project, ownBytes, reachBytes, refersTo.ToArray(), place, hasLargeBuffers);
             _regions.Add(region);
         }
 
@@ -272,12 +272,12 @@ sealed unsafe class BufferArena : IDisposable
         _bytes = 0;
     }
 
-    private static string Name(BufferPlacement place) => place == BufferPlacement.Arena ? "arena" : "stack";
+    private static string Name(LocalBufferPlacement place) => place == LocalBufferPlacement.Arena ? "arena" : "stack";
 
     // A copy is a block of the context's heap by itself: it is large, and
     // one that was replaced is given back before the context ends. What
     // it holds is written before it is read, so it need not be zero.
-    private nint Allocate(long bytes) => (nint)_heap.AllocateBlock(FortranHeapUsage.WorkingBuffers, bytes, Alignment, zeroed: false);
+    private nint Allocate(long bytes) => (nint)_heap.AllocateBlock(FortranHeapUsage.LocalBuffers, bytes, Alignment, zeroed: false);
 
     private void Free(nint copy) => _heap.FreeBlock((byte*)copy);
 

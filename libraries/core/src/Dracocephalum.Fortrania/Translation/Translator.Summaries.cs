@@ -183,7 +183,7 @@ public static partial class Translator
         // writes the same bytes.
         private ProjectSummary SummarizeProject(Project project)
         {
-            var region = _workingRegions.Single(region => region.Project == project.Name);
+            var region = _localBufferRegions.Single(region => region.Project == project.Name);
             var sources = _sources
                 .Where(source => source.Project == project)
                 .Select(source => new SourceSummary(

@@ -20,19 +20,19 @@ public unsafe class IFortranHeapTests
         // Arrange
         var heap = new OwnHeap();
         using var io = TestFortran.CreateIO();
-        var sut = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, heap, io);
+        var sut = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, heap, io);
 
         // Act
         var state = sut.StateMemory.Allocate(64);
         state[63] = 7;
-        sut.Arena.Register("Library", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
+        sut.Arena.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Arena.Push();
         sut.Arena.Pop();
         var held = heap.Live;
         sut.Dispose();
 
         // Assert
-        (heap.Rented(FortranHeapUsage.SavedState), heap.Rented(FortranHeapUsage.WorkingBuffers), heap.Rented(FortranHeapUsage.Files)).ShouldBe((1, 1, 0));
+        (heap.Rented(FortranHeapUsage.SavedState), heap.Rented(FortranHeapUsage.LocalBuffers), heap.Rented(FortranHeapUsage.Files)).ShouldBe((1, 1, 0));
         (held, heap.Live, heap.DisposedTwice).ShouldBe((2, 0, 0));
     }
 

@@ -76,7 +76,7 @@ sealed partial class FortranContext : IDisposable
         IO = new FortranIOContext(io) { Context = this, Tag = options.Tag };
         Heap = new FortranHeapContext(heap);
         StateMemory = new StateMemory(Heap);
-        Arena = new BufferArena(Heap, options.BufferPlacement, options.CallbackDepth);
+        Arena = new BufferArena(Heap, options.LocalBufferPlacement, options.CallbackDepth);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
@@ -130,7 +130,7 @@ sealed partial class FortranContext : IDisposable
     /// <summary>Gets the memory the program's libraries keep their variables in between calls.</summary>
     public StateMemory StateMemory { get; }
 
-    /// <summary>Gets the arena the program's procedures keep their working buffers in when those are not on the stack.</summary>
+    /// <summary>Gets the arena the program's procedures keep their local buffers in when those are not on the stack.</summary>
     public BufferArena Arena { get; }
 
     /// <summary>

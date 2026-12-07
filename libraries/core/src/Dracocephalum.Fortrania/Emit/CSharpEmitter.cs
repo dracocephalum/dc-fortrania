@@ -60,7 +60,7 @@ internal sealed class CSharpEmitter
     /// the choice its constructor makes for each unit written for several
     /// platforms.
     /// </summary>
-    /// <param name="region">What the library is to ask of its context for its project's working buffers; nothing where its units keep them on the stack.</param>
+    /// <param name="region">What the library is to ask of its context for its project's local buffers; nothing where its units keep them on the stack.</param>
     /// <param name="choices">Each unit that has variants, by its name, with those other than the base in the order they are tried.</param>
     /// <returns>The text of a C# source file.</returns>
     internal string EmitClass(LibraryRegion? region, IReadOnlyList<(string Unit, IReadOnlyList<PlatformVariant> Variants)> choices)
@@ -96,7 +96,7 @@ internal sealed class CSharpEmitter
         file.Line("private readonly FortranIOContext _io;");
         if (region is not null)
         {
-            file.Line($"private readonly BufferRegion {WorkingBuffersPass.RegionField};");
+            file.Line($"private readonly BufferRegion {LocalBuffersPass.RegionField};");
         }
 
         foreach (var (unit, _) in choices)
@@ -167,7 +167,7 @@ internal sealed class CSharpEmitter
             var refersTo = string.Join(", ", region.RefersTo.Select(name => $"\"{name}\""));
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"{WorkingBuffersPass.RegionField} = context.Arena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], BufferPlacement.Default, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
+                $"{LocalBuffersPass.RegionField} = context.Arena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], LocalBufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
         }
 
         if (choices.Count > 0)
@@ -252,7 +252,7 @@ internal sealed class CSharpEmitter
 
     /// <summary>
     /// Gives the procedures of a unit that <see cref="WriteWithPlaces"/>
-    /// writes as an entry and a core: each that has working buffers and a
+    /// writes as an entry and a core: each that has local buffers and a
     /// place. A call from the core of another procedure of the project calls
     /// the core, and the entry tests only for a call from outside.
     /// </summary>
@@ -263,12 +263,12 @@ internal sealed class CSharpEmitter
     {
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(placeOf);
-        return unit.File is { } file ? [.. WorkingBuffersPass.FindSplit(file, placeOf).Select(split => split.Name)] : [];
+        return unit.File is { } file ? [.. LocalBuffersPass.FindSplit(file, placeOf).Select(split => split.Name)] : [];
     }
 
     /// <summary>
     /// Writes a unit again so that a context chooses where its procedures
-    /// keep their working buffers: on the stack, or each at its place in
+    /// keep their local buffers: on the stack, or each at its place in
     /// the project's region of the context's arena. The class is then to
     /// be written with the region, by <see cref="EmitClass(LibraryRegion?)"/>.
     /// </summary>
@@ -319,7 +319,7 @@ internal sealed class CSharpEmitter
 
         // Before the constants are moved, while one is still to be seen
         // for what it is.
-        file = CharacterEqualityPass.Apply(WorkingBuffersPass.Apply(file, placeOf, whyOnStack ?? (_ => null), hasCore ?? (_ => false)));
+        file = CharacterEqualityPass.Apply(LocalBuffersPass.Apply(file, placeOf, whyOnStack ?? (_ => null), hasCore ?? (_ => false)));
         if (!keepsArrayLoops)
         {
             file = ArrayLoopPass.Apply(file);

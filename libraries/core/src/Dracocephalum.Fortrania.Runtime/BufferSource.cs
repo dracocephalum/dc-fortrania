@@ -6,7 +6,7 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// What a translated procedure that has working buffers does on entry to
+/// What a translated procedure that has local buffers does on entry to
 /// take them, as its project's region says at that moment.
 /// </summary>
 #if FORTRANIA_RUNTIME_INTERNAL

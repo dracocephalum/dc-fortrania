@@ -112,7 +112,7 @@ what is left.
 its context for none* and *A procedure is passed as its address and what
 it belongs to*, has what is built. Left open:
 
-- **How the working buffers are pushed and popped for a host's method**
+- **How the local buffers are pushed and popped for a host's method**
   that calls back into a library. It does so itself today, on a context
   it knows.
 - **Whether a library can be disposed.** Each program unit's saved state
@@ -1416,9 +1416,9 @@ rewrite of arithmetic is checked against that compiler and not argued.
 The toolkit's translation is the measure of which are worth it: each is
 counted there before it is built, as the joined constants were.
 
-## Working buffers: what is not built
+## Local buffers: what is not built
 
-`DESIGN.md`, *Where a method keeps its working buffers is the context's to
+`DESIGN.md`, *Where a method keeps its local buffers is the context's to
 say*, has what is built: a context chooses the stack or its arena, each
 method with arrays or character variables takes them as one piece from
 one or the other by a test on entry, each project has a region laid out
@@ -1430,7 +1430,7 @@ copy of the arena of its own. Left to do:
   test, no entry and no opener, and registers its project for that mode.
   The context already refuses a library translated for the other mode
   than it asks for; nothing yet makes such a library, the translator
-  writing `BufferPlacement.Default` always. Since cores, a call inside a
+  writing `LocalBufferPlacement.Balanced` always. Since cores, a call inside a
   project makes one test, so what fixing saves is that test, under a
   nanosecond on a method that does nothing and nothing measured on one that
   works. Measured again since: a method that takes 64 bytes from the
@@ -1452,26 +1452,23 @@ copy of the arena of its own. Left to do:
   on the stack and 488–570 s in the arena, the same within their spread.
   The stack stays the default for the check .NET makes on it, which an
   overrun of a buffer in the arena does not have.
-- **Three modes for where a unit's locals lie**, a setting of the
-  translator's, and no number to tune: the three are one limit at three
-  values.
-  - **Balanced, the default, is built**: what is small on the stack or
-    in the arena as the context says, and what is over 4,096 bytes in
-    the arena always. `DESIGN.md`, *Where a method keeps its working
-    buffers is the context's to say*.
-  - **Stack alone**: every local on the stack whatever its size, for a
-    host that gives its threads the stack for it. A unit's block holds
-    what FORTRAN has it keep, `SAVE` and `DATA`, in every mode; a
-    library is not without state for it.
-  - **Arena alone**: the item above, *A translation fixed to one mode*,
-    with the large pieces there as they are already.
-
-  The two that are left are a limit of none and a limit of nothing.
-  Whether 4,096 bytes is the limit to have is to be looked at again
-  with them. Later standards build on what is there: a procedure that
-  calls itself has its buffers for each call already, on the stack, and
-  a size known only when running has no place worked out when
-  translating.
+- **The three modes for where a unit's local buffers lie are built**,
+  as the context's setting: `DESIGN.md`, *Where a method keeps its
+  local buffers is the context's to say*. Left of it:
+  - **Whether 4,096 bytes is the line to draw** between what is small
+    and what is too large for the stack, and whether a translation is
+    to be told another.
+  - **A call through a procedure argument where nothing is in the
+    arena** still opens and closes a copy, some 20 ns, since a
+    translation serves every mode; the item above, *A translation fixed
+    to one mode*, would leave it out.
+  - **An arena that grows**, one address moved on entry and put back on
+    return, in place of fixed places and copies: a call through a
+    procedure argument would then cost nothing more, every call a
+    little, and an exception would have something to undo. Later
+    standards want it, for a procedure that calls itself and for a
+    size known only when running; whether FORTRAN 77 is to have it too
+    is to be measured then.
 - **What a statement function takes** stays on the stack in both modes, a
   few bytes for a value on its way.
 - **A procedure the host passes** reaches translated code through no
@@ -1535,7 +1532,7 @@ the reference compiler can say, which sees one file at a time.
 **Where the memory comes from** is under *A context's native memory comes
 from one heap*, which takes the place of an earlier plan here, an
 allocator in two layers. A block is asked for zeroed or not, what a unit
-keeps zeroed and working buffers not; nothing is given back before the
+keeps zeroed and local buffers not; nothing is given back before the
 context is disposed; and a pool shared between contexts belongs to the
 hosting package. One thing of the earlier plan is kept for that pool: its
 settings are one object that is never changed, only replaced whole, and
@@ -1844,7 +1841,7 @@ finished, under *A tree between the analysis and the writers*:
 - A pass that works on meaning (a scalar argument in a local, a loop
   done at once, equality tested as equality) runs before a convention is
   chosen and serves all of them. A pass that works on where memory lies
-  (the working buffers, a library's block of constants) belongs to the
+  (the local buffers, a library's block of constants) belongs to the
   convention it is for.
 - The checked conventions need the tree one step higher than it is: an
   element of an array, a part of a character value and an argument
@@ -2143,7 +2140,7 @@ the same translation serves every system.
 **Not settled:** whether such an array should lie in the unit's block at
 all where the program did not ask for it to be kept. The block is held
 until the context is disposed, as the reference compiler holds static
-data until the program ends; on the working side, under *Working buffers:
+data until the program ends; on the working side, under *Local buffers:
 what is not built*, a place could be shared by procedures that are never
 active together.
 

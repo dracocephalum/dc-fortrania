@@ -21,7 +21,7 @@ public unsafe class FortranHeapContextTests
         heap.Allocated.ShouldBe(1);
         sut.ReservedBytes.ShouldBe(FortranHeapContext.ChunkBytes);
         sut.GetBytes(FortranHeapUsage.SavedState).ShouldBe(24 + 1 + 100 + 1);
-        sut.GetBytes(FortranHeapUsage.WorkingBuffers).ShouldBe(0);
+        sut.GetBytes(FortranHeapUsage.LocalBuffers).ShouldBe(0);
         (second - first).ShouldBe(24);
         ((nint)third % 64).ShouldBe(0);
         (third > second).ShouldBeTrue();
@@ -72,8 +72,8 @@ public unsafe class FortranHeapContextTests
         // Arrange
         var heap = new CountingHeap();
         using var sut = new FortranHeapContext(heap);
-        var block = sut.AllocateBlock(FortranHeapUsage.WorkingBuffers, 4096, 64, zeroed: false);
-        var held = (sut.ReservedBytes, sut.GetBytes(FortranHeapUsage.WorkingBuffers));
+        var block = sut.AllocateBlock(FortranHeapUsage.LocalBuffers, 4096, 64, zeroed: false);
+        var held = (sut.ReservedBytes, sut.GetBytes(FortranHeapUsage.LocalBuffers));
 
         // Act
         sut.FreeBlock(block);
@@ -82,7 +82,7 @@ public unsafe class FortranHeapContextTests
         held.ShouldBe((4096, 4096));
         ((nint)block % 64).ShouldBe(0);
         sut.ReservedBytes.ShouldBe(0);
-        sut.GetBytes(FortranHeapUsage.WorkingBuffers).ShouldBe(0);
+        sut.GetBytes(FortranHeapUsage.LocalBuffers).ShouldBe(0);
         heap.Freed.ShouldBe(1);
         Should.Throw<ArgumentException>(() => sut.FreeBlock(block));
     }
@@ -95,7 +95,7 @@ public unsafe class FortranHeapContextTests
         var sut = new FortranHeapContext(heap);
         sut.Allocate(FortranHeapUsage.SavedState, 8, 8);
         sut.Allocate(FortranHeapUsage.SavedState, 50_000, 8);
-        sut.AllocateBlock(FortranHeapUsage.WorkingBuffers, 64, 64, zeroed: true);
+        sut.AllocateBlock(FortranHeapUsage.LocalBuffers, 64, 64, zeroed: true);
 
         // Act
         sut.Dispose();
@@ -126,15 +126,15 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, heap, TestFortran.CreateIO());
+        var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, heap, TestFortran.CreateIO());
 
         // Act
         context.StateMemory.Allocate(40);
         context.StateMemory.Allocate(24);
-        context.Arena.Register("Library", 4096, 4096, [], BufferPlacement.Default, hasLargeBuffers: false);
+        context.Arena.Register("Library", 4096, 4096, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         context.Arena.Push();
         var state = context.Heap.GetBytes(FortranHeapUsage.SavedState);
-        var buffers = context.Heap.GetBytes(FortranHeapUsage.WorkingBuffers);
+        var buffers = context.Heap.GetBytes(FortranHeapUsage.LocalBuffers);
         var reserved = context.Heap.ReservedBytes;
         context.Arena.Pop();
         context.Dispose();

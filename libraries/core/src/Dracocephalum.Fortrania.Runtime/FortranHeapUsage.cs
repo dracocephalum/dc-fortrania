@@ -20,8 +20,8 @@ enum FortranHeapUsage
     /// <summary>What program units keep between calls: <see cref="StateMemory"/>.</summary>
     SavedState,
 
-    /// <summary>The working buffers of procedures that do not keep them on the stack: the copies of a <see cref="BufferArena"/>.</summary>
-    WorkingBuffers,
+    /// <summary>The local buffers of procedures that do not keep them on the stack: the copies of a <see cref="BufferArena"/>.</summary>
+    LocalBuffers,
 
     /// <summary>What is held of a file in memory: a file a program makes in a <see cref="MemoryFileProvider"/>, and what a <see cref="FortranIO"/> holds of a file as its rules say.</summary>
     Files,

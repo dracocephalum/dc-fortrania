@@ -6,7 +6,7 @@ namespace Dracocephalum.Fortrania.Emit;
 /// comes out taking them as one piece: from the stack, or from its place
 /// in its project's region of the context's arena, by a test on entry.
 /// Those too large for the stack are a second piece, which lies in the
-/// arena after the first whatever the context chose.
+/// arena after the first unless the context chose the stack for all.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -32,13 +32,13 @@ namespace Dracocephalum.Fortrania.Emit;
 /// exception handling, so the compiler treats it as before.
 /// </para>
 /// <para>
-/// <c>DESIGN.md</c>, <em>Where a method keeps its working buffers is the
+/// <c>DESIGN.md</c>, <em>Where a method keeps its local buffers is the
 /// context's to say</em>, has the measurements behind the shape: the test
 /// costs nothing that can be measured in a method that works, and one
 /// piece costs what several do.
 /// </para>
 /// </remarks>
-internal static class WorkingBuffersPass
+internal static class LocalBuffersPass
 {
     /// <summary>The field of a library that holds its project's region.</summary>
     public const string RegionField = "_region";
@@ -46,6 +46,7 @@ internal static class WorkingBuffersPass
     private const string Piece = "_locals";
     private const string LargePiece = "_large";
     private const string OnStack = "_onStack";
+    private const string LargeOnStack = "_largeOnStack";
 
     /// <summary>Gives the bytes a method's piece takes: what its buffers take together, up to a multiple of 8.</summary>
     /// <param name="stackBytes">What the method takes from the stack as it is written before the pass.</param>
@@ -208,8 +209,20 @@ internal static class WorkingBuffersPass
                 {
                     // What is too large for the stack, after the place of
                     // the rest in the arena, which has it for a context
-                    // that chose the stack too.
+                    // that places nothing itself too.
                     declarations.Add(new TreeStatement.Declare("byte*", LargePiece, At(region, place + PieceBytes(size))));
+
+                    // And the stack for it too in a context that chose
+                    // the stack for everything, which the region says.
+                    declarations.Add(new TreeStatement.If(
+                    [
+                        new TreeStatement.Branch(
+                            new TreeExpression.Local($"{RegionField}.LargeSource == BufferSource.Stack"),
+                            [
+                                new TreeStatement.Declare("byte*", LargeOnStack, new TreeExpression.StackAllocation("byte", PieceBytes(largeSize))),
+                                new TreeStatement.Assign(largePiece, new TreeExpression.Local(LargeOnStack)),
+                            ]),
+                    ]));
                 }
             }
 
