@@ -308,7 +308,12 @@ most, which is known when translating for everything but a dummy argument
 of assumed length, and the language does not allow one of those in a
 concatenation outside an assignment. The locals are declared once at the
 top of the method and used again from statement to statement, so a loop
-does not grow the stack. A character function is handed the place for its
+does not grow the stack. One of more than 4,096 bytes lies in the unit's
+block instead, as a local array of that size does and for the same
+reason, that the language has no recursion: a program that joins its
+whole command line with a message, a text of thousands of characters,
+does so there. Only a statement function is refused such a value, which
+has the stack alone. A character function is handed the place for its
 result, of the length the calling unit declares for it, and gives the
 address back, which makes a reference to it a value like any other.
 

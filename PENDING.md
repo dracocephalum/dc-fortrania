@@ -1455,8 +1455,8 @@ copy of the arena of its own. Left to do:
 - **Arrays kept in a unit's block only for being too large for the
   stack**, over 4,096 bytes, are still there and not on the working side,
   so a unit's block holds more than its saved state; and a place for
-  joining character values that would be longer is refused. On the
-  working side both would take a place like any other buffer.
+  joining character values that would be longer lies there with them.
+  On the working side both would take a place like any other buffer.
 - **What a statement function takes** stays on the stack in both modes, a
   few bytes for a value on its way.
 - **A procedure the host passes** reaches translated code through no

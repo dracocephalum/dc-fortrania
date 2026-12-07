@@ -495,7 +495,8 @@ internal sealed partial class UnitEmitter
         for (var number = 1; number <= _buffers.Count; number++)
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"_s{number}");
-            file.Add(new TreeStatement.Declare("byte*", name, TakeFromStack("byte", _buffers[number - 1], _buffers[number - 1])));
+            var bytes = _buffers[number - 1];
+            file.Add(new TreeStatement.Declare("byte*", name, bytes > StackLimit ? KeepBuffer(bytes) : TakeFromStack("byte", bytes, bytes)));
         }
 
         foreach (var (type, (_, most)) in _slots.OrderBy(slot => slot.Key))

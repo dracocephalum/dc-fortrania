@@ -42,6 +42,13 @@ public class CSharpEmitterConcatenationTests
                 return [library.CJARG(&three), library.CJARG(&five)];
             }
 
+            public static int[] Long()
+            {
+                var library = new Standalone();
+                int seven = 7, last = 5000;
+                return [library.CLONG(&seven), library.CLONG(&last)];
+            }
+
             public static string Functions()
             {
                 byte* name = stackalloc byte[3];
@@ -80,6 +87,10 @@ public class CSharpEmitterConcatenationTests
     [Fact]
     public void Run_WhenValuesAreJoinedInAnArgumentAComparisonOrAnIntrinsic_ShouldJoinThemInAPlaceOfTheirOwn() =>
         Program.Value.Run<int[]>("Arguments").ShouldBe([5309093, 5311113]);
+
+    [Fact]
+    public void Run_WhenAJoinedValueIsTooLongForTheStack_ShouldJoinItInThePlaceTheUnitKeeps() =>
+        Program.Value.Run<int[]>("Long").ShouldBe([150036, 150035]);
 
     [Fact]
     public void Run_WhenCharacterFunctionsAreReferenced_ShouldGiveResultsOfTheLengthTheCallerDeclares() =>
