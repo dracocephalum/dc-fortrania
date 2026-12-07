@@ -75,6 +75,14 @@ sealed unsafe class BufferArena : IDisposable
     // the depth whose close frees it.
     private readonly List<(nint Copy, int Depth)> _retired = [];
 
+    // The regions that have a place in the copies, which are those told
+    // where they start whenever a copy opens or closes; and whether one
+    // of them is on the stack, so that a copy is in use while none is
+    // open. Both are worked out when a library is made, and only read on
+    // a call.
+    private BufferRegion[] _placed = [];
+    private bool _usesCopyAtNoDepth;
+
     private long _bytes;
     private int _depth;
     private bool _isDisposed;
@@ -175,6 +183,7 @@ sealed unsafe class BufferArena : IDisposable
         region.HasLargeBuffers = large || hasLargeBuffers;
         try
         {
+            FindPlaced();
             LayOut();
         }
         catch
@@ -190,6 +199,7 @@ sealed unsafe class BufferArena : IDisposable
                 (region.OwnBytes, region.ReachBytes, region.HasLargeBuffers) = (own, reach, large);
             }
 
+            FindPlaced();
             throw;
         }
 
@@ -366,33 +376,34 @@ sealed unsafe class BufferArena : IDisposable
     // Whether procedures take buffers from a copy at the depth open now:
     // at any depth but none, and at none where a project on the stack has
     // buffers too large for it.
-    private bool IsCopyInUse
+    private bool IsCopyInUse => _depth > 0 || _usesCopyAtNoDepth;
+
+    // Which regions have a place in the copies, after a library was made
+    // or could not be.
+    private void FindPlaced()
     {
-        get
+        var placed = new List<BufferRegion>();
+        var usesCopyAtNoDepth = false;
+        foreach (var region in _regions)
         {
-            if (_depth > 0)
+            if (region.IsInArena)
             {
-                return true;
+                placed.Add(region);
+                usesCopyAtNoDepth |= region.IsOnStack;
             }
-
-            foreach (var region in _regions)
-            {
-                if (region.IsOnStack && region.HasLargeBuffers)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
+
+        _placed = [.. placed];
+        _usesCopyAtNoDepth = usesCopyAtNoDepth;
     }
 
     // The copy a depth uses, made where there is none: the first time the
     // depth is reached, or the first time it is open again after its copy
-    // was replaced.
+    // was replaced. A depth that has its copy, which is every call but the
+    // first to reach it, is told so by one test.
     private void MakeCopy(int index)
     {
-        if (_bytes == 0)
+        if (_bytes == 0 || (index < _copies.Count && _copies[index] != 0))
         {
             return;
         }
@@ -402,10 +413,7 @@ sealed unsafe class BufferArena : IDisposable
             _copies.Add(0);
         }
 
-        if (_copies[index] == 0)
-        {
-            _copies[index] = Allocate(_bytes);
-        }
+        _copies[index] = Allocate(_bytes);
     }
 
     // Each region of the arena told where its procedures take their
@@ -417,40 +425,52 @@ sealed unsafe class BufferArena : IDisposable
     private void Point()
     {
         byte* copy = null;
-        if (IsCopyInUse)
+        if (_bytes > 0 && IsCopyInUse)
         {
-            try
-            {
-                MakeCopy(_depth);
-            }
-            catch
-            {
-                foreach (var region in _regions)
-                {
-                    if (region.IsInArena)
-                    {
-                        region.CurrentSource = BufferSource.Stack;
-                        region.Start = null;
-                    }
-                }
-
-                throw;
-            }
-
-            copy = _bytes > 0 ? (byte*)_copies[_depth] : null;
+            // Made already but for the first call to reach the depth, so
+            // that what may fail is kept out of every other.
+            var made = _depth < _copies.Count ? _copies[_depth] : 0;
+            copy = (byte*)(made != 0 ? made : MakeCopyOrPointAtStack());
         }
 
-        foreach (var region in _regions)
+        // A region whose buffers are all in the arena is told that a copy
+        // is open or that none is; one on the stack only where what is
+        // too large for it lies. A base added to no copy is never read:
+        // there is a copy wherever a region has bytes.
+        var source = _depth > 0 ? BufferSource.Arena : BufferSource.None;
+        var placed = _placed;
+        for (var index = 0; index < placed.Length; index++)
         {
-            if (!region.IsOnStack)
+            var region = placed[index];
+            if (region.IsOnStack)
             {
-                region.CurrentSource = _depth > 0 ? BufferSource.Arena : BufferSource.None;
-                region.Start = _depth > 0 && copy != null ? copy + region.Base : null;
+                region.Start = copy + region.Base;
             }
-            else if (region.HasLargeBuffers)
+            else
             {
-                region.Start = copy != null ? copy + region.Base : null;
+                region.CurrentSource = source;
+                region.Start = source == BufferSource.Arena ? copy + region.Base : null;
             }
         }
+    }
+
+    private nint MakeCopyOrPointAtStack()
+    {
+        try
+        {
+            MakeCopy(_depth);
+        }
+        catch
+        {
+            foreach (var region in _placed)
+            {
+                region.CurrentSource = BufferSource.Stack;
+                region.Start = null;
+            }
+
+            throw;
+        }
+
+        return _copies[_depth];
     }
 }

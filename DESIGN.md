@@ -783,6 +783,18 @@ place in the arena cannot.
     each, 500.6 s against 474.5 s. Neither is a finding by the rule for
     one. Every family passes in both, and the values compared with the
     reference compiler's build are the same to the last bit.
+  - **A call through a procedure argument costs more on the stack than
+    it did**, and what it costs in the arena: the copy its forwarder
+    opens is told to every project that has a place in it, which on the
+    stack was none. `ArenaCopyBenchmarks`: opening and closing a copy
+    takes 1.5 to 1.7 times as long with one such project and 2.1 to 2.4
+    times with three, some 20 ns, 31 ns and 46 ns at the least. It
+    shows where the procedure passed does next to nothing, as in the
+    test families that pass one, which leaned slower by family; a
+    procedure that reads an ephemeris takes a thousand times that.
+    Opening and closing was made cheaper for it, for the arena too: a
+    depth that has its copy is told so by one test, and only the
+    regions that have a place are visited.
 - **A procedure on a chain of calls that comes back to itself**, or called
   from one, has no place, and keeps its buffers on the stack in both
   modes, those too large for it as well, with a comment above them that
