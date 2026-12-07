@@ -10,9 +10,8 @@ namespace Dracocephalum.Fortrania.Emit;
 /// concatenation and the result of a character function. Such a value needs
 /// somewhere to lie. Assigned straight to a variable it lies there; anywhere
 /// else it lies in a place of the method set aside for it, which is as long
-/// as the value can be at most, a length known when translating: on the
-/// stack, or in the unit's block where it is too long for that, as a local
-/// array is.
+/// as the value can be at most, a length known when translating, and is
+/// taken for the call as a local array is.
 /// </content>
 /// <remarks>
 /// Constants are joined when translating, and not each time the code runs:

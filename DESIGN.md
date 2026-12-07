@@ -158,7 +158,7 @@ language does:
   function called as a subroutine has its value dropped.
 
 **Nothing an address reaches may move.** What outlives a call, the
-variables a unit keeps and a local array too large for the stack, is
+variables a unit keeps, is
 native memory that the context owns and frees when it is disposed. A
 method's other arrays and character variables are on the stack or in the
 context's arena, as the context says. A managed array is never handed
@@ -308,12 +308,11 @@ most, which is known when translating for everything but a dummy argument
 of assumed length, and the language does not allow one of those in a
 concatenation outside an assignment. The locals are declared once at the
 top of the method and used again from statement to statement, so a loop
-does not grow the stack. One of more than 4,096 bytes lies in the unit's
-block instead, as a local array of that size does and for the same
-reason, that the language has no recursion: a program that joins its
-whole command line with a message, a text of thousands of characters,
-does so there. Only a statement function is refused such a value, which
-has the stack alone. A character function is handed the place for its
+does not grow the stack. One of more than 4,096 bytes is too large for
+it, as a local array of that size is, and lies where those do: a program
+that joins its whole command line with a message, a text of thousands of
+characters, does so in the arena. Only a statement function is refused
+such a value, which has the stack alone. A character function is handed the place for its
 result, of the length the calling unit declares for it, and gives the
 address back, which makes a reference to it a value like any other.
 
@@ -749,11 +748,47 @@ place in the arena cannot.
   that serves both. A context that asks for a mode a library was not
   translated for is refused when the library is made over it, and not at
   a call, so that the setting never means something else than it says.
+- **What a unit does not keep is taken for a call, however large it
+  is.** A unit's block holds what the program has it keep, `SAVE` and
+  `DATA`, and nothing for its size: an array, a set that shares storage
+  or a made character value of more than 4,096 bytes is too large for
+  the stack, and lies in the arena whatever the context chose, in a
+  second piece after the procedure's first. So where a local lies is a
+  matter of placement alone, and one that is not kept is treated as the
+  others are: it has no value from the call before, and a call through
+  a procedure argument has one of its own. Compilers that keep what is
+  large, the reference compiler among them, are stricter with a program
+  that comes back to a procedure still running, which FORTRAN 77
+  forbids; here such a program finds its large arrays as it finds its
+  small ones.
+  - **A project that has such a buffer has its region in a context that
+    chose the stack too**, and says so when its library is made. No call
+    opens a copy for it there, the test on entry being the arena's, so
+    the arena has a copy for the time none is open, which the outermost
+    call uses, and a call through a procedure argument opens its own as
+    ever. A project without such a buffer takes no part in the arena of
+    a context on the stack, as before.
+  - **A host's method that calls back into a library opens a copy for
+    it**, on the stack as in the arena, now that a library may have
+    something there in both.
+  - **Sized on the reference sources**: 26 such buffers in the library,
+    4 KB to 111 KB, take its region from 73 KB to 380 KB, and the test
+    program's from 114 KB to 1.9 MB with the library's. What the units
+    keep for good, 122 MB in the library, is all the program's own
+    `SAVE`.
+  - **Measured** on the reference sources' test program, its families
+    summed, against the translation before, turn about on the stack:
+    484.2 s against 476.7 s, the mean of five runs each, 1.02 of it,
+    where one run differs from the next by more. In the arena, one run
+    each, 500.6 s against 474.5 s. Neither is a finding by the rule for
+    one. Every family passes in both, and the values compared with the
+    reference compiler's build are the same to the last bit.
 - **A procedure on a chain of calls that comes back to itself**, or called
   from one, has no place, and keeps its buffers on the stack in both
-  modes, with a comment above them that names the chain the translator
-  found. Each of its calls then has buffers of its own, which is what
-  compilers that allow recursion give it.
+  modes, those too large for it as well, with a comment above them that
+  names the chain the translator found. Each of its calls then has
+  buffers of its own, which is what compilers that allow recursion give
+  it, and its thread is to have the stack for them.
 - **The arena is data and lies nowhere near a return address**, so an
   overrun there cannot turn a return aside as one on the stack can; what
   is lost is that the stack's own check stops the program, where an
@@ -1130,7 +1165,7 @@ same byte. The emitter gathers the variables that share, directly or
 through one another, works out where each begins in bytes from the start of
 the set, and declares each as a pointer to its place, of its own type. The
 set lies in the unit's block when any of its variables is kept between
-calls or it is too large for the stack, and on the stack otherwise. Nothing
+calls, and is taken for the call otherwise, as an array of its size is. Nothing
 converts: a number read through a variable of another type shows the other
 type's bytes, in the order the machine keeps them, which is what the
 language says and what programs use it for. A variable may begin where its

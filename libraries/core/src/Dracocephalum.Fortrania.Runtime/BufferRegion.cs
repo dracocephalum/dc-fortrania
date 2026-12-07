@@ -24,20 +24,26 @@ public
 #endif
 sealed unsafe class BufferRegion
 {
-    internal BufferRegion(string project, long ownBytes, long reachBytes, string[] refersTo, bool isOnStack)
+    internal BufferRegion(string project, long ownBytes, long reachBytes, string[] refersTo, bool isOnStack, bool hasLargeBuffers)
     {
         Project = project;
         OwnBytes = ownBytes;
         ReachBytes = reachBytes;
         RefersTo = refersTo;
         IsOnStack = isOnStack;
+        HasLargeBuffers = hasLargeBuffers;
         CurrentSource = isOnStack ? BufferSource.Stack : BufferSource.None;
     }
 
     /// <summary>Gets what a procedure of the project does on entry to take its buffers.</summary>
     public BufferSource CurrentSource { get; internal set; }
 
-    /// <summary>Gets where the project's buffers start in the copy of the arena now open, while <see cref="CurrentSource"/> is <see cref="BufferSource.Arena"/>.</summary>
+    /// <summary>
+    /// Gets where the project's buffers start in the copy of the arena now
+    /// open: while <see cref="CurrentSource"/> is <see cref="BufferSource.Arena"/>,
+    /// and while it is <see cref="BufferSource.Stack"/> for a project that
+    /// has buffers too large for the stack, which lie there all the same.
+    /// </summary>
     public byte* Start { get; internal set; }
 
     internal string Project { get; }
@@ -51,8 +57,16 @@ sealed unsafe class BufferRegion
     internal string[] RefersTo { get; }
 
     // Whether the project's buffers are on the stack for good, as the
-    // context or its translation chose; it then takes no part in the arena.
+    // context or its translation chose; it then takes no part in the arena
+    // but for buffers too large for the stack.
     internal bool IsOnStack { get; }
+
+    // Whether a library of the project made so far has a buffer too large
+    // for the stack, which lies in the arena whatever was chosen.
+    internal bool HasLargeBuffers { get; set; }
+
+    // Whether the region has a place in the arena's copies.
+    internal bool IsInArena => !IsOnStack || HasLargeBuffers;
 
     // Where the region starts in every copy of the arena; -1 until it is
     // first laid out.

@@ -67,6 +67,7 @@ internal static class VariantDispatch
             methods.Add(new EmittedMethod(
                 procedure,
                 0,
+                0,
                 [.. variants.Prepend(PlatformVariant.Base).Select(variant => new EmittedCall(variant.GetMethodName(procedure), [], passesOn)).OrderBy(call => call.Name, StringComparer.Ordinal)],
                 CallsThroughArgument: false));
         }
