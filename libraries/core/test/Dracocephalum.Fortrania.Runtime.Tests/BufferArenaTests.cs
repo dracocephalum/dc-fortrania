@@ -12,9 +12,9 @@ public unsafe class BufferArenaTests
         var sut = context.Arena;
 
         // Act
-        var both = sut.Register("Both", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
-        var stack = sut.Register("Stack", 100, 100, [], BufferPlacement.Stack, hasLargeBuffers: false);
-        var arena = sut.Register("Arena", 100, 100, [], BufferPlacement.Arena, hasLargeBuffers: false);
+        var both = sut.Register("Both", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        var stack = sut.Register("Stack", 100, 100, [], LocalBufferPlacement.Stack, hasLargeBuffers: false);
+        var arena = sut.Register("Arena", 100, 100, [], LocalBufferPlacement.Arena, hasLargeBuffers: false);
         var idle = arena.CurrentSource;
         sut.Push();
 
@@ -29,14 +29,14 @@ public unsafe class BufferArenaTests
     }
 
     [Fact]
-    public void Register_WhenAProjectOnTheStackHasLargeBuffers_ShouldGiveItARegionWhileNoCopyIsOpenAndAnotherInEachCopyOpened()
+    public void Register_WhenAProjectOfABalancedContextHasLargeBuffers_ShouldGiveItARegionWhileNoCopyIsOpenAndAnotherInEachCopyOpened()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
 
         // Act
-        var region = sut.Register("Library", 6000, 6000, [], BufferPlacement.Default, hasLargeBuffers: true);
+        var region = sut.Register("Library", 6000, 6000, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
         var idle = (nint)region.Start;
         new Span<byte>(region.Start, 6000).Fill(7);
         sut.Push();
@@ -48,6 +48,7 @@ public unsafe class BufferArenaTests
         // the arena's for the rest, the outermost call's apart from that
         // of a call through a procedure argument.
         source.ShouldBe(BufferSource.Stack);
+        region.LargeSource.ShouldBe(BufferSource.Arena);
         sut.Bytes.ShouldBe(6000);
         idle.ShouldNotBe(0);
         opened.ShouldNotBe(0);
@@ -57,16 +58,16 @@ public unsafe class BufferArenaTests
     }
 
     [Fact]
-    public void Register_WhenALibraryOfAProjectOnTheStackIsTheFirstWithLargeBuffers_ShouldGiveTheProjectItsRegionThen()
+    public void Register_WhenALibraryOfAProjectOfABalancedContextIsTheFirstWithLargeBuffers_ShouldGiveTheProjectItsRegionThen()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var first = sut.Register("Library", 6000, 6000, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var first = sut.Register("Library", 6000, 6000, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         var before = (sut.Bytes, (nint)first.Start);
 
         // Act
-        var second = sut.Register("Library", 6000, 6000, [], BufferPlacement.Default, hasLargeBuffers: true);
+        var second = sut.Register("Library", 6000, 6000, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
 
         // Assert
         before.ShouldBe((0, 0));
@@ -76,11 +77,29 @@ public unsafe class BufferArenaTests
     }
 
     [Fact]
+    public void Register_WhenTheContextChoosesTheStack_ShouldKeepAProjectWithLargeBuffersOutOfTheArena()
+    {
+        // Arrange
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Stack }, FortranHeap.Native, TestFortran.CreateIO());
+        var sut = context.Arena;
+
+        // Act
+        var region = sut.Register("Library", 6000, 6000, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        sut.Push();
+
+        // Assert
+        region.CurrentSource.ShouldBe(BufferSource.Stack);
+        region.LargeSource.ShouldBe(BufferSource.Stack);
+        ((nint)region.Start).ShouldBe(0);
+        sut.Bytes.ShouldBe(0);
+    }
+
+    [Fact]
     public void Push_WhenTheContextChoosesTheArena_ShouldGiveAProjectARegionItCanWriteAllOf()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
-        var region = context.Arena.Register("Library", 4096, 4096, [], BufferPlacement.Default, hasLargeBuffers: false);
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        var region = context.Arena.Register("Library", 4096, 4096, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         // Act
         context.Arena.Push();
@@ -96,33 +115,33 @@ public unsafe class BufferArenaTests
     public void Register_WhenAskedAgainForAProject_ShouldGiveTheSameRegion()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
-        var first = context.Arena.Register("Library", 64, 64, [], BufferPlacement.Default, hasLargeBuffers: false);
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        var first = context.Arena.Register("Library", 64, 64, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         // Act
-        var second = context.Arena.Register("Library", 64, 64, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var second = context.Arena.Register("Library", 64, 64, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         // Assert
         second.ShouldBeSameAs(first);
     }
 
     [Theory]
-    [InlineData(BufferPlacement.Stack, BufferPlacement.Arena, "stack", "arena")]
-    [InlineData(BufferPlacement.Arena, BufferPlacement.Stack, "arena", "stack")]
+    [InlineData(LocalBufferPlacement.Stack, LocalBufferPlacement.Arena, "stack", "arena")]
+    [InlineData(LocalBufferPlacement.Arena, LocalBufferPlacement.Stack, "arena", "stack")]
     public void Register_WhenTheProjectWasTranslatedForTheOtherPlaceAlone_ShouldRefuseAndSayBoth(
-        BufferPlacement chosen,
-        BufferPlacement translatedFor,
+        LocalBufferPlacement chosen,
+        LocalBufferPlacement translatedFor,
         string chosenName,
         string translatedName)
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = chosen }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = chosen }, FortranHeap.Native, TestFortran.CreateIO());
 
         // Act
         var thrown = Should.Throw<InvalidOperationException>(() => context.Arena.Register("Library", 64, 64, [], translatedFor, hasLargeBuffers: false));
 
         // Assert
-        thrown.Message.ShouldBe($"The context keeps working buffers in the {chosenName}, and Library was translated for the {translatedName} alone.");
+        thrown.Message.ShouldBe($"The context keeps local buffers in the {chosenName}, and Library was translated for the {translatedName} alone.");
     }
 
     [Fact]
@@ -130,13 +149,13 @@ public unsafe class BufferArenaTests
     {
         // Arrange: the library is made first and alone, as when a host
         // calls it before the program that also calls it is made.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var library = sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Bytes.ShouldBe(300);
 
         // Act
-        var program = sut.Register("Program", 100, 400, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
+        var program = sut.Register("Program", 100, 400, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
 
         // Assert
@@ -148,15 +167,15 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheProgramIsMadeFirst_ShouldHaveRoomForWhatItReachesBeforeThatIsMade()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var program = sut.Register("Program", 100, 400, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
+        var program = sut.Register("Program", 100, 400, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
         var before = (nint)program.Start;
 
         // Act: the library is made on the first call into it, while the
         // program's own procedures hold addresses into the copy open.
-        var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var library = sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         // Assert: nothing moved, nothing was replaced.
         sut.Bytes.ShouldBe(400);
@@ -170,16 +189,16 @@ public unsafe class BufferArenaTests
     {
         // Arrange: one library of the program made, which needs little of
         // its region, and the library the program calls into after it.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var program = sut.Register("Program", 50, 350, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
-        var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var program = sut.Register("Program", 50, 350, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        var library = sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Bytes.ShouldBe(350);
 
         // Act: another library of the program, which needs more.
-        var again = sut.Register("Program", 120, 420, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
+        var again = sut.Register("Program", 120, 420, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         var grown = sut.Bytes;
-        var smaller = sut.Register("Program", 10, 310, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
+        var smaller = sut.Register("Program", 10, 310, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
 
         // Assert: one region, as large as the most asked for.
@@ -194,16 +213,16 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaMustGrowWhileACopyIsOpen_ShouldKeepTheOldCopyUntilItIsClosed()
     {
         // Arrange: a procedure running in the open copy, holding its address.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var region = sut.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
         var held = region.Start;
         new Span<byte>(held, 100).Fill(5);
 
         // Act: a library that needs more, made by code the translation did
         // not see while the procedure runs.
-        sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         var kept = sut.RetiredCount;
         var fresh = (nint)region.Start;
         new Span<byte>(region.Start, 300).Fill(9);
@@ -222,9 +241,9 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaMustGrowInACallbackLevel_ShouldReplaceEveryOpenCopyEachWhenItsDepthIsOpenAgain()
     {
         // Arrange: a call from outside, and a callback inside it.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var region = sut.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
         var outer = (nint)region.Start;
         new Span<byte>(region.Start, 100).Fill(1);
@@ -232,7 +251,7 @@ public unsafe class BufferArenaTests
 
         // Act: the arena grows in the callback, which closes, and then the
         // call from outside goes on.
-        sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         var keptInCallback = sut.RetiredCount;
         new Span<byte>(region.Start, 300).Fill(2);
         sut.Pop();
@@ -255,16 +274,16 @@ public unsafe class BufferArenaTests
     public void Register_WhenTheArenaGrowsWhileNothingRuns_ShouldFreeTheCopiesMadeBeforeAndKeepNone()
     {
         // Arrange: copies made for two depths, and closed.
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var region = sut.Register("Library", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var region = sut.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
         sut.Push();
         sut.Pop();
         sut.Pop();
 
         // Act
-        sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
 
         // Assert
@@ -277,10 +296,10 @@ public unsafe class BufferArenaTests
     public void Push_WhenAProcedureIsCalledThroughAnArgument_ShouldMoveEveryRegionToACopyOfItsOwnAndPopMoveThemBack()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        var program = sut.Register("Program", 100, 400, ["Library"], BufferPlacement.Default, hasLargeBuffers: false);
-        var library = sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+        var program = sut.Register("Program", 100, 400, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        var library = sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
         sut.Push();
         var outer = ((nint)program.Start, (nint)library.Start);
         new Span<byte>(library.Start, 300).Fill(1);
@@ -311,9 +330,9 @@ public unsafe class BufferArenaTests
     public void Pop_WhenTheCallEndsByAnException_ShouldStillCloseTheCopyAndFreeWhatItKept()
     {
         // Arrange
-        using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
+        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, TestFortran.CreateIO());
         var sut = context.Arena;
-        sut.Register("Library", 100, 100, [], BufferPlacement.Default, hasLargeBuffers: false);
+        sut.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         // Act: as the method that opens a copy for a call from outside does.
         Should.Throw<InvalidOperationException>(() =>
@@ -321,7 +340,7 @@ public unsafe class BufferArenaTests
             sut.Push();
             try
             {
-                sut.Register("Library", 300, 300, [], BufferPlacement.Default, hasLargeBuffers: false);
+                sut.Register("Library", 300, 300, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
                 throw new InvalidOperationException("STOP");
             }
             finally

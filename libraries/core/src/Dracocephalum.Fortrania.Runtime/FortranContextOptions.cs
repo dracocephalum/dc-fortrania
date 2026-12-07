@@ -113,7 +113,7 @@ sealed class FortranContextOptions
     /// translated for one place alone refuses a context that asks for the
     /// other.
     /// </summary>
-    public BufferPlacement BufferPlacement { get; set; }
+    public LocalBufferPlacement LocalBufferPlacement { get; set; }
 
     /// <summary>
     /// Gets or sets how many calls through a procedure argument may run one

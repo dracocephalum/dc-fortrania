@@ -1,7 +1,7 @@
 namespace Dracocephalum.Fortrania.Emit;
 
 /// <summary>
-/// What a library says of its project's working buffers when it is made
+/// What a library says of its project's local buffers when it is made
 /// over a context: the region the context is to lay out for it, which
 /// grows to the most any library of the project made so far asks for.
 /// </summary>

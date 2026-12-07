@@ -291,7 +291,7 @@ public static partial class Translator
             : new TranslationResult([.. _messages], _written, _removed, _sources.Where(source => !source.IsSummarized).Sum(source => source.Units.Count))
             {
                 StackUse = _stackUse,
-                WorkingRegions = _workingRegions,
+                LocalBufferRegions = _localBufferRegions,
                 UnalignedPlaces = _unaligned,
                 WidenedPlaces = _widened,
                 AliasedPlaces = _aliased,
@@ -1056,7 +1056,7 @@ public static partial class Translator
             }
 
             // Translations cannot refer to each other in a circle: a region
-            // of working buffers is laid out after those of what it refers
+            // of local buffers is laid out after those of what it refers
             // to, and a scaffold's projects could not refer to each other so.
             foreach (var project in _projects)
             {
@@ -1278,7 +1278,7 @@ public static partial class Translator
                         (caller, callee) => MayReenter(source, caller, callee));
                 }
 
-                var region = _workingRegions.Single(region => region.Project == source.Project.Name);
+                var region = _localBufferRegions.Single(region => region.Project == source.Project.Name);
                 var (own, reach) = WorkOutExtent(source);
                 var options = new EmitOptions(source.Namespace, source.ClassName)
                 {

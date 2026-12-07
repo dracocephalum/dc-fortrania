@@ -3,7 +3,7 @@ using Dracocephalum.Fortrania.Emit;
 namespace Dracocephalum.Fortrania.Translation;
 
 /// <content>
-/// Gives each procedure of a translation a place for its working buffers
+/// Gives each procedure of a translation a place for its local buffers
 /// in a region of its project's own, so that procedures of the project
 /// that can be running at the same time never share bytes.
 /// </content>
@@ -15,7 +15,7 @@ public static partial class Translator
         // that has none is given a place all the same, since its callees
         // start after its callers' buffers as well as its own.
         private readonly Dictionary<(Source Source, string Name), long> _places = [];
-        private readonly List<WorkingRegion> _workingRegions = [];
+        private readonly List<LocalBufferRegion> _localBufferRegions = [];
 
         // Why each procedure that has no place keeps the stack, as lines of a
         // comment for its buffers.
@@ -51,7 +51,7 @@ public static partial class Translator
             var chain = reached
                 .SelectMany(Used)
                 .Where(other => other.Project != project)
-                .Select(other => _workingRegions.Single(region => region.Project == other.Project.Name).ReachBytes)
+                .Select(other => _localBufferRegions.Single(region => region.Project == other.Project.Name).ReachBytes)
                 .DefaultIfEmpty(0)
                 .Max();
             return (own, own + chain);
@@ -62,7 +62,7 @@ public static partial class Translator
         private long GetEnd((Source Source, string Name) procedure)
         {
             var method = procedure.Source.Methods[procedure.Name].Method;
-            return _places[procedure] + WorkingBuffersPass.PieceBytes(method.StackBytes) + WorkingBuffersPass.PieceBytes(method.LargeBytes);
+            return _places[procedure] + LocalBuffersPass.PieceBytes(method.StackBytes) + LocalBuffersPass.PieceBytes(method.LargeBytes);
         }
 
         // Whether a procedure of a project has a buffer too large for the
@@ -108,9 +108,9 @@ public static partial class Translator
                 ? known
                 : reaches[project] = sizes[project] + _references.GetValueOrDefault(project, []).Select(GetReach).DefaultIfEmpty(0).Max();
 
-            _workingRegions.AddRange(_projects
+            _localBufferRegions.AddRange(_projects
                 .OrderBy(project => project.Name, StringComparer.Ordinal)
-                .Select(project => new WorkingRegion(project.Name, sizes[project], GetReach(project)) { HasLargeBuffers = HasLargeBuffers(project) }));
+                .Select(project => new LocalBufferRegion(project.Name, sizes[project], GetReach(project)) { HasLargeBuffers = HasLargeBuffers(project) }));
         }
 
         private long PlaceProcedures(Project project)

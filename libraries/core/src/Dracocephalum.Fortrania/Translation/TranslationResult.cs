@@ -26,7 +26,7 @@ public sealed record TranslationResult(
     /// buffers, each at its <see cref="Translation.StackUse.Place"/>, by
     /// project in ordinal order; empty when the translation was not done.
     /// </summary>
-    public IReadOnlyList<WorkingRegion> WorkingRegions { get; init; } = [];
+    public IReadOnlyList<LocalBufferRegion> LocalBufferRegions { get; init; } = [];
 
     /// <summary>
     /// Gets the variables translated that lie off their type's alignment,

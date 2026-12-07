@@ -6,11 +6,11 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// What the copy of the arena a forwarder opens around a call through a
-/// procedure argument costs in a context that keeps working buffers on
+/// procedure argument costs in a context that keeps local buffers on
 /// the stack: where no project has part in the arena, which was every
 /// such context before buffers too large for the stack lay there, against
 /// where one project has, and three. <c>DESIGN.md</c>, <em>Where a method
-/// keeps its working buffers is the context's to say</em>, has what was
+/// keeps its local buffers is the context's to say</em>, has what was
 /// found.
 /// </summary>
 /// <remarks>
@@ -34,17 +34,17 @@ public unsafe class ArenaCopyBenchmarks : IDisposable
     {
         _io = new FortranIO(new FortranIOOptions(), FortranHeap.Native, []);
         _none = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _none.Arena.Register("Library", 73128, 73128, [], BufferPlacement.Default, hasLargeBuffers: false);
+        _none.Arena.Register("Library", 73128, 73128, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         _one = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _one.Arena.Register("Library", 380184, 380184, [], BufferPlacement.Default, hasLargeBuffers: true);
+        _one.Arena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
 
         // As a program made of three projects has them, each calling into
         // the next.
         _three = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _three.Arena.Register("Library", 380184, 380184, [], BufferPlacement.Default, hasLargeBuffers: true);
-        _three.Arena.Register("Utilities", 1547344, 1927528, ["Library"], BufferPlacement.Default, hasLargeBuffers: true);
-        _three.Arena.Register("Program", 8192, 1935720, ["Utilities"], BufferPlacement.Default, hasLargeBuffers: true);
+        _three.Arena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _three.Arena.Register("Utilities", 1547344, 1927528, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _three.Arena.Register("Program", 8192, 1935720, ["Utilities"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
     }
 
     [GlobalCleanup]

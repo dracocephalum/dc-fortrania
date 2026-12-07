@@ -197,15 +197,15 @@ public sealed class TranslatorVariantTests : IDisposable
             {
                 public static int[] Run() =>
                 [
-                    Run("linux", BufferPlacement.Stack),
-                    Run("linux", BufferPlacement.Arena),
-                    Run("xyz", BufferPlacement.Stack),
-                    Run("xyz", BufferPlacement.Arena),
+                    Run("linux", LocalBufferPlacement.Stack),
+                    Run("linux", LocalBufferPlacement.Arena),
+                    Run("xyz", LocalBufferPlacement.Stack),
+                    Run("xyz", LocalBufferPlacement.Arena),
                 ];
 
-                private static int Run(string system, BufferPlacement placement)
+                private static int Run(string system, LocalBufferPlacement placement)
                 {
-                    using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), BufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { OSPlatform = OSPlatform.Create(system), LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     return context.GetOrCreate<Example.Toolkit.Core>().RUN();
                 }
             }

@@ -785,7 +785,7 @@ public sealed class TranslatorTests : IDisposable
             ["F"] = 0,
         };
         result.StackUse.ToDictionary(use => use.Procedure, use => use.Place).ShouldBe(places, ignoreOrder: true);
-        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 16 + 1600 + 80, 16 + 1600 + 80)]);
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 16 + 1600 + 80, 16 + 1600 + 80)]);
     }
 
     [Fact]
@@ -851,17 +851,17 @@ public sealed class TranslatorTests : IDisposable
 
             public static unsafe class Driver
             {
-                public static double RunOnStack() => Run(BufferPlacement.Stack).Result;
+                public static double RunOnStack() => Run(LocalBufferPlacement.Stack).Result;
 
-                public static double RunInArena() => Run(BufferPlacement.Arena).Result;
+                public static double RunInArena() => Run(LocalBufferPlacement.Arena).Result;
 
-                public static long BytesOnStack() => Run(BufferPlacement.Stack).Bytes;
+                public static long BytesOnStack() => Run(LocalBufferPlacement.Stack).Bytes;
 
-                public static long BytesInArena() => Run(BufferPlacement.Arena).Bytes;
+                public static long BytesInArena() => Run(LocalBufferPlacement.Arena).Bytes;
 
-                private static (double Result, long Bytes) Run(BufferPlacement place)
+                private static (double Result, long Bytes) Run(LocalBufferPlacement place)
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
                     context.GetOrCreate<Example.Toolkit.Core>().TOP(&result);
                     return (result, context.Arena.Bytes);
@@ -880,7 +880,7 @@ public sealed class TranslatorTests : IDisposable
         result.StackUse.ToDictionary(use => use.Procedure, use => use.Place).ShouldBe(
             new Dictionary<string, long?> { ["TOP"] = 0, ["RUNF"] = 80, ["F"] = 0, ["SUMUP"] = 240 },
             ignoreOrder: true);
-        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 496, 496)]);
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 496, 496)]);
 
         var runf = Text("out/Example.Toolkit/Generated/Core/RUNF.g.cs");
         runf.ShouldContain("byte* _locals = _region.Start + 80;");
@@ -897,7 +897,7 @@ public sealed class TranslatorTests : IDisposable
         runf.ShouldContain("double* w = (double*)_locals;");
         Text("out/Example.Toolkit/Generated/Core/SUMUP.g.cs").ShouldContain("byte* tag = _locals + 240;");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 496, 496, [], BufferPlacement.Default, hasLargeBuffers: false);");
+            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 496, 496, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -909,7 +909,7 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenBuffersAreTooLargeForTheStack_ShouldKeepThemInTheArenaWhateverTheContextChooses()
+    public void Run_WhenBuffersAreTooLargeForTheStack_ShouldKeepThemInTheArenaUnlessTheContextChoosesTheStackForAll()
     {
         // Arrange: BIG and RUNF each have an array of more than 4,096
         // bytes, and RUNF a small one beside it. F, which RUNF is passed
@@ -961,17 +961,21 @@ public sealed class TranslatorTests : IDisposable
 
             public static unsafe class Driver
             {
-                public static double RunOnStack() => Run(BufferPlacement.Stack).Result;
+                public static double RunOnStack() => Run(LocalBufferPlacement.Stack).Result;
 
-                public static double RunInArena() => Run(BufferPlacement.Arena).Result;
+                public static double RunInArena() => Run(LocalBufferPlacement.Arena).Result;
 
-                public static long BytesOnStack() => Run(BufferPlacement.Stack).Bytes;
+                public static long BytesOnStack() => Run(LocalBufferPlacement.Stack).Bytes;
 
-                public static long BytesInArena() => Run(BufferPlacement.Arena).Bytes;
+                public static long BytesInArena() => Run(LocalBufferPlacement.Arena).Bytes;
 
-                private static (double Result, long Bytes) Run(BufferPlacement place)
+                public static double RunBalanced() => Run(LocalBufferPlacement.Balanced).Result;
+
+                public static long BytesBalanced() => Run(LocalBufferPlacement.Balanced).Bytes;
+
+                private static (double Result, long Bytes) Run(LocalBufferPlacement place)
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
                     var library = context.GetOrCreate<Example.Toolkit.Core>();
                     library.BIG(&result);
@@ -993,7 +997,7 @@ public sealed class TranslatorTests : IDisposable
         result.StackUse.ToDictionary(use => use.Procedure, use => use.Place).ShouldBe(
             new Dictionary<string, long?> { ["BIG"] = 0, ["RUNF"] = 8000, ["F"] = 0 },
             ignoreOrder: true);
-        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 12840, 12840) { HasLargeBuffers = true }]);
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 12840, 12840) { HasLargeBuffers = true }]);
 
         // What a procedure takes of the stack is without what is too
         // large for it.
@@ -1005,24 +1009,31 @@ public sealed class TranslatorTests : IDisposable
         runf.ShouldContain("byte* _locals = _region.Start + 8000;");
         runf.ShouldContain("byte* _onStack = stackalloc byte[40];");
         runf.ShouldContain("byte* _large = _region.Start + 8040;");
+        runf.ShouldContain("if (_region.LargeSource == BufferSource.Stack)");
+        runf.ShouldContain("byte* _largeOnStack = stackalloc byte[4800];");
         runf.ShouldContain("double* w = (double*)_large;");
         runf.ShouldContain("double* t = (double*)_locals;");
 
-        // One that has nothing but what is too large takes nothing from
-        // the stack, and keeps nothing either.
+        // One that has nothing but what is too large keeps nothing, and
+        // has no piece for the context to place.
         var big = Text("out/Example.Toolkit/Generated/Core/BIG.g.cs");
         big.ShouldContain("byte* _large = _region.Start;");
-        big.ShouldNotContain("stackalloc");
+        big.ShouldNotContain("_locals");
         big.ShouldNotContain("_stateMemory");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 12840, 12840, [], BufferPlacement.Default, hasLargeBuffers: true);");
+            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 12840, 12840, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
         const double Expected = (3 * 245350) + 1200 + 2 + 5 + 1000;
+        compiled.Run<double>("RunBalanced").ShouldBe(Expected);
         compiled.Run<double>("RunOnStack").ShouldBe(Expected);
         compiled.Run<double>("RunInArena").ShouldBe(Expected);
-        compiled.Run<long>("BytesOnStack").ShouldBe(12840);
+
+        // A context that chose the stack for everything has nothing in
+        // the arena; the two others have the region.
+        compiled.Run<long>("BytesBalanced").ShouldBe(12840);
+        compiled.Run<long>("BytesOnStack").ShouldBe(0);
         compiled.Run<long>("BytesInArena").ShouldBe(12840);
     }
 
@@ -1056,7 +1067,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static double Run()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int number = 7;
                     double result = 0;
                     context.GetOrCreate<Example.Toolkit.Core>().PING(&number, &result);
@@ -1070,7 +1081,7 @@ public sealed class TranslatorTests : IDisposable
 
         // Assert
         result.Succeeded.ShouldBeTrue();
-        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 0, 0)]);
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 0, 0)]);
         result.StackUse.Single(use => use.Procedure == "PING").OwnBytes.ShouldBe(8000);
         var ping = Text("out/Example.Toolkit/Generated/Core/PING.g.cs");
         ping.ShouldContain("double* a = stackalloc double[1000];");
@@ -1532,7 +1543,7 @@ public sealed class TranslatorTests : IDisposable
         Contents("out/Example.Tool").ShouldBe(files);
         GetStack(apart, "Example.Tool").ShouldBe(stack);
         GetStack(apart, "Example.Toolkit").ShouldBeEmpty();
-        apart.WorkingRegions.ShouldBe(whole.WorkingRegions);
+        apart.LocalBufferRegions.ShouldBe(whole.LocalBufferRegions);
         apart.Written.ShouldNotContain(path => path.Contains("Example.Toolkit", StringComparison.Ordinal));
 
         var compiled = TranslatedProgram.FromSources(
@@ -1764,7 +1775,7 @@ public sealed class TranslatorTests : IDisposable
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
         Contents("out/Example.Tool/Generated").ShouldBe(generated);
         Text("out/Example.Tool/Example.Tool.csproj").ShouldNotContain("Example.Toolkit");
-        result.WorkingRegions.Select(region => region.Project).ShouldBe(["Example.Tool", "Example.Toolkit"], ignoreOrder: true);
+        result.LocalBufferRegions.Select(region => region.Project).ShouldBe(["Example.Tool", "Example.Toolkit"], ignoreOrder: true);
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
@@ -1881,7 +1892,7 @@ public sealed class TranslatorTests : IDisposable
         // own and, after it, the library's it calls into. Each procedure's
         // place is within its own project's.
         result.StackUse.ShouldAllBe(use => use.Place == 0);
-        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Tool", 0, 32), new WorkingRegion("Example.Toolkit", 32, 32)]);
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Tool", 0, 32), new LocalBufferRegion("Example.Toolkit", 32, 32)]);
     }
 
     [Fact]
@@ -1901,7 +1912,7 @@ public sealed class TranslatorTests : IDisposable
         // Procedures that call each other in a circle have no place in a
         // region, since neither can lie after the other.
         result.StackUse.ShouldAllBe(use => use.Place == null);
-        result.WorkingRegions.ShouldHaveSingleItem().OwnBytes.ShouldBe(0);
+        result.LocalBufferRegions.ShouldHaveSingleItem().OwnBytes.ShouldBe(0);
         one.DeepestBytes.ShouldBe(8);
         one.DeepestChain.ShouldBe(["ONE", "TWO"]);
     }
@@ -2001,7 +2012,7 @@ public sealed class TranslatorTests : IDisposable
         summary.ShouldContain("\"name\": \"B\"");
         File.Exists(Path.Combine(_root, "out/a/Generated/.fortrania-manifest.json")).ShouldBeTrue();
         Text("out/b/Generated/B/BONE.g.cs").ShouldContain("namespace Example.Both;");
-        result.WorkingRegions.Select(region => region.Project).ShouldBe(["Example.Both"]);
+        result.LocalBufferRegions.Select(region => region.Project).ShouldBe(["Example.Both"]);
     }
 
     [Fact]
@@ -2120,7 +2131,7 @@ public sealed class TranslatorTests : IDisposable
                 // the caller is too, which makes the larger on its first call.
                 public static long[] Sizes()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
                     context.GetOrCreate<Example.Kit.SmallLib>().SMALL(&x);
                     var small = context.Arena.Bytes;
@@ -2136,7 +2147,7 @@ public sealed class TranslatorTests : IDisposable
         // Assert: the region is as large as the larger library needs, the
         // smaller asks for less, and the caller for what the larger needs.
         result.Succeeded.ShouldBeTrue(string.Join('\n', result.Messages));
-        var region = result.WorkingRegions.ShouldHaveSingleItem();
+        var region = result.LocalBufferRegions.ShouldHaveSingleItem();
         long Asked(string source)
         {
             var match = System.Text.RegularExpressions.Regex.Match(
@@ -2202,7 +2213,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
                     context.GetOrCreate<Example.Toolkit.Core>().OUTER(&n);
                     return [n, context.Arena.Depth];
@@ -2247,7 +2258,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 1;
                     try
                     {
@@ -2302,7 +2313,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
                     context.GetOrCreate<Example.Toolkit.FirstLib>().PLAIN(&n);
                     return [n, context.Arena.Depth];

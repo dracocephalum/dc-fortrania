@@ -24,25 +24,36 @@ public
 #endif
 sealed unsafe class BufferRegion
 {
-    internal BufferRegion(string project, long ownBytes, long reachBytes, string[] refersTo, bool isOnStack, bool hasLargeBuffers)
+    internal BufferRegion(string project, long ownBytes, long reachBytes, string[] refersTo, LocalBufferPlacement placement, bool hasLargeBuffers)
     {
         Project = project;
         OwnBytes = ownBytes;
         ReachBytes = reachBytes;
         RefersTo = refersTo;
-        IsOnStack = isOnStack;
+        IsOnStack = placement != LocalBufferPlacement.Arena;
+        LargeSource = placement == LocalBufferPlacement.Stack ? BufferSource.Stack : BufferSource.Arena;
         HasLargeBuffers = hasLargeBuffers;
-        CurrentSource = isOnStack ? BufferSource.Stack : BufferSource.None;
+        CurrentSource = IsOnStack ? BufferSource.Stack : BufferSource.None;
     }
 
     /// <summary>Gets what a procedure of the project does on entry to take its buffers.</summary>
     public BufferSource CurrentSource { get; internal set; }
 
     /// <summary>
+    /// Gets where a procedure of the project takes its buffers too large
+    /// for the stack: <see cref="BufferSource.Arena"/>, from
+    /// <see cref="Start"/>, unless the context chose the stack for
+    /// everything, and then <see cref="BufferSource.Stack"/>. It does not
+    /// change.
+    /// </summary>
+    public BufferSource LargeSource { get; }
+
+    /// <summary>
     /// Gets where the project's buffers start in the copy of the arena now
     /// open: while <see cref="CurrentSource"/> is <see cref="BufferSource.Arena"/>,
     /// and while it is <see cref="BufferSource.Stack"/> for a project that
-    /// has buffers too large for the stack, which lie there all the same.
+    /// has buffers too large for the stack, which lie there all the same
+    /// where <see cref="LargeSource"/> says so.
     /// </summary>
     public byte* Start { get; internal set; }
 
@@ -66,7 +77,7 @@ sealed unsafe class BufferRegion
     internal bool HasLargeBuffers { get; set; }
 
     // Whether the region has a place in the arena's copies.
-    internal bool IsInArena => !IsOnStack || HasLargeBuffers;
+    internal bool IsInArena => !IsOnStack || (HasLargeBuffers && LargeSource == BufferSource.Arena);
 
     // Where the region starts in every copy of the arena; -1 until it is
     // first laid out.

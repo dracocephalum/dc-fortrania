@@ -116,7 +116,7 @@ public static partial class Translator
         }
 
         // What a procedure takes from the stack where its context keeps
-        // working buffers there: all but what is too large for it, which
+        // local buffers there: all but what is too large for it, which
         // lies in the arena, and that too in a procedure that has no place
         // in the arena.
         private long GetStackBytes(Source source, string name)

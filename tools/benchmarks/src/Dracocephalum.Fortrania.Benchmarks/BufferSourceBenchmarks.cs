@@ -7,7 +7,7 @@ using Dracocephalum.Fortrania.Runtime;
 namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
-/// What a call of a method that has working buffers costs as translated
+/// What a call of a method that has local buffers costs as translated
 /// code is written: a method that tests three ways on entry, the stack, its
 /// place in the open copy of the arena, or a call that opens a copy, against
 /// one written as an entry and a core. The core tests the stack alone and is
@@ -16,7 +16,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// reaches. Measured for each place, for a method that is small and called
 /// often, where a test on entry weighs most: one that calls nothing, and one
 /// that calls something, as nearly every translated procedure does.
-/// <c>DESIGN.md</c>, <em>Where a method keeps its working buffers is the
+/// <c>DESIGN.md</c>, <em>Where a method keeps its local buffers is the
 /// context's to say</em>, has what was found.
 /// </summary>
 /// <remarks>

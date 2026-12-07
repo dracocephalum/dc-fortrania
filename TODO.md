@@ -18,7 +18,7 @@ undecided adds it here rather than mentioning it once in a conversation.
       touched, or moved to `DESIGN.md` when it is built.
 - [ ] **Whether a chain of calls that returns to a unit is reported when
       translating.** What a routine called again while it runs meets is
-      decided, `PENDING.md`, *Working buffers: what is not built*, and
+      decided, `PENDING.md`, *Local buffers: what is not built*, and
       all but the setting that has it throw is built. Left open there is
       a warning for a chain the translator can prove. Close by: choosing,
       when the setting is built.
@@ -84,7 +84,7 @@ undecided adds it here rather than mentioning it once in a conversation.
       compiling varied, and the range of their ratios reported in place
       of one.
 
-- [ ] **The arena of working buffers has nothing around it.** The runtime
+- [ ] **The arena of local buffers has nothing around it.** The runtime
       has the arena, `BufferArena`, with its regions and its copies, and
       translated code keeps its buffers there where a context says. A
       page that cannot be touched at each end of a copy is decided and
@@ -214,7 +214,7 @@ undecided adds it here rather than mentioning it once in a conversation.
       its own several times, for the time and the memory of first use,
       the size of the file, and what a statement costs once compiled.
 - [ ] **A method too large for the just-in-time compiler to optimize
-      takes a large frame, whatever the setting for working buffers.**
+      takes a large frame, whatever the setting for local buffers.**
       Eight methods of the reference sources' test program are past the
       size at which that compiler stops optimizing, which leaves them
       slow code and frames of up to 25 KB; the library itself has none

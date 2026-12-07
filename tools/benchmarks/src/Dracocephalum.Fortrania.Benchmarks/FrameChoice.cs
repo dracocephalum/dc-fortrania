@@ -4,7 +4,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 
 /// <summary>
 /// Stands in for what a context would hold if where a method keeps its
-/// working buffers were a setting of the context: the setting, and the
+/// local buffers were a setting of the context: the setting, and the
 /// block the buffers lie in when it is not the stack. The runtime's own
 /// context has neither yet; this is the shape measured before it gets them.
 /// </summary>

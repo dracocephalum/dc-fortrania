@@ -2,7 +2,7 @@ namespace Dracocephalum.Fortrania.Translation;
 
 /// <summary>
 /// The memory the procedures of one project of a translation need for
-/// their working buffers, were those to lie in a block and not on the
+/// their local buffers, were those to lie in a block and not on the
 /// stack.
 /// </summary>
 /// <param name="Project">The project.</param>
@@ -15,7 +15,7 @@ namespace Dracocephalum.Fortrania.Translation;
 /// called: its own region and, after it, those of the deepest chain of
 /// projects it refers to.
 /// </param>
-public sealed record WorkingRegion(string Project, long OwnBytes, long ReachBytes)
+public sealed record LocalBufferRegion(string Project, long OwnBytes, long ReachBytes)
 {
     /// <summary>
     /// Gets a value indicating whether a procedure of the project has a

@@ -15,7 +15,7 @@ where the code leans on it. Why something is as it is belongs in
 | Actual argument | What a call passes for a dummy argument. |
 | Stray argument | A dummy argument of one entry point named by the statements of another, which the language forbids and programs do in branches never taken. |
 | Statement function | A one-line function defined inside a program unit and known only there. |
-| Kept variable | A variable that holds its value between calls: one declared `SAVE`, one initialized with `DATA`, or a local array too large for the stack. |
+| Kept variable | A variable that holds its value between calls: one declared `SAVE` or initialized with `DATA`. It lies in its unit's saved state. |
 | Procedure shape | What a unit's own calls show of a procedure it was passed: its result and the types of its arguments. |
 | Reference sources | The FORTRAN 77 sources of the SPICE toolkit that are translated. They are never committed. |
 | SPICE Toolkit | NASA's library for the geometry of space missions, named for what its kernels hold: spacecraft, planets, instruments, orientation and events. "NASA's SPICE Toolkit" in prose; the legal origin, Caltech under a contract with NASA, only where a licence is stated. |
@@ -30,9 +30,11 @@ where the code leans on it. Why something is as it is belongs in
 | Translator | The library that reads FORTRAN and writes C#: source form, lexer, parser, analysis and emitter. |
 | Emitter | The stage of the translator that decides how each program unit is done and makes its program tree. |
 | Stack use | What a call of a procedure can take from the stack: its own method's `stackalloc` bytes and those of the deepest chain of calls beneath it, the just-in-time compiler's frames left out. |
-| Working buffers | What a method needs only while it runs, its local arrays, character variables and places where values are joined, as against the saved state a unit keeps between calls. |
-| Arena | Memory a context holds for working buffers, each at a place laid out at translation, as against the stack. A setting says which of the two a translation uses. |
-| Region | The part of a context's arena that the procedures of one translated project keep their working buffers in, each at its place. |
+| Local buffers | What one call of a unit's procedure needs only while it runs: the unit's local arrays and character variables that it does not keep, sets that share storage, and the places where values are made. A setting of the context's places them, `LocalBufferPlacement`. Local scalars are not among them, and are ordinary locals. As against saved state and context state. |
+| Saved state | What one program unit keeps between calls, its kept variables, in a state block of its own for each library. No other unit sees it. As against local buffers and context state. |
+| Context state | What a context holds for all its libraries, which is what FORTRAN has the units of a program share: files and their units, the screen and keyboard, and `COMMON` storage when that is translated. As against saved state, which is one unit's. |
+| Arena | Memory a context holds for local buffers, each at a place laid out at translation, as against the stack. A setting of the context's says which of the two holds what. |
+| Region | The part of a context's arena that the procedures of one translated project keep their local buffers in, each at its place. |
 | Copy (of the arena) | One of the arena's layers, opened one on top of another. A procedure called through an argument runs in the next copy, so that it meets no buffer of the chain that led to it. |
 | Program tree | A program unit once the emitter has decided how everything in it is done, with nothing of FORTRAN's left in it: a file of members, methods of statements, statements of expressions. It lies between the analysis and a writer. |
 | Text block | The character constants of one translated library, each once, as bytes its class keeps in the assembly. A method reaches a constant by where it starts in the block. |

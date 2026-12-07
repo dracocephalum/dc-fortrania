@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Translation;
 /// </summary>
 /// <remarks>
 /// The settings files of one project are translated as one: their sources
-/// call each other freely and share one region of working buffers, and the
+/// call each other freely and share one region of local buffers, and the
 /// project has one summary. A run may hold several projects, which call
 /// into each other as they would apart.
 /// </remarks>
@@ -18,7 +18,7 @@ public sealed class TranslationProject
     /// Gets or sets the project's name, which every project has: its
     /// assembly's name, which a build gives it. It is what other
     /// translations know it by, the name of its summary and of the region
-    /// of working buffers its code registers at run time, and its
+    /// of local buffers its code registers at run time, and its
     /// namespace where neither the options nor the settings give one.
     /// </summary>
     public string? Name { get; set; }

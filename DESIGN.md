@@ -355,7 +355,7 @@ layout. Nothing reads emitted text back any more, and what was collected
 as text and searched to decide a blank line is asked of the tree. It was
 moved a part at a time, each part checked by translating the reference
 sources and comparing every file with the one before. Passes change it
-before it is written: the layout of working buffers, the character
+before it is written: the layout of local buffers, the character
 constants' block, and the rewrites below.
 
 **Constants are joined when translating.** The values of literals and
@@ -679,7 +679,7 @@ with the constant written beside the number as a note:
   "disabled"` under `emit`: each constant where it is used, as the FORTRAN has it, for a small program
   or for whoever reads the translation.
 
-**Where a method keeps its working buffers is the context's to say.** The
+**Where a method keeps its local buffers is the context's to say.** The
 stack is the fastest place and needs a thread whose stack is deep enough,
 some 90 KB for the reference sources beside what the just-in-time
 compiler takes; a thread that was given a small one cannot run them. So a
@@ -743,17 +743,33 @@ place in the arena cannot.
   procedure entered after the change takes its buffers from the new copy,
   and those running finish in the old. It is all done when a library is
   made and when a copy opens or closes, and nothing of it on a call.
-- **The setting has three values**: the stack, the arena, and a default,
-  which is what the library was translated for and the stack for one
-  that serves both. A context that asks for a mode a library was not
-  translated for is refused when the library is made over it, and not at
-  a call, so that the setting never means something else than it says.
+- **The setting has three values**, `LocalBufferPlacement`: the stack
+  for everything, the arena for everything, and between them the one a
+  context has unless it is told otherwise, balanced, which is the stack
+  for what is small and the arena for what is too large for it. What
+  balanced comes to is the translation's: where it drew the line, 4,096
+  bytes each, and a library translated for one place alone keeps to
+  that. A context that asks for a mode a library was not translated for
+  is refused when the library is made over it, and not at a call, so
+  that the setting never means something else than it says.
+  - **The stack for everything takes no part in the arena**, the large
+    with the small, and is the host's to have the stack for: a
+    translation reports each project's region, and what a call can
+    reach of it is the most the stack is asked for beside what the
+    just-in-time compiler takes. A procedure with a large buffer has a
+    second test for it, on what the region says of the large ones,
+    which does not change.
+  - **Three words for what a program holds.** Local buffers are a
+    call's, and placed by this setting. Saved state is a unit's, its
+    `SAVE` and `DATA`, in a block of its own for each library. Context
+    state is the program's, what its units share: files, the screen,
+    `COMMON` when it is translated. `GLOSSARY.md` has each.
 - **What a unit does not keep is taken for a call, however large it
   is.** A unit's block holds what the program has it keep, `SAVE` and
   `DATA`, and nothing for its size: an array, a set that shares storage
   or a made character value of more than 4,096 bytes is too large for
-  the stack, and lies in the arena whatever the context chose, in a
-  second piece after the procedure's first. So where a local lies is a
+  the stack, and lies in the arena unless the context chose the stack
+  for everything, in a second piece after the procedure's first. So where a local lies is a
   matter of placement alone, and one that is not kept is treated as the
   others are: it has no value from the call before, and a call through
   a procedure argument has one of its own. Compilers that keep what is
@@ -875,7 +891,7 @@ and a release on every way out.
 The test program of the reference sources, run with buffers on the stack
 and in the arena, takes a thread's stack of 96 KB and not of 64 KB in
 either; the deepest family touches 72 KB of stack with buffers on it and
-44 KB without. `PENDING.md`, *Working buffers: what is not built*, has
+44 KB without. `PENDING.md`, *Local buffers: what is not built*, has
 what is left.
 
 **A translation says how much stack each procedure can take.** The emitter
@@ -926,7 +942,7 @@ and written once: its context, `Context`, the refusal of a context that
 is not there, and the making of a library on those it calls into, which
 holds them to one context. What a library computes and what it keeps
 between calls is its own class's, with the context's memory, its input
-and output and its working buffers kept in fields of its own as they
+and output and its local buffers kept in fields of its own as they
 were, since its procedures read them on every call. `IFortranLibrary` is
 what every library is, whatever its class, for code that holds libraries
 of several; `IFortranLibrary<TSelf>` adds how a context makes one of a
@@ -955,7 +971,7 @@ runs and not where it finds the others.
   naming the library that is of another and the one it differs from; the
   class every library derives from does it. What a context holds for all its
   libraries is then theirs together: the files and their units, the
-  working buffers, and `COMMON` storage when that is translated, which
+  local buffers, and `COMMON` storage when that is translated, which
   FORTRAN shares by name across a program.
 - **Two libraries that call each other are refused when they are
   translated**, each named, with the advice to declare their sources as
@@ -990,8 +1006,8 @@ of a class where the context has made one, and makes none.
 
   | | They share | Each has its own |
   |---|---|---|
-  | Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, working buffers, `COMMON` when it is translated | what a library saves, its `SAVE` and `DATA` |
-  | Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, working buffers, what a library saves |
+  | Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, local buffers, `COMMON` when it is translated | what a library saves, its `SAVE` and `DATA` |
+  | Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, local buffers, what a library saves |
 
 - **What works so is a library that keeps what it knows in `SAVE` and
   opens no file**: two generators of random numbers, two solvers each
@@ -1036,7 +1052,7 @@ provider.
 
 **A context's memory comes from one heap.** Two parts of the runtime hold
 memory that never moves: `StateMemory`, what program units keep between
-calls, and `BufferArena`, the copies of the working buffers. Both take it
+calls, and `BufferArena`, the copies of the local buffers. Both take it
 from the context's `FortranHeapContext`, `context.Heap`, which takes it
 from an `IFortranHeap` that contexts may share. The names follow the rule
 of input and output: the plain one is shared and safe for several
@@ -1069,7 +1085,7 @@ caller at a time and takes no lock.
   a block with room before it and keeps there the address to give back.
   A heap a host derives is asked for the same.
 - **It is counted by what it is for.** `GetBytes` says what is handed out
-  as saved state and as working buffers, and `ReservedBytes` what is
+  as saved state and as local buffers, and `ReservedBytes` what is
   taken from the heap, chunks whole. `StateMemory.Allocated` and
   `BufferArena.Bytes` say what they said.
 - **What the runtime asks of a heap is one call, `IFortranHeap.Rent`**,
@@ -1165,8 +1181,9 @@ speed was not measured.
 holds it: where files and memory come from, the context's name and what
 else tells it from another, whether the console is the program's, its
 command line, whether it may run commands, its clock, what `RECL` counts,
-how a line ends, where working buffers are kept and how deep calls
-through an argument may go, `BufferPlacement` and `CallbackDepth`. Left as made it gives nothing but files on disk, and
+how a line ends, where local buffers are kept and how deep calls
+through an argument may go, `LocalBufferPlacement` and `CallbackDepth`.
+Left as made it gives nothing but files on disk, and
 `Standalone` is what a FORTRAN program run on its own has. A context is
 made from one. A call inside a library is unchanged,
 and one across libraries costs a load of that member more.
@@ -3244,7 +3261,7 @@ elsewhere refuses such a file.
   `TranslationProject`, is an assembly: its name, which is the assembly's,
   the settings files it is made of, and where its summary is kept. Its
   name is what other projects know it by, the name of its summary and of
-  the region of working buffers its code registers at run time, and its
+  the region of local buffers its code registers at run time, and its
   namespace where nothing else gives one; it is never taken from the
   settings, since every settings file of the project would have to say
   the same, and a build gives it as it gives the assembly its name. What
@@ -3255,7 +3272,7 @@ elsewhere refuses such a file.
   after which they said nothing.
 - **The settings files of a project are one translation.** Their sources
   call each other freely, in both directions, and share one region of
-  working buffers, laid out over all of their procedures: a project of
+  local buffers, laid out over all of their procedures: a project of
   two files that never call each other needs as much as the larger, not
   both. So a project is translated whole or not at all; there is no
   freezing one of its files and translating another, which would move the
