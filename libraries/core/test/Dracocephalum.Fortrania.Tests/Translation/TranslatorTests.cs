@@ -897,7 +897,7 @@ public sealed class TranslatorTests : IDisposable
         runf.ShouldContain("double* w = (double*)_locals;");
         Text("out/Example.Toolkit/Generated/Core/SUMUP.g.cs").ShouldContain("byte* tag = _locals + 240;");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 496, 496, [], BufferPlacement.Default);");
+            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 496, 496, [], BufferPlacement.Default, hasLargeBuffers: false);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -906,6 +906,180 @@ public sealed class TranslatorTests : IDisposable
         compiled.Run<double>("RunInArena").ShouldBe(Expected);
         compiled.Run<long>("BytesOnStack").ShouldBe(0);
         compiled.Run<long>("BytesInArena").ShouldBe(496);
+    }
+
+    [Fact]
+    public void Run_WhenBuffersAreTooLargeForTheStack_ShouldKeepThemInTheArenaWhateverTheContextChooses()
+    {
+        // Arrange: BIG and RUNF each have an array of more than 4,096
+        // bytes, and RUNF a small one beside it. F, which RUNF is passed
+        // and calls while its own arrays hold what it reads afterwards,
+        // has a large one too.
+        Put("core/large.f", """
+                  SUBROUTINE BIG ( R )
+                  DOUBLE PRECISION R, A ( 1000 ), F
+                  EXTERNAL F
+                  INTEGER I
+                  DO I = 1, 1000
+                     A ( I ) = I
+                  END DO
+                  CALL RUNF ( F, A, R )
+                  R = R + A ( 1000 )
+                  END
+
+                  SUBROUTINE RUNF ( G, A, R )
+                  DOUBLE PRECISION G, A ( 1000 ), R, W ( 600 ), T ( 5 )
+                  EXTERNAL G
+                  INTEGER I
+                  DO I = 1, 600
+                     W ( I ) = 2 * I
+                  END DO
+                  DO I = 1, 5
+                     T ( I ) = I
+                  END DO
+                  R = G ( A ( 3 ) )
+                  R = R + W ( 600 ) + W ( 1 ) + T ( 5 )
+                  END
+
+                  DOUBLE PRECISION FUNCTION F ( Y )
+                  DOUBLE PRECISION Y, V ( 700 )
+                  INTEGER I
+                  DO I = 1, 700
+                     V ( I ) = Y * I
+                  END DO
+                  F = 0
+                  DO I = 1, 700
+                     F = F + V ( I )
+                  END DO
+                  END
+            """);
+        const string Driver =
+            """
+            using Dracocephalum.Fortrania.Runtime;
+
+            namespace Translated;
+
+            public static unsafe class Driver
+            {
+                public static double RunOnStack() => Run(BufferPlacement.Stack).Result;
+
+                public static double RunInArena() => Run(BufferPlacement.Arena).Result;
+
+                public static long BytesOnStack() => Run(BufferPlacement.Stack).Bytes;
+
+                public static long BytesInArena() => Run(BufferPlacement.Arena).Bytes;
+
+                private static (double Result, long Bytes) Run(BufferPlacement place)
+                {
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    double result = 0;
+                    var library = context.GetOrCreate<Example.Toolkit.Core>();
+                    library.BIG(&result);
+
+                    // Again, since a second call finds the arena as the
+                    // first left it.
+                    library.BIG(&result);
+                    return (result, context.Arena.Bytes);
+                }
+            }
+            """;
+
+        // Act
+        var result = Translate(Settings(Project("Example.Toolkit", Source("Core", "core/*.f"))));
+
+        // Assert: BIG's 8,000 bytes, then RUNF's 40 and after them its
+        // 4,800; F at the start of a level of its own.
+        result.Succeeded.ShouldBeTrue();
+        result.StackUse.ToDictionary(use => use.Procedure, use => use.Place).ShouldBe(
+            new Dictionary<string, long?> { ["BIG"] = 0, ["RUNF"] = 8000, ["F"] = 0 },
+            ignoreOrder: true);
+        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 12840, 12840) { HasLargeBuffers = true }]);
+
+        // What a procedure takes of the stack is without what is too
+        // large for it.
+        result.StackUse.ToDictionary(use => use.Procedure, use => use.OwnBytes).ShouldBe(
+            new Dictionary<string, long> { ["BIG"] = 0, ["RUNF"] = 40, ["F"] = 0 },
+            ignoreOrder: true);
+
+        var runf = Text("out/Example.Toolkit/Generated/Core/RUNF.g.cs");
+        runf.ShouldContain("byte* _locals = _region.Start + 8000;");
+        runf.ShouldContain("byte* _onStack = stackalloc byte[40];");
+        runf.ShouldContain("byte* _large = _region.Start + 8040;");
+        runf.ShouldContain("double* w = (double*)_large;");
+        runf.ShouldContain("double* t = (double*)_locals;");
+
+        // One that has nothing but what is too large takes nothing from
+        // the stack, and keeps nothing either.
+        var big = Text("out/Example.Toolkit/Generated/Core/BIG.g.cs");
+        big.ShouldContain("byte* _large = _region.Start;");
+        big.ShouldNotContain("stackalloc");
+        big.ShouldNotContain("_stateMemory");
+        Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
+            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 12840, 12840, [], BufferPlacement.Default, hasLargeBuffers: true);");
+
+        var compiled = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
+        const double Expected = (3 * 245350) + 1200 + 2 + 5 + 1000;
+        compiled.Run<double>("RunOnStack").ShouldBe(Expected);
+        compiled.Run<double>("RunInArena").ShouldBe(Expected);
+        compiled.Run<long>("BytesOnStack").ShouldBe(12840);
+        compiled.Run<long>("BytesInArena").ShouldBe(12840);
+    }
+
+    [Fact]
+    public void Run_WhenAProcedureOnAChainThatComesBackToItselfHasALargeBuffer_ShouldTakeItFromTheStack()
+    {
+        // Arrange: PING and PONG call each other by name, though never
+        // when run, so neither has a place in the arena.
+        Put("core/loop.f", """
+                  SUBROUTINE PING ( N, R )
+                  INTEGER N
+                  DOUBLE PRECISION R, A ( 1000 )
+                  A ( 1000 ) = N
+                  IF ( N .GT. 100 ) CALL PONG ( N, R )
+                  R = A ( 1000 )
+                  END
+
+                  SUBROUTINE PONG ( N, R )
+                  INTEGER N
+                  DOUBLE PRECISION R
+                  CALL PING ( N, R )
+                  END
+            """);
+        const string Driver =
+            """
+            using Dracocephalum.Fortrania.Runtime;
+
+            namespace Translated;
+
+            public static unsafe class Driver
+            {
+                public static double Run()
+                {
+                    using var context = new FortranContext(new FortranContextOptions { BufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    int number = 7;
+                    double result = 0;
+                    context.GetOrCreate<Example.Toolkit.Core>().PING(&number, &result);
+                    return result;
+                }
+            }
+            """;
+
+        // Act
+        var result = Translate(Settings(Project("Example.Toolkit", Source("Core", "core/*.f"))));
+
+        // Assert
+        result.Succeeded.ShouldBeTrue();
+        result.WorkingRegions.ShouldBe([new WorkingRegion("Example.Toolkit", 0, 0)]);
+        result.StackUse.Single(use => use.Procedure == "PING").OwnBytes.ShouldBe(8000);
+        var ping = Text("out/Example.Toolkit/Generated/Core/PING.g.cs");
+        ping.ShouldContain("double* a = stackalloc double[1000];");
+        ping.ShouldContain("however large");
+        ping.ShouldNotContain("_stateMemory");
+
+        var compiled = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
+        compiled.Run<double>("Run").ShouldBe(7);
     }
 
     [Fact]

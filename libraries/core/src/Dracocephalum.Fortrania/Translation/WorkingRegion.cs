@@ -15,4 +15,13 @@ namespace Dracocephalum.Fortrania.Translation;
 /// called: its own region and, after it, those of the deepest chain of
 /// projects it refers to.
 /// </param>
-public sealed record WorkingRegion(string Project, long OwnBytes, long ReachBytes);
+public sealed record WorkingRegion(string Project, long OwnBytes, long ReachBytes)
+{
+    /// <summary>
+    /// Gets a value indicating whether a procedure of the project has a
+    /// buffer too large for the stack, which lies in the region whatever
+    /// its context chooses for the others. Not known of a project read
+    /// from its summary, whose libraries say it themselves.
+    /// </summary>
+    public bool HasLargeBuffers { get; init; }
+}

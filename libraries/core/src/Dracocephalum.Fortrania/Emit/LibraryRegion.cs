@@ -9,4 +9,4 @@ namespace Dracocephalum.Fortrania.Emit;
 /// <param name="OwnBytes">What the library needs of its project's region: the buffers of its procedures and of those of the project they call.</param>
 /// <param name="ReachBytes">What a call into the library can need: what it needs of its region and the deepest chain of the projects it calls into.</param>
 /// <param name="RefersTo">The names of the projects it calls into.</param>
-internal sealed record LibraryRegion(string Project, long OwnBytes, long ReachBytes, IReadOnlyList<string> RefersTo);
+internal sealed record LibraryRegion(string Project, long OwnBytes, long ReachBytes, IReadOnlyList<string> RefersTo, bool HasLargeBuffers);

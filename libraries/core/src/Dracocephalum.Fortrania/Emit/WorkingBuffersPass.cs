@@ -5,13 +5,16 @@ namespace Dracocephalum.Fortrania.Emit;
 /// buffers. A method that takes buffers from the stack, each by itself,
 /// comes out taking them as one piece: from the stack, or from its place
 /// in its project's region of the context's arena, by a test on entry.
+/// Those too large for the stack are a second piece, which lies in the
+/// arena after the first whatever the context chose.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A method with no buffers is left as it is, and so tests nothing; its
 /// scalars are ordinary locals in either case. So is a method that has no
 /// place, one on a chain of calls that comes back to itself or beneath
-/// one, which keeps the stack and says why. What a statement function
+/// one, which keeps the stack for all of them, the large ones too, and
+/// says why. What a statement function
 /// takes is left on the stack too: it is a local function, a few bytes for
 /// a value on its way.
 /// </para>
@@ -41,6 +44,7 @@ internal static class WorkingBuffersPass
     public const string RegionField = "_region";
 
     private const string Piece = "_locals";
+    private const string LargePiece = "_large";
     private const string OnStack = "_onStack";
 
     /// <summary>Gives the bytes a method's piece takes: what its buffers take together, up to a multiple of 8.</summary>
@@ -145,16 +149,28 @@ internal static class WorkingBuffersPass
         var buffers = CollectBuffers(method);
 
         // The widest elements first, so that each lies at a multiple of
-        // its own size with nothing left empty between them.
+        // its own size with nothing left empty between them; what is too
+        // large for the stack in a piece of its own.
         var offsets = new Dictionary<TreeStatement.Declare, long>();
         long size = 0;
+        long largeSize = 0;
         foreach (var buffer in buffers.OrderByDescending(ElementBytes))
         {
-            offsets[buffer] = size;
-            size += ElementBytes(buffer) * ((TreeExpression.StackAllocation)buffer.Value).Count;
+            var taken = (TreeExpression.StackAllocation)buffer.Value;
+            if (taken.IsLarge)
+            {
+                offsets[buffer] = largeSize;
+                largeSize += ElementBytes(buffer) * taken.Count;
+            }
+            else
+            {
+                offsets[buffer] = size;
+                size += ElementBytes(buffer) * taken.Count;
+            }
         }
 
         var piece = new TreeExpression.Local(Piece);
+        var largePiece = new TreeExpression.Local(LargePiece);
         var onStack = new TreeExpression.Local(OnStack);
         var region = new TreeExpression.Local(RegionField + ".Start");
         var declarations = new List<TreeStatement>();
@@ -168,24 +184,36 @@ internal static class WorkingBuffersPass
 
             if (buffer == buffers[0])
             {
-                // The place in the open copy of the arena first, and the
-                // stack in its stead where the region says so: a pointer may
-                // be given what is taken from the stack only where it is
-                // declared. A core is reached only with a copy open or the
-                // stack chosen, its entry having seen to it.
-                declarations.Add(new TreeStatement.Declare("byte*", Piece, At(region, place)));
-                declarations.Add(new TreeStatement.If(
-                [
-                    new TreeStatement.Branch(
-                        new TreeExpression.Local($"{RegionField}.CurrentSource == BufferSource.Stack"),
-                        [
-                            new TreeStatement.Declare("byte*", OnStack, new TreeExpression.StackAllocation("byte", PieceBytes(size))),
-                            new TreeStatement.Assign(piece, onStack),
-                        ]),
-                ]));
+                if (size > 0)
+                {
+                    // The place in the open copy of the arena first, and
+                    // the stack in its stead where the region says so: a
+                    // pointer may be given what is taken from the stack
+                    // only where it is declared. A core is reached only
+                    // with a copy open or the stack chosen, its entry
+                    // having seen to it.
+                    declarations.Add(new TreeStatement.Declare("byte*", Piece, At(region, place)));
+                    declarations.Add(new TreeStatement.If(
+                    [
+                        new TreeStatement.Branch(
+                            new TreeExpression.Local($"{RegionField}.CurrentSource == BufferSource.Stack"),
+                            [
+                                new TreeStatement.Declare("byte*", OnStack, new TreeExpression.StackAllocation("byte", PieceBytes(size))),
+                                new TreeStatement.Assign(piece, onStack),
+                            ]),
+                    ]));
+                }
+
+                if (largeSize > 0)
+                {
+                    // What is too large for the stack, after the place of
+                    // the rest in the arena, which has it for a context
+                    // that chose the stack too.
+                    declarations.Add(new TreeStatement.Declare("byte*", LargePiece, At(region, place + PieceBytes(size))));
+                }
             }
 
-            var address = At(piece, offsets[buffer]);
+            var address = At(taken.IsLarge ? largePiece : piece, offsets[buffer]);
             declarations.Add(buffer with
             {
                 Value = taken.Type == "byte" ? address : new TreeExpression.Converted(buffer.Type, Group(address)),

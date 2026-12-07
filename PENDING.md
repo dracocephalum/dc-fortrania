@@ -1452,11 +1452,26 @@ copy of the arena of its own. Left to do:
   on the stack and 488–570 s in the arena, the same within their spread.
   The stack stays the default for the check .NET makes on it, which an
   overrun of a buffer in the arena does not have.
-- **Arrays kept in a unit's block only for being too large for the
-  stack**, over 4,096 bytes, are still there and not on the working side,
-  so a unit's block holds more than its saved state; and a place for
-  joining character values that would be longer lies there with them.
-  On the working side both would take a place like any other buffer.
+- **Three modes for where a unit's locals lie**, a setting of the
+  translator's, and no number to tune: the three are one limit at three
+  values.
+  - **Balanced, the default, is built**: what is small on the stack or
+    in the arena as the context says, and what is over 4,096 bytes in
+    the arena always. `DESIGN.md`, *Where a method keeps its working
+    buffers is the context's to say*.
+  - **Stack alone**: every local on the stack whatever its size, for a
+    host that gives its threads the stack for it. A unit's block holds
+    what FORTRAN has it keep, `SAVE` and `DATA`, in every mode; a
+    library is not without state for it.
+  - **Arena alone**: the item above, *A translation fixed to one mode*,
+    with the large pieces there as they are already.
+
+  The two that are left are a limit of none and a limit of nothing.
+  Whether 4,096 bytes is the limit to have is to be looked at again
+  with them. Later standards build on what is there: a procedure that
+  calls itself has its buffers for each call already, on the stack, and
+  a size known only when running has no place worked out when
+  translating.
 - **What a statement function takes** stays on the stack in both modes, a
   few bytes for a value on its way.
 - **A procedure the host passes** reaches translated code through no

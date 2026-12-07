@@ -61,7 +61,7 @@ internal abstract record TreeExpression
     /// method runs, set to zero where that is asked for and otherwise left
     /// as the stack had them.
     /// </summary>
-    internal sealed record StackAllocation(string Type, long Count, bool IsZeroed = false) : TreeExpression;
+    internal sealed record StackAllocation(string Type, long Count, bool IsZeroed = false, bool IsLarge = false) : TreeExpression;
 
     /// <summary>A local or a parameter of the method, a constant it declares, or a member of the framework named in full, by its name.</summary>
     internal sealed record Local(string Name) : TreeExpression;

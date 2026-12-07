@@ -1290,7 +1290,8 @@ public static partial class Translator
                         region.Project,
                         own,
                         reach,
-                        [.. _references.GetValueOrDefault(source.Project, []).Select(project => project.Name)]),
+                        [.. _references.GetValueOrDefault(source.Project, []).Select(project => project.Name)],
+                        region.HasLargeBuffers),
                     GetChoices(source));
 
                 // The constants in a file of their own beside the class's,

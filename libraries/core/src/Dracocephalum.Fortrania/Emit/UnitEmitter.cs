@@ -69,6 +69,7 @@ internal sealed partial class UnitEmitter
     // calls a procedure it was passed.
     private readonly SortedDictionary<string, (SortedSet<string> Passes, bool PassesOnArgument)> _calls = new(StringComparer.Ordinal);
     private long _stackBytes;
+    private long _largeBytes;
     private bool _callsThroughArgument;
 
     // For each type, how many locals for passing values are in use in the
@@ -174,6 +175,7 @@ internal sealed partial class UnitEmitter
         _body = new StatementBuilder();
         _preamble = new StatementBuilder();
         _stackBytes = 0;
+        _largeBytes = 0;
         _calls.Clear();
         _callsThroughArgument = false;
         _isInPreamble = true;
@@ -236,6 +238,7 @@ internal sealed partial class UnitEmitter
         _methods.Add(new EmittedMethod(
             procedure,
             _stackBytes,
+            _largeBytes,
             [.. _calls.Select(call => new EmittedCall(call.Key, [.. call.Value.Passes], call.Value.PassesOnArgument))],
             _callsThroughArgument));
     }
@@ -495,8 +498,7 @@ internal sealed partial class UnitEmitter
         for (var number = 1; number <= _buffers.Count; number++)
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"_s{number}");
-            var bytes = _buffers[number - 1];
-            file.Add(new TreeStatement.Declare("byte*", name, bytes > StackLimit ? KeepBuffer(bytes) : TakeFromStack("byte", bytes, bytes)));
+            file.Add(new TreeStatement.Declare("byte*", name, TakeFromStack("byte", _buffers[number - 1], _buffers[number - 1])));
         }
 
         foreach (var (type, (_, most)) in _slots.OrderBy(slot => slot.Key))
@@ -548,12 +550,24 @@ internal sealed partial class UnitEmitter
         file.Add(new TreeStatement.Evaluate(new TreeExpression.MemberCall(whole, "Fill", [blank])));
     }
 
-    // Takes so many elements of a type from the stack for the method being
-    // written, and counts their bytes against it.
+    // Takes so many elements of a type for the method being written, for
+    // as long as a call of it runs, and counts their bytes against it.
+    // What is too large for the stack is marked so: it lies in the
+    // context's arena whatever the context chose for the rest, and on the
+    // stack only in a method that has no place there.
     private TreeExpression.StackAllocation TakeFromStack(string type, long count, long bytes, bool isZeroed = false)
     {
-        _stackBytes += bytes;
-        return new TreeExpression.StackAllocation(type, count, isZeroed);
+        var isLarge = bytes > StackLimit;
+        if (isLarge)
+        {
+            _largeBytes += bytes;
+        }
+        else
+        {
+            _stackBytes += bytes;
+        }
+
+        return new TreeExpression.StackAllocation(type, count, isZeroed, isLarge);
     }
 
     private static string Slot(DataType type, int number) => type switch

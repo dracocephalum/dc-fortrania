@@ -39,7 +39,7 @@ public static partial class Translator
                         source.Project.Name,
                         source.Settings.Name,
                         name,
-                        method.StackBytes,
+                        GetStackBytes(source, name),
                         depth.Bytes,
                         depth.Chain,
                         takesProcedures,
@@ -110,9 +110,19 @@ public static partial class Translator
             }
 
             _onChain.Remove(key);
-            var depth = new Depth(method.StackBytes + (deepest?.Bytes ?? 0), [name, .. deepest?.Chain ?? []], isRecursive);
+            var depth = new Depth(GetStackBytes(source, name) + (deepest?.Bytes ?? 0), [name, .. deepest?.Chain ?? []], isRecursive);
             _depths[key] = depth;
             return depth;
+        }
+
+        // What a procedure takes from the stack where its context keeps
+        // working buffers there: all but what is too large for it, which
+        // lies in the arena, and that too in a procedure that has no place
+        // in the arena.
+        private long GetStackBytes(Source source, string name)
+        {
+            var method = source.Methods[name].Method;
+            return method.StackBytes + (_places.ContainsKey((source, name)) ? 0 : method.LargeBytes);
         }
 
         // How deep beneath a procedure one it was passed can be called: at
@@ -147,7 +157,7 @@ public static partial class Translator
             }
 
             _onThroughChain.Remove(key);
-            var depth = deepest is null ? null : new Depth(method.StackBytes + deepest.Bytes, [name, .. deepest.Chain], deepest.IsRecursive);
+            var depth = deepest is null ? null : new Depth(GetStackBytes(source, name) + deepest.Bytes, [name, .. deepest.Chain], deepest.IsRecursive);
             _throughDepths[key] = depth;
             return depth;
         }

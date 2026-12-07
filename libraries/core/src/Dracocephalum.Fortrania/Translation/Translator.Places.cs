@@ -57,9 +57,20 @@ public static partial class Translator
             return (own, own + chain);
         }
 
-        // Where the buffers of a procedure that has a place end.
-        private long GetEnd((Source Source, string Name) procedure) =>
-            _places[procedure] + WorkingBuffersPass.PieceBytes(procedure.Source.Methods[procedure.Name].Method.StackBytes);
+        // Where the buffers of a procedure that has a place end: those
+        // the context places, and after them those too large for the stack.
+        private long GetEnd((Source Source, string Name) procedure)
+        {
+            var method = procedure.Source.Methods[procedure.Name].Method;
+            return _places[procedure] + WorkingBuffersPass.PieceBytes(method.StackBytes) + WorkingBuffersPass.PieceBytes(method.LargeBytes);
+        }
+
+        // Whether a procedure of a project has a buffer too large for the
+        // stack and a place for it, so that the project's region is used
+        // whatever its context chooses.
+        private bool HasLargeBuffers(Project project) => _sources
+            .Where(source => source.Project == project)
+            .Any(source => source.Methods.Any(method => method.Value.Method.LargeBytes > 0 && _places.ContainsKey((source, method.Key))));
 
         // A procedure starts where the buffers of its deepest caller in its
         // own project end. FORTRAN 77 has no recursion, so the calls form a
@@ -99,7 +110,7 @@ public static partial class Translator
 
             _workingRegions.AddRange(_projects
                 .OrderBy(project => project.Name, StringComparer.Ordinal)
-                .Select(project => new WorkingRegion(project.Name, sizes[project], GetReach(project))));
+                .Select(project => new WorkingRegion(project.Name, sizes[project], GetReach(project)) { HasLargeBuffers = HasLargeBuffers(project) }));
         }
 
         private long PlaceProcedures(Project project)
@@ -177,8 +188,8 @@ public static partial class Translator
                 return
                 [
                     $"{procedure.Name} lies on a chain of calls that comes back to itself, {string.Join(" → ", cycle)},",
-                    "so its buffers are on the stack whatever the context chooses: a place in the",
-                    "arena could not serve two calls of it running at once.",
+                    "so its buffers are on the stack whatever the context chooses and however large",
+                    "they are: a place in the arena could not serve two calls of it running at once.",
                 ];
             }
 

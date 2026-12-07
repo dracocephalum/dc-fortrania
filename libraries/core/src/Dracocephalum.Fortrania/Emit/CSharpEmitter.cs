@@ -167,7 +167,7 @@ internal sealed class CSharpEmitter
             var refersTo = string.Join(", ", region.RefersTo.Select(name => $"\"{name}\""));
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"{WorkingBuffersPass.RegionField} = context.Arena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], BufferPlacement.Default);"));
+                $"{WorkingBuffersPass.RegionField} = context.Arena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], BufferPlacement.Default, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
         }
 
         if (choices.Count > 0)
