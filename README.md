@@ -13,7 +13,7 @@
 Fortrania: a FORTRAN 77 to C# translator, and the small managed runtime
 library the translated code runs on, with no native binaries. It was
 written to translate NASA's SPICE Toolkit, which
-[dc-spice](https://github.com/dracocephalum/dc-spice) does with it, and it
+[dc-spice](https://github.com/fortrania/dc-spice) does with it, and it
 holds nothing of the toolkit: whatever is particular to one body of source
 is given to it as settings or as a plugin.
 
