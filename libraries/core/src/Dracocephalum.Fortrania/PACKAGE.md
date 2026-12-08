@@ -42,5 +42,5 @@ Apache-2.0, the text of which is at <https://www.apache.org/licenses/LICENSE-2.0
 
 ## Where to ask
 
-Questions, faults and requests go to <https://github.com/dracocephalum/dc-fortrania/issues>.
-The design and its reasons are at <https://github.com/dracocephalum/dc-fortrania>.
+Questions, faults and requests go to <https://github.com/fortrania/dc-fortrania/issues>.
+The design and its reasons are at <https://github.com/fortrania/dc-fortrania>.

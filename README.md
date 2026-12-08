@@ -1,6 +1,6 @@
 # dc-fortrania
 
-[![CI](https://github.com/dracocephalum/dc-fortrania/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dracocephalum/dc-fortrania/actions/workflows/ci.yml)
+[![CI](https://github.com/fortrania/dc-fortrania/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fortrania/dc-fortrania/actions/workflows/ci.yml)
 
 ![Fortrania](docs/images/readme-banner.png)
 
