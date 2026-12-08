@@ -34,7 +34,7 @@ public static class TranslationDiagnostics
     private const string Schema = "https://json.schemastore.org/sarif-2.1.0.json";
     private const string SarifVersion = "2.1.0";
     private const string ToolName = "Fortrania";
-    private const string ToolAddress = "https://github.com/dracocephalum/dc-fortrania";
+    private const string ToolAddress = "https://github.com/fortrania/dc-fortrania";
 
     private static readonly (string Id, string Description)[] Rules =
     [
