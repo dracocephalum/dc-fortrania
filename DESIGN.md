@@ -1517,6 +1517,26 @@ Inside the emitted class a method of the class is found before anything a
 very name that would be written, the runtime's method is written with the
 full name of its class.
 
+**A `FORMAT` statement is its text, given to the statement that names its
+label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as
+`WRITE (6, '( F10.5 )') X` would be: the runtime is handed the format as
+characters and reads it there, so a format in a statement of its own and
+one in a character constant are one thing to it. The `FORMAT` statement
+leaves no statement behind, and its label is no place a jump can go.
+
+- **It is told from its text, before the lexer reads it.** What stands
+  in a format is not made of the language's tokens: after a count and an
+  `H` any character may follow, a blank counts there, and an apostrophe
+  need not have a partner. The statement is one where its text is
+  `FORMAT`, a list in parentheses and nothing more; `FORMAT ( 2 ) = 5`,
+  an element of an array of that name, has something after its
+  parenthesis and stays an assignment.
+- **The text is kept as written**, blanks and all, for the same reason.
+- **Text between quotation marks** is taken as text between apostrophes
+  is. FORTRAN 77 has apostrophes alone; every compiler takes both, and
+  the validation suite in the form it is distributed in today has
+  little else.
+
 **An input or output statement is calls on the program's `FortranIOContext`.**
 The translated code knows a file as FORTRAN does, by a name when it opens
 it and by a unit number afterwards; what is behind a unit is the runtime's

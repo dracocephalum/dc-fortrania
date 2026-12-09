@@ -22,6 +22,9 @@ internal sealed partial class UnitEmitter
     // them something jumps to. A label nothing jumps to is not written:
     // C# warns of one, and most labels of a program only end a loop.
     private Dictionary<int, LabelPlace> _labels = [];
+
+    // The FORMAT statements of the unit, each format by its label.
+    private Dictionary<int, string> _formats = [];
     private HashSet<int> _jumpedTo = [];
 
     // The labels the method's ASSIGN statements give each variable, and
@@ -43,6 +46,7 @@ internal sealed partial class UnitEmitter
         _jumpedTo = [];
         _assigned = new(StringComparer.Ordinal);
         _followed = new(StringComparer.Ordinal);
+        _formats = [];
         FindLabels(statements, [statements]);
         foreach (var variable in _followed)
         {
@@ -58,6 +62,10 @@ internal sealed partial class UnitEmitter
         {
             switch (construct)
             {
+                case Construct.Simple { Statement: { Statement: Statement.FormatSpecification format, Source.Label: { } label } }:
+                    _formats[label] = format.Text;
+                    break;
+
                 case Construct.Simple simple:
                     Place(simple.Statement, enclosing, canBeJumpedTo: IsExecutable(simple.Statement.Statement));
                     NoteJumps(simple.Statement.Statement);
@@ -264,7 +272,7 @@ internal sealed partial class UnitEmitter
     // beside the source.
     private void WriteAssignedLabel(Statement.AssignLabel assign)
     {
-        if (!_labels.ContainsKey(assign.Label))
+        if (!_labels.ContainsKey(assign.Label) && !_formats.ContainsKey(assign.Label))
         {
             throw Fault($"ASSIGN {assign.Label} TO {assign.Variable}: no statement of the program unit has that label.");
         }

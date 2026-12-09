@@ -507,9 +507,23 @@ rest of the reference sources and for other programs:
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
 - The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
-- In formats: `G`, `T`, `TL` and `TR`, `H`, `BN` and `BZ`, `S`, `SP` and
+- In formats: `G`, `T`, `TL` and `TR`, `BN` and `BZ`, `S`, `SP` and
   `SS`, and a scale factor with `F`. The runtime gives a format error for
-  each.
+  each. In this order, by how often the `FORMAT` statements of the
+  libraries' test programs and of the validation suite have them: `G`
+  in some 600 of 9,100, then `T`, `BN` and `BZ` and `S`, each in fewer
+  than ten.
+- **A format checked by programs that are made, not written.** A format
+  and a value are taken from lists, a program that writes or reads the
+  one with the other is made for every pair, and what the reference
+  compiler's build of it prints is compared with the runtime's,
+  character for character: thousands of cases where a person writes
+  dozens, the smallest and the largest numbers, fields too narrow and
+  formats that are wrong among them. Each new edit descriptor comes
+  with its lists.
+- A format given by an integer variable that `ASSIGN` gave a label of a
+  `FORMAT` statement. The `ASSIGN` is translated, and the statement that
+  uses the variable so is refused with its line.
 
 **The screen and keyboard are files**, built, `DESIGN.md`, *The screen and
 the keyboard are units 6, 0 and 5 until a file is opened on them, and are
@@ -2025,9 +2039,9 @@ each of these is reported as unsupported and never translated by guess:
 - A function of the language passed as an argument.
 - `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
 
-- `FORMAT` statements. The reference sources give every format as a
-  character constant.
-- Hollerith constants.
+- Hollerith constants outside a format, as an argument or in `DATA`.
+  In a `FORMAT` statement the characters after a count and an `H` are
+  translated.
 - Arithmetic on complex values in a constant expression: `PARAMETER ( Z
   = (1.0, 0.0) * 2 )` is said to be no constant expression. A complex
   constant alone, with or without a sign, is one. The arithmetic is the

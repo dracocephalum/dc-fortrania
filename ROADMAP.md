@@ -62,8 +62,9 @@ the reference sources happen never to use.
   reference compiler's to the bit, near the largest and the smallest
   numbers too. `PENDING.md`, *`COMPLEX`: two reals side by side, and
   the reference compiler's arithmetic*.
-- **`FORMAT` statements, Hollerith constants, tab-form source**, and the
-  input and output not built yet.
+- **Hollerith constants outside a format, tab-form source**, and the
+  input and output not built yet, the edit descriptor `G` first.
+  `FORMAT` statements are built.
 - **A procedure of the language passed as an argument**, and the smaller
   refusals the translator lists.
 - **A setting that has a unit reached again throw**, as the reference

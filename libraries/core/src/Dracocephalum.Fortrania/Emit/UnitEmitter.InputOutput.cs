@@ -79,7 +79,7 @@ internal sealed partial class UnitEmitter
 
             // PRINT writes where WRITE with an asterisk for its unit does.
             case Statement.Print print:
-                WriteText([new TreeExpression.Integer(6)], print.Format, null, print.Items, isRead: false, []);
+                WriteText([new TreeExpression.Integer(6)], ResolveFormat(print.Format), null, print.Items, isRead: false, []);
                 break;
 
             case Statement.Backspace backspace:
@@ -238,6 +238,28 @@ internal sealed partial class UnitEmitter
         _ => throw Fault($"{keyword}= names a statement label, and is given something else."),
     };
 
+    // A format given as a label is the text of the FORMAT statement that
+    // has the label, and is passed on as the character constant it could
+    // have been written as. An asterisk, which is no expression, and a
+    // character expression stay as they are.
+    private Expression? ResolveFormat(Expression? format)
+    {
+        if (format is Expression.Literal { Type: DataType.Integer } label)
+        {
+            return _formats.TryGetValue(int.Parse(label.Text, CultureInfo.InvariantCulture), out var text)
+                ? new Expression.Literal(DataType.Character, "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'")
+                : throw Fault($"The format is the label {label.Text}, and no FORMAT statement of the unit has it.");
+        }
+
+        _typer ??= new ExpressionTyper(_table);
+        if (format is not null && _typer.ResolveType(format, _line, null) == DataType.Integer)
+        {
+            throw Unsupported("a format given by an integer variable, which a label is assigned to");
+        }
+
+        return format;
+    }
+
     private void WriteTransfer(string statement, IReadOnlyList<IOControl> controlList, IReadOnlyList<IOItem> items, bool isRead)
     {
         var controls = isRead
@@ -245,6 +267,8 @@ internal sealed partial class UnitEmitter
             : Controls(statement, controlList, "UNIT", "FMT", "REC", "IOSTAT", "ERR");
         if (controls.TryGetValue("FMT", out var format))
         {
+            format = ResolveFormat(format);
+
             // A record number goes with a format and a file: the language
             // has neither list-directed transfer by record nor a record
             // number for a character variable.
