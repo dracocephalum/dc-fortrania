@@ -40,12 +40,19 @@ internal static class CSharpSpellingExtensions
         DataType.Integer or DataType.Logical => "int",
         DataType.Real => "float",
         DataType.DoublePrecision => "double",
+        DataType.Complex => "FortranComplex",
+        DataType.DoubleComplex => "FortranDoubleComplex",
         DataType.Character => "byte",
         _ => throw new ArgumentOutOfRangeException(nameof(type)),
     };
 
     /// <summary>Gives the number of bytes a value of <paramref name="type"/> is stored in.</summary>
-    public static int GetStorageSize(this DataType type) => type == DataType.DoublePrecision ? 8 : 4;
+    public static int GetStorageSize(this DataType type) => type switch
+    {
+        DataType.DoublePrecision or DataType.Complex => 8,
+        DataType.DoubleComplex => 16,
+        _ => 4,
+    };
 
     /// <summary>Spells a constant value; a logical one as a C# <see langword="bool"/>.</summary>
     public static string ToCSharpLiteral(this Constant constant) => constant switch
@@ -53,6 +60,9 @@ internal static class CSharpSpellingExtensions
         Constant.Integer integer => integer.Value.ToString(CultureInfo.InvariantCulture),
         Constant.Real real => real.Value.ToString("R", CultureInfo.InvariantCulture) + "F",
         Constant.DoublePrecision number => Double(number.Value),
+        Constant.Complex complex =>
+            $"new FortranComplex({new Constant.Real(complex.RealPart).ToCSharpLiteral()}, {new Constant.Real(complex.ImaginaryPart).ToCSharpLiteral()})",
+        Constant.DoubleComplex complex => $"new FortranDoubleComplex({Double(complex.RealPart)}, {Double(complex.ImaginaryPart)})",
         Constant.Logical logical => logical.Value ? "true" : "false",
         _ => throw new ArgumentOutOfRangeException(nameof(constant)),
     };

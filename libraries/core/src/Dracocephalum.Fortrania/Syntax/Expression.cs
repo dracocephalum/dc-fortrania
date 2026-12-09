@@ -21,6 +21,11 @@ internal abstract record Expression
     /// <param name="Text">Its text as normalized by the lexer; a character constant keeps its quotes.</param>
     public sealed record Literal(DataType Type, string Text) : Expression;
 
+    /// <summary>A complex constant: two numbers in parentheses, <c>(1.0, -2.0)</c>.</summary>
+    /// <param name="Real">The real part: a literal that is a number, with or without a sign.</param>
+    /// <param name="Imaginary">The imaginary part, of the same shape.</param>
+    public sealed record ComplexLiteral(Expression Real, Expression Imaginary) : Expression;
+
     /// <summary>A name standing alone: a variable, a named constant, or an array or function passed whole.</summary>
     /// <param name="Identifier">The name, in upper case.</param>
     public sealed record Name(string Identifier) : Expression;

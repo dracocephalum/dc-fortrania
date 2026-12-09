@@ -51,6 +51,9 @@ public class ExpressionTyperTests
     [InlineData("D ** I", DataType.DoublePrecision)]
     [InlineData("Z + I", DataType.Complex)]
     [InlineData("R * Z", DataType.Complex)]
+    [InlineData("D * Z", DataType.DoubleComplex)]
+    [InlineData("( 1.0, -2.0 )", DataType.Complex)]
+    [InlineData("( 1, 2.0D0 )", DataType.DoubleComplex)]
     [InlineData("I + J * R - D", DataType.DoublePrecision)]
     [InlineData("C // T", DataType.Character)]
     [InlineData("C // 'X' // T ( 1:2 )", DataType.Character)]
@@ -116,7 +119,7 @@ public class ExpressionTyperTests
     [Theory]
     [InlineData("I + L")]
     [InlineData("C + 1")]
-    [InlineData("D * Z")]
+
     [InlineData("C // I")]
     [InlineData("L .LT. M")]
     [InlineData("Z .LT. Z")]

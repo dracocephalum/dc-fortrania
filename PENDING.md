@@ -1983,26 +1983,31 @@ each of these is reported as unsupported and never translated by guess:
   and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
-- The `COMPLEX` type: a variable of it, and its arithmetic. *`COMPLEX`:
-  two reals side by side, and the reference compiler's arithmetic*, below,
-  has how it is to be built.
+- Of `COMPLEX`, all but the first step: the functions that take or give
+  a complex value, a complex value with one of another type in one
+  expression, a power, input and output as text, `DATA` and
+  `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
+  side by side, and the reference compiler's arithmetic*, below, has the
+  steps.
 - A function of the language passed as an argument.
 - `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
 
 - `FORMAT` statements. The reference sources give every format as a
   character constant.
 - Hollerith constants.
-- Complex constants, and with them complex constant expressions.
+- Arithmetic on complex values in a constant expression: `PARAMETER ( Z
+  = (1.0, 0.0) * 2 )` is said to be no constant expression. A complex
+  constant alone, with or without a sign, is one. The arithmetic is the
+  runtime's, which the translator would have to hold a second copy of.
 - An intrinsic function in a constant expression, which later standards
   allow and FORTRAN 77 does not. The reference sources have none.
 - An include file that holds an executable statement or an `ENTRY`. Every
   include file of the reference sources holds declarations alone.
 - A type of a size other than `INTEGER*4`, `LOGICAL*4`, `REAL*4`,
-  `REAL*8` and `COMPLEX*8`. The number of bytes after a type is no part
-  of FORTRAN 77 and is in nearly every library; those five name a type
-  the language has and are taken as it, and any other is refused with
-  its line, `COMPLEX*16` until the complex type of double precision is
-  built. To come, for completeness and after what the libraries need:
+  `REAL*8`, `COMPLEX*8` and `COMPLEX*16`. The number of bytes after a
+  type is no part of FORTRAN 77 and is in nearly every library; those
+  six name a type the translator has and are taken as it, and any other
+  is refused with its line. To come, for completeness and after what the libraries need:
   every size the platform has a type for, `INTEGER*1`, `*2` and `*8` and
   `LOGICAL*1`, `*2` and `*8`, each a second integer type through the
   arithmetic, the functions of the language, input and output and the
@@ -2022,6 +2027,15 @@ each of these is reported as unsupported and never translated by guess:
 - The bit functions `BTEST`, `IBCLR`, `IBITS`, `IBSET` and `ISHFTC`,
   which are not FORTRAN 77's but compilers of its time have. The
   translator knows the names and refuses the calls.
+- The other functions compilers add to the language's own. To be
+  surveyed in one round: which names the common compilers take, the
+  error function `ERF` and `ERFC`, the bit functions above, the specific
+  names for the complex type of double precision, the clock and the
+  calls into the system, and which of them the libraries use. The
+  platform has no error function, so that one is written here; where a
+  compiler hands such a function to its C library, the digits are that
+  library's and the row goes to `VARIANCES.md`, *Where a result is one
+  of several*.
 - A jump from the statements of one entry point into those of another,
   which comes with `GO TO`. A method per entry point cannot hold it; such a
   unit needs the form `f2c` writes, one body with every entry's arguments
@@ -2165,7 +2179,8 @@ compilers all took and a rule of their authors' own.
 
 ## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
 
-Not built, and the next part of `ROADMAP.md`, *All of FORTRAN 77*. Of the
+The first of the steps below is built, and the rest is the next part of
+`ROADMAP.md`, *All of FORTRAN 77*. Of the
 libraries read for the jumps it is what stops the most: some 500 files of
 LAPACK, 60 of BLAS, 70 of LINPACK and one of FFTPACK, where two thirds of
 LAPACK and the rest of the others translate already.
@@ -2202,9 +2217,8 @@ reference compiler's:
 
 1. **The types, complex constants, and the four operations**, with
    assignment and comparison for equality, which is all a complex value
-   may be compared for. The two types are in the runtime, with their
-   operations held to the reference compiler's bits by a test; the
-   translator does not write them yet.
+   may be compared for. Built: `DESIGN.md`, *A complex value is one of
+   two types of the runtime's*.
 2. **What makes one and takes one apart**: `CMPLX` and `DCMPLX`, `REAL`
    and `DBLE`, `AIMAG` and `DIMAG`, `CONJG` and `DCONJG`, and `ABS`, with
    the specific names `CABS`, `CDABS` and `ZABS`. They are nearly all the

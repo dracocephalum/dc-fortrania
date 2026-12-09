@@ -15,6 +15,10 @@ internal sealed partial class UnitEmitter
 
     private static DataType Wider(DataType left, DataType right) => left > right ? left : right;
 
+    // What a variable of the type holds before anything is stored in it.
+    // A complex value is no number C# can write, so it is its type's default.
+    private static TreeExpression ZeroOf(DataType type) => type.IsComplex() ? new TreeExpression.Local("default") : Zero;
+
     // A length or a position is put in parentheses before it joins an
     // expression, unless it is a single name or number.
 
@@ -69,6 +73,10 @@ internal sealed partial class UnitEmitter
             case Expression.Substring substring:
                 return Substring(substring);
 
+            case Expression.ComplexLiteral complex:
+                var constant = _evaluator.TryEvaluate(complex, _line)!;
+                return new Code(new TreeExpression.Number(constant), constant.Type);
+
             case Expression.Parenthesized parenthesized:
                 var inner = Value(parenthesized.Inner);
                 return new Code(new TreeExpression.Grouped(inner.Node), inner.Type, inner.LengthNode);
@@ -86,11 +94,6 @@ internal sealed partial class UnitEmitter
 
     private Code LiteralValue(Expression.Literal literal)
     {
-        if (literal.Type == DataType.Complex)
-        {
-            throw Unsupported("a complex constant");
-        }
-
         return _evaluator.TryEvaluate(literal, _line)! switch
         {
             Constant.Character text => Text(text.Value),
@@ -101,16 +104,18 @@ internal sealed partial class UnitEmitter
 
     private Code Named(Symbol constant)
     {
-        if (constant.Type!.Type == DataType.Complex)
-        {
-            throw Unsupported("a complex constant");
-        }
-
         // A character constant is written out where it is used: its bytes
         // lie in the assembly once, however often they are named.
         if (_evaluator.GetValue(constant) is Constant.Character text)
         {
             return Text(text.Value);
+        }
+
+        // So is a complex one, which C# cannot declare as a constant: it is
+        // two numbers given to a constructor that is inlined.
+        if (constant.Type!.Type.IsComplex())
+        {
+            return new Code(new TreeExpression.Number(_evaluator.GetValue(constant)), constant.Type.Type);
         }
 
         if (!_constantsUsed.Contains(constant))
@@ -305,7 +310,10 @@ internal sealed partial class UnitEmitter
                 : new TreeExpression.Conditional(value.Node, One, Zero);
         }
 
-        return value.Type <= type ? value.Node : new TreeExpression.Converted(type.ToCSharpStorageType(), value.Node);
+        // A number takes a wider type without being told to. To and from a
+        // complex value it is told: the complex types convert by name only.
+        var isSilent = value.Type == type || (value.Type < type && !type.IsComplex());
+        return isSilent ? value.Node : new TreeExpression.Converted(type.ToCSharpStorageType(), value.Node);
     }
 
     // The position of an element counted from the array's first, with the
@@ -457,6 +465,13 @@ internal sealed partial class UnitEmitter
             _ => (TreeExpression.Operation.NotEqual, true),
         };
 
+        // A complex value meets one of its own type here; one of another
+        // type is first brought to it, which is not written yet.
+        if ((left.Type.IsComplex() || right.Type.IsComplex()) && left.Type != right.Type)
+        {
+            throw Unsupported("arithmetic or a comparison between a complex value and a value of another type");
+        }
+
         // Character values are set in order by the runtime, and the
         // operator then asks how that came out.
         if (left.Type == DataType.Character)
@@ -477,6 +492,11 @@ internal sealed partial class UnitEmitter
     {
         var value = Value(power.Left);
         var exponent = Value(power.Right);
+
+        if (value.Type.IsComplex() || exponent.Type.IsComplex())
+        {
+            throw Unsupported("a power with a complex value");
+        }
 
         if (exponent.Type != DataType.Integer)
         {

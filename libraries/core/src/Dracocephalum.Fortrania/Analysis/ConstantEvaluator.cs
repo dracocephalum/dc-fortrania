@@ -141,11 +141,15 @@ internal sealed class ConstantEvaluator
 
     private static bool IsNumeric(Constant value) => value is Constant.Integer or Constant.Real or Constant.DoublePrecision;
 
+    private static bool IsComplex(Constant value) => value is Constant.Complex or Constant.DoubleComplex;
+
     private static Constant Negate(Constant value, SourceLocation at) => value switch
     {
         Constant.Integer integer => new Constant.Integer(ToInteger(-(long)integer.Value, at)),
         Constant.Real real => new Constant.Real(-real.Value),
         Constant.DoublePrecision wide => new Constant.DoublePrecision(-wide.Value),
+        Constant.Complex complex => new Constant.Complex(-complex.RealPart, -complex.ImaginaryPart),
+        Constant.DoubleComplex complex => new Constant.DoubleComplex(-complex.RealPart, -complex.ImaginaryPart),
         _ => throw at.Error($"A sign is applied to a value of type {value.Type}."),
     };
 
@@ -276,6 +280,13 @@ internal sealed class ConstantEvaluator
             case Expression.Literal literal:
                 return ParseLiteral(literal, at);
 
+            case Expression.ComplexLiteral complex:
+                var real = Evaluate(complex.Real, at)!;
+                var imaginary = Evaluate(complex.Imaginary, at)!;
+                return real is Constant.DoublePrecision || imaginary is Constant.DoublePrecision
+                    ? new Constant.DoubleComplex(ToDouble(real), ToDouble(imaginary))
+                    : new Constant.Complex((float)ToDouble(real), (float)ToDouble(imaginary));
+
             case Expression.Name name:
                 return _table.Find(name.Identifier) is { Kind: SymbolKind.Constant } symbol ? GetValue(symbol) : null;
 
@@ -292,7 +303,7 @@ internal sealed class ConstantEvaluator
                 {
                     null => null,
                     var operand when unary.Operator == UnaryOperator.Minus => Negate(operand, at),
-                    var operand when unary.Operator == UnaryOperator.Plus && IsNumeric(operand) => operand,
+                    var operand when unary.Operator == UnaryOperator.Plus && (IsNumeric(operand) || IsComplex(operand)) => operand,
                     Constant.Logical logical when unary.Operator == UnaryOperator.Not => new Constant.Logical(!logical.Value),
                     var operand => throw at.Error($"{unary.Operator} is applied to a value of type {operand.Type}."),
                 };
@@ -300,7 +311,13 @@ internal sealed class ConstantEvaluator
             case Expression.Binary binary:
                 var left = Evaluate(binary.Left, at);
                 var right = Evaluate(binary.Right, at);
-                return left is null || right is null ? null : Combine(binary.Operator, left, right, at);
+
+                // Complex arithmetic is the runtime's, held to the reference
+                // compiler's bits, and is not done a second time here: an
+                // expression that has it is worked out when the program runs.
+                return left is null || right is null || IsComplex(left) || IsComplex(right)
+                    ? null
+                    : Combine(binary.Operator, left, right, at);
 
             default:
                 // An array element, a substring or a function reference.
@@ -355,6 +372,22 @@ internal sealed class ConstantEvaluator
 
             case DataType.DoublePrecision when IsNumeric(value):
                 return new Constant.DoublePrecision(ToDouble(value));
+
+            case DataType.Complex when IsNumeric(value):
+                return new Constant.Complex((float)ToDouble(value), 0f);
+
+            case DataType.Complex when IsComplex(value):
+                return value is Constant.DoubleComplex narrowed
+                    ? new Constant.Complex((float)narrowed.RealPart, (float)narrowed.ImaginaryPart)
+                    : value;
+
+            case DataType.DoubleComplex when IsNumeric(value):
+                return new Constant.DoubleComplex(ToDouble(value), 0.0);
+
+            case DataType.DoubleComplex when IsComplex(value):
+                return value is Constant.Complex widened
+                    ? new Constant.DoubleComplex(widened.RealPart, widened.ImaginaryPart)
+                    : value;
 
             case DataType.Logical when value is Constant.Logical:
                 return value;

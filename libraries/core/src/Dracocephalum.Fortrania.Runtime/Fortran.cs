@@ -51,6 +51,22 @@ static unsafe partial class Fortran
         return slot;
     }
 
+    /// <inheritdoc cref="Arg(int*, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static FortranComplex* Arg(FortranComplex* slot, FortranComplex value)
+    {
+        *slot = value;
+        return slot;
+    }
+
+    /// <inheritdoc cref="Arg(int*, int)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static FortranDoubleComplex* Arg(FortranDoubleComplex* slot, FortranDoubleComplex value)
+    {
+        *slot = value;
+        return slot;
+    }
+
     /// <summary>Raises an integer to an integer power, as <c>I ** J</c> does.</summary>
     /// <param name="value">The base.</param>
     /// <param name="exponent">The exponent. A negative one gives zero, unless the base is one or minus one.</param>

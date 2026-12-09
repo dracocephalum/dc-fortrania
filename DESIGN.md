@@ -229,14 +229,44 @@ used. With an integer variable and a step known when translating, a plain
 person would write. Otherwise the count is worked out first, as the language
 defines it, and counted down.
 
-**A type with a number of bytes after it names a type of the language, or
-is refused.** `REAL*8` is `DOUBLE PRECISION`, and `REAL*4`, `INTEGER*4`,
-`LOGICAL*4` and `COMPLEX*8` the types they are without the number. It is
-no part of FORTRAN 77, and the libraries of its time are full of it. A
-size the language has no type for, `INTEGER*8` or `REAL*16`, is refused
-with its line: the number was once read and dropped, which made a
-`REAL*8` variable single precision without a word, and nothing translated
-so far had one.
+**A type with a number of bytes after it names a type the translator
+has, or is refused.** `REAL*8` is `DOUBLE PRECISION`, and `REAL*4`,
+`INTEGER*4`, `LOGICAL*4` and `COMPLEX*8` the types they are without the
+number. `COMPLEX*16`, also written `DOUBLE COMPLEX`, is the one type
+here that FORTRAN 77 has not. The number is no part of that language,
+and the libraries of its time are full of it. Any other size,
+`INTEGER*8` or `REAL*16`, is refused with its line: the number was once
+read and dropped, which made a `REAL*8` variable single precision
+without a word, and nothing translated so far had one.
+
+**A complex value is one of two types of the runtime's.** `COMPLEX` is
+`FortranComplex`, two `float`s, and `COMPLEX*16` is
+`FortranDoubleComplex`, two `double`s, the real part first and nothing
+else, which is the storage the language gives a complex value. A
+variable, an array, an argument and a function's result of either are
+written as those of any other number are, with the type's name where
+`float` would stand.
+
+- **The arithmetic is the types' operators**, so `A * B` is written `a *
+  b`. They are inlined, and work a product and a quotient out as the
+  reference compiler does, which a test holds to its bits.
+- **A complex constant is written where it is named**, as the two
+  numbers given to the type's constructor: C# has no constant of such a
+  type to declare. Each part is a number with or without a sign, and
+  the constant is of double precision where either part is written so.
+- **A conversion to or from a complex value is written out**, `z =
+  (FortranDoubleComplex)x`: the types convert by name alone, so that
+  nothing becomes complex, or stops being it, without the translator
+  saying so. A number stored in a complex variable is its real part
+  with an imaginary part of zero; a complex value stored in a number
+  is its real part.
+- **A complex value and one of double precision meet as a complex value
+  of double precision**, which loses nothing of either. The types are
+  otherwise brought together as the language has it, the later of the
+  two as they are listed.
+- **What is not built is refused with its line**: `PENDING.md`,
+  *`COMPLEX`: two reals side by side, and the reference compiler's
+  arithmetic*.
 
 **A loop that ends at a labelled statement is the same loop.** `DO 10 I =
 1, N` runs up to and with the statement labelled 10, on every turn, so
