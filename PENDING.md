@@ -2029,7 +2029,7 @@ be right or fast.
 | assigned, `ASSIGN 10 TO K` and `GO TO K` | `K` holds the label's number, and the jump tests it against each label the statement lists or the unit assigns to `K` |
 | `DO 10 I = 1, N` ... `10 CONTINUE` | a loop; a jump to `10` from inside it is the loop's `continue` |
 | `ERR=10`, `END=10` on a statement of input or output | a test of what the statement handed back, and a jump |
-| an alternate return, `CALL X(*10, *20)` with `RETURN 2` | the method gives back a number, and the caller switches on it |
+| an alternate return, `CALL X(*10, *20)` with `RETURN 2` | the method gives back a number, and the caller tests it against each label's place |
 
 **Where a jump lands decides whether more is needed.** Crossed with the
 forms above, these are all the cases there are:
