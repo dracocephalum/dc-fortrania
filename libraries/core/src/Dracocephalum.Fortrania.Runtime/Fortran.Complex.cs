@@ -149,24 +149,42 @@ static unsafe partial class Fortran
     {
         var real = value.Real;
         var imaginary = value.Imaginary;
-        if (real == 0 && imaginary == 0)
+
+        // On an axis the root is that of a real number: a negative one's
+        // lies on the imaginary axis, on the side the sign of the zero
+        // says, and an imaginary one's has two equal parts.
+        if (imaginary == 0)
         {
-            return new(0, imaginary);
+            return real < 0
+                ? new(0, MathF.CopySign(MathF.Sqrt(-real), imaginary))
+                : new(real == 0 ? 0 : MathF.Sqrt(real), imaginary);
         }
 
-        // The larger of the two parts of the root is the root of half the
-        // size and half the real part's size, and the other is the
-        // imaginary part over twice that.
-        var size = Abs(value);
-        if (real >= 0)
+        if (float.IsInfinity(imaginary))
         {
-            var larger = MathF.Sqrt(0.5f * (size + real));
-            return new(larger, imaginary / (2 * larger));
+            return new(float.PositiveInfinity, imaginary);
+        }
+
+        if (real == 0)
+        {
+            var both = MathF.Sqrt(0.5f * MathF.Abs(imaginary));
+            return new(both, MathF.CopySign(both, imaginary));
+        }
+
+        // The larger part of the root is the root of half the size and
+        // half the real part's size, each halved before they are added so
+        // that the sum cannot overflow where the root does not, and the
+        // other part is half the imaginary part over it.
+        var size = Abs(value);
+        if (real > 0)
+        {
+            var larger = MathF.Sqrt((0.5f * size) + (0.5f * real));
+            return new(larger, MathF.CopySign(MathF.Abs((0.5f * imaginary) / larger), imaginary));
         }
         else
         {
-            var larger = MathF.Sqrt(0.5f * (size - real));
-            return new(MathF.Abs(imaginary) / (2 * larger), MathF.CopySign(larger, imaginary));
+            var larger = MathF.Sqrt((0.5f * size) - (0.5f * real));
+            return new(MathF.Abs((0.5f * imaginary) / larger), MathF.CopySign(larger, imaginary));
         }
     }
 
@@ -190,6 +208,18 @@ static unsafe partial class Fortran
         }
 
         var size = MathF.Exp(value.Real);
+
+        // A value on the real axis stays on it, on the side its zero is
+        // on. Where e to the real part is too large for the type, the
+        // reference compiler's library gives an infinite imaginary part
+        // too, and so does this, though the axis would be the answer.
+        if (value.Imaginary == 0)
+        {
+            return float.IsInfinity(size) && float.IsFinite(value.Real)
+                ? new(size, MathF.CopySign(float.PositiveInfinity, value.Imaginary))
+                : new(size, value.Imaginary);
+        }
+
         return new(size * MathF.Cos(value.Imaginary), size * MathF.Sin(value.Imaginary));
     }
 
@@ -226,24 +256,42 @@ static unsafe partial class Fortran
     {
         var real = value.Real;
         var imaginary = value.Imaginary;
-        if (real == 0 && imaginary == 0)
+
+        // On an axis the root is that of a real number: a negative one's
+        // lies on the imaginary axis, on the side the sign of the zero
+        // says, and an imaginary one's has two equal parts.
+        if (imaginary == 0)
         {
-            return new(0, imaginary);
+            return real < 0
+                ? new(0, Math.CopySign(Math.Sqrt(-real), imaginary))
+                : new(real == 0 ? 0 : Math.Sqrt(real), imaginary);
         }
 
-        // The larger of the two parts of the root is the root of half the
-        // size and half the real part's size, and the other is the
-        // imaginary part over twice that.
-        var size = Abs(value);
-        if (real >= 0)
+        if (double.IsInfinity(imaginary))
         {
-            var larger = Math.Sqrt(0.5 * (size + real));
-            return new(larger, imaginary / (2 * larger));
+            return new(double.PositiveInfinity, imaginary);
+        }
+
+        if (real == 0)
+        {
+            var both = Math.Sqrt(0.5 * Math.Abs(imaginary));
+            return new(both, Math.CopySign(both, imaginary));
+        }
+
+        // The larger part of the root is the root of half the size and
+        // half the real part's size, each halved before they are added so
+        // that the sum cannot overflow where the root does not, and the
+        // other part is half the imaginary part over it.
+        var size = Abs(value);
+        if (real > 0)
+        {
+            var larger = Math.Sqrt((0.5 * size) + (0.5 * real));
+            return new(larger, Math.CopySign(Math.Abs((0.5 * imaginary) / larger), imaginary));
         }
         else
         {
-            var larger = Math.Sqrt(0.5 * (size - real));
-            return new(Math.Abs(imaginary) / (2 * larger), Math.CopySign(larger, imaginary));
+            var larger = Math.Sqrt((0.5 * size) - (0.5 * real));
+            return new(Math.Abs((0.5 * imaginary) / larger), Math.CopySign(larger, imaginary));
         }
     }
 
@@ -267,6 +315,18 @@ static unsafe partial class Fortran
         }
 
         var size = Math.Exp(value.Real);
+
+        // A value on the real axis stays on it, on the side its zero is
+        // on. Where e to the real part is too large for the type, the
+        // reference compiler's library gives an infinite imaginary part
+        // too, and so does this, though the axis would be the answer.
+        if (value.Imaginary == 0)
+        {
+            return double.IsInfinity(size) && double.IsFinite(value.Real)
+                ? new(size, Math.CopySign(double.PositiveInfinity, value.Imaginary))
+                : new(size, value.Imaginary);
+        }
+
         return new(size * Math.Cos(value.Imaginary), size * Math.Sin(value.Imaginary));
     }
 

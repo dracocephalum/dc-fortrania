@@ -295,7 +295,9 @@ written as those of any other number are, with the type's name where
   that is a constant and for one that is a variable.
 - **The mathematical functions of a complex value are the runtime's,
   written from those of a real one.** The root is the root of half the
-  size and half the real part, with the other part from it; `EXP` is e
+  size and half the real part, each halved before they are added so
+  that the sum overflows nowhere the root does not, with the other part
+  from it; `EXP` is e
   to the real part times the cosine and the sine of the imaginary one;
   `LOG` the logarithm of the size and the angle; `SIN` and `COS` the
   products of the circular and the hyperbolic functions of the parts.
@@ -307,6 +309,13 @@ written as those of any other number are, with the type's name where
   library for 3,000 values in each precision. The real functions under
   them are the system's, so on another system the digits are that
   system's.
+- **Near the largest and the smallest numbers they are the reference
+  compiler's library too**, which a comparison over those ranges
+  showed and partly made so: the root was first written with the sum
+  halved after it was made, which overflowed at the top of the range
+  and differed among the smallest numbers, and an infinite part or one
+  that is zero now gives what that library gives. Two of its answers
+  are kept though better ones exist, and `PENDING.md` says which.
 - **Under a format a complex value is two real ones**, its parts, each
   with an edit descriptor of its own, written and read. List-directed
   it is one value: the parts in parentheses with a comma between, set

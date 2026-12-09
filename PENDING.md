@@ -1549,6 +1549,32 @@ each taking and each giving back reads it once, so that changing them as
 the program runs takes no lock, and a block taken under the old settings
 is given back rightly under the new.
 
+## Numbers as text, without a string for each
+
+A number written or read as text is made of strings today: the
+platform gives the digits of the value as one, the runtime rounds them
+as the reference compiler does and builds the field from pieces, each a
+string of its own, and the field is then copied to the record. It is
+right to the character and it is slow: several short-lived objects for
+every number. The reference sources write little text, which is why it
+has not shown; a program that writes a table of a million numbers would
+be held up by it.
+
+**To be built for speed**, with the benchmark `docs/rules/performance.md`
+asks for and no change to a character of what is written:
+
+- **Digits straight into the record.** The platform can write a number's
+  digits into bytes the caller gives it. The runtime rounds there and
+  lays the field out in place, on the stack or in the record's own
+  buffer, and makes no string.
+- **The same for reading**: a field's bytes parsed where they lie.
+- **The common cases first**: `F`, `E`, `D`, `G` and `I` with the widths
+  programs use, and list-directed output. The rarest case, a value that
+  looks exactly half way and needs its whole expansion, can stay as it
+  is.
+- **Every existing test of a field's characters is the check**, and the
+  comparison of whole files with the reference compiler's.
+
 ## Measurements still to make
 
 [`docs/rules/performance.md`](docs/rules/performance.md) asks that a change
@@ -2176,32 +2202,26 @@ The five steps below are built: `DESIGN.md`, *A complex value is one of
 two types of the runtime's*. What is left is a check, an idea to be
 measured, and one smaller form.
 
-**To be checked, as a stage of its own, before the type is called
-done.** Everything was measured on values of ordinary size. Near the
-largest and the smallest numbers the formulas of the functions can go
-wrong where a C library takes care:
+**Checked near the largest and the smallest numbers**, on Windows, and
+nothing is left of it there: `DESIGN.md`, *A complex value is one of
+two types of the runtime's*, has what the check changed, and
+`VARIANCES.md`, *Where a result is one of several*, the counts.
 
-- **`SQRT`** adds the size to the real part, which overflows within a
-  factor of two of the largest number, though the root is far below it.
-- **`EXP`** takes e to the real part first, which overflows above some
-  709.8 even where the cosine or the sine would bring the result back.
-- **`SIN` and `COS`** take the hyperbolic functions of the imaginary
-  part, which overflow beyond some 710, and with a real part of zero
-  give no number where the answer is zero.
-- **`LOG`** loses digits where the size is very near one.
-- **A power whose exponent is no integer** has what `EXP` and `LOG`
-  have.
-
-`ABS`, the quotient and the integer power are measured or are the
-reference compiler's own code. The check is the comparison already
-made, run over those ranges: where the reference compiler's library
-gives what this gives, the row in `VARIANCES.md` says so and nothing
-changes; where it gives the better answer, the function gets a second
-way for that range, as `ABS` has. The aim for now is the reference
-compiler's digits. Results better than its own are the aim after that,
-and come with the comparison against its optimized builds, where no bit
-can be promised anyway. The same check on Linux and FreeBSD says what
-the row leaves open there.
+- **Still to be measured: Linux and FreeBSD.** There the functions of a
+  real value are other libraries', and so is the reference compiler's
+  library for complex values, which need not work as Windows' does. The
+  same comparison says what differs.
+- **Still to be measured: a power whose exponent is no integer**, near
+  those numbers. It is made of `EXP` and `LOG`, which are checked; the
+  product between them is not.
+- **Results better than the reference compiler's are the aim after its
+  digits.** The check found places where its library is not the best
+  answer: e to a real number too large for the type gets an infinite
+  imaginary part, and e to a value whose cosine would bring it back
+  into range is infinite all the same. This gives what it gives. A
+  setting that chooses the better answer belongs with *A setting for
+  each variance from the reference compiler*, and with the comparison
+  against its optimized builds, where no bit can be promised anyway.
 
 **Not built**: arithmetic on complex values in a constant expression,
 above.
