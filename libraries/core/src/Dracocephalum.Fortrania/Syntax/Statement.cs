@@ -122,6 +122,12 @@ internal abstract record Statement
     /// </param>
     public sealed record FormatSpecification(string Text) : Statement;
 
+    /// <summary><c>EXIT</c>: leaves the innermost loop the statement is in. Not FORTRAN 77's.</summary>
+    public sealed record Exit : Statement;
+
+    /// <summary><c>CYCLE</c>: goes on to the next turn of the innermost loop the statement is in. Not FORTRAN 77's.</summary>
+    public sealed record Cycle : Statement;
+
     /// <summary><c>CONTINUE</c>.</summary>
     public sealed record Continue : Statement;
 

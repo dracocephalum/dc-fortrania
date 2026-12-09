@@ -87,6 +87,12 @@ internal enum StatementKind
     /// <summary><c>CONTINUE</c>.</summary>
     Continue,
 
+    /// <summary><c>EXIT</c>, which leaves the loop it is in. Not FORTRAN 77's.</summary>
+    Exit,
+
+    /// <summary><c>CYCLE</c>, which goes on to the loop's next turn. Not FORTRAN 77's.</summary>
+    Cycle,
+
     /// <summary><c>CALL</c>.</summary>
     Call,
 

@@ -128,6 +128,19 @@ internal static class StatementClassifier
                 return StatementKind.Else;
             case "CONTINUE":
                 return StatementKind.Continue;
+
+            // END SUBROUTINE, END FUNCTION and END PROGRAM, with or without
+            // the unit's name, which are not FORTRAN 77's and say what END
+            // says.
+            case var _ when tokens.Count == 1
+                && (first.StartsWith("ENDSUBROUTINE", StringComparison.Ordinal)
+                    || first.StartsWith("ENDFUNCTION", StringComparison.Ordinal)
+                    || first.StartsWith("ENDPROGRAM", StringComparison.Ordinal)):
+                return StatementKind.End;
+            case "EXIT" when tokens.Count == 1:
+                return StatementKind.Exit;
+            case "CYCLE" when tokens.Count == 1:
+                return StatementKind.Cycle;
             case "ELSEIF" when second == TokenKind.LeftParenthesis:
                 return StatementKind.ElseIf;
             case "IF" when StartsWithIfCondition(statement, out var afterCondition):

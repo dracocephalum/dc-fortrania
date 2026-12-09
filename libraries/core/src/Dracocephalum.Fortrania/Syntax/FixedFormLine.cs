@@ -38,7 +38,16 @@ internal static class FixedFormLine
             return FixedFormLineKind.Comment;
         }
 
-        if (line.IndexOfAnyExcept(' ') < 0)
+        var firstInk = line.IndexOfAnyExcept(' ');
+        if (firstInk < 0)
+        {
+            return FixedFormLineKind.Comment;
+        }
+
+        // An exclamation mark that is the first thing on a line makes it a
+        // comment wherever it stands, but in column 6, where it continues
+        // a statement. Not FORTRAN 77's, and in every compiler since.
+        if (line[firstInk] == '!' && firstInk != ContinuationIndex)
         {
             return FixedFormLineKind.Comment;
         }

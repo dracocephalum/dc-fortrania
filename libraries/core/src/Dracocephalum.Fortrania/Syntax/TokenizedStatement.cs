@@ -79,4 +79,47 @@ internal sealed record TokenizedStatement(
         tokens.AddRange(Tokens.Skip(index + 1));
         return this with { Tokens = tokens };
     }
+
+    /// <summary>
+    /// Takes apart a number that is a length and the start of the name
+    /// after it: in <c>REAL*8 E1</c> the lexer, to which blanks mean
+    /// nothing, reads <c>8E1</c>. The digits before the letter are the
+    /// length, and what follows, with a name that comes directly after it,
+    /// is the name.
+    /// </summary>
+    /// <param name="index">The index of the token to split, which is a real or a double precision constant.</param>
+    /// <returns>A statement over the same text, with that token replaced by an integer and a name.</returns>
+    public TokenizedStatement SplitLength(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Tokens.Count);
+
+        var number = Tokens[index];
+        var digits = 0;
+        while (digits < number.Length && char.IsAsciiDigit(Text[number.Start + digits]))
+        {
+            digits++;
+        }
+
+        if (number.Kind is not (TokenKind.RealLiteral or TokenKind.DoubleLiteral) || digits == 0 || digits == number.Length || !char.IsAsciiLetter(Text[number.Start + digits]))
+        {
+            throw new InvalidOperationException("Only a number that is digits and then a letter can be a length and a name.");
+        }
+
+        var nameStart = number.Start + digits;
+        var nameEnd = number.Start + number.Length;
+        var next = index + 1;
+        if (next < Tokens.Count && Tokens[next].Kind == TokenKind.Name && Tokens[next].Start == nameEnd)
+        {
+            nameEnd += Tokens[next].Length;
+            next++;
+        }
+
+        var tokens = new List<Token>(Tokens.Count + 1);
+        tokens.AddRange(Tokens.Take(index));
+        tokens.Add(new Token(TokenKind.IntegerLiteral, number.Start, digits));
+        tokens.Add(new Token(TokenKind.Name, nameStart, nameEnd - nameStart));
+        tokens.AddRange(Tokens.Skip(next));
+        return this with { Tokens = tokens };
+    }
 }

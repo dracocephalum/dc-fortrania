@@ -103,7 +103,7 @@ public class StatementParserTests
     [InlineData("INTEGER I,")]
     [InlineData("INTEGER A ( 3")]
     [InlineData("INTEGER X / 5 /")]
-    [InlineData("REAL*8 E1")]
+
     [InlineData("CHARACTER* NAME")]
     [InlineData("PARAMETER ( N 3 )")]
     [InlineData("IMPLICIT REAL ( A-H )")]

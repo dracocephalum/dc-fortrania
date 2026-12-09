@@ -81,6 +81,8 @@ internal sealed partial class UnitEmitter
                     Statement.DoWhile conditional => While(Condition(conditional.Condition)),
                     _ => throw new ArgumentOutOfRangeException(nameof(construct)),
                 };
+                var leaving = new LoopJumps(++_loopJumps);
+                _loopsOpen.Push(leaving);
                 _body.Begin();
                 Write(loop.Body, result);
 
@@ -92,7 +94,21 @@ internal sealed partial class UnitEmitter
                     WriteLabel(loop.End);
                 }
 
+                // A CYCLE goes to the end of the body, from where the loop
+                // steps on, and an EXIT to what follows the loop. Each is
+                // a jump to a label, as every other jump is written.
+                _loopsOpen.Pop();
+                if (leaving.Cycles)
+                {
+                    _body.Add(new TreeStatement.Label(leaving.CycleLabel));
+                }
+
                 _body.Add(looped(_body.End()));
+                if (leaving.Exits)
+                {
+                    _body.Add(new TreeStatement.Label(leaving.ExitLabel));
+                }
+
                 break;
         }
 
@@ -159,6 +175,26 @@ internal sealed partial class UnitEmitter
 
             case Statement.Return returning:
                 _body.Add(result is null ? MakeReturn(returning) : MakeReturn(result));
+                break;
+
+            case Statement.Exit:
+                if (!_loopsOpen.TryPeek(out var left))
+                {
+                    throw Fault($"EXIT is in no DO loop.");
+                }
+
+                left.Exits = true;
+                _body.Add(new TreeStatement.GoTo(left.ExitLabel));
+                break;
+
+            case Statement.Cycle:
+                if (!_loopsOpen.TryPeek(out var turned))
+                {
+                    throw Fault($"CYCLE is in no DO loop.");
+                }
+
+                turned.Cycles = true;
+                _body.Add(new TreeStatement.GoTo(turned.CycleLabel));
                 break;
 
             case Statement.Stop stop:

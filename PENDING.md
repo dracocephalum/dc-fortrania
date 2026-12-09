@@ -2062,8 +2062,15 @@ each of these is reported as unsupported and never translated by guess:
   `COMPLEX*32`, stays refused. Of the eight libraries, the tests of the
   largest and the validation suite, none declares any of these: the
   one size any of them names is `COMPLEX*16`.
-- A name starting with `E` or `D` directly after a length, as in
-  `REAL*8 E1`, which the lexer reads as a number.
+- **More of the small forms of Fortran 90**, taken as `DESIGN.md`,
+  *Small forms of later Fortran are taken where they are simple and
+  change nothing*, says. Next the functions that libraries otherwise in
+  FORTRAN 77 call: `LEN_TRIM`, `CEILING`, `HUGE` and `EXPONENT`, in 13
+  files of the largest library and one of BLAS. Not taken, because they
+  are not simple, and left to the stage of that language: `RECURSIVE`,
+  in 36 files of that library; `INTENT` and `::` in declarations; a
+  section of an array, `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array
+  constructors; and lines for the C preprocessor.
 - Tab-form source.
 - Smaller forms of what is otherwise translated: `STOP` with a character
   constant; a `DATA` subscript or count that is not plain integer
