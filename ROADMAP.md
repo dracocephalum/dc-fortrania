@@ -54,10 +54,10 @@ the reference sources happen never to use.
   what FORTRAN 77 allows is what the target language allows*.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
-- **`COMPLEX`**. Its two types, its constants, the four operations and
-  the functions that make a value and take one apart are built; mixed
-  arithmetic, powers, the mathematical functions, and input and
-  output are next: it stops more of
+- **`COMPLEX`**. Its two types, its constants, the four operations, the
+  functions that make a value and take one apart, arithmetic with a
+  number and integer powers are built; the mathematical functions, and
+  input and output are next: it stops more of
   the libraries than anything else left. `PENDING.md`, *`COMPLEX`: two
   reals side by side, and the reference compiler's arithmetic*.
 - **`FORMAT` statements, Hollerith constants, tab-form source**, and the
@@ -203,6 +203,14 @@ it needs.
   `PENDING.md`, *One caller at a time, and a pool of contexts*.
 - **The runtime handed out as source.** `PENDING.md`, *The runtime can
   be handed out as source*.
+- **Numbers that are not FORTRAN's alone, in a library of their own.**
+  The complex types, the error function when it is written, a floating
+  point number of 128 bits if one is: each is of use to a program that
+  has nothing to do with FORTRAN. They are to move to a base library,
+  `Dracocephalum.Numerics`, which the runtime then stands on. Long
+  term, and until then they are the runtime's. To be settled when it
+  comes: the runtime depends on nothing today and can be handed out as
+  source, and both would then hold for that library too.
 
 **What a translation reports.**
 

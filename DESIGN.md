@@ -279,6 +279,20 @@ written as those of any other number are, with the type's name where
   where a square would overflow or lose bits, the parts are scaled by a
   power of two first. `VARIANCES.md`, *Where a result is one of
   several*, has what else it could be.
+- **A complex value and a number are both made the type they meet as
+  before the operator**, `*c * (FortranComplex)(*x)`. The reference
+  compiler does not multiply each part by the number: it makes a
+  complex value of the number and multiplies the two, which gives
+  another sign to a part that is zero, and something else than a number
+  where a part is infinite. The translation does the same and gets its
+  bits.
+- **A complex value to an integer power is the runtime's `Pow`**, which
+  multiplies in the order the reference compiler's library does: for a
+  negative exponent the reciprocal of the base first, then one times
+  the base, squared and multiplied in as the bits of the exponent say.
+  A square is not written `z * z`, as a real one is, for the same sign
+  of a zero. The reference compiler gives the same bits for an exponent
+  that is a constant and for one that is a variable.
 - **What is not built is refused with its line**: `PENDING.md`,
   *`COMPLEX`: two reals side by side, and the reference compiler's
   arithmetic*.

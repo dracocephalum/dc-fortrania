@@ -66,6 +66,82 @@ static unsafe partial class Fortran
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static FortranDoubleComplex Conjg(FortranDoubleComplex value) => new(value.Real, -value.Imaginary);
 
+    /// <summary>
+    /// Raises a complex value to an integer power by repeated
+    /// multiplication, in the order the reference compiler's library
+    /// multiplies, so that the result agrees with it to the last bit.
+    /// </summary>
+    /// <param name="value">The base.</param>
+    /// <param name="exponent">The exponent; for a negative one the reciprocal of the base is raised to its size.</param>
+    /// <returns>The power; one for an exponent of zero.</returns>
+    /// <remarks>
+    /// A square is not written as the product of the base with itself: the
+    /// library multiplies one by it first, which gives another sign to a
+    /// part that is zero.
+    /// </remarks>
+    public static FortranComplex Pow(FortranComplex value, int exponent)
+    {
+        var power = new FortranComplex(1, 0);
+        if (exponent == 0)
+        {
+            return power;
+        }
+
+        if (exponent < 0)
+        {
+            value = power / value;
+        }
+
+        var remaining = (uint)Math.Abs((long)exponent);
+        while (true)
+        {
+            if ((remaining & 1) != 0)
+            {
+                power *= value;
+            }
+
+            remaining >>= 1;
+            if (remaining == 0)
+            {
+                return power;
+            }
+
+            value *= value;
+        }
+    }
+
+    /// <inheritdoc cref="Pow(FortranComplex, int)"/>
+    public static FortranDoubleComplex Pow(FortranDoubleComplex value, int exponent)
+    {
+        var power = new FortranDoubleComplex(1, 0);
+        if (exponent == 0)
+        {
+            return power;
+        }
+
+        if (exponent < 0)
+        {
+            value = power / value;
+        }
+
+        var remaining = (uint)Math.Abs((long)exponent);
+        while (true)
+        {
+            if ((remaining & 1) != 0)
+            {
+                power *= value;
+            }
+
+            remaining >>= 1;
+            if (remaining == 0)
+            {
+                return power;
+            }
+
+            value *= value;
+        }
+    }
+
     // The size of a value whose squares cannot be summed as they are. An
     // infinite part gives infinity whatever the other is, as the C library
     // has it; a part that is no number otherwise gives no number.

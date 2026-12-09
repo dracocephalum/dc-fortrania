@@ -219,6 +219,55 @@ public class FortranComplexTests
         ((FortranDoubleComplex)new FortranComplex(0.1f, 0.7f)).ShouldBe(new FortranDoubleComplex(0.1f, 0.7f));
     }
 
+    // The powers of (0.7, -0.3) the reference compiler's program gave: the
+    // exponent, the two parts in double precision and the two in single.
+    private static readonly string[] Powers =
+    [
+        "-7 C019A8605A09811C 400049B69FE2B5C6 C0CD4305 40024DAF",
+        "-6 C00F08D01AE2E49D 400ACBD33F8ACCB3 C0784686 40565E98",
+        "-5 BFFB5ED7CC50C53D 400C11524E253A45 BFDAF6C5 40608A92",
+        "-4 BFC28CC701119F40 4007C0C062262CC5 BE146658 403E0604",
+        "-3 3FE941DDA2645373 4000F990CCB973EC 3F4A0EEA 4007CC87",
+        "-2 3FF3066473ABFC5B 3FF3F9E9797495C5 3F983323 3F9FCF4D",
+        "-1 3FF34F72C234F72D 3FE08D3DCB08D3DD 3F9A7B96 3F0469EF",
+        "0 3FF0000000000000 0000000000000000 3F800000 00000000",
+        "1 3FE6666666666666 BFD3333333333333 3F333333 BE99999A",
+        "2 3FD9999999999998 BFDAE147AE147AE1 3ECCCCCC BED70A3E",
+        "3 3FC3B645A1CAC080 BFDA7EF9DB22D0E4 3E1DB22A BED3F7CF",
+        "4 BF90CB295E9E1B18 BFD5810624DD2F19 BC865960 BEAC0831",
+        "5 BFBCBE61CFFEB075 BFCD79D0A67620EB BDE5F312 BE6BCE84",
+        "6 BFC2E72DA122FAD6 BFC052502EEC7C92 BE17396E BE029280",
+        "7 BFC220EB3212A1C2 BFA704435B9F62FE BE11075A BD382212",
+        "8 BFBCD5202D71FE1B 3F869212BC9B2675 BDE6A901 3C3490B2",
+        "9 BFB3561C38BD2D3B 3FA53FD695DF8BFE BD9AB0E0 3D29FEB9",
+        "10 BFA4B233EF45C885 3FAA79F3F15AC9EF BD25919B 3D53CFA2",
+        "11 BF8A2D6CAF89A588 3FA8BE0723EE164E BC516B54 3D45F039",
+        "12 3F76BBAC2D4780FF 3FA3486D2650FC07 3BB5DD7E 3D1A4368",
+        "13 3F8F1898D76D6862 3F994A857F0C03F7 3C78C4D0 3CCA5429",
+    ];
+
+    [Fact]
+    public void Pow_WhenTheExponentIsAnInteger_ShouldGiveTheReferenceCompilersBits()
+    {
+        // Arrange
+        var wide = new FortranDoubleComplex(0.7, -0.3);
+        var single = (FortranComplex)wide;
+
+        foreach (var row in Powers)
+        {
+            var parts = row.Split(' ');
+            var exponent = int.Parse(parts[0], CultureInfo.InvariantCulture);
+
+            // Act
+            var power = Fortran.Pow(wide, exponent);
+            var singlePower = Fortran.Pow(single, exponent);
+
+            // Assert
+            (Bits(power.Real), Bits(power.Imaginary)).ShouldBe((parts[1], parts[2]), row);
+            (Bits(singlePower.Real), Bits(singlePower.Imaginary)).ShouldBe((parts[3], parts[4]), row);
+        }
+    }
+
     // For values over the whole range of each precision, the largest and
     // the smallest numbers included: the two parts and the size the
     // reference compiler's program gave, in double and then in single
