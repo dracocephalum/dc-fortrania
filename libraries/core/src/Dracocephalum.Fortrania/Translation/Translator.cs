@@ -747,7 +747,16 @@ public static partial class Translator
         // equally specific the one given first.
         private void GatherVariants(Source source)
         {
-            var bases = source.Units.Where(unit => unit.Variant is null).ToDictionary(unit => unit.Name, StringComparer.Ordinal);
+            // Two units of one name are refused where the catalogue takes
+            // them, and the first stands for both here. Main programs that
+            // have no name are not in the catalogue, and all go by one.
+            var named = source.Units.Where(unit => unit.Variant is null).GroupBy(unit => unit.Name, StringComparer.Ordinal).ToList();
+            foreach (var unnamed in named.Where(group => group.Count() > 1).SelectMany(group => group.Skip(1)).Where(unit => unit.Summary.Name is null))
+            {
+                Error($"The source {source.Settings.Name} has more than one main program without a name, and each would be {CSharpEmitter.MainProgramName}; give each a PROGRAM statement with a name of its own.", unnamed.File);
+            }
+
+            var bases = named.ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
             foreach (var group in source.Units.Where(unit => unit.Variant is not null).GroupBy(unit => unit.Name, StringComparer.Ordinal))
             {
                 if (!bases.TryGetValue(group.Key, out var baseUnit))
@@ -988,6 +997,18 @@ public static partial class Translator
                 {
                     try
                     {
+                        // A unit of FORTRAN 77 that references the program's
+                        // own procedure need not declare it, and where the
+                        // name is a function of a later Fortran the unit was
+                        // read as calling that function. Which is meant is
+                        // not the translator's to guess.
+                        foreach (var symbol in unit.Table.Symbols.Where(symbol => symbol is { Kind: SymbolKind.IntrinsicFunction, IsIntrinsic: false }
+                            && Intrinsics.IsLaterThanFortran77(symbol.Name)
+                            && Find(symbol.Name) is not null))
+                        {
+                            Error($"{unit.Name} references {symbol.Name}, which is a function that came after FORTRAN 77 and a procedure of the translation both; declare it EXTERNAL in {unit.Name} for the procedure, or INTRINSIC for the function.", unit.File);
+                        }
+
                         foreach (var missing in CallChecker.Check(unit.Summary, Find).Where(name => !CSharpEmitter.IsSuppliedByContext(name)))
                         {
                             Warning($"{unit.Name} calls {missing}, which no source of the translation defines.", unit.File);

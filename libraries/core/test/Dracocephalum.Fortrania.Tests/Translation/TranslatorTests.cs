@@ -430,6 +430,44 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenASourceHasTwoMainProgramsWithoutAName_ShouldRefuseTheSecond()
+    {
+        // Arrange
+        Put("core/one.f", "      PRINT *, 1\n      END\n");
+        Put("core/two.f", "      PRINT *, 2\n      END\n");
+
+        // Act
+        var result = Translate(Settings(Project("Example.Toolkit", Source("Core", "core/*.f"))));
+
+        // Assert
+        result.Succeeded.ShouldBeFalse();
+        result.Messages.ShouldHaveSingleItem().Text.ShouldBe(
+            "The source Core has more than one main program without a name, and each would be MAIN; give each a PROGRAM statement with a name of its own.");
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("      EXTERNAL FLOOR\n", true)]
+    public void Run_WhenAUnitReferencesAProcedureNamedAsALaterFunctionIs_ShouldAskWhichIsMeantUnlessTheUnitSays(string declaration, bool expected)
+    {
+        // Arrange: FORTRAN 77 has no FLOOR, so a program of it may have
+        // its own and reference it with no declaration.
+        Put("core/floor.f", "      REAL FUNCTION FLOOR ( X )\n      REAL X\n      FLOOR = X - 1.0\n      END\n");
+        Put("core/user.f", "      SUBROUTINE USER ( X, Y )\n      REAL X, Y, FLOOR\n" + declaration.Replace('~', (char)10) + "      Y = FLOOR ( X )\n      END\n");
+
+        // Act
+        var result = Translate(Settings(Project("Example.Toolkit", Source("Core", "core/*.f"))));
+
+        // Assert
+        result.Succeeded.ShouldBe(expected);
+        if (!expected)
+        {
+            result.Messages.ShouldHaveSingleItem().Text.ShouldBe(
+                "USER references FLOOR, which is a function that came after FORTRAN 77 and a procedure of the translation both; declare it EXTERNAL in USER for the procedure, or INTRINSIC for the function.");
+        }
+    }
+
+    [Fact]
     public void Run_WhenFilesIncludeOthers_ShouldFindThemBesideTheFileAndInTheFoldersNamed()
     {
         // Arrange

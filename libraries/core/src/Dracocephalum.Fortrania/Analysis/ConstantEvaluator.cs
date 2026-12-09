@@ -19,6 +19,7 @@ internal sealed class ConstantEvaluator
     private readonly SymbolTable _table;
     private readonly Dictionary<string, Constant> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _inProgress = new(StringComparer.Ordinal);
+    private ExpressionTyper? _typer;
 
     /// <summary>Initializes a new instance of the <see cref="ConstantEvaluator"/> class.</summary>
     /// <param name="table">The names of the program unit the expressions belong to.</param>
@@ -319,8 +320,18 @@ internal sealed class ConstantEvaluator
                     ? null
                     : Combine(binary.Operator, left, right, at);
 
+            // A function that asks about a type has an answer without its
+            // argument's value. The typer checks the reference first, so
+            // that a type the function does not take is its error to give.
+            case Expression.Reference reference when NumericInquiry.Contains(reference.Identifier)
+                && _table.Find(reference.Identifier) is { Kind: SymbolKind.IntrinsicFunction }:
+                _typer ??= new ExpressionTyper(_table);
+                _typer.ResolveType(reference, at);
+                return NumericInquiry.Evaluate(reference.Identifier, _typer.ResolveType(reference.Arguments[0], at));
+
             default:
-                // An array element, a substring or a function reference.
+                // An array element, a substring or any other function
+                // reference.
                 return null;
         }
     }

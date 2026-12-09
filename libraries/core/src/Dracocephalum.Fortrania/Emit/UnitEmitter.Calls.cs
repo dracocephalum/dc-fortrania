@@ -215,6 +215,14 @@ internal sealed partial class UnitEmitter
             return new Code(Group(length), DataType.Integer);
         }
 
+        // A function that asks about a type is its answer, and its
+        // argument, which may be a whole array, is not evaluated.
+        if (NumericInquiry.Contains(reference.Identifier))
+        {
+            var answer = _evaluator.TryEvaluate(reference, _line)!;
+            return new Code(new TreeExpression.Number(answer), answer.Type);
+        }
+
         var arguments = reference.Arguments.Select(Value).ToList();
         var first = arguments[0];
         if (reference.Identifier is "CMPLX" or "DCMPLX")
@@ -270,6 +278,12 @@ internal sealed partial class UnitEmitter
 
             case "NINT" or "IDNINT":
                 return Called(Runtime("Nint"), DataType.Integer, first.Node);
+            case "CEILING":
+                return Converted(Library("Ceiling"), DataType.Integer);
+            case "FLOOR":
+                return Converted(Library("Floor"), DataType.Integer);
+            case "EXPONENT":
+                return Called(Runtime("Exponent"), DataType.Integer, first.Node);
 
             case "MAX" or "MAX0" or "AMAX1" or "DMAX1":
                 return Extreme("Max", first.Type);
@@ -329,6 +343,9 @@ internal sealed partial class UnitEmitter
                 var arg = Runtime("Arg");
                 var slot = new TreeExpression.AddressOf(new TreeExpression.Local(TakeSlot(DataType.Character)));
                 return new Code(new TreeExpression.Call(arg, [slot, first.Node]), DataType.Character, One);
+
+            case "LEN_TRIM":
+                return Called(Runtime("LenTrim"), DataType.Integer, first.Node, first.LengthNode!);
 
             case "INDEX":
                 return Called(Runtime("Index"), DataType.Integer, first.Node, first.LengthNode!, arguments[1].Node, arguments[1].LengthNode!);

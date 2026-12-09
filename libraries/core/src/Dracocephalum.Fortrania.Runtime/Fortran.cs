@@ -178,6 +178,36 @@ static unsafe partial class Fortran
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Nint(float value) => (int)MathF.Round(value, MidpointRounding.AwayFromZero);
 
+    /// <summary>
+    /// Gives the exponent of a number written as a fraction below one times
+    /// a power of two, as <c>EXPONENT</c> of Fortran 90 does: one more than
+    /// the exponent IEEE 754 names.
+    /// </summary>
+    /// <param name="value">The number.</param>
+    /// <returns>The exponent; zero for zero, and the largest integer for an infinity or a value that is not a number.</returns>
+    public static int Exponent(double value)
+    {
+        if (value == 0.0)
+        {
+            return 0;
+        }
+
+        var exponent = Math.ILogB(value);
+        return exponent == int.MaxValue ? exponent : exponent + 1;
+    }
+
+    /// <inheritdoc cref="Exponent(double)"/>
+    public static int Exponent(float value)
+    {
+        if (value == 0.0f)
+        {
+            return 0;
+        }
+
+        var exponent = MathF.ILogB(value);
+        return exponent == int.MaxValue ? exponent : exponent + 1;
+    }
+
     /// <summary>Gives the magnitude of one integer the sign of another, as <c>SIGN</c> does.</summary>
     /// <param name="magnitude">The value whose magnitude is taken.</param>
     /// <param name="sign">The value whose sign is taken; zero counts as positive.</param>

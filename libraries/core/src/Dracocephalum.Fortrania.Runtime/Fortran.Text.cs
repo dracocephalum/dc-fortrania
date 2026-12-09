@@ -370,6 +370,13 @@ static unsafe partial class Fortran
         return text[0] == Blank && text[count >> 1] == Blank && text[count - 1] == Blank;
     }
 
+    /// <summary>Gives the length of a character value without its trailing blanks, as <c>LEN_TRIM</c> of Fortran 90 does.</summary>
+    /// <param name="text">The value.</param>
+    /// <param name="length">The length of the value.</param>
+    /// <returns>The position of its last character that is not a blank, counted from one, or zero when it is all blanks.</returns>
+    public static int LenTrim(byte* text, int length) =>
+        new ReadOnlySpan<byte>(text, Math.Max(length, 0)).LastIndexOfAnyExcept(Blank) + 1;
+
     /// <summary>Finds where one character value first occurs in another, as <c>INDEX</c> does.</summary>
     /// <param name="text">The value searched.</param>
     /// <param name="textLength">The length of the value searched.</param>
