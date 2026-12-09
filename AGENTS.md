@@ -62,6 +62,7 @@ makes it selectable from a plain-language request.
 | Creating or finding a ticket, or asking which ticket a change is for | [`agentics/rules/change-tracking/change-tracking.md`](agentics/rules/change-tracking/change-tracking.md), then the tracker file it names |
 | Starting work on a ticket, naming a branch, publishing the repository, committing, or opening / updating / merging a pull request | [`agentics/rules/source-control/source-control.md`](agentics/rules/source-control/source-control.md), then the host file it names |
 | Giving the repository a version, adding or changing a pipeline, publishing a package, changing a version number, or referring to a package built here by a `-ci.` or `-dev` version | [`agentics/rules/delivery/delivery.md`](agentics/rules/delivery/delivery.md), then the toolchain's file and the host file it names — opt-in |
+| Deciding whether repositories belong in an organization of their own, writing an organization's profile or rules, or moving a repository into one or beginning it again there | [`agentics/rules/organization/organization.md`](agentics/rules/organization/organization.md), then the host file it names |
 | Reviewing a pull request, a diff, or a set of changes | [`agentics/rules/coding/code-review.md`](agentics/rules/coding/code-review.md) — then the checklist it names for the language of the change |
 | Scrubbing, sweeping or auditing this repository for drift or inconsistency — or after any move, rename or restructure | [`agentics/rules/scrub.md`](agentics/rules/scrub.md) |
 | Measuring what this repository's documents cost an agent to read, or compacting them | [`agentics/rules/optimize.md`](agentics/rules/optimize.md) — measures unless asked for more |
@@ -109,6 +110,7 @@ replace by excluding, amend by saying so in the document — *Precedence* in
 
 | When you are | Read |
 |---|---|
+| Naming a repository, a package or a namespace, adding a component or a library, or judging whether something belongs here | the organization's rules, <https://github.com/fortrania/.github/blob/main/docs/organization.md> |
 | Meeting a word of this repository's you are not sure of, or about to name something | [`GLOSSARY.md`](GLOSSARY.md) — one line a word; use the word that is there before making another |
 | Making the runtime or translated code behave otherwise than the reference compiler or the reference toolkit does, or asked how it differs | [`VARIANCES.md`](VARIANCES.md) — every deliberate difference, with what the reference does, what this does and why; add the row in the change that makes it |
 | Asked what comes next, in what order, which versions of the language are to follow, or what a piece of work waits for | [`ROADMAP.md`](ROADMAP.md) — the stages in order, each a paragraph that names where its detail is; changed first when the order changes |
