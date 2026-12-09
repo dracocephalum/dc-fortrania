@@ -127,6 +127,10 @@ It needs: *All of FORTRAN 77*. It is small beside it.
 
 ## Fortran 90 and 95
 
+A few small forms of it are taken already, where they are simple and
+change nothing for FORTRAN 77: `DESIGN.md`, *Small forms of later Fortran
+are taken where they are simple and change nothing*.
+
 The largest stage, several times what FORTRAN 77 has taken, since three
 things the translator rests on stop holding:
 

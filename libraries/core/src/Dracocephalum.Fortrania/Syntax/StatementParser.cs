@@ -57,6 +57,8 @@ internal static class StatementParser
             StatementKind.EndIf => ExpectAlone(statement, new Statement.EndIf()),
             StatementKind.EndDo => ExpectAlone(statement, new Statement.EndDo()),
             StatementKind.Continue => ExpectAlone(statement, new Statement.Continue()),
+            StatementKind.Exit => ExpectAlone(statement, new Statement.Exit()),
+            StatementKind.Cycle => ExpectAlone(statement, new Statement.Cycle()),
             StatementKind.GoTo => ParseGoTo(statement),
             StatementKind.ArithmeticIf => ParseArithmeticIf(statement),
             StatementKind.AssignLabel => ParseAssignLabel(statement),
@@ -94,7 +96,14 @@ internal static class StatementParser
             }
 
             var reader = SplitKeyword(statement, keyword);
-            var length = reader.TryParseLength();
+
+            // CHARACTER(8) and CHARACTER(LEN=8), which are not FORTRAN 77's,
+            // say what CHARACTER*8 says. In FORTRAN 77 a name stands
+            // between the word and a parenthesis, so the two cannot be
+            // taken for one another.
+            var length = type == DataType.Character && first.Length == keyword.Length
+                ? reader.TryParseLengthInParentheses() ?? reader.TryParseLength()
+                : reader.TryParseLength();
 
             // "CHARACTER*80, A" is allowed a comma after the length.
             if (length is not null)
@@ -947,9 +956,11 @@ internal static class StatementParser
                 case TokenKind.IntegerLiteral:
                     return new LengthSpecification(ParseLiteral());
 
-                // "REAL*8 E1" lexes its length and its first name as one number.
+                // "REAL*8 E1" lexes its length and its first name as one
+                // number, 8E1, which is taken apart again here.
                 case TokenKind.RealLiteral or TokenKind.DoubleLiteral:
-                    throw Fail("A name starting with E or D directly after a length is not supported yet.");
+                    statement = statement.SplitLength(position);
+                    return new LengthSpecification(ParseLiteral());
 
                 case TokenKind.LeftParenthesis:
                     position++;
@@ -960,6 +971,27 @@ internal static class StatementParser
                 default:
                     throw Fail("A length is expected after the asterisk.");
             }
+        }
+
+        // Reads "(80)", "(LEN=80)" or "(*)" when a parenthesis is next.
+        public LengthSpecification? TryParseLengthInParentheses()
+        {
+            if (!TryRead(TokenKind.LeftParenthesis))
+            {
+                return null;
+            }
+
+            if (Current == TokenKind.Name
+                && statement.GetText(statement.Tokens[position]) is "LEN"
+                && position + 1 < statement.Tokens.Count
+                && statement.Tokens[position + 1].Kind == TokenKind.Assign)
+            {
+                position += 2;
+            }
+
+            var value = TryRead(TokenKind.Star) ? null : ParseExpression();
+            Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after a length.");
+            return new LengthSpecification(value);
         }
 
         // An unparenthesized length is a bare constant: in "A*4(3)" the bounds

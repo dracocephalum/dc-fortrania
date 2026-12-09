@@ -13,6 +13,10 @@ namespace Dracocephalum.Fortrania.Emit;
 /// </content>
 internal sealed partial class UnitEmitter
 {
+    // The loops being written, innermost last: an EXIT or a CYCLE belongs
+    // to the innermost.
+    private readonly Stack<LoopJumps> _loopsOpen = new();
+
     // The bodies around the statement being written, outermost first: the
     // statements of the method, then the body of each block and loop that
     // is open. A list here is the very list the unit's tree holds.
@@ -22,6 +26,9 @@ internal sealed partial class UnitEmitter
     // them something jumps to. A label nothing jumps to is not written:
     // C# warns of one, and most labels of a program only end a loop.
     private Dictionary<int, LabelPlace> _labels = [];
+
+    // How many loops have been written, which numbers their labels.
+    private int _loopJumps;
 
     // The FORMAT statements of the unit, each format by its label.
     private Dictionary<int, string> _formats = [];
@@ -370,4 +377,18 @@ internal sealed partial class UnitEmitter
     // Where a label stands: its line, the bodies around its statement,
     // outermost first, and whether control may go there at all.
     private sealed record LabelPlace(int Line, IReadOnlyList<IReadOnlyList<Construct>> Enclosing, bool CanBeJumpedTo);
+
+    // A loop being written: the labels an EXIT and a CYCLE in it jump to,
+    // and whether it has either, since a label nothing jumps to is not
+    // written.
+    private sealed class LoopJumps(int number)
+    {
+        public string ExitLabel { get; } = string.Create(CultureInfo.InvariantCulture, $"_exit{number}");
+
+        public string CycleLabel { get; } = string.Create(CultureInfo.InvariantCulture, $"_cycle{number}");
+
+        public bool Exits { get; set; }
+
+        public bool Cycles { get; set; }
+    }
 }

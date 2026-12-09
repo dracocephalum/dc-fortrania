@@ -114,7 +114,7 @@ internal sealed partial class UnitEmitter
     private bool IsExecutable(Statement statement) => statement switch
     {
         Statement.Assignment assignment => !IsStatementFunctionDefinition(assignment),
-        Statement.Call or Statement.LogicalIf or Statement.Return or Statement.Stop or Statement.Continue or Statement.GoTo
+        Statement.Call or Statement.LogicalIf or Statement.Return or Statement.Stop or Statement.Continue or Statement.Exit or Statement.Cycle or Statement.GoTo
             or Statement.ComputedGoTo or Statement.ArithmeticIf or Statement.AssignLabel or Statement.AssignedGoTo
             or Statement.Read or Statement.Write or Statement.Print or Statement.Open or Statement.Close
             or Statement.Inquire or Statement.Rewind or Statement.Backspace or Statement.EndFile => true,

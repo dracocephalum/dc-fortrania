@@ -1517,6 +1517,37 @@ Inside the emitted class a method of the class is found before anything a
 very name that would be written, the runtime's method is written with the
 full name of its class.
 
+**Small forms of later Fortran are taken where they are simple and change
+nothing.** Libraries written in FORTRAN 77 have been touched since with
+a few forms of Fortran 90, and a file that has one is otherwise refused
+whole. A form is taken where two things hold: no program of FORTRAN 77
+means something else by it, and it comes to what the translator already
+writes. The source is then translated as its authors publish it, which
+is worth more than a copy edited back. What does not meet both waits for
+the stage of that language.
+
+- **`EXIT` and `CYCLE`** belong to the innermost loop they are in, and
+  are jumps to a label, as every other jump is written: an `EXIT` to
+  one after the loop, a `CYCLE` to one at the end of its body, from
+  where the loop steps on. A label is written for a loop that has the
+  statement and for no other. The loop's variable keeps the value it
+  had, as the language has it.
+- **`CHARACTER(8)` and `CHARACTER(LEN=8)`** say what `CHARACTER*8` says.
+  In FORTRAN 77 a name stands between the word and a parenthesis, so
+  neither can be taken for the other.
+- **`END SUBROUTINE`, `END FUNCTION` and `END PROGRAM`**, with the
+  unit's name or without, are `END`.
+- **An exclamation mark begins a comment** wherever it is the first
+  thing on a line, but in column 6, and after a statement to the end of
+  its line. Not in a character constant, and not among the characters
+  after a count and an `H`, where it is text. A comment after a
+  statement is kept with the statement's other comments.
+- **A name that begins with E or D directly after a length**, `REAL*8
+  E1`, is no extension, and is here because the same reading of the
+  source gives it: blanks mean nothing, so the lexer reads `8E1`, a
+  number, and the parser takes it apart again into the length and the
+  name.
+
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as
 `WRITE (6, '( F10.5 )') X` would be: the runtime is handed the format as

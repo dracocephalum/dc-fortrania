@@ -18,6 +18,7 @@ internal static class FixedFormReader
     private const int LabelFieldLength = 5;
 
     private const char Apostrophe = '\'';
+    private const char Quote = '"';
 
     /// <summary>Reads every line from <paramref name="reader"/> and groups the lines into statements.</summary>
     /// <param name="reader">The source text.</param>
@@ -39,7 +40,11 @@ internal static class FixedFormReader
             switch (FixedFormLine.Classify(line))
             {
                 case FixedFormLineKind.Comment:
-                    pendingComments.Add(line.TrimEnd());
+                    // A comment that begins with an exclamation mark after
+                    // blanks is kept from the mark on, so that its first
+                    // character is its marker as every other comment's is.
+                    var comment = line.TrimEnd();
+                    pendingComments.Add(comment.TrimStart() is ['!', ..] marked ? marked : comment);
                     break;
 
                 case FixedFormLineKind.Initial:
@@ -107,6 +112,10 @@ internal static class FixedFormReader
         // True while the text so far ends inside a character constant.
         private bool _inCharacterConstant;
 
+        // The mark that opened the constant the text is in, an apostrophe
+        // or a quotation mark; the other one inside it is a character.
+        private char _mark;
+
         public List<string> InteriorComments { get; } = [];
 
         public void Append(string line)
@@ -118,17 +127,38 @@ internal static class FixedFormReader
             }
 
             var field = significant[StatementFieldIndex..];
-            _text.Append(field);
 
-            // A doubled apostrophe inside a constant toggles twice, which
-            // leaves the state where it was, so no special case is needed.
-            foreach (var character in field)
+            // A doubled mark inside a constant closes it and opens it
+            // again, which leaves the state where it was, so no special
+            // case is needed. An exclamation mark outside a constant, and
+            // not among the characters after a count and an H, begins a
+            // comment that runs to the end of the line: not FORTRAN 77's,
+            // and in every compiler since.
+            for (var index = 0; index < field.Length; index++)
             {
-                if (character == Apostrophe)
+                var character = field[index];
+                if (_inCharacterConstant)
                 {
-                    _inCharacterConstant = !_inCharacterConstant;
+                    _inCharacterConstant = character != _mark;
+                }
+                else if (character is Apostrophe or Quote)
+                {
+                    _inCharacterConstant = true;
+                    _mark = character;
+                }
+                else if (character is 'H' or 'h' && CountBefore(field, index) is { } count)
+                {
+                    index += count;
+                }
+                else if (character == '!')
+                {
+                    InteriorComments.Add(field[index..].TrimEnd().ToString());
+                    field = field[..index];
+                    break;
                 }
             }
+
+            _text.Append(field);
 
             // A line is 72 columns wide however little of it was typed. When
             // a character constant runs on to the next line, the blanks up to
@@ -137,6 +167,24 @@ internal static class FixedFormReader
             {
                 _text.Append(' ', FixedFormLine.LastSignificantColumn - significant.Length);
             }
+        }
+
+        // The count before an H at the given place, where the H follows
+        // digits that follow a parenthesis, a comma or a slash: so many
+        // characters after it are text, whatever they are.
+        private static int? CountBefore(ReadOnlySpan<char> field, int index)
+        {
+            var start = index;
+            while (start > 0 && (char.IsAsciiDigit(field[start - 1]) || field[start - 1] == ' '))
+            {
+                start--;
+            }
+
+            var digits = field[start..index].ToString().Replace(" ", string.Empty, StringComparison.Ordinal);
+            var before = field[..start].TrimEnd();
+            return digits.Length is > 0 and < 6 && !before.IsEmpty && before[^1] is '(' or ',' or '/'
+                ? int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture)
+                : null;
         }
 
         public FixedFormStatement Build()
