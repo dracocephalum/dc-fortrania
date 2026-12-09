@@ -1171,6 +1171,17 @@ compiler does there is as likely an accident of its library.
 the rows of input and output measured so far. The rest of the rows are to
 be measured the same way before any gets its setting.
 
+**The other kind of row wants a setting too.** `VARIANCES.md`, *Where a
+result is one of several*, lists what differs between right
+implementations and not from the reference compiler: which library
+answers for a function, whether a product and a sum are one step, how a
+hypotenuse is worked out. There the reference compiler's digits are the
+default, and a setting would choose the more exact way or the faster
+one. Each is a setting of its own and is added when a caller asks for
+it, with what it costs or gains measured; a caller who turns one on has
+left the digits of the reference compiler, and the comparison with it no
+longer holds for that translation.
+
 ## An extended-precision variant
 
 A translator option that maps `DOUBLE PRECISION` to a wider floating-point
@@ -1972,7 +1983,9 @@ each of these is reported as unsupported and never translated by guess:
   and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
-- The `COMPLEX` type: a variable of it, and its arithmetic.
+- The `COMPLEX` type: a variable of it, and its arithmetic. *`COMPLEX`:
+  two reals side by side, and the reference compiler's arithmetic*, below,
+  has how it is to be built.
 - A function of the language passed as an argument.
 - `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
 
@@ -2136,6 +2149,67 @@ does not count, a loop left early and a turn skipped are each a jump in
 code that keeps to the standard: nearly every library of the time is full
 of them. The reference sources are the exception, by extensions their
 compilers all took and a rule of their authors' own.
+
+## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
+
+Not built, and the next part of `ROADMAP.md`, *All of FORTRAN 77*. Of the
+libraries read for the jumps it is what stops the most: some 500 files of
+LAPACK, 60 of BLAS, 70 of LINPACK and one of FFTPACK, where two thirds of
+LAPACK and the rest of the others translate already.
+
+**A complex value is a type of the runtime's, one for each precision.**
+`FortranComplex` is two `float`s and `FortranDoubleComplex` two `double`s,
+the real part first, and nothing else: the language has a complex value
+take the storage of two reals (ANSI X3.9-1978, 17.1.1), and the libraries
+lean on it, a complex array passed where a real one of twice the length
+is expected. Each has the operators, written to be inlined, so that the
+two parts are kept in registers and no call is made.
+
+- **Not the platform's `Complex`.** It has the double precision alone,
+  and plain `COMPLEX` is as common in the libraries as `COMPLEX*16`. Its
+  `Abs` also gives other last digits than the reference compiler's
+  program does, below.
+- **The arithmetic is the reference compiler's, to the bit.** It works
+  multiplication out as the four products and two sums, and division by
+  scaling with the larger part of the divisor first, both in line and
+  with no call. The same in C# gave its bits for 4,000 pairs of operands
+  spread over forty binary orders of magnitude, in both precisions, with
+  and without optimization.
+- **`ABS` is what its C library gives**, which on Windows is the square
+  root of the sum of the squares, for single precision worked out in
+  double and rounded: none of the 4,000 differed. A scaled and correctly
+  rounded hypotenuse, which the platform has, is the better answer and
+  differed in 361; `VARIANCES.md`, *Where a result is one of several*,
+  has it. Not measured: operands near the largest and the smallest
+  numbers, where a sum of squares overflows and the library must do
+  otherwise, and any system but Windows.
+
+**In this order**, each with a program of its own set against the
+reference compiler's:
+
+1. **The types, complex constants, and the four operations**, with
+   assignment and comparison for equality, which is all a complex value
+   may be compared for.
+2. **What makes one and takes one apart**: `CMPLX` and `DCMPLX`, `REAL`
+   and `DBLE`, `AIMAG` and `DIMAG`, `CONJG` and `DCONJG`, and `ABS`, with
+   the specific names `CABS`, `CDABS` and `ZABS`. They are nearly all the
+   libraries use.
+3. **A complex value with a real or an integer one** in one expression,
+   and a complex value raised to an integer power.
+4. **The functions**, `SQRT`, `EXP`, `LOG`, `SIN` and `COS` of a complex
+   value, which the libraries have in a handful of places. The reference
+   compiler calls its C library for each and the platform has no door to
+   that, so these are written from the real functions and are expected
+   to differ in the last digit; each difference found goes to
+   `VARIANCES.md`.
+5. **Input and output of a complex value**, two numbers to a value, and
+   `DATA` and `EQUIVALENCE` with one.
+
+**To be measured before it is changed**: a complex value of double
+precision kept as one vector of two, where addition is one instruction
+and multiplication a few, and a complex expression written out by the
+translator as its real and imaginary parts. Each should give the same
+bits; neither is worth its weight until a benchmark says so.
 
 ## Storage of two gigabytes or more in a program unit
 
