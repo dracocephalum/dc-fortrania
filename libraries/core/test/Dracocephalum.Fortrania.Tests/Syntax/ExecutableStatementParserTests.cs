@@ -69,6 +69,10 @@ public class ExecutableStatementParserTests
     [InlineData("DO 20 WHILE ( MORE )", "DO 20 WHILE MORE")]
     [InlineData("END DO", "END DO")]
     [InlineData("CONTINUE", "CONTINUE")]
+    [InlineData("GO TO 10", "GO TO 10")]
+    [InlineData("GOTO (10, 20, 10), I + 1", "GO TO (10, 20, 10), (Add I 1)")]
+    [InlineData("GO TO ( 10, 20 ) K", "GO TO (10, 20), K")]
+    [InlineData("IF ( X - 1.0 ) 10, 20, 30", "IF ((Subtract X 1.0)) 10, 20, 30")]
     public void Parse_WhenStatementIsLoop_ShouldReturnItsParts(string text, string expected)
     {
         // Act
@@ -105,10 +109,13 @@ public class ExecutableStatementParserTests
     [InlineData("DO WHILE X")]
     [InlineData("RETURN 1")]
     [InlineData("STOP X + 1")]
-    [InlineData("GO TO ( 10, 20 ), I")]
+    [InlineData("GO TO ( 10, ), I")]
+    [InlineData("GO TO ( 10, 20 )")]
     [InlineData("GO TO K")]
     [InlineData("GO TO 10, 20")]
-    [InlineData("IF ( X ) 10, 20, 30")]
+    [InlineData("IF ( X ) 10, 20")]
+    [InlineData("IF ( X ) 10, 20, 30, 40")]
+
     public void Parse_WhenStatementIsMalformedOrUnsupported_ShouldThrowWithTheStatementLine(string text)
     {
         // Act & Assert

@@ -50,6 +50,8 @@ internal static class SyntaxRenderer
         Statement.EndDo => "END DO",
         Statement.Continue => "CONTINUE",
         Statement.GoTo jump => $"GO TO {jump.Label}",
+        Statement.ComputedGoTo jump => $"GO TO ({string.Join(", ", jump.Labels)}), {Render(jump.Selector)}",
+        Statement.ArithmeticIf test => $"IF ({Render(test.Value)}) {test.Negative}, {test.Zero}, {test.Positive}",
         Statement.Return => "RETURN",
         Statement.Stop stop => $"STOP {Render(stop.Code)}".TrimEnd(),
         Statement.End => "END",

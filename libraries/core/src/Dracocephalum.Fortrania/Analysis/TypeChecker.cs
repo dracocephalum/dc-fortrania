@@ -131,6 +131,12 @@ internal static class TypeChecker
                     ExpectLogical(logical.Condition, at);
                     Check(logical.Body, at);
                     break;
+                case Statement.ComputedGoTo jump:
+                    ExpectInteger(jump.Selector, "The selector of a computed GO TO", at);
+                    break;
+                case Statement.ArithmeticIf test:
+                    ExpectCounting(test.Value, "The expression of an arithmetic IF", at);
+                    break;
                 case Statement.Do loop:
                     CheckLoopControl(loop.Variable, loop.First, loop.Last, loop.Step, at);
                     break;

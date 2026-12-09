@@ -80,6 +80,7 @@ internal sealed partial class UnitEmitter
     private IReadOnlyList<string> _parameters = [];
     private Symbol? _result;
     private int _loops;
+    private int _tests;
     private int _line;
 
     public UnitEmitter(SymbolTable table, EmitOptions options, Func<string, ProcedureInterface?> findProcedure, string? sourceFile = null, PlatformVariant? variant = null)
@@ -186,6 +187,7 @@ internal sealed partial class UnitEmitter
         _passed.Clear();
         _localFunctions.Clear();
         _loops = 0;
+        _tests = 0;
         _parameters = parameters;
         _result = isFunction ? _table.Find(name)! : null;
 
