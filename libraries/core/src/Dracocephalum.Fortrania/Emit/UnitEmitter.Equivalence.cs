@@ -89,7 +89,7 @@ internal sealed partial class UnitEmitter
             // none to be off.
             foreach (var (member, start) in overlay.Starts)
             {
-                if (member.Type!.Type != DataType.Character && start % member.Type.Type.GetStorageSize() != 0)
+                if (member.Type!.Type != DataType.Character && start % member.Type.Type.GetNumberSize() != 0)
                 {
                     _unaligned.Add(new UnalignedVariable(member.Name, start, member.Type.Type.GetStorageSize(), member.Line));
                 }

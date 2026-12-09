@@ -174,6 +174,31 @@ internal static class NumberEditing
         return (sign + all[..1] + "." + all[1..] + "E" + (power < 0 ? "-" : "+") + size).PadLeft(width);
     }
 
+    /// <summary>
+    /// A part of a complex value as list-directed output has it: as
+    /// <see cref="General"/> writes the number, without the blanks around
+    /// it, and with one digit more where it has an exponent, which is how
+    /// the reference compiler writes a part and not a number by itself.
+    /// </summary>
+    /// <param name="value">The part.</param>
+    /// <param name="width">The width of the field a number by itself is given.</param>
+    /// <param name="digits">The significant digits a number by itself is written with.</param>
+    /// <param name="exponentDigits">The digits of an exponent.</param>
+    /// <returns>The part's text.</returns>
+    public static string GeneralPart(double value, int width, int digits, int exponentDigits)
+    {
+        var alone = General(value, width, digits, exponentDigits).Trim();
+        if (!double.IsFinite(value) || !alone.Contains('E', StringComparison.Ordinal))
+        {
+            return alone;
+        }
+
+        var (all, exponent) = Round(Math.Abs(value), digits + 1, decimals: null);
+        var power = exponent - 1;
+        var size = Math.Abs(power).ToString(CultureInfo.InvariantCulture).PadLeft(exponentDigits, '0');
+        return (double.IsNegative(value) ? "-" : string.Empty) + all[..1] + "." + all[1..] + "E" + (power < 0 ? "-" : "+") + size;
+    }
+
     /// <summary>Reads a field as an integer.</summary>
     /// <param name="field">The field's characters. Blanks in it do not count, and a field of blanks is zero.</param>
     /// <param name="value">The number.</param>

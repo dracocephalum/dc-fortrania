@@ -331,10 +331,6 @@ internal sealed partial class UnitEmitter
             switch (item)
             {
                 case IOItem.Value { Expression: Expression.Name name } when _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true } array:
-                    if (array.Type!.Type.IsComplex())
-                    {
-                        throw Unsupported("a complex value in formatted or list-directed input or output");
-                    }
 
                     var count = WholeSize(array, asBytes: false);
                     var whole = new TreeExpression.Local(Local(array));
@@ -349,10 +345,6 @@ internal sealed partial class UnitEmitter
                 case IOItem.Value value:
                     _typer ??= new ExpressionTyper(_table);
                     var type = _typer.ResolveType(value.Expression, _line, null);
-                    if (type.IsComplex())
-                    {
-                        throw Unsupported("a complex value in formatted or list-directed input or output");
-                    }
 
                     if (type == DataType.Character)
                     {
@@ -411,11 +403,12 @@ internal sealed partial class UnitEmitter
     }
 
     // The bytes of an unformatted item that a byte order turns round as
-    // one: text is left as it is, and a number is turned round whole. The
+    // one: text is left as it is, a number is turned round whole, and a
+    // complex value is two numbers, each turned round by itself. The
     // runtime is told with every item, so that it can serve a file in the
     // other byte order without the item saying more.
     private static TreeExpression.Integer SwapSize(DataType type) =>
-        new(type == DataType.Character ? 1 : type.GetStorageSize());
+        new(type == DataType.Character ? 1 : type.GetNumberSize());
 
     // The bytes a whole array takes, or the elements it has, which for a
     // dummy argument may be known only when the program runs.

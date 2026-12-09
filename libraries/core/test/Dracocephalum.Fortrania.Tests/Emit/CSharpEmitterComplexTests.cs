@@ -193,9 +193,6 @@ public class CSharpEmitterComplexTests
 
     [Theory]
     [InlineData("      COMPLEX Z|      Z = CMPLX ( Z, Z )", "one of the two parts of a complex value")]
-    [InlineData("      COMPLEX Z|      DATA Z / (1.0, 2.0) /|      Z = Z + Z", "DATA")]
-    [InlineData("      COMPLEX Z|      REAL P(2)|      EQUIVALENCE ( Z, P )|      Z = Z + Z", "a COMPLEX variable in EQUIVALENCE")]
-    [InlineData("      COMPLEX Z|      PRINT *, Z", "a complex value in formatted or list-directed input or output")]
     public void Emit_WhenAComplexValueIsUsedInAWayNotBuiltYet_ShouldSayWhich(string body, string expected)
     {
         // Arrange

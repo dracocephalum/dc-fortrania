@@ -30,6 +30,10 @@ changes is changed here first, and `PENDING.md` follows.
 - **The command and the build package**, `fortrania translate csharp` and
   translating as a step of a build, with development packages from every
   merge.
+- **`COMPLEX`**, of single and of double precision: its constants, its
+  arithmetic, its functions, and its place in `DATA`, `EQUIVALENCE`
+  and input and output. On Windows every result measured is the
+  reference compiler's to the bit.
 - **Input and output as a whole.** What a file name stands for is one
   policy of a `FortranIO`'s over providers that only give bytes, shared
   by as many contexts as a host gives it to; what several threads may do
@@ -54,12 +58,10 @@ the reference sources happen never to use.
   what FORTRAN 77 allows is what the target language allows*.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
-- **`COMPLEX`**. Its two types, its constants, the four operations, the
-  functions that make a value and take one apart, arithmetic with a
-  number, powers and the mathematical functions are built; input and
-  output, `DATA` and `EQUIVALENCE` are next: it stops more of
-  the libraries than anything else left. `PENDING.md`, *`COMPLEX`: two
-  reals side by side, and the reference compiler's arithmetic*.
+- **`COMPLEX`, checked near the largest and the smallest numbers.** The
+  type is built; its functions were measured on values of ordinary
+  size. `PENDING.md`, *`COMPLEX`: two reals side by side, and the
+  reference compiler's arithmetic*.
 - **`FORMAT` statements, Hollerith constants, tab-form source**, and the
   input and output not built yet.
 - **A procedure of the language passed as an argument**, and the smaller
