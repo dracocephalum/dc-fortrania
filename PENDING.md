@@ -2000,6 +2000,9 @@ each of these is reported as unsupported and never translated by guess:
   which comes with `GO TO`. A method per entry point cannot hold it; such a
   unit needs the form `f2c` writes, one body with every entry's arguments
   and a selector that says where to start, and a thin method per entry.
+  It is refused with its line, and not built until a source has it: none
+  of the eight libraries counted has an `ENTRY` at all, and the four
+  units of the validation suite that have one have no jump.
 
 ## Jumps: what FORTRAN 77 allows is what the target language allows
 
@@ -2104,8 +2107,9 @@ and not exact.
 - **The order of the rest**: the computed `GO TO`, which five of the
   libraries have, the arithmetic `IF`, and the assigned `GO TO` with
   `ASSIGN`, all built, and `ERR=` and `END=`, which only the validation
-  suite has, with alternate returns. Left of what it alone has: a jump
-  between entry points.
+  suite has, with alternate returns. A jump between entry points is
+  left, and nothing counted has one: the libraries have no `ENTRY`, and
+  the suite's units that have one do not jump. It stays refused.
 - **What stops the other libraries is no jump.** `COMPLEX` in BLAS,
   LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith
   constant passed to its error routine, each a part of *All of FORTRAN

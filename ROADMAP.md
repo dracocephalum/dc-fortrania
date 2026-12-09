@@ -44,13 +44,14 @@ language, which is what the libraries written in it need: most of the
 numerical libraries of that time lean on the first two items below, which
 the reference sources happen never to use.
 
-- **`GO TO` in every form, the arithmetic `IF`, and alternate returns.**
-  All but one part is built: `GO TO` in its three forms, the arithmetic
-  `IF`, `ASSIGN`, `ERR=` and `END=`, alternate returns, statement labels
-  and a `DO` that ends at a label are translated, which is more than the
-  jumps the libraries counted have. Left is an entry point reached by a
-  jump, which only the language's validation suite may have. A jump into a block was
-  found in none of the libraries counted, and is refused.
+- **Jumps are built**: `GO TO` in its three forms, the arithmetic `IF`,
+  `ASSIGN`, `ERR=` and `END=`, alternate returns, statement labels and a
+  `DO` that ends at a label, which is more than the jumps of the
+  libraries counted. Two kinds are refused and not built, since no
+  source counted has either: a jump into a block, and a jump from one
+  entry point's statements into another's. `DESIGN.md`, *A jump is
+  written as a jump, and a label as a label*, and `PENDING.md`, *Jumps:
+  what FORTRAN 77 allows is what the target language allows*.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
 - **`COMPLEX`**, its constants and its arithmetic.
