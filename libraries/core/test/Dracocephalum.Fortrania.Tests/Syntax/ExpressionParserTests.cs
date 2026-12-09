@@ -118,7 +118,8 @@ public class ExpressionParserTests
     [InlineData("A(I")]
     [InlineData("A(I,)")]
     [InlineData("A(I)(J)")]
-    [InlineData("( 1.0, 2.0 )")]
+    [InlineData("( 1.0, X )")]
+    [InlineData("( 1.0, 2.0, 3.0 )")]
     [InlineData("F( *10 )")]
     public void Parse_WhenTextIsMalformedOrUnsupported_ShouldThrowWithTheStatementLine(string text)
     {

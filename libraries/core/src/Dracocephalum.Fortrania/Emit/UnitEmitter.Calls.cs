@@ -187,7 +187,7 @@ internal sealed partial class UnitEmitter
     private TreeExpression Passed(Code value, DataType? expected)
     {
         var actual = value.Type == DataType.Logical ? DataType.Integer : value.Type;
-        var declared = expected is null or DataType.Character or DataType.Complex ? actual : expected.Value;
+        var declared = expected is null or DataType.Character or DataType.Complex or DataType.DoubleComplex ? actual : expected.Value;
         var slot = TakeSlot(declared.GetStorageSize() > actual.GetStorageSize() ? declared : actual);
 
         var address = Cast(
@@ -216,6 +216,11 @@ internal sealed partial class UnitEmitter
         }
 
         var arguments = reference.Arguments.Select(Value).ToList();
+        if (arguments.Exists(argument => argument.Type.IsComplex()) || reference.Identifier is "CMPLX")
+        {
+            throw Unsupported($"{reference.Identifier} of or to a complex value");
+        }
+
         var first = arguments[0];
         var library = first.Type == DataType.Real ? "MathF" : "Math";
         TreeExpression[] list = [.. arguments.Select(argument => argument.Node)];

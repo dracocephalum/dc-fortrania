@@ -426,14 +426,20 @@ internal static partial class SymbolTableBuilder
                 (DataType.Real, 4) => DataType.Real,
                 (DataType.Real, 8) => DataType.DoublePrecision,
                 (DataType.Complex, 8) => DataType.Complex,
+                (DataType.Complex, 16) => DataType.DoubleComplex,
                 _ => null,
             };
 
-            var keyword = type.Type == DataType.DoublePrecision ? "DOUBLE PRECISION" : type.Type.ToString().ToUpperInvariant();
+            var keyword = type.Type switch
+            {
+                DataType.DoublePrecision => "DOUBLE PRECISION",
+                DataType.DoubleComplex => "DOUBLE COMPLEX",
+                _ => type.Type.ToString().ToUpperInvariant(),
+            };
             return sized is { } known
                 ? new TypeSpecification(known, null)
                 : throw location.Error(
-                    $"{name} is declared {keyword}*{size}, which is not supported: INTEGER*4, LOGICAL*4, REAL*4, REAL*8 and COMPLEX*8 are.");
+                    $"{name} is declared {keyword}*{size}, which is not supported: INTEGER*4, LOGICAL*4, REAL*4, REAL*8, COMPLEX*8 and COMPLEX*16 are.");
         }
 
         private void SetDimensions(Draft entry, IReadOnlyList<DimensionBound> dimensions, SourceLocation location)

@@ -106,8 +106,8 @@ internal sealed partial class UnitEmitter
             _ => false,
         };
 
-        RefuseWhatIsNotTranslatedYet();
         LayOutState();
+        RefuseWhatIsNotTranslatedYet();
 
         var methods = new List<TreeMethod>();
         if (_table.EntryPoints.Count > 1)
@@ -433,9 +433,9 @@ internal sealed partial class UnitEmitter
                 continue;
             }
 
-            if (symbol.Type!.Type == DataType.Complex)
+            if (symbol.Type!.Type.IsComplex() && _overlayOf.ContainsKey(symbol.Name))
             {
-                throw Unsupported("a COMPLEX variable");
+                throw Unsupported("a COMPLEX variable in EQUIVALENCE");
             }
         }
     }
@@ -477,7 +477,7 @@ internal sealed partial class UnitEmitter
             var isText = symbol.Type.Type == DataType.Character;
             if (!symbol.IsArray && !isText)
             {
-                file.Add(new TreeStatement.Declare(type, name, Zero));
+                file.Add(new TreeStatement.Declare(type, name, ZeroOf(symbol.Type.Type)));
                 continue;
             }
 
@@ -512,7 +512,7 @@ internal sealed partial class UnitEmitter
         {
             for (var number = 1; number <= most; number++)
             {
-                file.Add(new TreeStatement.Declare(type.ToCSharpStorageType(), Slot(type, number), Zero));
+                file.Add(new TreeStatement.Declare(type.ToCSharpStorageType(), Slot(type, number), ZeroOf(type)));
             }
         }
     }
@@ -582,6 +582,8 @@ internal sealed partial class UnitEmitter
         DataType.Integer => string.Create(CultureInfo.InvariantCulture, $"_i{number}"),
         DataType.Real => string.Create(CultureInfo.InvariantCulture, $"_r{number}"),
         DataType.Character => string.Create(CultureInfo.InvariantCulture, $"_c{number}"),
+        DataType.Complex => string.Create(CultureInfo.InvariantCulture, $"_x{number}"),
+        DataType.DoubleComplex => string.Create(CultureInfo.InvariantCulture, $"_z{number}"),
         _ => string.Create(CultureInfo.InvariantCulture, $"_d{number}"),
     };
 

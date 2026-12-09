@@ -192,6 +192,33 @@ public class FortranComplexTests
         (new FortranComplex(1f, 2f) != new FortranComplex(1f, 3f)).ShouldBeTrue();
     }
 
+    [Fact]
+    public void Convert_WhenToOrFromANumber_ShouldKeepTheRealPartAndSetNoImaginaryOne()
+    {
+        // Arrange
+        var value = new FortranDoubleComplex(-9.99, 0.1);
+
+        // Act & Assert: a number becomes the real part, and a complex value
+        // gives its real part, cut off toward zero for an integer.
+        ((FortranDoubleComplex)0.7).ShouldBe(new FortranDoubleComplex(0.7, 0.0));
+        ((FortranDoubleComplex)0.3f).ShouldBe(new FortranDoubleComplex(0.3f, 0.0));
+        ((FortranDoubleComplex)(-7)).ShouldBe(new FortranDoubleComplex(-7.0, 0.0));
+        ((FortranComplex)0.7).ShouldBe(new FortranComplex(0.7f, 0f));
+        ((FortranComplex)(-7)).ShouldBe(new FortranComplex(-7f, 0f));
+        ((double)value).ShouldBe(-9.99);
+        ((float)value).ShouldBe(-9.99f);
+        ((int)value).ShouldBe(-9);
+        ((int)new FortranComplex(2.6f, 3.2f)).ShouldBe(2);
+    }
+
+    [Fact]
+    public void Convert_WhenBetweenThePrecisions_ShouldConvertEachPart()
+    {
+        // Act & Assert
+        ((FortranComplex)new FortranDoubleComplex(0.1, 0.7)).ShouldBe(new FortranComplex(0.1f, 0.7f));
+        ((FortranDoubleComplex)new FortranComplex(0.1f, 0.7f)).ShouldBe(new FortranDoubleComplex(0.1f, 0.7f));
+    }
+
     // The operands the reference compiler's program made: four numbers a
     // pair, each a fraction between a half below and a half above zero
     // times a power of two from twenty below to twenty above.

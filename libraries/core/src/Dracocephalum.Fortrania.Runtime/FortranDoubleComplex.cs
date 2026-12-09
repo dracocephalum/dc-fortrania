@@ -119,6 +119,41 @@ readonly struct FortranDoubleComplex : IEquatable<FortranDoubleComplex>
         }
     }
 
+    /// <summary>Makes a complex value of a real one: the value as the real part, and an imaginary part of zero.</summary>
+    /// <param name="value">The real value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator FortranDoubleComplex(double value) => new(value, 0);
+
+    /// <summary>Makes a complex value of a real one of the other precision, converted to this type's.</summary>
+    /// <param name="value">The real value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator FortranDoubleComplex(float value) => new(value, 0);
+
+    /// <summary>Makes a complex value of an integer.</summary>
+    /// <param name="value">The integer.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator FortranDoubleComplex(int value) => new(value, 0);
+
+    /// <summary>Makes a value of the complex type of the other precision, each part converted.</summary>
+    /// <param name="value">The value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator FortranDoubleComplex(FortranComplex value) => new(value.Real, value.Imaginary);
+
+    /// <summary>Gives the real part, which is what a complex value is as a real one.</summary>
+    /// <param name="value">The value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator double(FortranDoubleComplex value) => value.Real;
+
+    /// <summary>Gives the real part, converted to the other precision.</summary>
+    /// <param name="value">The value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator float(FortranDoubleComplex value) => (float)value.Real;
+
+    /// <summary>Gives the real part as an integer, what is after its point cut off.</summary>
+    /// <param name="value">The value.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static explicit operator int(FortranDoubleComplex value) => (int)value.Real;
+
     /// <summary>Says whether two values are equal as numbers: both parts equal.</summary>
     /// <param name="left">The first.</param>
     /// <param name="right">The second.</param>

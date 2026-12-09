@@ -335,6 +335,11 @@ internal sealed partial class UnitEmitter
     // the conversion an assignment would make.
     private Constant Initial(Constant value, DataType type)
     {
+        if (type.IsComplex() || value.Type.IsComplex())
+        {
+            throw Unsupported("a complex value or variable in DATA");
+        }
+
         return (type, value) switch
         {
             (DataType.Logical, Constant.Logical logical) => new Constant.Integer(logical.Value ? 1 : 0),

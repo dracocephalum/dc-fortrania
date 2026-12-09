@@ -15,6 +15,7 @@ internal static class StatementParser
     private static readonly (string Keyword, DataType Type)[] TypeKeywords =
     [
         ("DOUBLEPRECISION", DataType.DoublePrecision),
+        ("DOUBLECOMPLEX", DataType.DoubleComplex),
         ("CHARACTER", DataType.Character),
         ("INTEGER", DataType.Integer),
         ("LOGICAL", DataType.Logical),

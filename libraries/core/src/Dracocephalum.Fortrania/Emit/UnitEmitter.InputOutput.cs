@@ -331,6 +331,11 @@ internal sealed partial class UnitEmitter
             switch (item)
             {
                 case IOItem.Value { Expression: Expression.Name name } when _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true } array:
+                    if (array.Type!.Type.IsComplex())
+                    {
+                        throw Unsupported("a complex value in formatted or list-directed input or output");
+                    }
+
                     var count = WholeSize(array, asBytes: false);
                     var whole = new TreeExpression.Local(Local(array));
                     _body.Add(new TreeStatement.Evaluate(array.Type!.Type switch
@@ -344,6 +349,11 @@ internal sealed partial class UnitEmitter
                 case IOItem.Value value:
                     _typer ??= new ExpressionTyper(_table);
                     var type = _typer.ResolveType(value.Expression, _line, null);
+                    if (type.IsComplex())
+                    {
+                        throw Unsupported("a complex value in formatted or list-directed input or output");
+                    }
+
                     if (type == DataType.Character)
                     {
                         var (text, length) = ArgumentNode(value.Expression, null);

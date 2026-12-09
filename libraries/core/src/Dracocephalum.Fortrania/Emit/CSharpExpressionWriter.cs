@@ -60,7 +60,11 @@ internal static class CSharpExpressionWriter
             case TreeExpression.Conditional conditional:
                 return $"{WriteAt(conditional.Condition, Level.Or)} ? {Write(conditional.WhenTrue)} : {Write(conditional.WhenFalse)}";
             case TreeExpression.Converted converted:
-                return $"({converted.Type}){WriteAt(converted.Operand, Level.Unary)}";
+                // After a type that is a name and no keyword, C# reads a
+                // sign or a star as an operator between two values, so what
+                // is converted to such a type stands in parentheses.
+                var isNamed = char.IsUpper(converted.Type[0]) && !converted.Type.EndsWith('*');
+                return $"({converted.Type}){WriteAt(converted.Operand, isNamed ? Level.Primary : Level.Unary)}";
             case TreeExpression.Call call:
                 return $"{call.Method}({string.Join(", ", call.Arguments.Select(Write))})";
             case TreeExpression.MemberCall member:

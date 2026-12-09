@@ -15,6 +15,7 @@ internal static class ExpressionKey
     public static string Of(Expression expression) => expression switch
     {
         Expression.Literal literal => literal.Text,
+        Expression.ComplexLiteral complex => $"({Of(complex.Real)},{Of(complex.Imaginary)})",
         Expression.Name name => name.Identifier,
         Expression.Reference reference => $"{reference.Identifier}({Of(reference.Arguments)})",
         Expression.Substring substring => $"{Of(substring.Target)}({(substring.First is null ? string.Empty : Of(substring.First))}:{(substring.Last is null ? string.Empty : Of(substring.Last))})",

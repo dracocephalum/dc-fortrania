@@ -173,19 +173,34 @@ internal static class ExpressionParser
         private Expression.Literal ReadLiteral(DataType type) =>
             new(type, statement.GetText(statement.Tokens[Position++]).ToString());
 
-        private Expression.Parenthesized ParseParenthesized()
+        private Expression ParseParenthesized()
         {
             Position++;
             var inner = ParseExpression(0);
 
+            // Two numbers in parentheses with a comma between them are a
+            // complex constant, and nothing else in an expression has that
+            // shape.
             if (Current == TokenKind.Comma)
             {
-                throw Fail("A complex constant is not supported yet.");
+                Position++;
+                var imaginary = ParseExpression(0);
+                Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected.");
+                return IsSignedNumber(inner) && IsSignedNumber(imaginary)
+                    ? new Expression.ComplexLiteral(inner, imaginary)
+                    : throw Fail("Each part of a complex constant is a number, with or without a sign.");
             }
 
             Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected.");
             return new Expression.Parenthesized(inner);
         }
+
+        private static bool IsSignedNumber(Expression part) => part switch
+        {
+            Expression.Literal { Type: DataType.Integer or DataType.Real or DataType.DoublePrecision } => true,
+            Expression.Unary { Operator: UnaryOperator.Minus or UnaryOperator.Plus, Operand: Expression.Literal operand } => IsSignedNumber(operand),
+            _ => false,
+        };
 
         // A name, optionally followed by a list in parentheses, optionally
         // followed by a substring range: NAME, A(I,J), S(1:3), A(I)(1:3).

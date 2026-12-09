@@ -49,6 +49,24 @@ internal abstract record Constant
         public override DataType Type => DataType.DoublePrecision;
     }
 
+    /// <summary>A complex value.</summary>
+    /// <param name="RealPart">Its real part.</param>
+    /// <param name="ImaginaryPart">Its imaginary part.</param>
+    public sealed record Complex(float RealPart, float ImaginaryPart) : Constant
+    {
+        /// <inheritdoc/>
+        public override DataType Type => DataType.Complex;
+    }
+
+    /// <summary>A complex value of double precision.</summary>
+    /// <param name="RealPart">Its real part.</param>
+    /// <param name="ImaginaryPart">Its imaginary part.</param>
+    public sealed record DoubleComplex(double RealPart, double ImaginaryPart) : Constant
+    {
+        /// <inheritdoc/>
+        public override DataType Type => DataType.DoubleComplex;
+    }
+
     /// <summary>A logical value.</summary>
     /// <param name="Value">The value.</param>
     public sealed record Logical(bool Value) : Constant

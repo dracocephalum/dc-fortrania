@@ -42,6 +42,7 @@ internal sealed class ExpressionTyper
     internal DataType ResolveType(Expression expression, SourceLocation at) => expression switch
     {
         Expression.Literal literal => literal.Type,
+        Expression.ComplexLiteral complex => ResolveComplexLiteralType(complex),
         Expression.Name name => ResolveNameType(name, at),
         Expression.Reference reference => ResolveReferenceType(reference, at),
         Expression.Substring substring => ResolveSubstringType(substring, at),
@@ -72,6 +73,7 @@ internal sealed class ExpressionTyper
         DataType.Real => "a real",
         DataType.DoublePrecision => "a double precision value",
         DataType.Complex => "a complex value",
+        DataType.DoubleComplex => "a double precision complex value",
         DataType.Logical => "a logical value",
         _ => "a character value",
     };
@@ -228,7 +230,7 @@ internal sealed class ExpressionTyper
 
             case BinaryOperator.LessThan or BinaryOperator.LessOrEqual or BinaryOperator.GreaterThan or BinaryOperator.GreaterOrEqual:
                 var ordered = (left == DataType.Character && right == DataType.Character)
-                    || (Promote(left, right) is { } common && common != DataType.Complex);
+                    || (Promote(left, right) is { } common && !common.IsComplex());
                 return ordered ? DataType.Logical : throw Mismatch();
 
             default:
@@ -237,8 +239,9 @@ internal sealed class ExpressionTyper
     }
 
     // The type two numeric operands are brought to, or null when they cannot
-    // be combined. FORTRAN 77 has no double precision complex, so it does
-    // not let the two meet.
+    // be combined: the later of the two as the types are listed, but that a
+    // complex value and one of double precision meet as a complex value of
+    // double precision, which loses nothing of either.
     private static DataType? Promote(DataType left, DataType right)
     {
         if (!left.IsNumeric() || !right.IsNumeric())
@@ -248,7 +251,20 @@ internal sealed class ExpressionTyper
 
         var wider = left > right ? left : right;
         var narrower = left > right ? right : left;
-        return wider == DataType.Complex && narrower == DataType.DoublePrecision ? null : wider;
+        return wider == DataType.Complex && narrower == DataType.DoublePrecision ? DataType.DoubleComplex : wider;
+    }
+
+    // A complex constant is of double precision where either of its parts
+    // is written so, which the compilers that have that type agree on.
+    private static DataType ResolveComplexLiteralType(Expression.ComplexLiteral complex)
+    {
+        static bool IsDouble(Expression part) => part switch
+        {
+            Expression.Unary signed => IsDouble(signed.Operand),
+            _ => part is Expression.Literal { Type: DataType.DoublePrecision },
+        };
+
+        return IsDouble(complex.Real) || IsDouble(complex.Imaginary) ? DataType.DoubleComplex : DataType.Complex;
     }
 
     private void Expect(Expression expression, DataType expected, string what, SourceLocation at)
