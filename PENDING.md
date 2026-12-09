@@ -1014,8 +1014,7 @@ none:
 
   `WRITE` has the same four.
 - **`COMPLEX` gives half its size** as the size its bytes are turned
-  round in, since its two parts are turned round each by itself. It is
-  said when `COMPLEX` is translated.
+  round in, since its two parts are turned round each by itself. Built.
 - **The rest keeps its shape.**
   - `END=` and `ERR=` are tests of the status a statement already gives,
     each followed by a jump, and come with statement labels.
@@ -1060,8 +1059,7 @@ and is built: `DESIGN.md`, *An unformatted file of the other byte order
 is read and written*. Left of it:
 
 - **`CONVERT=` in `INQUIRE`**, which the reference compiler answers.
-- **`COMPLEX`**, whose two parts are turned round each by itself, said
-  when `COMPLEX` is translated.
+
 - **What a unit in the machine's order pays for the test** is to be
   measured when the benchmark tool can set one build against another.
 
@@ -1983,10 +1981,7 @@ each of these is reported as unsupported and never translated by guess:
   and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
-- Of `COMPLEX`, the last step: input and output as text, `DATA` and
-  `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
-  side by side, and the reference compiler's arithmetic*, below, has the
-  steps.
+
 - A function of the language passed as an argument.
 - `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
 
@@ -2177,11 +2172,39 @@ compilers all took and a rule of their authors' own.
 
 ## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
 
-The first four of the steps below are built, and the rest is the next part of
-`ROADMAP.md`, *All of FORTRAN 77*. Of the
-libraries read for the jumps it is what stops the most: some 500 files of
-LAPACK, 60 of BLAS, 70 of LINPACK and one of FFTPACK, where two thirds of
-LAPACK and the rest of the others translate already.
+The five steps below are built: `DESIGN.md`, *A complex value is one of
+two types of the runtime's*. What is left is a check, an idea to be
+measured, and one smaller form.
+
+**To be checked, as a stage of its own, before the type is called
+done.** Everything was measured on values of ordinary size. Near the
+largest and the smallest numbers the formulas of the functions can go
+wrong where a C library takes care:
+
+- **`SQRT`** adds the size to the real part, which overflows within a
+  factor of two of the largest number, though the root is far below it.
+- **`EXP`** takes e to the real part first, which overflows above some
+  709.8 even where the cosine or the sine would bring the result back.
+- **`SIN` and `COS`** take the hyperbolic functions of the imaginary
+  part, which overflow beyond some 710, and with a real part of zero
+  give no number where the answer is zero.
+- **`LOG`** loses digits where the size is very near one.
+- **A power whose exponent is no integer** has what `EXP` and `LOG`
+  have.
+
+`ABS`, the quotient and the integer power are measured or are the
+reference compiler's own code. The check is the comparison already
+made, run over those ranges: where the reference compiler's library
+gives what this gives, the row in `VARIANCES.md` says so and nothing
+changes; where it gives the better answer, the function gets a second
+way for that range, as `ABS` has. The aim for now is the reference
+compiler's digits. Results better than its own are the aim after that,
+and come with the comparison against its optimized builds, where no bit
+can be promised anyway. The same check on Linux and FreeBSD says what
+the row leaves open there.
+
+**Not built**: arithmetic on complex values in a constant expression,
+above.
 
 **A complex value is a type of the runtime's, one for each precision.**
 `FortranComplex` is two `float`s and `FortranDoubleComplex` two `double`s,
@@ -2237,7 +2260,7 @@ reference compiler's:
    the smallest numbers, where the C library takes care these formulas
    do not, and any other system.
 5. **Input and output of a complex value**, two numbers to a value, and
-   `DATA` and `EQUIVALENCE` with one.
+   `DATA` and `EQUIVALENCE` with one. Built.
 
 **To be measured before it is changed**: a complex value of double
 precision kept as one vector of two, where addition is one instruction

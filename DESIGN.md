@@ -307,9 +307,23 @@ written as those of any other number are, with the type's name where
   library for 3,000 values in each precision. The real functions under
   them are the system's, so on another system the digits are that
   system's.
-- **What is not built is refused with its line**: `PENDING.md`,
-  *`COMPLEX`: two reals side by side, and the reference compiler's
-  arithmetic*.
+- **Under a format a complex value is two real ones**, its parts, each
+  with an edit descriptor of its own, written and read. List-directed
+  it is one value: the parts in parentheses with a comma between, set
+  to the right of a field as wide as two real numbers and three
+  characters more. A part that has an exponent is written with one
+  digit more than the same number by itself, which is the reference
+  compiler's doing and is kept, since a file it wrote is compared with
+  one written here. Read list-directed, blanks may stand inside the
+  parentheses, the record may end there, and a count before the value
+  gives it that many times.
+- **In `DATA` a complex constant is one value**, and a number given to
+  a complex variable is its real part. **In `EQUIVALENCE` a complex
+  variable is the two reals it is**, which is what programs use it
+  for; it is aligned as one of its parts is. Written unformatted to a
+  file of the other byte order, each part is turned round by itself.
+- **What is left**: `PENDING.md`, *`COMPLEX`: two reals side by side,
+  and the reference compiler's arithmetic*.
 
 **A loop that ends at a labelled statement is the same loop.** `DO 10 I =
 1, N` runs up to and with the statement labelled 10, on every turn, so

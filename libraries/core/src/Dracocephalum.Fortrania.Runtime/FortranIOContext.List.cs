@@ -39,6 +39,12 @@ sealed unsafe partial class FortranIOContext
     private byte[] _token = new byte[64];
     private int _tokenLength;
     private bool _tokenIsQuoted;
+
+    // Whether the item being read is a complex one, which is written in
+    // parentheses with a comma inside that ends no value, and whether the
+    // value last read was written so.
+    private bool _wantsComplex;
+    private bool _tokenIsComplex;
     private bool _tokenIsNull;
     private int _tokenRepeats;
 
@@ -141,6 +147,7 @@ sealed unsafe partial class FortranIOContext
 
         _tokenLength = 0;
         _tokenIsQuoted = false;
+        _tokenIsComplex = false;
         _tokenIsNull = false;
 
         if (Current == '/')
@@ -177,6 +184,10 @@ sealed unsafe partial class FortranIOContext
         else if (Current is (byte)'\'' or (byte)'"')
         {
             ReadQuoted(Current);
+        }
+        else if (_wantsComplex && Current == '(')
+        {
+            ReadParenthesized();
         }
         else
         {
@@ -237,6 +248,64 @@ sealed unsafe partial class FortranIOContext
                 return;
             }
         }
+    }
+
+    // A complex value: what stands between the parentheses, without its
+    // blanks. The record may end inside, and the value goes on in the next.
+    private void ReadParenthesized()
+    {
+        _tokenIsComplex = true;
+        _column++;
+        while (true)
+        {
+            if (_column >= _inputLength)
+            {
+                NextRecord();
+                if (_status != 0)
+                {
+                    return;
+                }
+
+                continue;
+            }
+
+            var character = Current;
+            _column++;
+            if (character == ')')
+            {
+                return;
+            }
+
+            if (character is not (Blank or Tab))
+            {
+                Append(character);
+            }
+        }
+    }
+
+    // Reads a complex value of a list: two numbers with a comma between.
+    private bool ListReadComplex(double* real, double* imaginary)
+    {
+        _wantsComplex = true;
+        var isGiven = NextValue();
+        _wantsComplex = false;
+        if (!isGiven)
+        {
+            return false;
+        }
+
+        var token = _token.AsSpan(0, _tokenLength);
+        var comma = token.IndexOf((byte)',');
+        if (_tokenIsComplex
+            && comma > 0
+            && NumberEditing.TryReal(token[..comma], decimals: 0, scale: 0, out *real)
+            && NumberEditing.TryReal(token[(comma + 1)..], decimals: 0, scale: 0, out *imaginary))
+        {
+            return true;
+        }
+
+        BadListValue("a complex value");
+        return false;
     }
 
     private byte Current => _input[_inputStart + _column];

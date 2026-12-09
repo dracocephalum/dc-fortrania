@@ -94,7 +94,7 @@ public class StatementParserTests
     [InlineData("DATA X / /")]
     [InlineData("DATA / 1 /")]
     [InlineData("DATA X / 1 + 2 /")]
-    [InlineData("DATA X / ( 1.0, 2.0 ) /")]
+    [InlineData("DATA X / ( 1.0, Y ) /")]
     [InlineData("DATA ( I = 1, 3 ) / 3 * 0 /")]
     [InlineData("DATA ( A(I), I = 1 ) / 1 /")]
     [InlineData("EQUIVALENCE ( A )")]

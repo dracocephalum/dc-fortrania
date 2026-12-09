@@ -107,7 +107,6 @@ internal sealed partial class UnitEmitter
         };
 
         LayOutState();
-        RefuseWhatIsNotTranslatedYet();
 
         var methods = new List<TreeMethod>();
         if (_table.EntryPoints.Count > 1)
@@ -421,24 +420,6 @@ internal sealed partial class UnitEmitter
 
     private IEnumerable<string> Suppressed() =>
         OwnSuppressions.Concat(_options.SuppressedWarnings).Distinct(StringComparer.Ordinal);
-
-    private void RefuseWhatIsNotTranslatedYet()
-    {
-        foreach (var symbol in _table.Symbols)
-        {
-            _line = symbol.Line;
-
-            if (symbol.Kind != SymbolKind.Variable)
-            {
-                continue;
-            }
-
-            if (symbol.Type!.Type.IsComplex() && _overlayOf.ContainsKey(symbol.Name))
-            {
-                throw Unsupported("a COMPLEX variable in EQUIVALENCE");
-            }
-        }
-    }
 
     // What stands at the top of a method, before its statements: the
     // constants it names, its kept variables, its locals and what it takes

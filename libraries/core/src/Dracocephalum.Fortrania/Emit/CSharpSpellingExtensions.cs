@@ -54,6 +54,14 @@ internal static class CSharpSpellingExtensions
         _ => 4,
     };
 
+    /// <summary>
+    /// Gives the number of bytes of one number in a value of
+    /// <paramref name="type"/>: for a complex value those of a part, and
+    /// for any other its storage. It is what a value is aligned to, and
+    /// what a byte order turns round as one.
+    /// </summary>
+    public static int GetNumberSize(this DataType type) => type.IsComplex() ? type.GetStorageSize() / 2 : type.GetStorageSize();
+
     /// <summary>Spells a constant value; a logical one as a C# <see langword="bool"/>.</summary>
     public static string ToCSharpLiteral(this Constant constant) => constant switch
     {

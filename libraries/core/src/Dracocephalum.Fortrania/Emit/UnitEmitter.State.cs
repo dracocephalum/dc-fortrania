@@ -335,11 +335,6 @@ internal sealed partial class UnitEmitter
     // the conversion an assignment would make.
     private Constant Initial(Constant value, DataType type)
     {
-        if (type.IsComplex() || value.Type.IsComplex())
-        {
-            throw Unsupported("a complex value or variable in DATA");
-        }
-
         return (type, value) switch
         {
             (DataType.Logical, Constant.Logical logical) => new Constant.Integer(logical.Value ? 1 : 0),
@@ -352,6 +347,16 @@ internal sealed partial class UnitEmitter
             (DataType.DoublePrecision, Constant.Integer integer) => new Constant.DoublePrecision(integer.Value),
             (DataType.DoublePrecision, Constant.Real real) => new Constant.DoublePrecision(real.Value),
             (DataType.DoublePrecision, Constant.DoublePrecision) => value,
+            (DataType.Complex, Constant.Complex) => value,
+            (DataType.Complex, Constant.DoubleComplex complex) => new Constant.Complex((float)complex.RealPart, (float)complex.ImaginaryPart),
+            (DataType.Complex, Constant.Integer integer) => new Constant.Complex(integer.Value, 0f),
+            (DataType.Complex, Constant.Real real) => new Constant.Complex(real.Value, 0f),
+            (DataType.Complex, Constant.DoublePrecision number) => new Constant.Complex((float)number.Value, 0f),
+            (DataType.DoubleComplex, Constant.DoubleComplex) => value,
+            (DataType.DoubleComplex, Constant.Complex complex) => new Constant.DoubleComplex(complex.RealPart, complex.ImaginaryPart),
+            (DataType.DoubleComplex, Constant.Integer integer) => new Constant.DoubleComplex(integer.Value, 0.0),
+            (DataType.DoubleComplex, Constant.Real real) => new Constant.DoubleComplex(real.Value, 0.0),
+            (DataType.DoubleComplex, Constant.DoublePrecision number) => new Constant.DoubleComplex(number.Value, 0.0),
             _ => throw Unsupported("a DATA value of another type than its variable"),
         };
     }

@@ -905,7 +905,33 @@ internal static class StatementParser
                 return new Expression.Unary(sign, ParseUnsignedConstant());
             }
 
+            // Two numbers in parentheses are a complex constant.
+            if (Current == TokenKind.LeftParenthesis)
+            {
+                position++;
+                var real = ParsePart();
+                if (!TryRead(TokenKind.Comma))
+                {
+                    throw Fail("A comma is expected between the two parts of a complex constant.");
+                }
+
+                var imaginary = ParsePart();
+                return TryRead(TokenKind.RightParenthesis)
+                    ? new Expression.ComplexLiteral(real, imaginary)
+                    : throw Fail("A closing parenthesis is expected after a complex constant.");
+            }
+
             return ParseUnsignedConstant();
+        }
+
+        // A part of a complex constant: a number, with or without a sign.
+        private Expression ParsePart()
+        {
+            var part = ParseConstant();
+            var number = part is Expression.Unary signed ? signed.Operand : part;
+            return number is Expression.Literal { Type: DataType.Integer or DataType.Real or DataType.DoublePrecision }
+                ? part
+                : throw Fail("Each part of a complex constant is a number, with or without a sign.");
         }
 
         // Reads "*80", "*(N)" or "*(*)" when an asterisk is next.
