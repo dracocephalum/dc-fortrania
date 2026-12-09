@@ -2002,7 +2002,14 @@ each of these is reported as unsupported and never translated by guess:
   of FORTRAN 77 and is in nearly every library; those five name a type
   the language has and are taken as it, and any other is refused with
   its line, `COMPLEX*16` until the complex type of double precision is
-  built.
+  built. To come, for completeness and after what the libraries need:
+  every size the platform has a type for, `INTEGER*1`, `*2` and `*8` and
+  `LOGICAL*1`, `*2` and `*8`, each a second integer type through the
+  arithmetic, the functions of the language, input and output and the
+  check of arguments. A size the platform has none for, `REAL*16` or
+  `COMPLEX*32`, stays refused. Of the eight libraries, the tests of the
+  largest and the validation suite, none declares any of these: the
+  one size any of them names is `COMPLEX*16`.
 - A name starting with `E` or `D` directly after a length, as in
   `REAL*8 E1`, which the lexer reads as a number.
 - Tab-form source.
@@ -2195,7 +2202,9 @@ reference compiler's:
 
 1. **The types, complex constants, and the four operations**, with
    assignment and comparison for equality, which is all a complex value
-   may be compared for.
+   may be compared for. The two types are in the runtime, with their
+   operations held to the reference compiler's bits by a test; the
+   translator does not write them yet.
 2. **What makes one and takes one apart**: `CMPLX` and `DCMPLX`, `REAL`
    and `DBLE`, `AIMAG` and `DIMAG`, `CONJG` and `DCONJG`, and `ABS`, with
    the specific names `CABS`, `CDABS` and `ZABS`. They are nearly all the
