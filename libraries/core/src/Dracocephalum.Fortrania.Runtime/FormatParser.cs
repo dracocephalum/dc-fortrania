@@ -146,8 +146,22 @@ internal ref struct FormatParser
                 items.Add(new FormatItem { Kind = FormatKind.Dollar });
                 return true;
 
-            case (byte)'\'' when !counted:
-                return TryLiteral(items);
+            // Text between two apostrophes, or between two quotation
+            // marks, which FORTRAN 77 has not and every compiler takes.
+            case (byte)'\'' or (byte)'"' when !counted:
+                return TryLiteral(items, letter);
+
+            // A count and an H: so many characters follow and are written
+            // as they stand, blanks and apostrophes among them.
+            case (byte)'H' when counted:
+                if (count == 0 || _position + count > _text.Length)
+                {
+                    return false;
+                }
+
+                items.Add(new FormatItem { Kind = FormatKind.Literal, Characters = _text.Slice(_position, count).ToArray() });
+                _position += count;
+                return true;
 
             case (byte)'A':
                 items.Add(new FormatItem { Kind = FormatKind.Text, Repeat = counted ? count : 1, Width = TryNumber(out var width) ? width : -1 });
@@ -226,17 +240,19 @@ internal ref struct FormatParser
 
     // A character constant; its opening apostrophe has been read. Two
     // apostrophes inside it stand for one.
-    private bool TryLiteral(List<FormatItem> items)
+    // The characters up to the mark that closes them. Two of the mark
+    // stand for one.
+    private bool TryLiteral(List<FormatItem> items, byte mark)
     {
         var characters = new List<byte>();
         while (_position < _text.Length)
         {
             var character = _text[_position++];
-            if (character != '\'')
+            if (character != mark)
             {
                 characters.Add(character);
             }
-            else if (_position < _text.Length && _text[_position] == '\'')
+            else if (_position < _text.Length && _text[_position] == mark)
             {
                 characters.Add(character);
                 _position++;

@@ -114,6 +114,14 @@ internal abstract record Statement
     /// <summary><c>END DO</c>.</summary>
     public sealed record EndDo : Statement;
 
+    /// <summary><c>FORMAT</c>: a format that statements of the unit name by this statement's label.</summary>
+    /// <param name="Text">
+    /// The format as it is written, from its opening parenthesis to its
+    /// closing one, with every blank it has: a blank counts in a character
+    /// constant and after an <c>H</c>.
+    /// </param>
+    public sealed record FormatSpecification(string Text) : Statement;
+
     /// <summary><c>CONTINUE</c>.</summary>
     public sealed record Continue : Statement;
 

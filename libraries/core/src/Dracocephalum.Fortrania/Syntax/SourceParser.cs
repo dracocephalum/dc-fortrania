@@ -68,10 +68,24 @@ internal static class SourceParser
 
         public void Add(FixedFormStatement source)
         {
+            _lastLine = source.Line;
+
+            // A FORMAT statement is taken from its text: what it holds is
+            // not made of the language's tokens.
+            if (_unitIsOpen && FormatText.TryRead(source.Text, out var format))
+            {
+                if (source.Label is null)
+                {
+                    throw new FortranSyntaxException(source.Line, "A FORMAT statement has no label, so nothing can name it.");
+                }
+
+                Target.Add(new Construct.Simple(new ParsedStatement(new Statement.FormatSpecification(format), source)));
+                return;
+            }
+
             var tokens = Lexer.Tokenize(source);
             var kind = StatementClassifier.Classify(tokens, startsProgramUnit: !isInclude && !_unitIsOpen);
             var parsed = new ParsedStatement(StatementParser.Parse(tokens, kind), source);
-            _lastLine = source.Line;
 
             switch (parsed.Statement)
             {
