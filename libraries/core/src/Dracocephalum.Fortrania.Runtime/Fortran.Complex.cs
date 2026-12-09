@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Part of the Fortrania runtime, which code translated from FORTRAN 77 calls.
+
+#nullable enable
+
+using System;
+using System.Runtime.CompilerServices;
+
+namespace Dracocephalum.Fortrania.Runtime;
+
+/// <content>The functions of the language that take a complex value apart.</content>
+#if FORTRANIA_RUNTIME_INTERNAL
+internal
+#else
+public
+#endif
+static unsafe partial class Fortran
+{
+    // Below this a sum of two squares may have lost bits of the smaller
+    // square to the smallest numbers there are: two to the power -900.
+    private const double SmallestPlainSum = 1.1830521861667747E-271;
+
+    /// <summary>Gives the size of a complex value, as <c>ABS</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>
+    /// The square root of the sum of the squares of the parts, each step
+    /// worked out in double precision and the result rounded to single,
+    /// which is what the reference compiler's program gives.
+    /// </returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static float Abs(FortranComplex value) =>
+        (float)Math.Sqrt(((double)value.Real * value.Real) + ((double)value.Imaginary * value.Imaginary));
+
+    /// <summary>Gives the size of a complex value, as <c>ABS</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>
+    /// The square root of the sum of the squares of the parts, which is
+    /// what the reference compiler's program gives. Where a square would
+    /// overflow, or be too small to keep its bits, the parts are first
+    /// scaled by a power of two, which changes no bit of them.
+    /// </returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double Abs(FortranDoubleComplex value)
+    {
+        var sum = (value.Real * value.Real) + (value.Imaginary * value.Imaginary);
+        return sum is >= SmallestPlainSum and <= double.MaxValue ? Math.Sqrt(sum) : AbsScaled(value);
+    }
+
+    /// <summary>Gives the imaginary part of a complex value, as <c>AIMAG</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>Its imaginary part.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static float Aimag(FortranComplex value) => value.Imaginary;
+
+    /// <inheritdoc cref="Aimag(FortranComplex)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double Aimag(FortranDoubleComplex value) => value.Imaginary;
+
+    /// <summary>Gives the conjugate of a complex value, as <c>CONJG</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The value with its imaginary part negated.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static FortranComplex Conjg(FortranComplex value) => new(value.Real, -value.Imaginary);
+
+    /// <inheritdoc cref="Conjg(FortranComplex)"/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static FortranDoubleComplex Conjg(FortranDoubleComplex value) => new(value.Real, -value.Imaginary);
+
+    // The size of a value whose squares cannot be summed as they are. An
+    // infinite part gives infinity whatever the other is, as the C library
+    // has it; a part that is no number otherwise gives no number.
+    private static double AbsScaled(FortranDoubleComplex value)
+    {
+        var real = Math.Abs(value.Real);
+        var imaginary = Math.Abs(value.Imaginary);
+        if (double.IsInfinity(real) || double.IsInfinity(imaginary))
+        {
+            return double.PositiveInfinity;
+        }
+
+        var larger = Math.Max(real, imaginary);
+        if (larger == 0.0 || double.IsNaN(larger))
+        {
+            return larger;
+        }
+
+        var exponent = Math.ILogB(larger);
+        real = Math.ScaleB(real, -exponent);
+        imaginary = Math.ScaleB(imaginary, -exponent);
+        return Math.ScaleB(Math.Sqrt((real * real) + (imaginary * imaginary)), exponent);
+    }
+}

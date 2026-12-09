@@ -216,12 +216,17 @@ internal sealed partial class UnitEmitter
         }
 
         var arguments = reference.Arguments.Select(Value).ToList();
-        if (arguments.Exists(argument => argument.Type.IsComplex()) || reference.Identifier is "CMPLX")
+        var first = arguments[0];
+        if (reference.Identifier is "CMPLX" or "DCMPLX")
         {
-            throw Unsupported($"{reference.Identifier} of or to a complex value");
+            return MadeComplex(reference.Identifier, arguments, reference.Identifier == "CMPLX" ? DataType.Complex : DataType.DoubleComplex);
         }
 
-        var first = arguments[0];
+        if (first.Type.IsComplex())
+        {
+            return ComplexIntrinsic(reference.Identifier, first);
+        }
+
         var library = first.Type == DataType.Real ? "MathF" : "Math";
         TreeExpression[] list = [.. arguments.Select(argument => argument.Node)];
 
@@ -362,6 +367,44 @@ internal sealed partial class UnitEmitter
 
             return new Code(extreme, type);
         }
+    }
+
+    // CMPLX and DCMPLX. One argument is converted, a complex one between
+    // the precisions and a number to a real part; two are the parts, each
+    // converted to the precision of the result.
+    private Code MadeComplex(string name, List<Code> arguments, DataType type)
+    {
+        if (arguments.Count == 1)
+        {
+            return Converted(arguments[0], type);
+        }
+
+        if (arguments.Exists(argument => argument.Type.IsComplex()))
+        {
+            throw Fault($"{name} is given a complex value as one of the two parts of a complex value.");
+        }
+
+        var part = type == DataType.Complex ? DataType.Real : DataType.DoublePrecision;
+        return new Code(
+            new TreeExpression.New(type.ToCSharpStorageType(), [StoredNode(arguments[0], part), StoredNode(arguments[1], part)]),
+            type);
+    }
+
+    // A function of a complex value: its parts, its size and its conjugate.
+    // A part and the size are of the value's precision.
+    private Code ComplexIntrinsic(string name, Code value)
+    {
+        var part = value.Type == DataType.Complex ? DataType.Real : DataType.DoublePrecision;
+        return name switch
+        {
+            "ABS" or "CABS" or "CDABS" or "ZABS" => Called(Runtime("Abs"), part, value.Node),
+            "AIMAG" or "DIMAG" => Called(Runtime("Aimag"), part, value.Node),
+            "CONJG" or "DCONJG" => Called(Runtime("Conjg"), value.Type, value.Node),
+            "REAL" or "DREAL" => Converted(value, part),
+            "DBLE" => Converted(value, DataType.DoublePrecision),
+            "INT" => Converted(value, DataType.Integer),
+            _ => throw Unsupported($"{name} of a complex value"),
+        };
     }
 
     private static Code Called(string method, DataType type, params TreeExpression[] arguments) =>
