@@ -26,7 +26,7 @@ sealed unsafe partial class FortranIOContext
     {
         if (_isList)
         {
-            ListWriteComplex(NumberEditing.GeneralPart(value.Real, 16, 9, 2), NumberEditing.GeneralPart(value.Imaginary, 16, 9, 2), 16);
+            ListWriteComplex(NumberEditing.ListDirectedPart(value.Real, 16, 9, 2), NumberEditing.ListDirectedPart(value.Imaginary, 16, 9, 2), 16);
         }
         else
         {
@@ -41,7 +41,7 @@ sealed unsafe partial class FortranIOContext
     {
         if (_isList)
         {
-            ListWriteComplex(NumberEditing.GeneralPart(value.Real, 25, 17, 3), NumberEditing.GeneralPart(value.Imaginary, 25, 17, 3), 25);
+            ListWriteComplex(NumberEditing.ListDirectedPart(value.Real, 25, 17, 3), NumberEditing.ListDirectedPart(value.Imaginary, 25, 17, 3), 25);
         }
         else
         {

@@ -260,7 +260,7 @@ sealed unsafe partial class FortranIOContext
         }
         else if (NextData() is { } item)
         {
-            if (item.Kind != FormatKind.Text)
+            if (item.Kind is not (FormatKind.Text or FormatKind.General))
             {
                 Mismatch(item, "a character value");
                 return;
@@ -285,6 +285,9 @@ sealed unsafe partial class FortranIOContext
                 case FormatKind.Integer:
                     Put(NumberEditing.Integer(value, item.Width, item.Digits));
                     break;
+                case FormatKind.General:
+                    Put(NumberEditing.Integer(value, item.Width, -1));
+                    break;
                 case FormatKind.Text:
                     PutText(item, new ReadOnlySpan<byte>(&value, sizeof(int)));
                     break;
@@ -301,7 +304,7 @@ sealed unsafe partial class FortranIOContext
     {
         if (_isList)
         {
-            ListWrite(NumberEditing.General(value, 16, 9, 2));
+            ListWrite(NumberEditing.ListDirected(value, 16, 9, 2));
         }
         else if (NextData() is { } item)
         {
@@ -311,7 +314,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value);
+                PutReal(item, value, isSingle: true);
             }
         }
     }
@@ -322,7 +325,7 @@ sealed unsafe partial class FortranIOContext
     {
         if (_isList)
         {
-            ListWrite(NumberEditing.General(value, 25, 17, 3));
+            ListWrite(NumberEditing.ListDirected(value, 25, 17, 3));
         }
         else if (NextData() is { } item)
         {
@@ -332,7 +335,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value);
+                PutReal(item, value, isSingle: false);
             }
         }
     }
@@ -347,7 +350,7 @@ sealed unsafe partial class FortranIOContext
         }
         else if (NextData() is { } item)
         {
-            if (item.Kind != FormatKind.Logical)
+            if (item.Kind is not (FormatKind.Logical or FormatKind.General))
             {
                 Mismatch(item, "a logical value");
                 return;
@@ -424,7 +427,7 @@ sealed unsafe partial class FortranIOContext
         }
         else if (NextData() is { } item)
         {
-            if (item.Kind != FormatKind.Text)
+            if (item.Kind is not (FormatKind.Text or FormatKind.General))
             {
                 Mismatch(item, "a character value");
                 return;
@@ -454,7 +457,7 @@ sealed unsafe partial class FortranIOContext
         }
         else if (NextData() is { } item)
         {
-            if (item.Kind != FormatKind.Integer)
+            if (item.Kind is not (FormatKind.Integer or FormatKind.General))
             {
                 Mismatch(item, "an integer");
             }
@@ -501,7 +504,7 @@ sealed unsafe partial class FortranIOContext
         }
         else if (NextData() is { } item)
         {
-            if (item.Kind != FormatKind.Logical)
+            if (item.Kind is not (FormatKind.Logical or FormatKind.General))
             {
                 Mismatch(item, "a logical value");
             }
@@ -1229,7 +1232,7 @@ sealed unsafe partial class FortranIOContext
             return false;
         }
 
-        if (item.Kind is not (FormatKind.Fixed or FormatKind.Exponent))
+        if (item.Kind is not (FormatKind.Fixed or FormatKind.Exponent or FormatKind.General))
         {
             Mismatch(item, "a real number");
             return false;
@@ -1244,21 +1247,21 @@ sealed unsafe partial class FortranIOContext
         return true;
     }
 
-    private void PutReal(FormatItem item, double value)
+    private void PutReal(FormatItem item, double value, bool isSingle)
     {
         switch (item.Kind)
         {
             case FormatKind.Fixed:
-                if (_scale != 0)
-                {
-                    _status = Fail(FormatError, "A scale factor with F editing is not supported yet.");
-                    break;
-                }
-
-                Put(NumberEditing.Fixed(value, item.Width, item.Digits));
+                Put(NumberEditing.Fixed(value, item.Width, item.Digits, _scale));
                 break;
             case FormatKind.Exponent:
-                Put(NumberEditing.Exponent(value, item.Width, item.Digits, item.ExponentDigits, (char)item.Letter, _scale));
+                Put(NumberEditing.Exponent(value, item.Width, item.Digits, item.ExponentDigits, (char)item.Letter, item.IsScientific ? 1 : _scale));
+                break;
+            case FormatKind.General when item.Digits <= 0 && double.IsFinite(value):
+                _status = Fail(FormatError, "G editing of a number needs a count of digits, and more than none.");
+                break;
+            case FormatKind.General:
+                Put(NumberEditing.General(value, item.Width, item.Digits, item.ExponentDigits, _scale, isSingle));
                 break;
             default:
                 Mismatch(item, "a real number");

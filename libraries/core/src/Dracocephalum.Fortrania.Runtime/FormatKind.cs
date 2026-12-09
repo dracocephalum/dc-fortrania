@@ -23,6 +23,13 @@ internal enum FormatKind
     /// <summary><c>E</c> or <c>D</c>: a number with an exponent.</summary>
     Exponent,
 
+    /// <summary>
+    /// <c>G</c>: a number without an exponent where its size allows and
+    /// with one otherwise, and a value of any other type as that type's
+    /// own letter has it.
+    /// </summary>
+    General,
+
     /// <summary><c>L</c>: a logical value.</summary>
     Logical,
 

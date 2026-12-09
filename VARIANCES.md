@@ -39,6 +39,7 @@ program is met that needs it.
 | An unformatted record in sequence that the file ends in the middle of | reads what there is of it, and gives status 5017 only for an item past the file's end | gives status 5017 for the first item of the record | a record is fetched whole when its first item asks; it comes with records passed through a buffer |
 | An `OPEN` whose `CONVERT` has a value that is none of the four | stops the program, whether or not the statement asks for its status | gives status 5002, as for any other specifier's value it does not know | a library must not stop its host |
 | A formatted `WRITE` that fails part of the way through its list | has written what came before the failure, with no line ending | writes nothing of the record | a record is written when it is whole |
+| A number written with `L` editing | writes it, with the option for old programs: `F` for a number whose bits are all zero and `T` for any other | gives a format error | the language has no such thing, and a number where a logical value was meant is a mistake worth hearing of |
 | A file that is open by one path and asked about by another path to it, a hard link say | takes the two for one file: an `INQUIRE` by the other says it is open, and on which unit | takes them for two files, as it tells a file on disk by its full path | the system's own number for a file is a native call for each system, where the runtime has none, and costs as much to ask as the file to open; `TODO.md` has the option that would give it |
 
 ## Set against a second compiler
