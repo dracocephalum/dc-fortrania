@@ -56,8 +56,8 @@ the reference sources happen never to use.
   place and not by its name, and may each see as other types.
 - **`COMPLEX`**. Its two types, its constants, the four operations, the
   functions that make a value and take one apart, arithmetic with a
-  number and integer powers are built; the mathematical functions, and
-  input and output are next: it stops more of
+  number, powers and the mathematical functions are built; input and
+  output, `DATA` and `EQUIVALENCE` are next: it stops more of
   the libraries than anything else left. `PENDING.md`, *`COMPLEX`: two
   reals side by side, and the reference compiler's arithmetic*.
 - **`FORMAT` statements, Hollerith constants, tab-form source**, and the

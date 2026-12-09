@@ -403,6 +403,11 @@ internal sealed partial class UnitEmitter
             "REAL" or "DREAL" => Converted(value, part),
             "DBLE" => Converted(value, DataType.DoublePrecision),
             "INT" => Converted(value, DataType.Integer),
+            "SQRT" or "CSQRT" or "ZSQRT" or "CDSQRT" => Called(Runtime("Sqrt"), value.Type, value.Node),
+            "EXP" or "CEXP" or "ZEXP" or "CDEXP" => Called(Runtime("Exp"), value.Type, value.Node),
+            "LOG" or "CLOG" or "ZLOG" or "CDLOG" => Called(Runtime("Log"), value.Type, value.Node),
+            "SIN" or "CSIN" or "ZSIN" or "CDSIN" => Called(Runtime("Sin"), value.Type, value.Node),
+            "COS" or "CCOS" or "ZCOS" or "CDCOS" => Called(Runtime("Cos"), value.Type, value.Node),
             _ => throw Unsupported($"{name} of a complex value"),
         };
     }

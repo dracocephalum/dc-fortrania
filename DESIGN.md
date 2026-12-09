@@ -293,6 +293,20 @@ written as those of any other number are, with the type's name where
   A square is not written `z * z`, as a real one is, for the same sign
   of a zero. The reference compiler gives the same bits for an exponent
   that is a constant and for one that is a variable.
+- **The mathematical functions of a complex value are the runtime's,
+  written from those of a real one.** The root is the root of half the
+  size and half the real part, with the other part from it; `EXP` is e
+  to the real part times the cosine and the sine of the imaginary one;
+  `LOG` the logarithm of the size and the angle; `SIN` and `COS` the
+  products of the circular and the hyperbolic functions of the parts.
+  In single precision each step is in single precision. A power whose
+  exponent is no integer is e to the exponent times the logarithm of
+  the base, both first made complex values of one type, so `(-4.0,
+  0.0) ** 2.0` is not quite 16, in the reference compiler's program as
+  here. On Windows each gave the bits of the reference compiler's
+  library for 3,000 values in each precision. The real functions under
+  them are the system's, so on another system the digits are that
+  system's.
 - **What is not built is refused with its line**: `PENDING.md`,
   *`COMPLEX`: two reals side by side, and the reference compiler's
   arithmetic*.

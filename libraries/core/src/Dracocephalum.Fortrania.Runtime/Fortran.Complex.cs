@@ -142,6 +142,160 @@ static unsafe partial class Fortran
         }
     }
 
+    /// <summary>Gives the square root of a complex value, as <c>SQRT</c> does: the one whose real part is not negative.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The root, worked out as the reference compiler's library works it out on Windows.</returns>
+    public static FortranComplex Sqrt(FortranComplex value)
+    {
+        var real = value.Real;
+        var imaginary = value.Imaginary;
+        if (real == 0 && imaginary == 0)
+        {
+            return new(0, imaginary);
+        }
+
+        // The larger of the two parts of the root is the root of half the
+        // size and half the real part's size, and the other is the
+        // imaginary part over twice that.
+        var size = Abs(value);
+        if (real >= 0)
+        {
+            var larger = MathF.Sqrt(0.5f * (size + real));
+            return new(larger, imaginary / (2 * larger));
+        }
+        else
+        {
+            var larger = MathF.Sqrt(0.5f * (size - real));
+            return new(MathF.Abs(imaginary) / (2 * larger), MathF.CopySign(larger, imaginary));
+        }
+    }
+
+    /// <summary>Gives e to the power of a complex value, as <c>EXP</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The power.</returns>
+    public static FortranComplex Exp(FortranComplex value)
+    {
+        // An imaginary part that is no finite number has no sine. The C
+        // library then gives zero for e to minus infinity and infinity
+        // for e to infinity, which is how zero to a power comes out as
+        // zero, or as infinity where the power's real part is negative.
+        if (!float.IsFinite(value.Imaginary))
+        {
+            return value.Real switch
+            {
+                float.NegativeInfinity => new(0, -0.0f),
+                float.PositiveInfinity => new(float.PositiveInfinity, float.NaN),
+                _ => new(float.NaN, float.NaN),
+            };
+        }
+
+        var size = MathF.Exp(value.Real);
+        return new(size * MathF.Cos(value.Imaginary), size * MathF.Sin(value.Imaginary));
+    }
+
+    /// <summary>Gives the natural logarithm of a complex value, as <c>LOG</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The logarithm, its imaginary part from minus pi to pi.</returns>
+    public static FortranComplex Log(FortranComplex value) =>
+        new(MathF.Log(Abs(value)), MathF.Atan2(value.Imaginary, value.Real));
+
+    /// <summary>Gives the sine of a complex value, as <c>SIN</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The sine.</returns>
+    public static FortranComplex Sin(FortranComplex value) => new(
+        MathF.Sin(value.Real) * MathF.Cosh(value.Imaginary),
+        MathF.Cos(value.Real) * MathF.Sinh(value.Imaginary));
+
+    /// <summary>Gives the cosine of a complex value, as <c>COS</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The cosine.</returns>
+    public static FortranComplex Cos(FortranComplex value) => new(
+        MathF.Cos(value.Real) * MathF.Cosh(value.Imaginary),
+        -(MathF.Sin(value.Real) * MathF.Sinh(value.Imaginary)));
+
+    /// <summary>Raises a complex value to a complex power, as <c>**</c> does where the exponent is no integer.</summary>
+    /// <param name="value">The base.</param>
+    /// <param name="exponent">The exponent.</param>
+    /// <returns>e to the power of the exponent times the logarithm of the base.</returns>
+    public static FortranComplex Pow(FortranComplex value, FortranComplex exponent) => Exp(exponent * Log(value));
+
+    /// <summary>Gives the square root of a complex value, as <c>SQRT</c> does: the one whose real part is not negative.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The root, worked out as the reference compiler's library works it out on Windows.</returns>
+    public static FortranDoubleComplex Sqrt(FortranDoubleComplex value)
+    {
+        var real = value.Real;
+        var imaginary = value.Imaginary;
+        if (real == 0 && imaginary == 0)
+        {
+            return new(0, imaginary);
+        }
+
+        // The larger of the two parts of the root is the root of half the
+        // size and half the real part's size, and the other is the
+        // imaginary part over twice that.
+        var size = Abs(value);
+        if (real >= 0)
+        {
+            var larger = Math.Sqrt(0.5 * (size + real));
+            return new(larger, imaginary / (2 * larger));
+        }
+        else
+        {
+            var larger = Math.Sqrt(0.5 * (size - real));
+            return new(Math.Abs(imaginary) / (2 * larger), Math.CopySign(larger, imaginary));
+        }
+    }
+
+    /// <summary>Gives e to the power of a complex value, as <c>EXP</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The power.</returns>
+    public static FortranDoubleComplex Exp(FortranDoubleComplex value)
+    {
+        // An imaginary part that is no finite number has no sine. The C
+        // library then gives zero for e to minus infinity and infinity
+        // for e to infinity, which is how zero to a power comes out as
+        // zero, or as infinity where the power's real part is negative.
+        if (!double.IsFinite(value.Imaginary))
+        {
+            return value.Real switch
+            {
+                double.NegativeInfinity => new(0, -0.0),
+                double.PositiveInfinity => new(double.PositiveInfinity, double.NaN),
+                _ => new(double.NaN, double.NaN),
+            };
+        }
+
+        var size = Math.Exp(value.Real);
+        return new(size * Math.Cos(value.Imaginary), size * Math.Sin(value.Imaginary));
+    }
+
+    /// <summary>Gives the natural logarithm of a complex value, as <c>LOG</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The logarithm, its imaginary part from minus pi to pi.</returns>
+    public static FortranDoubleComplex Log(FortranDoubleComplex value) =>
+        new(Math.Log(Abs(value)), Math.Atan2(value.Imaginary, value.Real));
+
+    /// <summary>Gives the sine of a complex value, as <c>SIN</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The sine.</returns>
+    public static FortranDoubleComplex Sin(FortranDoubleComplex value) => new(
+        Math.Sin(value.Real) * Math.Cosh(value.Imaginary),
+        Math.Cos(value.Real) * Math.Sinh(value.Imaginary));
+
+    /// <summary>Gives the cosine of a complex value, as <c>COS</c> does.</summary>
+    /// <param name="value">The value.</param>
+    /// <returns>The cosine.</returns>
+    public static FortranDoubleComplex Cos(FortranDoubleComplex value) => new(
+        Math.Cos(value.Real) * Math.Cosh(value.Imaginary),
+        -(Math.Sin(value.Real) * Math.Sinh(value.Imaginary)));
+
+    /// <summary>Raises a complex value to a complex power, as <c>**</c> does where the exponent is no integer.</summary>
+    /// <param name="value">The base.</param>
+    /// <param name="exponent">The exponent.</param>
+    /// <returns>e to the power of the exponent times the logarithm of the base.</returns>
+    public static FortranDoubleComplex Pow(FortranDoubleComplex value, FortranDoubleComplex exponent) => Exp(exponent * Log(value));
+
     // The size of a value whose squares cannot be summed as they are. An
     // infinite part gives infinity whatever the other is, as the C library
     // has it; a part that is no number otherwise gives no number.

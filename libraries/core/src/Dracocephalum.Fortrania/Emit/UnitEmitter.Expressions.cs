@@ -514,9 +514,16 @@ internal sealed partial class UnitEmitter
             return new Code(new TreeExpression.Call(Runtime("Pow"), [value.Node, exponent.Node]), value.Type);
         }
 
+        // Any other power with a complex value is the runtime's too: both
+        // are made complex values of the type they meet as, and the power
+        // is e to the exponent times the logarithm of the base, which is
+        // what the reference compiler's library works out.
         if (value.Type.IsComplex() || exponent.Type.IsComplex())
         {
-            throw Unsupported("a power with a complex value whose exponent is no integer");
+            var common = Wider(value.Type, exponent.Type);
+            return new Code(
+                new TreeExpression.Call(Runtime("Pow"), [StoredNode(value, common), StoredNode(exponent, common)]),
+                common);
         }
 
         if (exponent.Type != DataType.Integer)
