@@ -137,6 +137,12 @@ internal static class TypeChecker
                 case Statement.ArithmeticIf test:
                     ExpectCounting(test.Value, "The expression of an arithmetic IF", at);
                     break;
+                case Statement.AssignLabel assign:
+                    ExpectInteger(new Expression.Name(assign.Variable), $"The variable {assign.Variable} of an ASSIGN", at);
+                    break;
+                case Statement.AssignedGoTo jump:
+                    ExpectInteger(new Expression.Name(jump.Variable), $"The variable {jump.Variable} of an assigned GO TO", at);
+                    break;
                 case Statement.Do loop:
                     CheckLoopControl(loop.Variable, loop.First, loop.Last, loop.Step, at);
                     break;

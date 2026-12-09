@@ -123,6 +123,44 @@ public class CSharpEmitterJumpTests
               END
         """;
 
+    private const string Assigns =
+        """
+              PROGRAM ASSIGNS
+              INTEGER K, M, N, STEP
+        C     A variable given a label, and the jump with and without its list.
+              N = 0
+              ASSIGN 20 TO K
+           10 N = N + 1
+              GO TO K, (20, 30)
+           20 N = N + 10
+              ASSIGN 30 TO K
+              GO TO 10
+           30 PRINT '(A,I4)', 'listed', N
+        C     The same routine reached from two places, and going back to each.
+              N = 0
+              ASSIGN 50 TO M
+              GO TO 70
+           50 N = N + 100
+              ASSIGN 60 TO M
+              GO TO 70
+           60 PRINT '(A,I4)', 'returned', N
+              GO TO 80
+           70 N = N + 1
+              GO TO M
+        C     In a loop, and under a logical IF, the TO against the variable.
+           80 N = 0
+              DO 110 STEP = 1, 4
+                 ASSIGN 90 TOK
+                 IF (MOD(STEP, 2) .EQ. 0) ASSIGN 100 TO K
+                 GO TO K
+           90    N = N + 1
+                 GO TO 110
+          100    N = N + 10
+          110 CONTINUE
+              PRINT '(A,I4)', 'in a loop', N
+              END
+        """;
+
     private const string Driver =
         """
             public static string Run()
@@ -181,6 +219,39 @@ public class CSharpEmitterJumpTests
     }
 
     [Fact]
+    public void Run_WhenAProgramAssignsLabelsAndJumpsByThem_ShouldPrintWhatTheReferenceCompilersProgramPrints()
+    {
+        // Arrange
+        var program = TranslatedProgram.Compile(Assigns, Driver.Replace("JUMPS", "ASSIGNS", StringComparison.Ordinal));
+
+        // Act
+        var result = program.Run<string>("Run");
+
+        // Assert
+        result.ShouldBe(
+            """
+            listed  12
+            returned 102
+            in a loop  22
+
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Emit_WhenAnAssignedJumpGivesNoList_ShouldTestForEveryLabelItsVariableIsGiven()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(Assigns)[0];
+
+        // Assert: M is given 50 and 60, and K, in the loop, 90 and 100.
+        translated.ShouldContain("m = 50;");
+        translated.ShouldContain("if (m == 50)");
+        translated.ShouldContain("else if (m == 60)");
+        translated.ShouldContain("if (k == 20)");
+        translated.ShouldContain("else if (k == 30)");
+    }
+
+    [Fact]
     public void Emit_WhenAnArithmeticIfNamesALabelTwice_ShouldTestOnce()
     {
         // Act
@@ -229,6 +300,9 @@ public class CSharpEmitterJumpTests
     [InlineData("      SUBROUTINE S|   10 INTEGER N|      GO TO 10|      END", 3)]
     [InlineData("      SUBROUTINE S ( I )|      INTEGER I|      GO TO ( 10, 20 ), I|   10 CONTINUE|      END", 3)]
     [InlineData("      SUBROUTINE S ( I )|      INTEGER I|      IF ( I ) 10, 20, 10|   10 CONTINUE|      END", 3)]
+    [InlineData("      SUBROUTINE S|      INTEGER K|      ASSIGN 10 TO K|      END", 3)]
+    [InlineData("      SUBROUTINE S|      INTEGER K|      GO TO K|      END", 3)]
+    [InlineData("      SUBROUTINE S|      INTEGER K|      ASSIGN 10 TO K|      GO TO K, ( 10, 20 )|   10 CONTINUE|      END", 4)]
     public void Emit_WhenALabelIsMissingTwiceThereOrNoPlaceToJumpTo_ShouldSayWhere(string source, int line)
     {
         // Act & Assert

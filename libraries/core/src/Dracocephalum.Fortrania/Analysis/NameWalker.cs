@@ -25,6 +25,8 @@ internal static class NameWalker
         Statement.LogicalIf logical => NamesIn(logical.Condition).Concat(NamesIn(logical.Body)),
         Statement.ComputedGoTo jump => NamesIn(jump.Selector),
         Statement.ArithmeticIf test => NamesIn(test.Value),
+        Statement.AssignLabel assign => [assign.Variable],
+        Statement.AssignedGoTo jump => [jump.Variable],
         Statement.Do loop => NamesIn([loop.First, loop.Last, loop.Step]).Prepend(loop.Variable),
         Statement.DoWhile loop => NamesIn(loop.Condition),
         Statement.Read read => NamesIn(read.Controls).Concat(NamesIn(read.Items)),

@@ -117,6 +117,16 @@ internal abstract record Statement
     /// <param name="Selector">The integer expression that chooses among them, counting from one.</param>
     public sealed record ComputedGoTo(IReadOnlyList<int> Labels, Expression Selector) : Statement;
 
+    /// <summary><c>ASSIGN</c>: a variable is given a statement label, for an assigned <c>GO TO</c> to go to.</summary>
+    /// <param name="Label">The label.</param>
+    /// <param name="Variable">The integer variable that takes it, in upper case.</param>
+    public sealed record AssignLabel(int Label, string Variable) : Statement;
+
+    /// <summary>An assigned <c>GO TO</c>: control goes to the label its variable was last given by <c>ASSIGN</c>.</summary>
+    /// <param name="Variable">The integer variable, in upper case.</param>
+    /// <param name="Labels">The labels the statement says the variable may hold, or none where it gives no list.</param>
+    public sealed record AssignedGoTo(string Variable, IReadOnlyList<int> Labels) : Statement;
+
     /// <summary>An arithmetic <c>IF</c>: control goes to one of three labels by the sign of a value.</summary>
     /// <param name="Value">The integer, real or double precision expression.</param>
     /// <param name="Negative">The label for a value below zero.</param>

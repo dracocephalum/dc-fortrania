@@ -224,6 +224,12 @@ internal static class UnitSummarizer
                 case Statement.ArithmeticIf test:
                     Collect(test.Value, at);
                     break;
+                case Statement.AssignLabel assign:
+                    CollectTarget(new Expression.Name(assign.Variable), at);
+                    break;
+                case Statement.AssignedGoTo jump:
+                    Collect(new Expression.Name(jump.Variable), at);
+                    break;
                 case Statement.Do loop:
                     Mark(loop.Variable, ArgumentUses.Written);
                     Collect(loop.First, at);

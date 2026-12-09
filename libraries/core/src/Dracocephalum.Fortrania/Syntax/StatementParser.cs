@@ -58,6 +58,7 @@ internal static class StatementParser
             StatementKind.Continue => ExpectAlone(statement, new Statement.Continue()),
             StatementKind.GoTo => ParseGoTo(statement),
             StatementKind.ArithmeticIf => ParseArithmeticIf(statement),
+            StatementKind.AssignLabel => ParseAssignLabel(statement),
             StatementKind.End => ExpectAlone(statement, new Statement.End()),
             StatementKind.Program => ParseProgram(statement),
             StatementKind.Subroutine => ParseSubroutine(statement),
@@ -397,10 +398,10 @@ internal static class StatementParser
         return new Statement.Stop(code);
     }
 
-    // The unconditional form is a label and nothing after it, and the
-    // computed one a list of labels in parentheses and then the selector,
-    // with or without a comma between. The assigned form opens with a name,
-    // and is still to come.
+    // The unconditional form is a label and nothing after it. The computed
+    // one is a list of labels in parentheses and then the selector, and
+    // the assigned one a variable and then, or not, such a list; each with
+    // or without a comma between the two.
     private static Statement ParseGoTo(TokenizedStatement statement)
     {
         var reader = SplitKeyword(statement, "GOTO");
@@ -410,23 +411,54 @@ internal static class StatementParser
             return new Statement.GoTo(label);
         }
 
-        if (!reader.TryRead(TokenKind.LeftParenthesis))
+        if (reader.TryRead(TokenKind.LeftParenthesis))
         {
-            throw reader.Fail("An assigned GO TO is not supported yet.");
+            var labels = ReadLabelList(reader);
+            reader.TryRead(TokenKind.Comma);
+            var selector = reader.ParseExpression();
+            reader.ExpectEnd();
+            return new Statement.ComputedGoTo(labels, selector);
         }
 
+        var variable = reader.ReadName("A label, a list of labels or a variable is expected after GO TO.");
+        var hasComma = reader.TryRead(TokenKind.Comma);
+        IReadOnlyList<int> allowed = reader.TryRead(TokenKind.LeftParenthesis)
+            ? ReadLabelList(reader)
+            : hasComma ? throw reader.Fail("A list of labels is expected after the comma of an assigned GO TO.") : [];
+        reader.ExpectEnd();
+        return new Statement.AssignedGoTo(variable, allowed);
+    }
+
+    // The labels of a list whose opening parenthesis has been read, and its
+    // closing one.
+    private static List<int> ReadLabelList(Reader reader)
+    {
         var labels = new List<int>();
         do
         {
-            labels.Add(reader.TryReadTargetLabel() ?? throw reader.Fail("A statement label is expected in the list of a computed GO TO."));
+            labels.Add(reader.TryReadTargetLabel() ?? throw reader.Fail("A statement label is expected in the list of a GO TO."));
         }
         while (reader.TryRead(TokenKind.Comma));
 
-        reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the labels of a computed GO TO.");
-        reader.TryRead(TokenKind.Comma);
-        var selector = reader.ParseExpression();
+        reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the labels of a GO TO.");
+        return labels;
+    }
+
+    // ASSIGN 10 TO K. Blanks mean nothing in the source form, so the TO
+    // may stand against the variable as one word.
+    private static Statement.AssignLabel ParseAssignLabel(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "ASSIGN");
+        var label = reader.TryReadTargetLabel() ?? throw reader.Fail("A statement label is expected after ASSIGN.");
+        var word = reader.ReadName("TO and a variable are expected after the label of an ASSIGN.");
+        var variable = word switch
+        {
+            "TO" => reader.ReadName("A variable is expected after the TO of an ASSIGN."),
+            _ when word.StartsWith("TO", StringComparison.Ordinal) => word[2..],
+            _ => throw reader.Fail("TO is expected after the label of an ASSIGN."),
+        };
         reader.ExpectEnd();
-        return new Statement.ComputedGoTo(labels, selector);
+        return new Statement.AssignLabel(label, variable);
     }
 
     private static Statement.ArithmeticIf ParseArithmeticIf(TokenizedStatement statement)
