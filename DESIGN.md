@@ -258,10 +258,23 @@ finds one that is spelled.
   libraries counted in `PENDING.md` does.
 - **A label is `L` and its number.** No variable is spelled so, a
   variable's name being in lower case.
+- **A computed `GO TO` is its selector worked out once and a chain of
+  tests**, `if (_selector1 == 1) goto L20; else if (_selector1 == 2) ...`,
+  and control goes on where the selector counts to no label, as the
+  language has it. A `switch` would say the same; the chain is made of
+  statements every pass over the tree already reads, and the lists are
+  short.
+- **An arithmetic `IF` is its value worked out once and tested against
+  zero**: below it, equal to it, and otherwise, which is also where a
+  value that is no number goes, as in the reference compiler's program.
+  Where two of the three labels are one, one test is written.
 - **Measured against the reference compiler**: MINPACK, whose 23 routines
   are loops that end at labels and jumps and nothing else new, translates,
   compiles without a warning, and solves a least-squares problem and a
   system of equations to the reference compiler's digits, every one.
+  EISPACK, 75 routines with computed jumps and arithmetic `IF`s among
+  them, does the same for the eigenvalues and vectors of a symmetric
+  matrix and the eigenvalues of a general one.
 
 **FORTRAN names are written in lower case, and the methods keep their
 spelling.** A variable `STATE` becomes `state` and the subroutine `VADD`

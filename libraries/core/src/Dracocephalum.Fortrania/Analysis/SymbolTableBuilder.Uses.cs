@@ -29,6 +29,12 @@ internal static partial class SymbolTableBuilder
                     Use(logical.Condition, location);
                     Use(logical.Body, location);
                     break;
+                case Statement.ComputedGoTo jump:
+                    Use(jump.Selector, location);
+                    break;
+                case Statement.ArithmeticIf test:
+                    Use(test.Value, location);
+                    break;
                 case Statement.Do loop:
                     Get(loop.Variable, location).AssignedAt ??= location;
                     Use(loop.First, location);

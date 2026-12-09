@@ -65,6 +65,64 @@ public class CSharpEmitterJumpTests
               END
         """;
 
+    private const string Forms =
+        """
+              PROGRAM FORMS
+              INTEGER I, K, N, HITS(4)
+              REAL R
+              DOUBLE PRECISION D
+        C     A computed GO TO, in and out of its list, with and without the comma.
+              DO 10 I = 1, 4
+                 HITS(I) = 0
+           10 CONTINUE
+              DO 60 I = 0, 5
+                 GO TO (20, 30, 20, 40), I
+                 HITS(4) = HITS(4) + 1
+                 GO TO 60
+           20    HITS(1) = HITS(1) + 1
+                 GO TO 60
+           30    HITS(2) = HITS(2) + 1
+                 GO TO 60
+           40    HITS(3) = HITS(3) + 1
+           60 CONTINUE
+              PRINT '(A,4I3)', 'computed', HITS(1), HITS(2), HITS(3), HITS(4)
+              K = 0
+              N = 2
+              GO TO (70, 80) N * 2 - 2
+           70 K = K + 1
+           80 K = K + 10
+              PRINT '(A,I4)', 'expression', K
+        C     An arithmetic IF on each type, each sign, and with labels that repeat.
+              K = 0
+              DO 130 I = -1, 1
+                 IF (I) 90, 100, 110
+           90    K = K + 1
+                 GO TO 120
+          100    K = K + 10
+                 GO TO 120
+          110    K = K + 100
+          120    R = REAL(I) * 0.5
+                 IF (R) 121, 122, 121
+          121    K = K + 1000
+          122    D = DBLE(I) - 0.25D0
+                 IF (D) 123, 123, 124
+          123    K = K + 10000
+          124    IF (I * I - 1) 125, 126, 126
+          125    K = K + 100000
+          126    CONTINUE
+          130 CONTINUE
+              PRINT '(A,I8)', 'arithmetic', K
+        C     Under a logical IF.
+              K = 0
+              IF (K .EQ. 0) GO TO (140, 150), 2
+          140 K = K + 1
+          150 K = K + 2
+              IF (K .EQ. 2) IF (K - 2) 160, 170, 160
+          160 K = K + 4
+          170 PRINT '(A,I4)', 'guarded', K
+              END
+        """;
+
     private const string Driver =
         """
             public static string Run()
@@ -77,6 +135,8 @@ public class CSharpEmitterJumpTests
                 return output.ToString();
             }
         """;
+
+    private static readonly string FormsDriver = Driver.Replace("JUMPS", "FORMS", StringComparison.Ordinal);
 
     [Fact]
     public void Run_WhenAProgramJumpsAndItsLoopsEndAtLabels_ShouldPrintWhatTheReferenceCompilersProgramPrints()
@@ -98,6 +158,39 @@ public class CSharpEmitterJumpTests
             turns  18   0
 
             """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Run_WhenAProgramHasComputedJumpsAndArithmeticIfs_ShouldPrintWhatTheReferenceCompilersProgramPrints()
+    {
+        // Arrange
+        var program = TranslatedProgram.Compile(Forms, FormsDriver);
+
+        // Act
+        var result = program.Run<string>("Run");
+
+        // Assert
+        result.ShouldBe(
+            """
+            computed  2  1  1  2
+            expression  10
+            arithmetic  122111
+            guarded   2
+
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Emit_WhenAnArithmeticIfNamesALabelTwice_ShouldTestOnce()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(Forms)[0];
+
+        // Assert
+        translated.ShouldContain("else if (_sign3 == 0)");
+        translated.ShouldContain("if (_sign4 == 0)");
+        translated.ShouldContain("if (_sign5 <= 0)");
+        translated.ShouldContain("if (_sign6 < 0)");
     }
 
     [Fact]
@@ -134,6 +227,8 @@ public class CSharpEmitterJumpTests
     [InlineData("      SUBROUTINE S|   10 CONTINUE|   10 CONTINUE|      END", 3)]
     [InlineData("      SUBROUTINE S ( A )|      LOGICAL A|      IF ( A ) THEN|      GO TO 10|   10 ELSE|      END IF|      END", 4)]
     [InlineData("      SUBROUTINE S|   10 INTEGER N|      GO TO 10|      END", 3)]
+    [InlineData("      SUBROUTINE S ( I )|      INTEGER I|      GO TO ( 10, 20 ), I|   10 CONTINUE|      END", 3)]
+    [InlineData("      SUBROUTINE S ( I )|      INTEGER I|      IF ( I ) 10, 20, 10|   10 CONTINUE|      END", 3)]
     public void Emit_WhenALabelIsMissingTwiceThereOrNoPlaceToJumpTo_ShouldSayWhere(string source, int line)
     {
         // Act & Assert

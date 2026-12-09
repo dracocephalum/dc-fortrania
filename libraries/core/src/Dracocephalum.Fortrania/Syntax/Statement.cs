@@ -112,6 +112,18 @@ internal abstract record Statement
     /// <param name="Label">The label of the statement control goes to.</param>
     public sealed record GoTo(int Label) : Statement;
 
+    /// <summary>A computed <c>GO TO</c>: control goes to the label the selector counts to, or on where it counts to none.</summary>
+    /// <param name="Labels">The labels, in order; one may stand more than once.</param>
+    /// <param name="Selector">The integer expression that chooses among them, counting from one.</param>
+    public sealed record ComputedGoTo(IReadOnlyList<int> Labels, Expression Selector) : Statement;
+
+    /// <summary>An arithmetic <c>IF</c>: control goes to one of three labels by the sign of a value.</summary>
+    /// <param name="Value">The integer, real or double precision expression.</param>
+    /// <param name="Negative">The label for a value below zero.</param>
+    /// <param name="Zero">The label for zero.</param>
+    /// <param name="Positive">The label for a value above zero.</param>
+    public sealed record ArithmeticIf(Expression Value, int Negative, int Zero, int Positive) : Statement;
+
     /// <summary><c>RETURN</c>.</summary>
     public sealed record Return : Statement;
 

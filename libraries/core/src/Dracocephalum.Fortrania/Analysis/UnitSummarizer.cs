@@ -218,6 +218,12 @@ internal static class UnitSummarizer
                     Collect(logical.Condition, at);
                     Collect(logical.Body, at);
                     break;
+                case Statement.ComputedGoTo jump:
+                    Collect(jump.Selector, at);
+                    break;
+                case Statement.ArithmeticIf test:
+                    Collect(test.Value, at);
+                    break;
                 case Statement.Do loop:
                     Mark(loop.Variable, ArgumentUses.Written);
                     Collect(loop.First, at);

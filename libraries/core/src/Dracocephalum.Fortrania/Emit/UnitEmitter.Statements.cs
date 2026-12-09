@@ -137,6 +137,14 @@ internal sealed partial class UnitEmitter
                 _body.Add(Jump(jump.Label));
                 break;
 
+            case Statement.ComputedGoTo jump:
+                WriteComputedJump(jump);
+                break;
+
+            case Statement.ArithmeticIf test:
+                WriteArithmeticIf(test);
+                break;
+
             case Statement.Return:
                 _body.Add(result is null ? new TreeStatement.Return(null) : MakeReturn(result));
                 break;

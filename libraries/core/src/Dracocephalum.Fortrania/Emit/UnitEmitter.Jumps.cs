@@ -99,6 +99,12 @@ internal sealed partial class UnitEmitter
             case Statement.GoTo jump:
                 _jumpedTo.Add(jump.Label);
                 break;
+            case Statement.ComputedGoTo jump:
+                _jumpedTo.UnionWith(jump.Labels);
+                break;
+            case Statement.ArithmeticIf test:
+                _jumpedTo.UnionWith([test.Negative, test.Zero, test.Positive]);
+                break;
             case Statement.LogicalIf guarded:
                 NoteJumps(guarded.Body);
                 break;
@@ -142,6 +148,48 @@ internal sealed partial class UnitEmitter
         }
 
         return new TreeStatement.GoTo(GetLabelName(label));
+    }
+
+    // A computed GO TO goes to the label its selector counts to, from one,
+    // and on to the next statement where it counts to none (11.2). The
+    // selector is worked out once and tested against each place in turn:
+    // the lists are short, and a chain of tests is made of what every pass
+    // over the tree already knows.
+    private void WriteComputedJump(Statement.ComputedGoTo jump)
+    {
+        var selector = new TreeExpression.Local(string.Create(CultureInfo.InvariantCulture, $"_selector{++_tests}"));
+        _body.Add(new TreeStatement.Declare("int", selector.Name, Value(jump.Selector).Node));
+        _body.Add(new TreeStatement.If(
+        [
+            .. jump.Labels.Select((label, index) => new TreeStatement.Branch(
+                new TreeExpression.Binary(TreeExpression.Operation.Equal, selector, new TreeExpression.Integer(index + 1)),
+                [Jump(label)])),
+        ]));
+    }
+
+    // An arithmetic IF goes to its first label for a value below zero, to
+    // its second for zero and to its third for one above (11.4). The value
+    // is worked out once. Where two of the labels are one, one test is
+    // enough; a value that is no number is below nothing and equal to
+    // nothing, and goes where the third label says, as it does in the
+    // reference compiler's program.
+    private void WriteArithmeticIf(Statement.ArithmeticIf test)
+    {
+        var value = Value(test.Value);
+        var sign = new TreeExpression.Local(string.Create(CultureInfo.InvariantCulture, $"_sign{++_tests}"));
+        _body.Add(new TreeStatement.Declare(ValueType(value.Type), sign.Name, value.Node));
+
+        TreeExpression Compare(TreeExpression.Operation operation) => new TreeExpression.Binary(operation, sign, Zero);
+        TreeStatement.Branch To(TreeExpression? condition, int label) => new(condition, [Jump(label)]);
+
+        IReadOnlyList<TreeStatement.Branch> branches = (test.Negative == test.Zero, test.Zero == test.Positive) switch
+        {
+            (true, _) => [To(Compare(TreeExpression.Operation.LessOrEqual), test.Negative), To(null, test.Positive)],
+            (_, true) => [To(Compare(TreeExpression.Operation.Less), test.Negative), To(null, test.Positive)],
+            _ when test.Negative == test.Positive => [To(Compare(TreeExpression.Operation.Equal), test.Zero), To(null, test.Positive)],
+            _ => [To(Compare(TreeExpression.Operation.Less), test.Negative), To(Compare(TreeExpression.Operation.Equal), test.Zero), To(null, test.Positive)],
+        };
+        _body.Add(new TreeStatement.If(branches));
     }
 
     private FortranAnalysisException Fault(FormattableString message) =>
