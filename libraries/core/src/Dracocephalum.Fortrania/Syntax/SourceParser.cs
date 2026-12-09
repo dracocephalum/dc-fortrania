@@ -98,8 +98,6 @@ internal static class SourceParser
                     _open.Pop();
                     Target.Add(ifBlock.Close(parsed));
                     break;
-                case Statement.Do { EndLabel: not null } or Statement.DoWhile { EndLabel: not null }:
-                    throw new FortranSyntaxException(source.Line, "A DO that ends at a labelled statement is not supported yet.");
                 case Statement.Do or Statement.DoWhile:
                     _open.Push(new LoopBlock(parsed));
                     break;
@@ -107,6 +105,11 @@ internal static class SourceParser
                     if (!_open.TryPeek(out var top) || top is not LoopBlock loop)
                     {
                         throw Misplaced(parsed, "END DO has no DO to close");
+                    }
+
+                    if (loop.EndLabel is { } named)
+                    {
+                        throw Misplaced(parsed, $"END DO cannot close a DO that ends at the statement labelled {named}");
                     }
 
                     _open.Pop();
@@ -118,7 +121,43 @@ internal static class SourceParser
                     break;
                 default:
                     Target.Add(new Construct.Simple(parsed));
-                    break;
+                    CloseLoopsEndingAt(parsed);
+                    return;
+            }
+
+            // Only a statement that stands on its own can be the last of a
+            // loop: a block or another loop cannot end one (ANSI X3.9-1978,
+            // 11.10).
+            if (source.Label is { } label && _open.Any(block => block is LoopBlock { EndLabel: { } end } && end == label))
+            {
+                throw new FortranSyntaxException(source.Line, $"The statement labelled {label} ends a DO, and cannot open or close a block.");
+            }
+        }
+
+        // The statement a DO names is the last one the loop runs, on every
+        // turn, so it is in the loop's body. Loops inside one another may
+        // name one statement: it is then the innermost one's, and every one
+        // of them ends there.
+        private void CloseLoopsEndingAt(ParsedStatement last)
+        {
+            if (last.Source.Label is not { } label)
+            {
+                return;
+            }
+
+            while (_open.TryPeek(out var block) && block is LoopBlock { EndLabel: { } end } loop && end == label)
+            {
+                _open.Pop();
+                Target.Add(new Construct.Loop(loop.Header, loop.Body, last));
+            }
+
+            // One that names the label and is not the innermost block is cut
+            // across by a block IF that opened inside it and has not closed.
+            if (_open.FirstOrDefault(block => block is LoopBlock { EndLabel: { } other } && other == label) is { } outer)
+            {
+                throw new FortranSyntaxException(
+                    last.Source.Line,
+                    $"The DO on line {outer.Line} ends at the statement labelled {label}, which stands inside the block IF on line {_open.Peek().Line}.");
             }
         }
 
@@ -172,7 +211,12 @@ internal static class SourceParser
         {
             if (_open.TryPeek(out var block))
             {
-                var opener = block is IfBlock ? "block IF" : "DO";
+                var opener = block switch
+                {
+                    IfBlock => "block IF",
+                    LoopBlock { EndLabel: { } label } => $"DO that ends at the statement labelled {label}",
+                    _ => "DO",
+                };
                 throw new FortranSyntaxException(line, $"{what} with the {opener} on line {block.Line} still open.");
             }
         }
@@ -227,6 +271,14 @@ internal static class SourceParser
     private sealed class LoopBlock(ParsedStatement header) : Block(header)
     {
         public override List<Construct> Body { get; } = [];
+
+        // The label of the statement the loop ends at, where its DO names one.
+        public int? EndLabel { get; } = header.Statement switch
+        {
+            Statement.Do counted => counted.EndLabel,
+            Statement.DoWhile conditional => conditional.EndLabel,
+            _ => null,
+        };
     }
 
     private sealed class IfBlock(ParsedStatement header) : Block(header)

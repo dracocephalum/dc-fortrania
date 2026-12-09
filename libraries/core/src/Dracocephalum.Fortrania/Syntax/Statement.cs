@@ -108,6 +108,10 @@ internal abstract record Statement
     /// <summary><c>CONTINUE</c>.</summary>
     public sealed record Continue : Statement;
 
+    /// <summary>An unconditional <c>GO TO</c>.</summary>
+    /// <param name="Label">The label of the statement control goes to.</param>
+    public sealed record GoTo(int Label) : Statement;
+
     /// <summary><c>RETURN</c>.</summary>
     public sealed record Return : Statement;
 

@@ -9,10 +9,13 @@ internal sealed partial class UnitEmitter
 {
     private void Write(IReadOnlyList<Construct> body, Symbol? result)
     {
+        _enclosing.Add(body);
         foreach (var construct in body)
         {
             Write(construct, result);
         }
+
+        _enclosing.RemoveAt(_enclosing.Count - 1);
     }
 
     private void Write(Construct construct, Symbol? result)
@@ -22,6 +25,7 @@ internal sealed partial class UnitEmitter
             case Construct.Simple simple:
                 _line = simple.Statement.Source.Line;
                 WriteComments(simple.Statement, IsExecutable(simple.Statement.Statement));
+                WriteLabel(simple.Statement);
                 Write(simple.Statement.Statement, result);
                 break;
 
@@ -38,6 +42,7 @@ internal sealed partial class UnitEmitter
                     if (index == 0)
                     {
                         WriteComments(branch.Header, isExecutable: true);
+                        WriteLabel(branch.Header);
                     }
 
                     var condition = branch.Header.Statement switch
@@ -62,12 +67,14 @@ internal sealed partial class UnitEmitter
                 }
 
                 _body.Add(new TreeStatement.If(branches));
+                WriteLabel(block.End);
                 break;
 
             case Construct.Loop loop:
                 _line = loop.Header.Source.Line;
                 ReleaseSlots();
                 WriteComments(loop.Header, isExecutable: true);
+                WriteLabel(loop.Header);
                 Func<IReadOnlyList<TreeStatement>, TreeStatement> looped = loop.Header.Statement switch
                 {
                     Statement.Do counted => CountedLoop(counted),
@@ -76,7 +83,15 @@ internal sealed partial class UnitEmitter
                 };
                 _body.Begin();
                 Write(loop.Body, result);
-                WriteComments(_body, WithoutTrailingBlanks(GetComments(loop.End)));
+
+                // The statement a loop ends at is the last of its body and
+                // was written there, its comments with it.
+                if (!loop.EndsAtLabel)
+                {
+                    WriteComments(_body, WithoutTrailingBlanks(GetComments(loop.End)));
+                    WriteLabel(loop.End);
+                }
+
                 _body.Add(looped(_body.End()));
                 break;
         }
@@ -116,6 +131,10 @@ internal sealed partial class UnitEmitter
                 _body.Begin();
                 Write(logical.Body, result);
                 _body.Add(new TreeStatement.If([new TreeStatement.Branch(condition, _body.End())]));
+                break;
+
+            case Statement.GoTo jump:
+                _body.Add(Jump(jump.Label));
                 break;
 
             case Statement.Return:

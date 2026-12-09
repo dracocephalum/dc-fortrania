@@ -105,7 +105,9 @@ public class ExecutableStatementParserTests
     [InlineData("DO WHILE X")]
     [InlineData("RETURN 1")]
     [InlineData("STOP X + 1")]
-    [InlineData("GO TO 10")]
+    [InlineData("GO TO ( 10, 20 ), I")]
+    [InlineData("GO TO K")]
+    [InlineData("GO TO 10, 20")]
     [InlineData("IF ( X ) 10, 20, 30")]
     public void Parse_WhenStatementIsMalformedOrUnsupported_ShouldThrowWithTheStatementLine(string text)
     {

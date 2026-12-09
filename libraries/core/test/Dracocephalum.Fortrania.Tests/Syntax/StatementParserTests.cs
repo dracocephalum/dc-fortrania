@@ -120,10 +120,10 @@ public class StatementParserTests
     public void Parse_WhenKindHasNoParserYet_ShouldThrow()
     {
         // Arrange
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, "GO TO 10", 7, [], []));
+        var statement = Lexer.Tokenize(new FixedFormStatement(null, "PAUSE", 7, [], []));
 
         // Act & Assert
-        Should.Throw<FortranSyntaxException>(() => StatementParser.Parse(statement, StatementKind.GoTo));
+        Should.Throw<FortranSyntaxException>(() => StatementParser.Parse(statement, StatementKind.Pause));
     }
 
     private static Statement Parse(string text)

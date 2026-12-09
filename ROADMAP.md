@@ -44,13 +44,13 @@ language, which is what the libraries written in it need: most of the
 numerical libraries of that time lean on the first two items below, which
 the reference sources happen never to use.
 
-- **`GO TO` in every form, statement labels, a `DO` that ends at a label,
-  the arithmetic `IF`, and alternate returns.** The largest part, and
-  less than it looks: what FORTRAN 77 allows of a jump the target
-  language allows too, so most are written as jumps. It starts with a
-  count, over a few libraries, of which forms occur and where they land.
-  A jump into a block, which older code has, and an entry point reached
-  by a jump are the two that need a unit written another way.
+- **`GO TO` in every form, the arithmetic `IF`, and alternate returns.**
+  Begun: the unconditional `GO TO`, statement labels and a `DO` that ends
+  at a label are translated, which is all of the jumps a library such as
+  MINPACK has. Left are the computed and the assigned `GO TO`, the
+  arithmetic `IF`, `ERR=` and `END=`, alternate returns, and an entry
+  point reached by a jump. A jump into a block was found in none of the
+  libraries counted, and is refused.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
 - **`COMPLEX`**, its constants and its arithmetic.

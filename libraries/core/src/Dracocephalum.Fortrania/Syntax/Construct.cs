@@ -26,9 +26,18 @@ internal abstract record Construct
     /// <param name="End">The <c>END IF</c>.</param>
     public sealed record If(IReadOnlyList<IfBranch> Branches, ParsedStatement End) : Construct;
 
-    /// <summary>A loop from its <c>DO</c> to its <c>END DO</c>.</summary>
+    /// <summary>A loop from its <c>DO</c> to its <c>END DO</c>, or to the labelled statement the <c>DO</c> names.</summary>
     /// <param name="Header">The opening statement: <see cref="Statement.Do"/> or <see cref="Statement.DoWhile"/>.</param>
     /// <param name="Body">What the loop repeats, which may be nothing.</param>
-    /// <param name="End">The <c>END DO</c>.</param>
-    public sealed record Loop(ParsedStatement Header, IReadOnlyList<Construct> Body, ParsedStatement End) : Construct;
+    /// <param name="End">The <c>END DO</c>, or the labelled statement the loop ends at.</param>
+    public sealed record Loop(ParsedStatement Header, IReadOnlyList<Construct> Body, ParsedStatement End) : Construct
+    {
+        /// <summary>
+        /// Gets a value indicating whether the loop ends at a labelled
+        /// statement and not at an <c>END DO</c>. Its last statement is then
+        /// run on every turn: it is the last of <see cref="Body"/>, and
+        /// <see cref="End"/> is that same statement.
+        /// </summary>
+        public bool EndsAtLabel => Header.Statement is Statement.Do { EndLabel: not null } or Statement.DoWhile { EndLabel: not null };
+    }
 }

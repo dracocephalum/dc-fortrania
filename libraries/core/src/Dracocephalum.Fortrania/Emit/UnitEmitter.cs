@@ -189,6 +189,7 @@ internal sealed partial class UnitEmitter
         _parameters = parameters;
         _result = isFunction ? _table.Find(name)! : null;
 
+        FindLabels(statements);
         Write(statements, _result);
         if (isLast)
         {
