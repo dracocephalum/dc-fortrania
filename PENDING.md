@@ -508,7 +508,7 @@ rest of the reference sources and for other programs:
   both a file and a unit.
 - The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
 - In formats: `G`, `T`, `TL` and `TR`, `BN` and `BZ`, `S`, `SP` and
-  `SS`, and a scale factor with `F`. The runtime gives a format error for
+  `SS`, a scale factor with `F`, and `ES` and `EN` of Fortran 90. The runtime gives a format error for
   each. In this order, by how often the `FORMAT` statements of the
   libraries' test programs and of the validation suite have them: `G`
   in some 600 of 9,100, then `T`, `BN` and `BZ` and `S`, each in fewer
@@ -2064,11 +2064,9 @@ each of these is reported as unsupported and never translated by guess:
   one size any of them names is `COMPLEX*16`.
 - **More of the small forms of Fortran 90**, taken as `DESIGN.md`,
   *Small forms of later Fortran are taken where they are simple and
-  change nothing*, says. Next the functions that libraries otherwise in
-  FORTRAN 77 call: `LEN_TRIM`, `CEILING`, `HUGE` and `EXPONENT`, in 13
-  files of the largest library and one of BLAS. Not taken, because they
-  are not simple, and left to the stage of that language: `RECURSIVE`,
-  in 36 files of that library; `INTENT` and `::` in declarations; a
+  change nothing*, says. Not taken, because they are not simple, and
+  left to the stage of that language: `RECURSIVE`, in 36 files of the
+  largest library; `INTENT` and `::` in declarations; a
   section of an array, `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array
   constructors; and lines for the C preprocessor.
 - Tab-form source.

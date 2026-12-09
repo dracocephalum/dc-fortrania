@@ -6,8 +6,10 @@ namespace Dracocephalum.Fortrania.Analysis;
 /// <summary>
 /// The functions the language supplies, generic and specific names alike:
 /// those of FORTRAN 77, the bit functions of MIL-STD-1753, which every
-/// compiler since has carried and the reference sources use, and the names
-/// compilers give the functions of the complex type of double precision.
+/// compiler since has carried and the reference sources use, the names
+/// compilers give the functions of the complex type of double precision,
+/// and a few functions of Fortran 90 that libraries otherwise written in
+/// FORTRAN 77 call.
 /// </summary>
 internal static class Intrinsics
 {
@@ -26,6 +28,16 @@ internal static class Intrinsics
     private static readonly DataType[] CZ = [DataType.Complex, DataType.DoubleComplex];
     private static readonly DataType[] Numeric =
         [DataType.Integer, DataType.Real, DataType.DoublePrecision, DataType.Complex, DataType.DoubleComplex];
+
+    // The names FORTRAN 77 does not have. A program of that language may
+    // have a procedure of its own under one of them, and need not say so.
+    private static readonly FrozenSet<string> Later = new[]
+    {
+        "DREAL", "DCMPLX", "CDABS", "ZABS", "DIMAG", "DCONJG", "ZSQRT", "CDSQRT", "ZEXP", "CDEXP", "ZLOG", "CDLOG",
+        "ZSIN", "CDSIN", "ZCOS", "CDCOS",
+        "IOR", "IAND", "IEOR", "NOT", "ISHFT", "ISHFTC", "IBITS", "BTEST", "IBSET", "IBCLR",
+        "LEN_TRIM", "CEILING", "FLOOR", "EXPONENT", "HUGE", "TINY", "EPSILON", "RADIX", "DIGITS", "MINEXPONENT", "MAXEXPONENT",
+    }.ToFrozenSet(StringComparer.Ordinal);
 
     // Name, fewest and most arguments, the types the arguments may have, and
     // the result; a null result is the type of the arguments.
@@ -155,9 +167,25 @@ internal static class Intrinsics
         new("BTEST", 2, 2, I, DataType.Logical),
         new("IBSET", 2, 2, I, null),
         new("IBCLR", 2, 2, I, null),
+
+        // Of Fortran 90. Those that ask about a type are NumericInquiry's.
+        new("LEN_TRIM", 1, 1, Text, DataType.Integer),
+        new("CEILING", 1, 1, RD, DataType.Integer),
+        new("FLOOR", 1, 1, RD, DataType.Integer),
+        new("EXPONENT", 1, 1, RD, DataType.Integer),
+        new("HUGE", 1, 1, IRD, null),
+        new("TINY", 1, 1, RD, null),
+        new("EPSILON", 1, 1, RD, null),
+        new("RADIX", 1, 1, IRD, DataType.Integer),
+        new("DIGITS", 1, 1, IRD, DataType.Integer),
+        new("MINEXPONENT", 1, 1, RD, DataType.Integer),
+        new("MAXEXPONENT", 1, 1, RD, DataType.Integer),
     }.ToFrozenDictionary(intrinsic => intrinsic.Name, StringComparer.Ordinal);
 
     public static bool Contains(string name) => Table.ContainsKey(name);
 
     public static Intrinsic? Find(string name) => Table.GetValueOrDefault(name);
+
+    /// <summary>Tells whether a name is a function here and none of FORTRAN 77.</summary>
+    public static bool IsLaterThanFortran77(string name) => Later.Contains(name);
 }

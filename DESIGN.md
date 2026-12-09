@@ -1547,6 +1547,21 @@ the stage of that language.
   source gives it: blanks mean nothing, so the lexer reads `8E1`, a
   number, and the parser takes it apart again into the length and the
   name.
+- **A few functions of Fortran 90**: `LEN_TRIM`, `CEILING`, `FLOOR`,
+  `EXPONENT`, and those that ask about a numeric type, `HUGE`, `TINY`,
+  `EPSILON`, `RADIX`, `DIGITS`, `MINEXPONENT` and `MAXEXPONENT`. One
+  that asks about a type does not evaluate its argument, which may be a
+  whole array, and its answer is a constant: it may stand in a
+  `PARAMETER` statement or in a bound, and is written as a literal.
+- **A name that is such a function and a procedure of the translation
+  both is refused until the unit says which it means.** Here a program
+  of FORTRAN 77 could mean something else: it may have a `FLOOR` of its
+  own and reference it with no declaration, since its language has no
+  function of that name. A unit that does is told to declare the name
+  `EXTERNAL` or `INTRINSIC`. The same holds for every function here that
+  FORTRAN 77 does not have, the bit functions and the names of double
+  precision complex among them. A name declared as an array or a
+  variable was never in question.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as
