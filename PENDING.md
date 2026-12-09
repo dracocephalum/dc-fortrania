@@ -1997,6 +1997,12 @@ each of these is reported as unsupported and never translated by guess:
   allow and FORTRAN 77 does not. The reference sources have none.
 - An include file that holds an executable statement or an `ENTRY`. Every
   include file of the reference sources holds declarations alone.
+- A type of a size other than `INTEGER*4`, `LOGICAL*4`, `REAL*4`,
+  `REAL*8` and `COMPLEX*8`. The number of bytes after a type is no part
+  of FORTRAN 77 and is in nearly every library; those five name a type
+  the language has and are taken as it, and any other is refused with
+  its line, `COMPLEX*16` until the complex type of double precision is
+  built.
 - A name starting with `E` or `D` directly after a length, as in
   `REAL*8 E1`, which the lexer reads as a number.
 - Tab-form source.

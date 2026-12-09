@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dracocephalum.Fortrania.Syntax;
 
 namespace Dracocephalum.Fortrania.Analysis;
@@ -399,7 +400,40 @@ internal static partial class SymbolTableBuilder
                 throw location.Error($"{entry.Name} is given a type twice.");
             }
 
-            entry.DeclaredType = type;
+            entry.DeclaredType = WithSizeAsType(type, entry.Name, location);
+        }
+
+        // A number after a type that is not CHARACTER, REAL*8, is how many
+        // bytes a value takes, which compilers of the time added to the
+        // language and the libraries use. It names one of the types the
+        // language has or it is refused: taken for nothing, REAL*8 would
+        // be single precision.
+        private static TypeSpecification WithSizeAsType(TypeSpecification type, string name, SourceLocation location)
+        {
+            if (type.Type == DataType.Character || type.Length is null)
+            {
+                return type;
+            }
+
+            var size = type.Length.Value is Expression.Literal { Type: DataType.Integer } literal
+                ? int.Parse(literal.Text, CultureInfo.InvariantCulture)
+                : throw location.Error($"{name} is given a length, and its type is not CHARACTER; only a number of bytes, as in REAL*8, may follow such a type.");
+
+            DataType? sized = (type.Type, size) switch
+            {
+                (DataType.Integer, 4) => DataType.Integer,
+                (DataType.Logical, 4) => DataType.Logical,
+                (DataType.Real, 4) => DataType.Real,
+                (DataType.Real, 8) => DataType.DoublePrecision,
+                (DataType.Complex, 8) => DataType.Complex,
+                _ => null,
+            };
+
+            var keyword = type.Type == DataType.DoublePrecision ? "DOUBLE PRECISION" : type.Type.ToString().ToUpperInvariant();
+            return sized is { } known
+                ? new TypeSpecification(known, null)
+                : throw location.Error(
+                    $"{name} is declared {keyword}*{size}, which is not supported: INTEGER*4, LOGICAL*4, REAL*4, REAL*8 and COMPLEX*8 are.");
         }
 
         private void SetDimensions(Draft entry, IReadOnlyList<DimensionBound> dimensions, SourceLocation location)
