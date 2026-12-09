@@ -54,7 +54,9 @@ the reference sources happen never to use.
   what FORTRAN 77 allows is what the target language allows*.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
-- **`COMPLEX`**, its constants and its arithmetic.
+- **`COMPLEX`**, its constants and its arithmetic. Next: it stops more of
+  the libraries than anything else left. `PENDING.md`, *`COMPLEX`: two
+  reals side by side, and the reference compiler's arithmetic*.
 - **`FORMAT` statements, Hollerith constants, tab-form source**, and the
   input and output not built yet.
 - **A procedure of the language passed as an argument**, and the smaller

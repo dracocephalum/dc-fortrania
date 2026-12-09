@@ -6,7 +6,8 @@ Everywhere else the aim is the same behaviour, and a difference not listed
 here is a fault.
 
 The list is the whole of them. A change that makes another adds its row in
-the same change. [`PENDING.md`](PENDING.md), *A setting for each variance
+the same change. The last section is of another kind: where a result is
+one of several that are all right, and which is used. [`PENDING.md`](PENDING.md), *A setting for each variance
 from the reference compiler*, has what is to become of the rows below: each
 is to get a setting that turns the reference's behaviour back on, when a
 program is met that needs it.
@@ -65,3 +66,28 @@ variance from the reference compiler*, has what this is for.
 The layout of a file is the same from both: the counts around an
 unformatted record in sequence, a record of text by number filled with
 blanks and ended by nothing, and a file of the other byte order.
+
+## Where a result is one of several
+
+The standard for floating-point arithmetic fixes what addition,
+subtraction, multiplication, division and a square root give, to the last
+bit. It fixes nothing so for a function, a sine or a hypotenuse, and
+leaves a compiler free in how it puts the fixed operations together. So
+two right implementations of one program may print different last digits.
+Here the aim is the reference compiler's digits, without optimization,
+and each row is a place where another choice was at hand, with what was
+measured. None of them is a fault of either side.
+
+Each is also a candidate for a setting: a caller may want the more
+exact choice, or the faster one, over the reference compiler's digits.
+None has one yet; [`PENDING.md`](PENDING.md), *A setting for each variance
+from the reference compiler*, is where they are planned.
+
+| Where | The choices | Used here | Measured |
+|---|---|---|---|
+| The functions of the language on real values: `SIN`, `EXP`, `LOG` and the rest | each system's mathematical library, which differ from one another in the last digit | the library of the system the program runs on, which is also what the reference compiler's program calls there | of 8,604 values a library of the translated kind printed, 491 differed between Windows and Linux, 508 between Windows and FreeBSD, and 763 between Linux and FreeBSD, on every system the same as the reference compiler's |
+| A product and a sum, `A * B + C` | two rounded steps, or one where the processor has the instruction | two steps, always | the reference compiler at `-O2`, on a system whose compiler targets such a processor, differed from itself without optimization in 6,074 of the 8,604; it is told not to, for the comparison |
+| A loop over an array | one element at a time in the order written, or several at once, which for a sum changes the order and for a function calls another routine of the library | one at a time, in the order written | the same run: 162 of the 8,604 still differed with the first row's choice alone taken away |
+| `ABS` of a complex value of double precision | the square root of the sum of the squares; or a hypotenuse scaled against overflow and rounded correctly, which the platform has | the first, as the reference compiler's library on Windows gives it. Not built yet | 361 of 4,000 pairs differed between the two in the last digit, and none between the first and the reference compiler. Not measured: operands near the largest and smallest numbers, and other systems |
+| `ABS` of a complex value of single precision | worked out in single precision; or in double precision and rounded | the second, for the same reason. Not built yet | 337 of 4,000 differed between the two, and none between the second and the reference compiler |
+| A complex quotient | the plain formula, which overflows where a square of the divisor's parts does; or scaling by the larger part first | scaling, as the reference compiler does in line. Not built yet | the same bits as the reference compiler for 4,000 quotients in each precision |
