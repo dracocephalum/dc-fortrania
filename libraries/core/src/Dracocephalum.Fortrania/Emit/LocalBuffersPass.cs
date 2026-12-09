@@ -296,10 +296,13 @@ internal static class LocalBuffersPass
 
     private static TreeExpression Group(TreeExpression address) => address is TreeExpression.Sum ? new TreeExpression.Grouped(address) : address;
 
+    // The bytes of one element, by the type it is declared with: a complex
+    // value is twice its parts, and what is left is double precision.
     private static long ElementBytes(TreeStatement.Declare buffer) => ((TreeExpression.StackAllocation)buffer.Value).Type switch
     {
         "byte" => 1,
         "int" or "float" => 4,
+        "FortranDoubleComplex" => 16,
         _ => 8,
     };
 }
