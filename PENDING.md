@@ -1983,9 +1983,8 @@ each of these is reported as unsupported and never translated by guess:
   and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
-- Of `COMPLEX`, the later steps: a power whose exponent is no integer,
-  `SQRT`, `EXP`, `LOG`, `SIN` and `COS` of a complex value, input and
-  output as text, `DATA` and `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
+- Of `COMPLEX`, the last step: input and output as text, `DATA` and
+  `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
   side by side, and the reference compiler's arithmetic*, below, has the
   steps.
 - A function of the language passed as an argument.
@@ -2178,7 +2177,7 @@ compilers all took and a rule of their authors' own.
 
 ## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
 
-The first three of the steps below are built, and the rest is the next part of
+The first four of the steps below are built, and the rest is the next part of
 `ROADMAP.md`, *All of FORTRAN 77*. Of the
 libraries read for the jumps it is what stops the most: some 500 files of
 LAPACK, 60 of BLAS, 70 of LINPACK and one of FFTPACK, where two thirds of
@@ -2226,15 +2225,17 @@ reference compiler's:
    libraries use. Built, with `DREAL` and `INT` of a complex value:
    `DESIGN.md`, *A complex value is one of two types of the runtime's*.
 3. **A complex value with a real or an integer one** in one expression,
-   and a complex value raised to an integer power. Built. A power whose
-   exponent is real or complex goes with the functions of the next
-   step, which it is made of.
+   and a complex value raised to an integer power. Built.
 4. **The functions**, `SQRT`, `EXP`, `LOG`, `SIN` and `COS` of a complex
    value, which the libraries have in a handful of places. The reference
    compiler calls its C library for each and the platform has no door to
-   that, so these are written from the real functions and are expected
-   to differ in the last digit; each difference found goes to
-   `VARIANCES.md`.
+   that, so these are written from the real functions. Built, with a
+   power whose exponent is no integer. They were expected to differ in
+   the last digit and on Windows do not: `DESIGN.md`, *A complex value
+   is one of two types of the runtime's*, and `VARIANCES.md`, *Where a
+   result is one of several*. Not measured: values near the largest and
+   the smallest numbers, where the C library takes care these formulas
+   do not, and any other system.
 5. **Input and output of a complex value**, two numbers to a value, and
    `DATA` and `EQUIVALENCE` with one.
 

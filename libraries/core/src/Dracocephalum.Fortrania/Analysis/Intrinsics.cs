@@ -20,7 +20,7 @@ internal static class Intrinsics
     private static readonly DataType[] Text = [DataType.Character];
     private static readonly DataType[] RD = [DataType.Real, DataType.DoublePrecision];
     private static readonly DataType[] IRD = [DataType.Integer, DataType.Real, DataType.DoublePrecision];
-    private static readonly DataType[] RDC = [DataType.Real, DataType.DoublePrecision, DataType.Complex];
+    private static readonly DataType[] RDC = [DataType.Real, DataType.DoublePrecision, DataType.Complex, DataType.DoubleComplex];
     private static readonly DataType[] IRDC = [DataType.Integer, DataType.Real, DataType.DoublePrecision, DataType.Complex];
     private static readonly DataType[] Z = [DataType.DoubleComplex];
     private static readonly DataType[] CZ = [DataType.Complex, DataType.DoubleComplex];
@@ -101,22 +101,32 @@ internal static class Intrinsics
         new("SQRT", 1, 1, RDC, null),
         new("DSQRT", 1, 1, D, null),
         new("CSQRT", 1, 1, C, null),
+        new("ZSQRT", 1, 1, Z, null),
+        new("CDSQRT", 1, 1, Z, null),
         new("EXP", 1, 1, RDC, null),
         new("DEXP", 1, 1, D, null),
         new("CEXP", 1, 1, C, null),
+        new("ZEXP", 1, 1, Z, null),
+        new("CDEXP", 1, 1, Z, null),
         new("LOG", 1, 1, RDC, null),
         new("ALOG", 1, 1, R, null),
         new("DLOG", 1, 1, D, null),
         new("CLOG", 1, 1, C, null),
+        new("ZLOG", 1, 1, Z, null),
+        new("CDLOG", 1, 1, Z, null),
         new("LOG10", 1, 1, RD, null),
         new("ALOG10", 1, 1, R, null),
         new("DLOG10", 1, 1, D, null),
         new("SIN", 1, 1, RDC, null),
         new("DSIN", 1, 1, D, null),
         new("CSIN", 1, 1, C, null),
+        new("ZSIN", 1, 1, Z, null),
+        new("CDSIN", 1, 1, Z, null),
         new("COS", 1, 1, RDC, null),
         new("DCOS", 1, 1, D, null),
         new("CCOS", 1, 1, C, null),
+        new("ZCOS", 1, 1, Z, null),
+        new("CDCOS", 1, 1, Z, null),
         new("TAN", 1, 1, RD, null),
         new("DTAN", 1, 1, D, null),
         new("ASIN", 1, 1, RD, null),
