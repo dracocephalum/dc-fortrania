@@ -45,7 +45,7 @@ internal static class UnitSummarizer
         var arguments = parameters
             .Select(parameter => Describe(table.Find(parameter)!, reach) with { Shape = collector.FindShape(parameter) })
             .ToList();
-        return new ProcedureInterface(name, result, arguments, entry.Source.Line);
+        return new ProcedureInterface(name, result, arguments, entry.Source.Line) { AlternateReturns = entry.Statement.AlternateReturns() };
     }
 
     private static DummyArgument Describe(Symbol symbol, Reach reach)
@@ -206,7 +206,10 @@ internal static class UnitSummarizer
                     Collect(assignment.Value, at);
                     break;
                 case Statement.Call call:
-                    CollectCall(table.Find(call.Name)!, null, call.Arguments, at);
+                    CollectCall(table.Find(call.Name)!, null, call.Arguments, at, call.ReturnLabels.Count);
+                    break;
+                case Statement.Return { Alternate: { } alternate }:
+                    Collect(alternate, at);
                     break;
                 case Statement.BlockIf block:
                     Collect(block.Condition, at);
@@ -342,13 +345,13 @@ internal static class UnitSummarizer
 
         // A call, or a reference to a function that is not the language's
         // own. A variable passed is in the hands of the procedure called.
-        private void CollectCall(Symbol procedure, DataType? resultType, IReadOnlyList<Expression> arguments, SourceLocation at)
+        private void CollectCall(Symbol procedure, DataType? resultType, IReadOnlyList<Expression> arguments, SourceLocation at, int returnLabels = 0)
         {
             // What a dummy argument stands for is known only where the unit
             // itself is called, so such a call is no call site.
             if (!procedure.IsDummyArgument && _listsCalls)
             {
-                Calls.Add(new CallSite(procedure.Name, resultType, [.. arguments.Select(argument => Describe(argument, at))], at.Line));
+                Calls.Add(new CallSite(procedure.Name, resultType, [.. arguments.Select(argument => Describe(argument, at))], at.Line) { ReturnLabels = returnLabels });
             }
 
             if (procedure.IsDummyArgument && _listsCalls)

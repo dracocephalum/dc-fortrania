@@ -122,6 +122,10 @@ internal sealed partial class UnitEmitter
                 _body.Add(new TreeStatement.Assign(target.Node, StoredNode(Value(assignment.Value), target.Type)));
                 break;
 
+            case Statement.Call { ReturnLabels.Count: > 0 } call:
+                WriteCallWithReturnLabels(call);
+                break;
+
             case Statement.Call call:
                 _body.Add(new TreeStatement.Evaluate(InvocationNode(call.Name, call.Arguments)));
                 break;
@@ -153,8 +157,8 @@ internal sealed partial class UnitEmitter
                 WriteAssignedJump(jump);
                 break;
 
-            case Statement.Return:
-                _body.Add(result is null ? new TreeStatement.Return(null) : MakeReturn(result));
+            case Statement.Return returning:
+                _body.Add(result is null ? MakeReturn(returning) : MakeReturn(result));
                 break;
 
             case Statement.Stop stop:

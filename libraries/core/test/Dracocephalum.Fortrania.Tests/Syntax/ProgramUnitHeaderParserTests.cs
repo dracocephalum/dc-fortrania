@@ -36,7 +36,7 @@ public class ProgramUnitHeaderParserTests
     [InlineData("PROGRAM A ( X )")]
     [InlineData("SUBROUTINE")]
     [InlineData("SUBROUTINE S ( A,")]
-    [InlineData("SUBROUTINE S ( A, * )")]
+    [InlineData("INTEGER FUNCTION F ( A, * )")]
     [InlineData("SUBROUTINE S ( A ) B")]
     [InlineData("SUBROUTINE S ( 1 )")]
     [InlineData("FUNCTION ( X )")]

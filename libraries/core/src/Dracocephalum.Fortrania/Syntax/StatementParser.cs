@@ -314,17 +314,32 @@ internal static class StatementParser
     {
         var reader = SplitKeyword(statement, "CALL");
 
-        // A subroutine name with its arguments is written like a function
-        // reference, and without any like a plain name.
-        var called = reader.ParseVariable();
-        reader.ExpectEnd();
-
-        return called switch
+        // A subroutine's name, and then or not its arguments in
+        // parentheses. An asterisk and a label among them is no value: it
+        // is where an alternate return of the subroutine comes back to.
+        var name = reader.ReadName("A subroutine name and its arguments are expected after CALL.");
+        var arguments = new List<Expression>();
+        var labels = new List<int>();
+        if (reader.TryRead(TokenKind.LeftParenthesis) && !reader.TryRead(TokenKind.RightParenthesis))
         {
-            Expression.Name name => new Statement.Call(name.Identifier, []),
-            Expression.Reference reference => new Statement.Call(reference.Identifier, reference.Arguments),
-            _ => throw reader.Fail("A subroutine name and its arguments are expected after CALL."),
-        };
+            do
+            {
+                if (reader.TryRead(TokenKind.Star))
+                {
+                    labels.Add(reader.TryReadTargetLabel() ?? throw reader.Fail("A statement label is expected after the asterisk of an alternate return."));
+                }
+                else
+                {
+                    arguments.Add(reader.ParseExpression());
+                }
+            }
+            while (reader.TryRead(TokenKind.Comma));
+
+            reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the arguments of a CALL.");
+        }
+
+        reader.ExpectEnd();
+        return new Statement.Call(name, arguments) { ReturnLabels = labels };
     }
 
     // "IF ( condition ) THEN" and "ELSE IF ( condition ) THEN".
@@ -476,12 +491,15 @@ internal static class StatementParser
 
     private static Statement.Return ParseReturn(TokenizedStatement statement)
     {
-        if (statement.Tokens.Count != 1 || statement.GetText(statement.Tokens[0]) is not "RETURN")
+        var reader = SplitKeyword(statement, "RETURN");
+        if (reader.IsAtEnd)
         {
-            throw new FortranSyntaxException(statement.Source.Line, "An alternate RETURN is not supported yet.");
+            return new Statement.Return();
         }
 
-        return new Statement.Return();
+        var alternate = reader.ParseExpression();
+        reader.ExpectEnd();
+        return new Statement.Return { Alternate = alternate };
     }
 
     // For a statement that is one word and nothing else.
@@ -537,24 +555,33 @@ internal static class StatementParser
         }
 
         var name = reader.ReadName("The name of the function is expected.");
-        return new Statement.Function(returnType, name, ParseParameters(reader));
+        var (parameters, alternateReturns) = ParseParameters(reader);
+        return alternateReturns == 0
+            ? new Statement.Function(returnType, name, parameters)
+            : throw reader.Fail("A function takes no alternate return: an asterisk is a dummy argument of a subroutine alone.");
     }
 
     // A dummy argument list to the end of the statement; a procedure with no
     // arguments may leave the parentheses out.
-    private static List<string> ParseParameters(Reader reader)
+    // The dummy arguments by name, and how many asterisks stand among
+    // them: each is an alternate return, which has no name and takes no
+    // value.
+    private static (List<string> Parameters, int AlternateReturns) ParseParameters(Reader reader)
     {
         var parameters = new List<string>();
+        var alternateReturns = 0;
         if (reader.TryRead(TokenKind.LeftParenthesis) && !reader.TryRead(TokenKind.RightParenthesis))
         {
             do
             {
                 if (reader.TryRead(TokenKind.Star))
                 {
-                    throw reader.Fail("An alternate-return dummy argument is not supported yet.");
+                    alternateReturns++;
                 }
-
-                parameters.Add(reader.ReadName("The name of a dummy argument is expected."));
+                else
+                {
+                    parameters.Add(reader.ReadName("The name of a dummy argument is expected."));
+                }
             }
             while (reader.TryRead(TokenKind.Comma));
 
@@ -562,26 +589,27 @@ internal static class StatementParser
         }
 
         reader.ExpectEnd();
-        return parameters;
+        return (parameters, alternateReturns);
     }
 
-    private static (string Name, List<string> Parameters) ParseProcedureHeader(TokenizedStatement statement, string keyword)
+    private static (string Name, List<string> Parameters, int AlternateReturns) ParseProcedureHeader(TokenizedStatement statement, string keyword)
     {
         var reader = SplitKeyword(statement, keyword);
         var name = reader.ReadName($"A name is expected after {keyword}.");
-        return (name, ParseParameters(reader));
+        var (parameters, alternateReturns) = ParseParameters(reader);
+        return (name, parameters, alternateReturns);
     }
 
     private static Statement.Subroutine ParseSubroutine(TokenizedStatement statement)
     {
-        var (name, parameters) = ParseProcedureHeader(statement, "SUBROUTINE");
-        return new Statement.Subroutine(name, parameters);
+        var (name, parameters, alternateReturns) = ParseProcedureHeader(statement, "SUBROUTINE");
+        return new Statement.Subroutine(name, parameters) { AlternateReturns = alternateReturns };
     }
 
     private static Statement.Entry ParseEntry(TokenizedStatement statement)
     {
-        var (name, parameters) = ParseProcedureHeader(statement, "ENTRY");
-        return new Statement.Entry(name, parameters);
+        var (name, parameters, alternateReturns) = ParseProcedureHeader(statement, "ENTRY");
+        return new Statement.Entry(name, parameters) { AlternateReturns = alternateReturns };
     }
 
     private static Statement.Read ParseRead(TokenizedStatement statement)

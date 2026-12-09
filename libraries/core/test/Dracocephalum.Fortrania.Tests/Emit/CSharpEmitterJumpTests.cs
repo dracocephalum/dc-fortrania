@@ -220,6 +220,63 @@ public class CSharpEmitterJumpTests
             }
         """;
 
+    private const string AlternateReturns =
+        """
+              PROGRAM ALTRET
+              INTEGER I, N
+        C     Each way back out of a subroutine with two alternate returns.
+              N = 0
+              DO 40 I = 1, 4
+                 CALL CHECK ( I, *10, *20 )
+                 N = N + 1
+                 GO TO 40
+           10    N = N + 10
+                 GO TO 40
+           20    N = N + 100
+           40 CONTINUE
+              PRINT '(A,I6)', 'checked', N
+        C     A number that counts to no label comes back the plain way.
+              N = 0
+              CALL PICK ( 0, *50, *50 )
+              N = N + 1
+              CALL PICK ( 3, *50, *50 )
+              N = N + 1
+              CALL PICK ( 2, *50, *60 )
+           50 N = N + 10
+           60 PRINT '(A,I6)', 'picked', N
+        C     An entry with one label, into the same subroutine.
+              N = 0
+              CALL ONLY ( 5, *70 )
+              N = N + 1
+           70 CALL ONLY ( -5, *80 )
+              N = N + 10
+           80 PRINT '(A,I6)', 'entered', N
+        C     Under a logical IF, and the labels between ordinary arguments.
+              N = 0
+              IF ( N .EQ. 0 ) CALL MIXED ( *90, N, *100, 7 )
+              N = N + 1
+           90 N = N + 10
+          100 PRINT '(A,I6)', 'mixed', N
+              END
+              SUBROUTINE CHECK ( I, *, * )
+              INTEGER I
+              IF ( I .EQ. 2 ) RETURN 1
+              IF ( I .EQ. 3 ) RETURN 2
+              RETURN
+              ENTRY ONLY ( I, * )
+              IF ( I .LT. 0 ) RETURN 1
+              END
+              SUBROUTINE PICK ( K, *, * )
+              INTEGER K
+              RETURN K
+              END
+              SUBROUTINE MIXED ( *, N, *, K )
+              INTEGER N, K
+              N = N + K * 100
+              RETURN 2
+              END
+        """;
+
     private const string Driver =
         """
             public static string Run()
@@ -326,6 +383,53 @@ public class CSharpEmitterJumpTests
         // Assert
         translated.ShouldContain("_io.Require(_status");
         translated.ShouldContain("if (_status");
+    }
+
+    [Fact]
+    public void Run_WhenSubroutinesComeBackByAlternateReturns_ShouldPrintWhatTheReferenceCompilersProgramPrints()
+    {
+        // Arrange
+        var program = TranslatedProgram.Compile(AlternateReturns, Driver.Replace("JUMPS", "ALTRET", StringComparison.Ordinal));
+
+        // Act
+        var result = program.Run<string>("Run");
+
+        // Assert
+        result.ShouldBe(
+            """
+            checked   112
+            picked     2
+            entered     1
+            mixed   700
+
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Emit_WhenASubroutineHasAlternateReturns_ShouldGiveBackANumberAndLeaveTheAsterisksOutOfItsParameters()
+    {
+        // Act
+        var translated = string.Join("\n", TranslatedProgram.Translate(AlternateReturns));
+
+        // Assert
+        translated.ShouldContain("public int CHECK(int* i)");
+        translated.ShouldContain("public int ONLY(int* i)");
+        translated.ShouldContain("public int MIXED(int* n, int* k)");
+        translated.ShouldContain("return 2;");
+        translated.ShouldContain("return 0;");
+    }
+
+    [Theory]
+    [InlineData("      SUBROUTINE S|      CALL T ( *10 )|   10 CONTINUE|      END|      SUBROUTINE T|      END", 2)]
+    [InlineData("      SUBROUTINE S|      CALL T|      END|      SUBROUTINE T ( * )|      RETURN 1|      END", 2)]
+    [InlineData("      SUBROUTINE S|      CALL T ( *10, *10 )|   10 CONTINUE|      END|      SUBROUTINE T ( * )|      RETURN 1|      END", 2)]
+    [InlineData("      SUBROUTINE S|      CALL T ( *10 )|      END|      SUBROUTINE T ( * )|      RETURN 1|      END", 2)]
+    public void Emit_WhenACallAndItsSubroutineDisagreeOnAlternateReturns_ShouldSayWhere(string source, int line)
+    {
+        // Act & Assert
+        var exception = Should.Throw<FortranAnalysisException>(
+            () => TranslatedProgram.Translate(source.Replace('|', '\n') + "\n"));
+        exception.Line.ShouldBe(line);
     }
 
     [Fact]

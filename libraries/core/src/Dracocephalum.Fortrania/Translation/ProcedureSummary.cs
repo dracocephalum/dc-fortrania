@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Dracocephalum.Fortrania.Analysis;
 using Dracocephalum.Fortrania.Syntax;
 
@@ -20,5 +21,10 @@ internal sealed record ProcedureSummary(
 {
     /// <summary>Gives the procedure as a caller looks it up.</summary>
     /// <returns>Its interface.</returns>
-    public ProcedureInterface ToInterface() => new(Name, Result, [.. Arguments.Select(argument => argument.ToDummyArgument())], Line);
+    /// <summary>Gets how many alternate returns a subroutine takes; left out of the summary's text where it takes none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AlternateReturns { get; init; }
+
+    public ProcedureInterface ToInterface() =>
+        new(Name, Result, [.. Arguments.Select(argument => argument.ToDummyArgument())], Line) { AlternateReturns = AlternateReturns };
 }

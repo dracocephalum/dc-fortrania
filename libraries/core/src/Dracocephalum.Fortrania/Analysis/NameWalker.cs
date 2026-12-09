@@ -26,6 +26,7 @@ internal static class NameWalker
         Statement.ComputedGoTo jump => NamesIn(jump.Selector),
         Statement.ArithmeticIf test => NamesIn(test.Value),
         Statement.AssignLabel assign => [assign.Variable],
+        Statement.Return { Alternate: { } alternate } => NamesIn(alternate),
         Statement.AssignedGoTo jump => [jump.Variable],
         Statement.Do loop => NamesIn([loop.First, loop.Last, loop.Step]).Prepend(loop.Variable),
         Statement.DoWhile loop => NamesIn(loop.Condition),
