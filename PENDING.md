@@ -2061,6 +2061,16 @@ line, is decided when the count says how much of it there is.
   names is the loop's end and no label at all.
 - **A label is followed by a statement** in the target language, an
   empty one where the FORTRAN has `CONTINUE`.
+- **A computed `GO TO` as a `switch`**, where a measurement shows it is
+  worth it. It is a chain of tests today, which costs a comparison for
+  each label before the one taken; a `switch` over the places would let
+  the compiler jump by a table. Whether the just-in-time compiler already
+  makes one of such a chain is not known, so the first step is a
+  benchmark of a long list both ways, by the rule for a change made for
+  speed. Built, it is a node of the program tree of its own, and every
+  pass that walks statements, the one that keeps scalars in locals above
+  all, has to read its selector and its cases, or what it holds in a
+  local is read from memory there.
 - **Output that reads as loops** where a jump is plainly one, the last
   statement of a loop jumping to its first, is an option for later.
   Decompilers and compilers to stack machines have published ways of
