@@ -68,7 +68,16 @@ internal abstract record Statement
     /// <summary><c>CALL</c>.</summary>
     /// <param name="Name">The subroutine called, in upper case.</param>
     /// <param name="Arguments">The actual arguments, which may be none.</param>
-    public sealed record Call(string Name, IReadOnlyList<Expression> Arguments) : Statement;
+    public sealed record Call(string Name, IReadOnlyList<Expression> Arguments) : Statement
+    {
+        /// <summary>
+        /// Gets the labels the call gives for the subroutine's alternate
+        /// returns, <c>*10</c>, in order. They are no part of
+        /// <see cref="Arguments"/>: an alternate return takes no argument's
+        /// place but among its own kind.
+        /// </summary>
+        public IReadOnlyList<int> ReturnLabels { get; init; } = [];
+    }
 
     /// <summary>A block <c>IF</c>: <c>IF ( condition ) THEN</c>.</summary>
     /// <param name="Condition">The condition.</param>
@@ -135,7 +144,15 @@ internal abstract record Statement
     public sealed record ArithmeticIf(Expression Value, int Negative, int Zero, int Positive) : Statement;
 
     /// <summary><c>RETURN</c>.</summary>
-    public sealed record Return : Statement;
+    public sealed record Return : Statement
+    {
+        /// <summary>
+        /// Gets the integer expression of an alternate return,
+        /// <c>RETURN 2</c>, which says by which of the labels the caller
+        /// gave control goes back; nothing for a plain <c>RETURN</c>.
+        /// </summary>
+        public Expression? Alternate { get; init; }
+    }
 
     /// <summary><c>STOP</c>.</summary>
     /// <param name="Code">The integer or character constant written after it, or <see langword="null"/>.</param>
@@ -151,7 +168,11 @@ internal abstract record Statement
     /// <summary><c>SUBROUTINE</c>.</summary>
     /// <param name="Name">The subroutine's name, in upper case.</param>
     /// <param name="Parameters">Its dummy arguments, in order.</param>
-    public sealed record Subroutine(string Name, IReadOnlyList<string> Parameters) : Statement;
+    public sealed record Subroutine(string Name, IReadOnlyList<string> Parameters) : Statement
+    {
+        /// <summary>Gets how many alternate returns the subroutine takes: the asterisks among its dummy arguments, which <see cref="Parameters"/> leaves out.</summary>
+        public int AlternateReturns { get; init; }
+    }
 
     /// <summary><c>FUNCTION</c>.</summary>
     /// <param name="ReturnType">The type written before the keyword, or <see langword="null"/> when the result's type is declared in the body or left implicit.</param>
@@ -162,7 +183,11 @@ internal abstract record Statement
     /// <summary><c>ENTRY</c>: a further way into the subroutine or function it stands in.</summary>
     /// <param name="Name">The entry's name, in upper case.</param>
     /// <param name="Parameters">Its dummy arguments, in order, which need not be those of the enclosing procedure.</param>
-    public sealed record Entry(string Name, IReadOnlyList<string> Parameters) : Statement;
+    public sealed record Entry(string Name, IReadOnlyList<string> Parameters) : Statement
+    {
+        /// <summary>Gets how many alternate returns the entry takes: the asterisks among its dummy arguments, which <see cref="Parameters"/> leaves out.</summary>
+        public int AlternateReturns { get; init; }
+    }
 
     /// <summary><c>BLOCK DATA</c>.</summary>
     /// <param name="Name">The name of the block data subprogram, or <see langword="null"/> when it has none.</param>

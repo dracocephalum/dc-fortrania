@@ -210,7 +210,10 @@ public static partial class Translator
                                         argument.Shape)),
                                 ],
                                 source.Methods.ContainsKey(entry.Name) ? ToStackDepth(GetDepth(source, entry.Name)) : null,
-                                source.Methods.ContainsKey(entry.Name) && FindThroughDepth(source, entry.Name) is { } through ? ToStackDepth(through) : null)),
+                                source.Methods.ContainsKey(entry.Name) && FindThroughDepth(source, entry.Name) is { } through ? ToStackDepth(through) : null)
+                            {
+                                AlternateReturns = entry.AlternateReturns,
+                            }),
                     ]))
                 .ToList();
 

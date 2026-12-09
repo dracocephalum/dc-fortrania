@@ -16,4 +16,15 @@ internal static class EntryStatementExtensions
         Statement.Entry other => (other.Name, other.Parameters),
         _ => throw new ArgumentOutOfRangeException(nameof(entry)),
     };
+
+    /// <summary>
+    /// Gives how many alternate returns a <c>SUBROUTINE</c> or
+    /// <c>ENTRY</c> statement takes; a <c>FUNCTION</c> takes none.
+    /// </summary>
+    public static int AlternateReturns(this Statement entry) => entry switch
+    {
+        Statement.Subroutine subroutine => subroutine.AlternateReturns,
+        Statement.Entry other => other.AlternateReturns,
+        _ => 0,
+    };
 }

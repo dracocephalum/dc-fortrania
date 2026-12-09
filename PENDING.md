@@ -1965,10 +1965,11 @@ The translator is meant to cover the whole language in the end. What the
 reference sources do not use is left until the rest works, and until then
 each of these is reported as unsupported and never translated by guess:
 
-- Alternate returns. `GO TO` in its three forms, the arithmetic `IF`,
-  `ASSIGN`, `ERR=` and `END=`, and the labels they go to are translated.
-  *Jumps: what FORTRAN 77 allows is what the target language allows*,
-  below, has how each is to be written.
+- A subroutine with alternate returns passed as an argument, or called
+  through a dummy argument. `GO TO` in its three forms, the arithmetic
+  `IF`, `ASSIGN`, `ERR=` and `END=`, alternate returns and the labels
+  they go to are translated: `DESIGN.md`, *A jump is written as a jump,
+  and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
 - The `COMPLEX` type: a variable of it, and its arithmetic.
@@ -2103,7 +2104,7 @@ and not exact.
 - **The order of the rest**: the computed `GO TO`, which five of the
   libraries have, the arithmetic `IF`, and the assigned `GO TO` with
   `ASSIGN`, all built, and `ERR=` and `END=`, which only the validation
-  suite has. Left of what it alone has: alternate returns, and a jump
+  suite has, with alternate returns. Left of what it alone has: a jump
   between entry points.
 - **What stops the other libraries is no jump.** `COMPLEX` in BLAS,
   LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith

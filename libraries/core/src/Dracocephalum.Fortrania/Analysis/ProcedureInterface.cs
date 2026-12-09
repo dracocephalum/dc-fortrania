@@ -14,4 +14,11 @@ internal sealed record ProcedureInterface(string Name, DataType? ResultType, IRe
 {
     /// <summary>Gets a value indicating whether this is a function, referenced for its value, and not a subroutine, called.</summary>
     public bool IsFunction => ResultType is not null;
+
+    /// <summary>
+    /// Gets how many alternate returns a subroutine takes. They are no
+    /// part of <see cref="Arguments"/>; a call gives a label for each, and
+    /// the subroutine says which of them control comes back by.
+    /// </summary>
+    public int AlternateReturns { get; init; }
 }

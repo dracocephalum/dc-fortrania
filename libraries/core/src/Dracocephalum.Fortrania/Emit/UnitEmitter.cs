@@ -204,6 +204,10 @@ internal sealed partial class UnitEmitter
         {
             _body.Add(MakeReturn(_result));
         }
+        else if (_result is null && ReturnsAlternate && !EndsOnReturn(statements))
+        {
+            _body.Add(new TreeStatement.Return(Zero));
+        }
 
         // Methods are a blank line apart already, and a comment before one
         // is about it, so blank lines around such comments are left out.
@@ -215,7 +219,7 @@ internal sealed partial class UnitEmitter
 
         // The parameters are named before what stands at the top is worked
         // out, since naming one records that the method uses it.
-        var returns = _result is null ? "void" : ResultType(_result.Type!.Type);
+        var returns = _result is null ? (ReturnsAlternate ? "int" : "void") : ResultType(_result.Type!.Type);
         string[] signature = [.. Parameters(parameters, _result)];
         var declarations = Declarations();
 

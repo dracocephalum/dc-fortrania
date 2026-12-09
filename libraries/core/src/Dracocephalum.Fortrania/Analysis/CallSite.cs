@@ -14,4 +14,7 @@ internal sealed record CallSite(string Name, DataType? ResultType, IReadOnlyList
 {
     /// <summary>Gets a value indicating whether this references a function, and is not a <c>CALL</c>.</summary>
     public bool IsFunctionReference => ResultType is not null;
+
+    /// <summary>Gets how many labels the call gives for alternate returns.</summary>
+    public int ReturnLabels { get; init; }
 }

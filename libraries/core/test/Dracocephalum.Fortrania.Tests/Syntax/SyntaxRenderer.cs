@@ -38,7 +38,7 @@ internal static class SyntaxRenderer
         Statement.Equivalence equivalence =>
             $"EQUIVALENCE {string.Join("; ", equivalence.Sets.Select(set => string.Join(" = ", set.Select(Render))))}",
         Statement.Assignment assignment => $"{Render(assignment.Target)} = {Render(assignment.Value)}",
-        Statement.Call call => $"CALL {call.Name}[{RenderList(call.Arguments)}]",
+        Statement.Call call => $"CALL {call.Name}[{RenderList(call.Arguments)}]{string.Concat(call.ReturnLabels.Select(label => $" *{label}"))}",
         Statement.BlockIf block => $"IF {Render(block.Condition)} THEN",
         Statement.ElseIf block => $"ELSE IF {Render(block.Condition)} THEN",
         Statement.Else => "ELSE",
@@ -54,6 +54,7 @@ internal static class SyntaxRenderer
         Statement.AssignLabel assign => $"ASSIGN {assign.Label} TO {assign.Variable}",
         Statement.AssignedGoTo jump => jump.Labels.Count == 0 ? $"GO TO {jump.Variable}" : $"GO TO {jump.Variable}, ({string.Join(", ", jump.Labels)})",
         Statement.ArithmeticIf test => $"IF ({Render(test.Value)}) {test.Negative}, {test.Zero}, {test.Positive}",
+        Statement.Return { Alternate: { } alternate } => $"RETURN {Render(alternate)}",
         Statement.Return => "RETURN",
         Statement.Stop stop => $"STOP {Render(stop.Code)}".TrimEnd(),
         Statement.End => "END",

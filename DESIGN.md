@@ -281,6 +281,20 @@ finds one that is spelled.
   where the statement has one, and tested: above zero goes to the label
   of `ERR=`, below zero to that of `END=`. What neither answers for ends
   the program as it would without them, unless `IOSTAT` has it.
+- **A subroutine with alternate returns gives back a number, and its
+  caller tests it.** `SUBROUTINE CHECK ( X, *, * )` is a method that
+  returns `int` and has no parameter for an asterisk; `RETURN 2` is
+  `return 2;`, and a plain `RETURN` or the end of the subroutine `return
+  0;`. `CALL CHECK ( X, *10, *20 )` keeps what came back and jumps to the
+  first label for 1 and to the second for 2; any other number goes on,
+  which is what the language says of one that counts to no label. Every
+  entry of such a unit gives a number back, one that takes no label too,
+  since they are one body of statements. What crosses program units is
+  how many alternate returns a procedure takes, which a summary holds
+  only where there are some, so the summaries written before have not
+  changed. A subroutine with alternate returns is not passed as an
+  argument: the pointer it would be called through has no place for the
+  number.
 - **Measured against the reference compiler**: MINPACK, whose 23 routines
   are loops that end at labels and jumps and nothing else new, translates,
   compiles without a warning, and solves a least-squares problem and a

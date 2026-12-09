@@ -35,6 +35,9 @@ internal static partial class SymbolTableBuilder
                 case Statement.ArithmeticIf test:
                     Use(test.Value, location);
                     break;
+                case Statement.Return { Alternate: { } alternate }:
+                    Use(alternate, location);
+                    break;
                 case Statement.AssignLabel assign:
                     UseAsTarget(new Expression.Name(assign.Variable), location);
                     break;

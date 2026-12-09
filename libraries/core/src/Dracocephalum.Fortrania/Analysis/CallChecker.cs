@@ -74,6 +74,11 @@ internal static class CallChecker
             throw at.Error($"{call.Name} takes {procedure.Arguments.Count} arguments and is given {call.Arguments.Count}.");
         }
 
+        if (call.ReturnLabels != procedure.AlternateReturns)
+        {
+            throw at.Error($"{call.Name} takes {procedure.AlternateReturns} alternate returns and is given {call.ReturnLabels} labels.");
+        }
+
         for (var index = 0; index < call.Arguments.Count; index++)
         {
             var actual = call.Arguments[index];

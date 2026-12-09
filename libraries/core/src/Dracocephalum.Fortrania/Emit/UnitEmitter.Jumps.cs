@@ -29,6 +29,7 @@ internal sealed partial class UnitEmitter
     // they may hold: such a one may go to any label its variable is given.
     private Dictionary<string, SortedSet<int>> _assigned = new(StringComparer.Ordinal);
     private HashSet<string> _followed = new(StringComparer.Ordinal);
+    private bool? _returnsAlternate;
 
     // What a label is called in the translation. No FORTRAN name is
     // spelled so: a variable's is in lower case.
@@ -118,6 +119,9 @@ internal sealed partial class UnitEmitter
                 break;
             case Statement.ArithmeticIf test:
                 _jumpedTo.UnionWith([test.Negative, test.Zero, test.Positive]);
+                break;
+            case Statement.Call call:
+                _jumpedTo.UnionWith(call.ReturnLabels);
                 break;
             case Statement.AssignLabel assign:
                 if (!_assigned.TryGetValue(assign.Variable, out var given))
@@ -286,6 +290,68 @@ internal sealed partial class UnitEmitter
         [
             .. labels.Select(label => new TreeStatement.Branch(
                 new TreeExpression.Binary(TreeExpression.Operation.Equal, variable, new TreeExpression.Integer(label)),
+                [Jump(label)])),
+        ]));
+    }
+
+    // Whether the unit's subroutine gives back, as a number, which of its
+    // alternate returns it leaves by: one of its headings has an asterisk
+    // among its dummy arguments, or one of its statements is a RETURN with
+    // an expression. Every method of such a unit gives the number back, an
+    // entry that takes no label too, since they are one body of statements.
+    private bool ReturnsAlternate => _returnsAlternate ??=
+        _table.EntryPoints.Any(entry => entry.Statement.AlternateReturns() > 0) || HasAlternateReturn(_table.Unit.Body);
+
+    private static bool HasAlternateReturn(IReadOnlyList<Construct> body) => body.Any(construct => construct switch
+    {
+        Construct.Simple { Statement.Statement: Statement.Return { Alternate: not null } } => true,
+        Construct.Simple { Statement.Statement: Statement.LogicalIf { Body: Statement.Return { Alternate: not null } } } => true,
+        Construct.If block => block.Branches.Any(branch => HasAlternateReturn(branch.Body)),
+        Construct.Loop loop => HasAlternateReturn(loop.Body),
+        _ => false,
+    });
+
+    // A subroutine with alternate returns gives back a number: zero for a
+    // plain RETURN and for running off its end, and for RETURN with an
+    // expression the expression's value, which the caller reads (15.8.3).
+    // A value that counts to none of the caller's labels is a plain
+    // return there, as the language has it.
+    private TreeStatement.Return MakeReturn(Statement.Return returning)
+    {
+        if (!ReturnsAlternate)
+        {
+            return new TreeStatement.Return(null);
+        }
+
+        return new TreeStatement.Return(returning.Alternate is { } alternate ? Value(alternate).Node : Zero);
+    }
+
+    // A call that gives labels for alternate returns: the subroutine says
+    // by which of them it came back, counting from one, and anything else
+    // goes on to the next statement.
+    private void WriteCallWithReturnLabels(Statement.Call call)
+    {
+        if (_table.Find(call.Name) is { IsDummyArgument: true })
+        {
+            throw Unsupported("a call with alternate returns of a procedure that is a dummy argument");
+        }
+
+        if (FindAnywhere(call.Name) is not { } callee)
+        {
+            throw Unsupported("a call with alternate returns of a subroutine the program does not define");
+        }
+
+        if (callee.AlternateReturns != call.ReturnLabels.Count)
+        {
+            throw Fault($"{call.Name} takes {callee.AlternateReturns} alternate returns and is given {call.ReturnLabels.Count} labels.");
+        }
+
+        var back = new TreeExpression.Local(string.Create(CultureInfo.InvariantCulture, $"_return{++_tests}"));
+        _body.Add(new TreeStatement.Declare("int", back.Name, InvocationNode(call.Name, call.Arguments)));
+        _body.Add(new TreeStatement.If(
+        [
+            .. call.ReturnLabels.Select((label, index) => new TreeStatement.Branch(
+                new TreeExpression.Binary(TreeExpression.Operation.Equal, back, new TreeExpression.Integer(index + 1)),
                 [Jump(label)])),
         ]));
     }

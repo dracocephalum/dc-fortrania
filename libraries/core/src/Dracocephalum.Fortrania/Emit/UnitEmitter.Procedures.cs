@@ -176,6 +176,14 @@ internal sealed partial class UnitEmitter
             }
         }
 
+        // What is passed is called through a pointer typed by its
+        // arguments and its result, which has no place for the number a
+        // subroutine with alternate returns gives back.
+        if (target.AlternateReturns > 0)
+        {
+            throw Unsupported("a subroutine with alternate returns as an argument");
+        }
+
         var forwarder = (Name: $"_{MemberStem}_passes_{target.Name}", Type: PointerType(target.ResultType, types));
         var returns = target.ResultType is { } result ? ResultType(result) : "void";
         var owner = FindOwner(target.Name)?.QualifiedName ?? _options.ClassName;
