@@ -1965,8 +1965,8 @@ The translator is meant to cover the whole language in the end. What the
 reference sources do not use is left until the rest works, and until then
 each of these is reported as unsupported and never translated by guess:
 
-- Alternate returns, `ERR=` and `END=`. `GO TO` in its three forms, the
-  arithmetic `IF`, `ASSIGN` and the labels they go to are translated.
+- Alternate returns. `GO TO` in its three forms, the arithmetic `IF`,
+  `ASSIGN`, `ERR=` and `END=`, and the labels they go to are translated.
   *Jumps: what FORTRAN 77 allows is what the target language allows*,
   below, has how each is to be written.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
@@ -2102,8 +2102,9 @@ and not exact.
   `CONTINUE`**, are in the older three by the hundred, and are built.
 - **The order of the rest**: the computed `GO TO`, which five of the
   libraries have, the arithmetic `IF`, and the assigned `GO TO` with
-  `ASSIGN`, all built. Left is what only the validation suite has:
-  `ERR=` and `END=`, alternate returns, and a jump between entry points.
+  `ASSIGN`, all built, and `ERR=` and `END=`, which only the validation
+  suite has. Left of what it alone has: alternate returns, and a jump
+  between entry points.
 - **What stops the other libraries is no jump.** `COMPLEX` in BLAS,
   LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith
   constant passed to its error routine, each a part of *All of FORTRAN

@@ -46,11 +46,11 @@ the reference sources happen never to use.
 
 - **`GO TO` in every form, the arithmetic `IF`, and alternate returns.**
   Begun: `GO TO` in its three forms, the arithmetic `IF`, `ASSIGN`,
-  statement labels and a `DO` that ends at a label are translated, which
-  is all of the jumps the libraries counted have. Left are `ERR=` and
-  `END=`, alternate returns, and an entry point reached by a jump, which
-  only the language's validation suite has. A jump into a block was found in none of the
-  libraries counted, and is refused.
+  `ERR=` and `END=`, statement labels and a `DO` that ends at a label are
+  translated, which is more than the jumps the libraries counted have.
+  Left are alternate returns and an entry point reached by a jump, which
+  only the language's validation suite has. A jump into a block was
+  found in none of the libraries counted, and is refused.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
 - **`COMPLEX`**, its constants and its arithmetic.

@@ -133,9 +133,42 @@ internal sealed partial class UnitEmitter
             case Statement.AssignedGoTo jump:
                 _jumpedTo.UnionWith(jump.Labels);
                 break;
+            case Statement.Read { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Write { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Open { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Close { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Inquire { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Rewind { Controls: var controls }:
+                NoteJumps(controls);
+                break;
+            case Statement.Backspace { Controls: var controls }:
+                NoteJumps(controls);
+                break;
             case Statement.LogicalIf guarded:
                 NoteJumps(guarded.Body);
                 break;
+        }
+    }
+
+    // The labels the ERR= and END= of a statement of input or output name.
+    private void NoteJumps(IReadOnlyList<IOControl> controls)
+    {
+        foreach (var control in controls)
+        {
+            if (control is { Keyword: "ERR" or "END", Value: Expression.Literal { Type: DataType.Integer } label })
+            {
+                _jumpedTo.Add(int.Parse(label.Text, CultureInfo.InvariantCulture));
+            }
         }
     }
 
