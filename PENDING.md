@@ -1983,10 +1983,9 @@ each of these is reported as unsupported and never translated by guess:
   and a label as a label*.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
-- Of `COMPLEX`, all but the first step: the functions that take or give
-  a complex value, a complex value with one of another type in one
-  expression, a power, input and output as text, `DATA` and
-  `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
+- Of `COMPLEX`, the later steps: a complex value with one of another
+  type in one expression, a power, `SQRT`, `EXP`, `LOG`, `SIN` and `COS`
+  of one, input and output as text, `DATA` and `EQUIVALENCE`. Each is refused with its line. *`COMPLEX`: two reals
   side by side, and the reference compiler's arithmetic*, below, has the
   steps.
 - A function of the language passed as an argument.
@@ -2179,7 +2178,7 @@ compilers all took and a rule of their authors' own.
 
 ## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
 
-The first of the steps below is built, and the rest is the next part of
+The first two of the steps below are built, and the rest is the next part of
 `ROADMAP.md`, *All of FORTRAN 77*. Of the
 libraries read for the jumps it is what stops the most: some 500 files of
 LAPACK, 60 of BLAS, 70 of LINPACK and one of FFTPACK, where two thirds of
@@ -2208,9 +2207,11 @@ two parts are kept in registers and no call is made.
   double and rounded: none of the 4,000 differed. A scaled and correctly
   rounded hypotenuse, which the platform has, is the better answer and
   differed in 361; `VARIANCES.md`, *Where a result is one of several*,
-  has it. Not measured: operands near the largest and the smallest
-  numbers, where a sum of squares overflows and the library must do
-  otherwise, and any system but Windows.
+  has it. Where a square would overflow, or be too small to keep its
+  bits, the library still gives the same: the parts scaled by a power of
+  two, the root taken, and the result scaled back gave its bits for
+  6,000 values over the whole range. Not measured: any system but
+  Windows.
 
 **In this order**, each with a program of its own set against the
 reference compiler's:
@@ -2222,7 +2223,8 @@ reference compiler's:
 2. **What makes one and takes one apart**: `CMPLX` and `DCMPLX`, `REAL`
    and `DBLE`, `AIMAG` and `DIMAG`, `CONJG` and `DCONJG`, and `ABS`, with
    the specific names `CABS`, `CDABS` and `ZABS`. They are nearly all the
-   libraries use.
+   libraries use. Built, with `DREAL` and `INT` of a complex value:
+   `DESIGN.md`, *A complex value is one of two types of the runtime's*.
 3. **A complex value with a real or an integer one** in one expression,
    and a complex value raised to an integer power.
 4. **The functions**, `SQRT`, `EXP`, `LOG`, `SIN` and `COS` of a complex

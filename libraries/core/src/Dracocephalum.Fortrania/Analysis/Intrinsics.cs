@@ -5,8 +5,9 @@ namespace Dracocephalum.Fortrania.Analysis;
 
 /// <summary>
 /// The functions the language supplies, generic and specific names alike:
-/// those of FORTRAN 77, and the bit functions of MIL-STD-1753, which every
-/// compiler since has carried and the reference sources use.
+/// those of FORTRAN 77, the bit functions of MIL-STD-1753, which every
+/// compiler since has carried and the reference sources use, and the names
+/// compilers give the functions of the complex type of double precision.
 /// </summary>
 internal static class Intrinsics
 {
@@ -21,20 +22,28 @@ internal static class Intrinsics
     private static readonly DataType[] IRD = [DataType.Integer, DataType.Real, DataType.DoublePrecision];
     private static readonly DataType[] RDC = [DataType.Real, DataType.DoublePrecision, DataType.Complex];
     private static readonly DataType[] IRDC = [DataType.Integer, DataType.Real, DataType.DoublePrecision, DataType.Complex];
+    private static readonly DataType[] Z = [DataType.DoubleComplex];
+    private static readonly DataType[] CZ = [DataType.Complex, DataType.DoubleComplex];
+    private static readonly DataType[] Numeric =
+        [DataType.Integer, DataType.Real, DataType.DoublePrecision, DataType.Complex, DataType.DoubleComplex];
 
     // Name, fewest and most arguments, the types the arguments may have, and
     // the result; a null result is the type of the arguments.
     private static readonly FrozenDictionary<string, Intrinsic> Table = new Intrinsic[]
     {
         // Conversion.
-        new("INT", 1, 1, IRDC, DataType.Integer),
+        // REAL of a complex value of double precision is of double
+        // precision, which ResolveType knows.
+        new("INT", 1, 1, Numeric, DataType.Integer),
         new("IFIX", 1, 1, R, DataType.Integer),
         new("IDINT", 1, 1, D, DataType.Integer),
-        new("REAL", 1, 1, IRDC, DataType.Real),
+        new("REAL", 1, 1, Numeric, DataType.Real),
+        new("DREAL", 1, 1, Z, DataType.DoublePrecision),
         new("FLOAT", 1, 1, I, DataType.Real),
         new("SNGL", 1, 1, D, DataType.Real),
-        new("DBLE", 1, 1, IRDC, DataType.DoublePrecision),
-        new("CMPLX", 1, 2, IRDC, DataType.Complex),
+        new("DBLE", 1, 1, Numeric, DataType.DoublePrecision),
+        new("CMPLX", 1, 2, Numeric, DataType.Complex),
+        new("DCMPLX", 1, 2, Numeric, DataType.DoubleComplex),
         new("ICHAR", 1, 1, Text, DataType.Integer),
         new("CHAR", 1, 1, I, DataType.Character),
 
@@ -47,10 +56,12 @@ internal static class Intrinsics
         new("IDNINT", 1, 1, D, DataType.Integer),
 
         // Arithmetic. ABS of a complex value is real, which ResolveType knows.
-        new("ABS", 1, 1, IRDC, null),
+        new("ABS", 1, 1, Numeric, null),
         new("IABS", 1, 1, I, null),
         new("DABS", 1, 1, D, null),
         new("CABS", 1, 1, C, DataType.Real),
+        new("CDABS", 1, 1, Z, DataType.DoublePrecision),
+        new("ZABS", 1, 1, Z, DataType.DoublePrecision),
         new("MOD", 2, 2, IRD, null),
         new("AMOD", 2, 2, R, null),
         new("DMOD", 2, 2, D, null),
@@ -73,8 +84,10 @@ internal static class Intrinsics
         new("DMIN1", 2, Any, D, null),
         new("AMIN0", 2, Any, I, DataType.Real),
         new("MIN1", 2, Any, R, DataType.Integer),
-        new("AIMAG", 1, 1, C, DataType.Real),
-        new("CONJG", 1, 1, C, null),
+        new("AIMAG", 1, 1, CZ, DataType.Real),
+        new("DIMAG", 1, 1, Z, DataType.DoublePrecision),
+        new("CONJG", 1, 1, CZ, null),
+        new("DCONJG", 1, 1, Z, null),
 
         // Character.
         new("LEN", 1, 1, Text, DataType.Integer),

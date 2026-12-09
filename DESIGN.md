@@ -264,6 +264,21 @@ written as those of any other number are, with the type's name where
   of double precision**, which loses nothing of either. The types are
   otherwise brought together as the language has it, the later of the
   two as they are listed.
+- **A complex value is made by the type's constructor and taken apart
+  by the runtime's functions.** `CMPLX ( X, Y )` is `new
+  FortranComplex(x, y)`, each part converted to the precision of the
+  result, and `DCMPLX` the same of double precision. `AIMAG`, `CONJG`
+  and `ABS` are calls, `Aimag(z)`; `REAL`, `DBLE` and `INT` are the
+  conversion to a number, which gives the real part. A part and the
+  size of a value of double precision are of double precision under
+  the generic name too, `REAL ( Z )`, as the compilers that have the
+  type give it: FORTRAN 77, which has no such type, says nothing.
+- **`ABS` is the square root of the sum of the squares**, which is what
+  the reference compiler's library gives on Windows, to the bit. For
+  single precision it is worked out in double and rounded. For double,
+  where a square would overflow or lose bits, the parts are scaled by a
+  power of two first. `VARIANCES.md`, *Where a result is one of
+  several*, has what else it could be.
 - **What is not built is refused with its line**: `PENDING.md`,
   *`COMPLEX`: two reals side by side, and the reference compiler's
   arithmetic*.

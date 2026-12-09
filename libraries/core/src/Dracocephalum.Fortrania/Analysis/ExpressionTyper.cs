@@ -165,13 +165,14 @@ internal sealed class ExpressionTyper
             }
         }
 
-        if (intrinsic.Result is { } result)
+        // The generic functions that give a part of a complex value, or its
+        // size, give it in the precision of that value.
+        if (first.IsComplex() && intrinsic.Name is "ABS" or "AIMAG" or "REAL")
         {
-            return result;
+            return first == DataType.Complex ? DataType.Real : DataType.DoublePrecision;
         }
 
-        // The one generic function whose result is not its argument's type.
-        return intrinsic.Name is "ABS" && first == DataType.Complex ? DataType.Real : first;
+        return intrinsic.Result ?? first;
     }
 
     private DataType ResolveSubstringType(Expression.Substring substring, SourceLocation at)
