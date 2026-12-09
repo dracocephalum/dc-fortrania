@@ -229,6 +229,15 @@ used. With an integer variable and a step known when translating, a plain
 person would write. Otherwise the count is worked out first, as the language
 defines it, and counted down.
 
+**A type with a number of bytes after it names a type of the language, or
+is refused.** `REAL*8` is `DOUBLE PRECISION`, and `REAL*4`, `INTEGER*4`,
+`LOGICAL*4` and `COMPLEX*8` the types they are without the number. It is
+no part of FORTRAN 77, and the libraries of its time are full of it. A
+size the language has no type for, `INTEGER*8` or `REAL*16`, is refused
+with its line: the number was once read and dropped, which made a
+`REAL*8` variable single precision without a word, and nothing translated
+so far had one.
+
 **A loop that ends at a labelled statement is the same loop.** `DO 10 I =
 1, N` runs up to and with the statement labelled 10, on every turn, so
 that statement is the last of the loop's body and nothing is written for
