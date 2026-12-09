@@ -1,0 +1,153 @@
+using System.Globalization;
+using Dracocephalum.Fortrania.Analysis;
+using Dracocephalum.Fortrania.Syntax;
+
+namespace Dracocephalum.Fortrania.Emit;
+
+/// <content>
+/// Statement labels and the jumps to them. FORTRAN 77 lets control go to a
+/// statement of the block the jump is in or of one that encloses it, and
+/// never into a block from outside (ANSI X3.9-1978, 11.6.1.2 and 11.10.8),
+/// which is the rule C# has for <c>goto</c> and a label. So a jump is
+/// written as a jump and a label as a label, each where the FORTRAN has it.
+/// </content>
+internal sealed partial class UnitEmitter
+{
+    // The bodies around the statement being written, outermost first: the
+    // statements of the method, then the body of each block and loop that
+    // is open. A list here is the very list the unit's tree holds.
+    private readonly List<IReadOnlyList<Construct>> _enclosing = [];
+
+    // Where each label of the method being written stands, and which of
+    // them something jumps to. A label nothing jumps to is not written:
+    // C# warns of one, and most labels of a program only end a loop.
+    private Dictionary<int, LabelPlace> _labels = [];
+    private HashSet<int> _jumpedTo = [];
+
+    // What a label is called in the translation. No FORTRAN name is
+    // spelled so: a variable's is in lower case.
+    private static string GetLabelName(int label) => string.Create(CultureInfo.InvariantCulture, $"L{label}");
+
+    // Reads the labels of a method's statements before any is written, since
+    // a jump may go forward.
+    private void FindLabels(IReadOnlyList<Construct> statements)
+    {
+        _labels = [];
+        _jumpedTo = [];
+        FindLabels(statements, [statements]);
+    }
+
+    private void FindLabels(IReadOnlyList<Construct> body, IReadOnlyList<IReadOnlyList<Construct>> enclosing)
+    {
+        foreach (var construct in body)
+        {
+            switch (construct)
+            {
+                case Construct.Simple simple:
+                    Place(simple.Statement, enclosing, canBeJumpedTo: IsExecutable(simple.Statement.Statement));
+                    NoteJumps(simple.Statement.Statement);
+                    break;
+
+                case Construct.If block:
+                    for (var index = 0; index < block.Branches.Count; index++)
+                    {
+                        // Only the IF itself can be jumped to. An ELSE or an
+                        // ELSE IF cannot, from anywhere (11.6.1.2).
+                        Place(block.Branches[index].Header, enclosing, canBeJumpedTo: index == 0);
+                        FindLabels(block.Branches[index].Body, [.. enclosing, block.Branches[index].Body]);
+                    }
+
+                    // An END IF does nothing, so a jump to it from inside
+                    // the block is a jump to what follows the block.
+                    Place(block.End, enclosing, canBeJumpedTo: true);
+                    break;
+
+                case Construct.Loop loop:
+                    Place(loop.Header, enclosing, canBeJumpedTo: true);
+                    FindLabels(loop.Body, [.. enclosing, loop.Body]);
+                    if (!loop.EndsAtLabel)
+                    {
+                        // A jump to an END DO goes on to the next turn.
+                        Place(loop.End, [.. enclosing, loop.Body], canBeJumpedTo: true);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private void Place(ParsedStatement statement, IReadOnlyList<IReadOnlyList<Construct>> enclosing, bool canBeJumpedTo)
+    {
+        if (statement.Source.Label is not { } label)
+        {
+            return;
+        }
+
+        if (!_labels.TryAdd(label, new LabelPlace(statement.Source.Line, enclosing, canBeJumpedTo)))
+        {
+            throw new FortranAnalysisException(
+                statement.Source.Line,
+                null,
+                string.Create(CultureInfo.InvariantCulture, $"The label {label} is on line {_labels[label].Line} already."));
+        }
+    }
+
+    private void NoteJumps(Statement statement)
+    {
+        switch (statement)
+        {
+            case Statement.GoTo jump:
+                _jumpedTo.Add(jump.Label);
+                break;
+            case Statement.LogicalIf guarded:
+                NoteJumps(guarded.Body);
+                break;
+        }
+    }
+
+    // The label of a statement, before the statement, where something jumps
+    // to it.
+    private void WriteLabel(ParsedStatement statement)
+    {
+        if (statement.Source.Label is { } label && _jumpedTo.Contains(label))
+        {
+            _body.Add(new TreeStatement.Label(GetLabelName(label)));
+        }
+    }
+
+    private TreeStatement.GoTo Jump(int label)
+    {
+        if (!_labels.TryGetValue(label, out var place))
+        {
+            // The statements of another entry point are another method's.
+            throw _table.EntryPoints.Count > 1
+                ? Unsupported(string.Create(CultureInfo.InvariantCulture, $"a GO TO whose label, {label}, is not among the statements of its own entry point"))
+                : Fault($"GO TO {label}: no statement of the program unit has that label.");
+        }
+
+        if (!place.CanBeJumpedTo)
+        {
+            throw Fault($"GO TO {label}: the statement on line {place.Line} cannot be jumped to.");
+        }
+
+        // The label is in reach where every body around it is around the
+        // jump as well.
+        var isInReach = place.Enclosing.Count <= _enclosing.Count
+            && place.Enclosing.Select((body, depth) => ReferenceEquals(body, _enclosing[depth])).All(isSame => isSame);
+        if (!isInReach)
+        {
+            throw Unsupported(string.Create(
+                CultureInfo.InvariantCulture,
+                $"a GO TO into a block or a loop from outside it, to the label {label} on line {place.Line},"));
+        }
+
+        return new TreeStatement.GoTo(GetLabelName(label));
+    }
+
+    private FortranAnalysisException Fault(FormattableString message) =>
+        new(_line, null, message.ToString(CultureInfo.InvariantCulture));
+
+    // Where a label stands: its line, the bodies around its statement,
+    // outermost first, and whether control may go there at all.
+    private sealed record LabelPlace(int Line, IReadOnlyList<IReadOnlyList<Construct>> Enclosing, bool CanBeJumpedTo);
+}

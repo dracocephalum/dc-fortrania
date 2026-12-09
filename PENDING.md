@@ -1965,9 +1965,9 @@ The translator is meant to cover the whole language in the end. What the
 reference sources do not use is left until the rest works, and until then
 each of these is reported as unsupported and never translated by guess:
 
-- `GO TO` in every form, the arithmetic `IF`, statement labels as branch
-  targets, and alternate returns. The reference sources carry no statement
-  label at all. *Jumps: what FORTRAN 77 allows is what the target
+- The computed and the assigned `GO TO`, the arithmetic `IF`, and
+  alternate returns. The unconditional `GO TO` and the labels it goes to
+  are translated. *Jumps: what FORTRAN 77 allows is what the target
   language allows*, below, has how each is to be written.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
@@ -1975,8 +1975,7 @@ each of these is reported as unsupported and never translated by guess:
 - A function of the language passed as an argument.
 - `IMPLICIT` in any form but `IMPLICIT NONE`, `ASSIGN` and the `GO TO`
   that goes with it, and `PAUSE`.
-- A `DO` that ends at a labelled statement. Every loop in the reference
-  sources ends with `END DO`.
+
 - `FORMAT` statements. The reference sources give every format as a
   character constant.
 - Hollerith constants.
@@ -2004,10 +2003,12 @@ each of these is reported as unsupported and never translated by guess:
 
 ## Jumps: what FORTRAN 77 allows is what the target language allows
 
-Not built, and the first part of `ROADMAP.md`, *All of FORTRAN 77*. What
-follows is the ground it starts from. It is written from the language's
-standard and from what is known of the libraries, and nothing of it has
-been counted yet; the count is its first step.
+Begun, and the first part of `ROADMAP.md`, *All of FORTRAN 77*. The
+unconditional `GO TO`, the labels it goes to and a `DO` that ends at a
+labelled statement are built: `DESIGN.md`, *A jump is written as a jump,
+and a label as a label*. What follows is the ground the rest starts from,
+written from the language's standard, and below it what a count of nine
+bodies of source found.
 
 **Most of it is a jump in the target language too.** FORTRAN 77 does not
 let control pass into the range of a `DO` loop or into a block `IF` from
@@ -2065,11 +2066,37 @@ line, is decided when the count says how much of it there is.
   Decompilers and compilers to stack machines have published ways of
   doing it; none is needed for the translation to be right.
 
-**First, a count.** Once the parser takes labels, a run over a few
-libraries that says how often each form occurs with each kind of
-landing, and names every unit with a jump into a block. It decides the
-order of the work and whether the last row above is built. It is a tool
-of this repository's and writes a table, nothing more.
+**What a count found.** Eight libraries, some 2,770 program units, and
+the validation suite of the language, 318 more, were read for each form
+of jump and for where it lands. It was a script over the text and not the
+parser, tried on a file made to hold each case, so its figures are near
+and not exact.
+
+| Sources | `DO` at a label | `GO TO` | computed | arithmetic `IF` | assigned | `ERR=`, `END=`, alternate return | into a block |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| MINPACK | 161 | 178 | 0 | 0 | 0 | 0 | 0 |
+| QUADPACK | 210 | 444 | 6 | 0 | 0 | 0 | 0 |
+| BLAS | 1,726 | 0 | 0 | 0 | 0 | 0 | 0 |
+| LAPACK | 8,658 | 2,797 | 27 | 0 | 0 | 0 | 0 |
+| EISPACK | 647 | 850 | 8 | some 7 | 0 | 0 | 0 |
+| LINPACK | 886 | 2,024 | 12 | 0 | 0 | 0 | 0 |
+| FFTPACK | 272 | 128 | 0 | some 16 | 0 | 0 | 0 |
+| ODEPACK | 1,186 | 3,662 | 112 | some 10 | 2 | 0 | 0 |
+| the validation suite | 206 | 4,922 | 41 | some 8,000 | 14 | 76 | 0 |
+
+- **No jump goes into a block**, in any of them, the oldest among them.
+  So a unit written as one loop around a `switch` is not built, and such
+  a jump is refused where it stands.
+- **A loop that ends at a label is in all of them**, and nothing
+  translates without it; it came first, with the unconditional `GO TO`.
+- **Loop ends that several loops share, and loop ends that are not
+  `CONTINUE`**, are in the older three by the hundred, and are built.
+- **The order of the rest**: the computed `GO TO`, which five of the
+  libraries have; the arithmetic `IF`; the assigned `GO TO` with
+  `ASSIGN`. Then what only the validation suite has: `ERR=` and `END=`,
+  alternate returns, and a jump between entry points.
+- **The count is not kept as a tool.** It decided the order, and the
+  parser now reads what it read.
 
 **What to translate and check against.** Each has tests of its own or
 values to compare; what is listed is from memory, and each one's terms

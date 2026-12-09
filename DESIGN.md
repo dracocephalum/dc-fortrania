@@ -229,6 +229,40 @@ used. With an integer variable and a step known when translating, a plain
 person would write. Otherwise the count is worked out first, as the language
 defines it, and counted down.
 
+**A loop that ends at a labelled statement is the same loop.** `DO 10 I =
+1, N` runs up to and with the statement labelled 10, on every turn, so
+that statement is the last of the loop's body and nothing is written for
+the label itself. Loops inside one another may name one statement: it is
+the innermost one's, and each of them ends there. The statement need not
+be `CONTINUE`.
+
+**A jump is written as a jump, and a label as a label.** `GO TO 20` is
+`goto L20;`, and the statement labelled 20 has `L20: ;` before it, an empty
+statement carrying the label, since C# wants a statement after one and
+what follows may be a declaration or the end of a block. FORTRAN 77 lets
+control go to a statement of the block the jump is in or of one around it,
+and never into a block from outside (ANSI X3.9-1978, 11.6.1.2 and
+11.10.8), which is the rule C# has; so nothing is rewritten into loops for
+the code to be right, and the compiler finds a loop made of jumps as it
+finds one that is spelled.
+
+- **A label nothing jumps to is not written.** C# warns of one, and most
+  labels of a program only end a loop.
+- **A jump to the last statement of the loop it is in goes to that
+  statement**, which then runs and the loop turns: no `continue` is
+  written, and one would skip the statement.
+- **A jump to an `END IF` lands after the block**, and one to an `END DO`
+  at the end of the loop's body.
+- **A jump into a block or a loop from outside is refused**, with the
+  lines of the jump and of the label. Older code may have it; none of the
+  libraries counted in `PENDING.md` does.
+- **A label is `L` and its number.** No variable is spelled so, a
+  variable's name being in lower case.
+- **Measured against the reference compiler**: MINPACK, whose 23 routines
+  are loops that end at labels and jumps and nothing else new, translates,
+  compiles without a warning, and solves a least-squares problem and a
+  system of equations to the reference compiler's digits, every one.
+
 **FORTRAN names are written in lower case, and the methods keep their
 spelling.** A variable `STATE` becomes `state` and the subroutine `VADD`
 stays `VADD`, so no variable can meet a member of the class, the two differing

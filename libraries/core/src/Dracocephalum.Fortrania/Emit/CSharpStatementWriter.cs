@@ -26,6 +26,12 @@ internal static class CSharpStatementWriter
         TreeStatement.Return { Value: null } => "return;",
         TreeStatement.Return returned => $"return {Expression(returned.Value!)};",
         TreeStatement.Throw thrown => $"throw {Expression(thrown.Exception)};",
+
+        // C# wants a statement after a label, and the one that follows may
+        // be a declaration or the end of a block, neither of which it takes:
+        // an empty statement always serves.
+        TreeStatement.Label label => $"{label.Name}: ;",
+        TreeStatement.GoTo jump => $"goto {jump.Target};",
         TreeStatement.Evaluate or TreeStatement.Assign or TreeStatement.Declare or TreeStatement.Advance
             or TreeStatement.Increment or TreeStatement.Decrement => WriteInline(statement) + ";",
         _ => null,

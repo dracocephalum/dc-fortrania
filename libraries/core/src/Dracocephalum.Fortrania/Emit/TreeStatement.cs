@@ -55,6 +55,14 @@ internal abstract record TreeStatement
     /// <summary>An exception thrown.</summary>
     internal sealed record Throw(TreeExpression Exception) : TreeStatement;
 
+    /// <summary>A label, which the statement after it carries.</summary>
+    /// <param name="Name">The label's name.</param>
+    internal sealed record Label(string Name) : TreeStatement;
+
+    /// <summary>A jump to a label of the method.</summary>
+    /// <param name="Target">The name of the label control goes to.</param>
+    internal sealed record GoTo(string Target) : TreeStatement;
+
     /// <summary>Branches tried in order, the first whose condition holds taken; one without a condition is taken when it is reached.</summary>
     internal sealed record If(IReadOnlyList<Branch> Branches) : TreeStatement;
 

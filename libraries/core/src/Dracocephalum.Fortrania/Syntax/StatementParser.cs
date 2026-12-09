@@ -56,6 +56,7 @@ internal static class StatementParser
             StatementKind.EndIf => ExpectAlone(statement, new Statement.EndIf()),
             StatementKind.EndDo => ExpectAlone(statement, new Statement.EndDo()),
             StatementKind.Continue => ExpectAlone(statement, new Statement.Continue()),
+            StatementKind.GoTo => ParseGoTo(statement),
             StatementKind.End => ExpectAlone(statement, new Statement.End()),
             StatementKind.Program => ParseProgram(statement),
             StatementKind.Subroutine => ParseSubroutine(statement),
@@ -393,6 +394,21 @@ internal static class StatementParser
         var code = reader.IsAtEnd ? null : reader.ParseConstant();
         reader.ExpectEnd();
         return new Statement.Stop(code);
+    }
+
+    // The unconditional form alone: a label and nothing after it. The
+    // computed form opens with a parenthesis and the assigned one with a
+    // name, and both are still to come.
+    private static Statement.GoTo ParseGoTo(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "GOTO");
+        if (reader.TryReadTargetLabel() is not { } label)
+        {
+            throw reader.Fail("A computed or an assigned GO TO is not supported yet.");
+        }
+
+        reader.ExpectEnd();
+        return new Statement.GoTo(label);
     }
 
     private static Statement.Return ParseReturn(TokenizedStatement statement)
@@ -770,6 +786,11 @@ internal static class StatementParser
             TryRead(TokenKind.Comma);
             return label;
         }
+
+        // The label a statement jumps to, where one stands next.
+        public int? TryReadTargetLabel() => Current == TokenKind.IntegerLiteral
+            ? int.Parse(statement.GetText(statement.Tokens[position++]), CultureInfo.InvariantCulture)
+            : null;
 
         // The tokens not yet read, as a statement of their own.
         public TokenizedStatement TakeRest()

@@ -49,6 +49,7 @@ internal static class SyntaxRenderer
         Statement.DoWhile loop => $"DO{RenderLabel(loop.EndLabel)} WHILE {Render(loop.Condition)}",
         Statement.EndDo => "END DO",
         Statement.Continue => "CONTINUE",
+        Statement.GoTo jump => $"GO TO {jump.Label}",
         Statement.Return => "RETURN",
         Statement.Stop stop => $"STOP {Render(stop.Code)}".TrimEnd(),
         Statement.End => "END",
@@ -99,7 +100,14 @@ internal static class SyntaxRenderer
                 case Construct.Loop loop:
                     lines.Add(indent + Render(loop.Header.Statement));
                     AppendTree(lines, loop.Body, indent + "  ");
-                    lines.Add(indent + Render(loop.End.Statement));
+
+                    // One that ends at a label has its last statement in
+                    // its body, and nothing after it.
+                    if (!loop.EndsAtLabel)
+                    {
+                        lines.Add(indent + Render(loop.End.Statement));
+                    }
+
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(body));

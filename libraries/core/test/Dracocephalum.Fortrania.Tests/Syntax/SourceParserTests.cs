@@ -218,14 +218,52 @@ public class SourceParserTests
     [InlineData(3, "      SUBROUTINE S", "      DO I = 1, 3", "      ENTRY E", "      END DO", "      END")]
     [InlineData(2, "      PROGRAM P", "      ENTRY E", "      END")]
     [InlineData(2, "      X = 1", "      ENTRY E", "      END")]
-    [InlineData(2, "      SUBROUTINE S", "      DO 10 I = 1, 3", "   10 CONTINUE", "      END")]
-    [InlineData(2, "      SUBROUTINE S", "      DO 10 WHILE ( A )", "   10 CONTINUE", "      END")]
-    [InlineData(2, "      SUBROUTINE S", "      GO TO 10", "      END")]
+    [InlineData(4, "      SUBROUTINE S", "      DO 10 I = 1, 3", "      X = 1", "      END")]
+    [InlineData(3, "      SUBROUTINE S", "      DO 10 I = 1, 3", "      END DO", "      END")]
+    [InlineData(4, "      SUBROUTINE S", "      DO 10 I = 1, 3", "      IF ( A ) THEN", "   10 CONTINUE", "      END IF", "      END")]
+    [InlineData(3, "      SUBROUTINE S", "      DO 10 I = 1, 3", "   10 IF ( A ) THEN", "      END IF", "      END")]
+    [InlineData(4, "      SUBROUTINE S", "      DO 10 I = 1, 3", "      DO J = 1, 3", "   10 END DO", "      END")]
     public void Parse_WhenStructureIsBrokenOrUnsupported_ShouldThrowWithTheOffendingLine(int line, params string[] lines)
     {
         // Act & Assert
         var exception = Should.Throw<FortranSyntaxException>(() => SourceParser.Parse(Read(lines)));
         exception.Line.ShouldBe(line);
+    }
+
+    [Fact]
+    public void Parse_WhenLoopsEndAtALabelledStatement_ShouldPutItLastInTheInnermostAndCloseEachThere()
+    {
+        // Arrange
+        string[] lines =
+        [
+            "      SUBROUTINE S",
+            "      DO 10 I = 1, 3",
+            "      DO 10 J = 1, 3",
+            "   10 X = X + 1",
+            "      DO 20 WHILE ( A )",
+            "      GO TO 30",
+            "   20 CONTINUE",
+            "   30 CONTINUE",
+            "      END",
+        ];
+
+        // Act
+        var unit = SourceParser.Parse(Read(lines)).Units[0];
+
+        // Assert
+        RenderTree(unit.Body).ShouldBe(
+        [
+            "DO 10 I = 1, 3",
+            "  DO 10 J = 1, 3",
+            "    X = (Add X 1)",
+            "DO 20 WHILE A",
+            "  GO TO 30",
+            "  CONTINUE",
+            "CONTINUE",
+        ]);
+        var outer = unit.Body[0].ShouldBeOfType<Construct.Loop>();
+        outer.EndsAtLabel.ShouldBeTrue();
+        outer.End.Source.Line.ShouldBe(4);
     }
 
     [Fact]
