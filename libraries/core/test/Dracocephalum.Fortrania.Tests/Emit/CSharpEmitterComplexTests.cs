@@ -192,8 +192,9 @@ public class CSharpEmitterComplexTests
     }
 
     [Theory]
-    [InlineData("      COMPLEX Z|      Z = Z * 2.0", "between a complex value and a value of another type")]
-    [InlineData("      COMPLEX Z|      Z = Z ** 2", "a power with a complex value")]
+
+    [InlineData("      COMPLEX Z|      Z = Z ** 2.0", "a power with a complex value whose exponent is no integer")]
+    [InlineData("      COMPLEX Z|      Z = 2.0 ** Z", "a power with a complex value whose exponent is no integer")]
     [InlineData("      COMPLEX Z|      Z = SQRT ( Z )", "SQRT of a complex value")]
     [InlineData("      COMPLEX Z|      Z = CMPLX ( Z, Z )", "one of the two parts of a complex value")]
     [InlineData("      COMPLEX Z|      DATA Z / (1.0, 2.0) /|      Z = Z + Z", "DATA")]

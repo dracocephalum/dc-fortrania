@@ -319,7 +319,7 @@ public class CSharpEmitterTests
     [InlineData("      SUBROUTINE S ( N )|      CHARACTER*3000 A, B|      INTEGER N, F, I|      F ( I ) = INDEX ( A // B, 'X' ) + I|      N = F ( 1 )|      END", "Line 4: a statement function that makes a character value of more than 4096 bytes cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( C )|      CHARACTER*(*) C, F|      C = F ( )|      END", "Line 3: a CHARACTER function whose length the calling unit does not fix cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( C, N )|      INTEGER N|      CHARACTER*(N) C|      C = 'A'|      END", "Line 4: a CHARACTER length that is not constant cannot be translated yet.")]
-    [InlineData("      SUBROUTINE S|      COMPLEX Z|      Z = Z ** 2|      END", "Line 3: a power with a complex value cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S|      COMPLEX Z|      Z = Z ** 2.0|      END", "Line 3: a power with a complex value whose exponent is no integer cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( I )|      I = ISHFTC ( I, 2 )|      END", "Line 2: the intrinsic function ISHFTC cannot be translated yet.")]
     [InlineData("      SUBROUTINE S|      INTRINSIC SIN|      CALL T ( SIN )|      END", "Line 3: a function of the language as an argument cannot be translated yet.")]
     [InlineData("      SUBROUTINE S|      EXTERNAL U|      CALL T ( U )|      END", "Line 3: a procedure as an argument that the program does not define cannot be translated yet.")]

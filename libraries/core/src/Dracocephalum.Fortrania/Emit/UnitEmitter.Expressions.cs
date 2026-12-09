@@ -13,7 +13,15 @@ internal sealed partial class UnitEmitter
     private static readonly TreeExpression Zero = new TreeExpression.Integer(0);
     private static readonly TreeExpression One = new TreeExpression.Integer(1);
 
-    private static DataType Wider(DataType left, DataType right) => left > right ? left : right;
+    // The type two numbers are brought to before an operator joins them:
+    // the later of the two as the types are listed, but that a complex
+    // value and one of double precision meet as a complex value of double
+    // precision.
+    private static DataType Wider(DataType left, DataType right)
+    {
+        var (wider, narrower) = left > right ? (left, right) : (right, left);
+        return wider == DataType.Complex && narrower == DataType.DoublePrecision ? DataType.DoubleComplex : wider;
+    }
 
     // What a variable of the type holds before anything is stored in it.
     // A complex value is no number C# can write, so it is its type's default.
@@ -465,11 +473,15 @@ internal sealed partial class UnitEmitter
             _ => (TreeExpression.Operation.NotEqual, true),
         };
 
-        // A complex value meets one of its own type here; one of another
-        // type is first brought to it, which is not written yet.
+        // A complex value and one of another type are both brought to the
+        // type they meet as, and the conversion is written out: the
+        // reference compiler makes a complex value of a number and then
+        // works with the two as complex values, and so does this.
         if ((left.Type.IsComplex() || right.Type.IsComplex()) && left.Type != right.Type)
         {
-            throw Unsupported("arithmetic or a comparison between a complex value and a value of another type");
+            var common = Wider(left.Type, right.Type);
+            left = new Code(StoredNode(left, common), common);
+            right = new Code(StoredNode(right, common), common);
         }
 
         // Character values are set in order by the runtime, and the
@@ -493,9 +505,18 @@ internal sealed partial class UnitEmitter
         var value = Value(power.Left);
         var exponent = Value(power.Right);
 
+        // A complex value to an integer power is the runtime's, which
+        // multiplies as the reference compiler's library does. A square
+        // is not written out as it is for a real value: that library gives
+        // another sign to a part that is zero.
+        if (value.Type.IsComplex() && exponent.Type == DataType.Integer)
+        {
+            return new Code(new TreeExpression.Call(Runtime("Pow"), [value.Node, exponent.Node]), value.Type);
+        }
+
         if (value.Type.IsComplex() || exponent.Type.IsComplex())
         {
-            throw Unsupported("a power with a complex value");
+            throw Unsupported("a power with a complex value whose exponent is no integer");
         }
 
         if (exponent.Type != DataType.Integer)
