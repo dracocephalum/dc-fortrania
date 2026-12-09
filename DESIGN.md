@@ -3164,6 +3164,43 @@ digit, so that case is settled here: where twenty digits past the last one
 kept still look like a half, the number's whole expansion is taken and
 looked at. It is rare, and only it pays for the long conversion.
 
+**`G` editing takes the reference compiler's limits, worked out as it
+works them out.** A number is written without an exponent where it lies
+between a tenth and ten to the count of digits, each less half a unit of
+the last digit written, and with one otherwise.
+
+- **The limits are computed, not read off the rounded digits.** A limit
+  is a power of ten times one less half of ten to the minus count, in
+  the number's own precision, single for a `REAL`. Rounding the number
+  to its digits and looking at where the point falls says the same but
+  for a number within a bit of a limit, where the arithmetic of the
+  limit decides and not the number's exact value. The reference
+  compiler's library does it so, and the same steps in the same order
+  are taken here.
+- **The number is then written as `F` writes it**, in the field less the
+  blanks that stand for the exponent, four or the exponent's digits and
+  two. A number that fills that narrower field fills the whole with
+  asterisks. The scale factor counts only where an exponent is written.
+- **A value that is no number is written and read as its own letter has
+  it**: an integer as `I`, a logical value as `L`, characters as `A`.
+  The digits after the point may then be left out.
+- **`ES` of Fortran 90** is `E` with one digit before the point whatever
+  the scale factor, and is taken as the other small forms of that
+  language are.
+- **A scale factor with `F`** moves the point of the number written, and
+  is given to the rounding as so many more digits to keep, so that no
+  digit is worked out from a product.
+
+**Formats are set against the reference compiler by cases that are made.**
+A list of formats and a list of values give a program that writes each
+value with each format; what the reference compiler's build of it wrote
+is kept in a file beside the runtime's tests, one case a line, and a
+test writes every case again and compares the fields character for
+character. A value is kept as its bits, so that the test is given the
+number the program had and not one read back from decimal. The limits
+of `G` have a file of their own: each limit and the numbers one bit to
+either side of it, in both precisions.
+
 **Text in sequence is lines, and bytes.** A unit opened for formatted
 sequential access reads and writes records that are lines. Reading finds
 the end of a line in the bytes itself, in a part of the file read ahead for

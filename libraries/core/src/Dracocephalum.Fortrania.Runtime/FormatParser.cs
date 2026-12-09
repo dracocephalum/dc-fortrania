@@ -198,13 +198,54 @@ internal ref struct FormatParser
             case (byte)'F' or (byte)'E' or (byte)'D':
                 return TryReal(items, letter, counted ? count : 1);
 
+            // The digits may be left out where no number is written with
+            // it. A width of zero is of a later Fortran, and is not read.
+            case (byte)'G':
+                return TryGeneral(items, counted ? count : 1);
+
             default:
                 return false;
         }
     }
 
+    private bool TryGeneral(List<FormatItem> items, int repeat)
+    {
+        if (!TryNumber(out var width) || width == 0)
+        {
+            return false;
+        }
+
+        var digits = -1;
+        var exponent = -1;
+        if (Peek() == '.')
+        {
+            _position++;
+            if (!TryNumber(out digits) || (Peek() == 'E' && !TryExponentDigits(out exponent)))
+            {
+                return false;
+            }
+        }
+
+        items.Add(new FormatItem { Kind = FormatKind.General, Repeat = repeat, Width = width, Digits = digits, ExponentDigits = exponent, Letter = (byte)'E' });
+        return true;
+    }
+
+    // The count of digits an exponent is written with; its E is next.
+    private bool TryExponentDigits(out int digits)
+    {
+        _position++;
+        return TryNumber(out digits) && digits != 0;
+    }
+
     private bool TryReal(List<FormatItem> items, byte letter, int repeat)
     {
+        // ES of Fortran 90 is E with one digit before the point.
+        var isScientific = letter == 'E' && Peek() == 'S';
+        if (isScientific)
+        {
+            _position++;
+        }
+
         if (!TryNumber(out var width) || Peek() != '.')
         {
             return false;
@@ -217,13 +258,9 @@ internal ref struct FormatParser
         }
 
         var exponent = -1;
-        if (letter == 'E' && Peek() == 'E')
+        if (letter == 'E' && Peek() == 'E' && !TryExponentDigits(out exponent))
         {
-            _position++;
-            if (!TryNumber(out exponent) || exponent == 0)
-            {
-                return false;
-            }
+            return false;
         }
 
         items.Add(new FormatItem
@@ -234,6 +271,7 @@ internal ref struct FormatParser
             Digits = digits,
             ExponentDigits = exponent,
             Letter = letter,
+            IsScientific = isScientific,
         });
         return true;
     }

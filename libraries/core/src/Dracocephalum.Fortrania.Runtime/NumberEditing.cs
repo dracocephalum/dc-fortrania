@@ -54,8 +54,9 @@ internal static class NumberEditing
     /// <param name="value">The number.</param>
     /// <param name="width">The field's width.</param>
     /// <param name="decimals">The digits after the point.</param>
+    /// <param name="scale">The scale factor in effect: the number is written multiplied by ten to that power.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string Fixed(double value, int width, int decimals)
+    public static string Fixed(double value, int width, int decimals, int scale = 0)
     {
         if (!double.IsFinite(value))
         {
@@ -63,7 +64,14 @@ internal static class NumberEditing
         }
 
         var sign = double.IsNegative(value) ? "-" : string.Empty;
-        var (digits, exponent) = Round(Math.Abs(value), significant: null, decimals);
+
+        // The scale factor moves the point and no digit: so many more of
+        // the number's own digits are kept, and none is worked out twice.
+        var (digits, exponent) = Round(Math.Abs(value), significant: null, decimals + scale);
+        if (digits.Length > 0)
+        {
+            exponent += scale;
+        }
 
         // The digits stand for 0.d1d2... times ten to the exponent; the
         // point goes after the first so many of them.
@@ -142,6 +150,42 @@ internal static class NumberEditing
     }
 
     /// <summary>
+    /// <c>Gw.d</c> or <c>Gw.dEe</c>: a number that rounds to less than a
+    /// tenth, or to more than <paramref name="digits"/> digits before the
+    /// point, is written as <c>E</c> writes it. Any other is written
+    /// without an exponent, with as many digits in all, and with blanks
+    /// where the exponent would stand; the scale factor does not count
+    /// for it.
+    /// </summary>
+    /// <param name="value">The number.</param>
+    /// <param name="width">The field's width.</param>
+    /// <param name="digits">The significant digits; more than none.</param>
+    /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
+    /// <param name="scale">The scale factor in effect.</param>
+    /// <param name="isSingle">Whether the number is of single precision, which the limits are then worked out in.</param>
+    /// <returns>The field, <paramref name="width"/> characters long.</returns>
+    public static string General(double value, int width, int digits, int exponentDigits, int scale, bool isSingle)
+    {
+        if (!double.IsFinite(value))
+        {
+            return NotFinite(value, width);
+        }
+
+        // Zero is written as a number below ten is.
+        var size = Math.Abs(value);
+        var places = value == 0 ? 1 : isSingle ? CountPlaces((float)size, digits) : CountPlaces(size, digits);
+        if (places < 0)
+        {
+            return Exponent(value, width, digits, exponentDigits, 'E', scale);
+        }
+
+        // A field too narrow for the blanks keeps one place for the number.
+        var blanks = Math.Min(exponentDigits > 0 ? exponentDigits + 2 : 4, width - 1);
+        var plain = Fixed(value, width - blanks, digits - places);
+        return plain.StartsWith('*') ? new string('*', width) : plain + new string(' ', blanks);
+    }
+
+    /// <summary>
     /// A number as list-directed output has it: with all the digits its
     /// type holds, as a plain number where it is neither very large nor
     /// very small, followed by blanks where an exponent would stand, and
@@ -152,7 +196,7 @@ internal static class NumberEditing
     /// <param name="digits">The significant digits to write.</param>
     /// <param name="exponentDigits">The digits of an exponent.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string General(double value, int width, int digits, int exponentDigits)
+    public static string ListDirected(double value, int width, int digits, int exponentDigits)
     {
         if (!double.IsFinite(value))
         {
@@ -176,7 +220,7 @@ internal static class NumberEditing
 
     /// <summary>
     /// A part of a complex value as list-directed output has it: as
-    /// <see cref="General"/> writes the number, without the blanks around
+    /// <see cref="ListDirected"/> writes the number, without the blanks around
     /// it, and with one digit more where it has an exponent, which is how
     /// the reference compiler writes a part and not a number by itself.
     /// </summary>
@@ -185,9 +229,9 @@ internal static class NumberEditing
     /// <param name="digits">The significant digits a number by itself is written with.</param>
     /// <param name="exponentDigits">The digits of an exponent.</param>
     /// <returns>The part's text.</returns>
-    public static string GeneralPart(double value, int width, int digits, int exponentDigits)
+    public static string ListDirectedPart(double value, int width, int digits, int exponentDigits)
     {
-        var alone = General(value, width, digits, exponentDigits).Trim();
+        var alone = ListDirected(value, width, digits, exponentDigits).Trim();
         if (!double.IsFinite(value) || !alone.Contains('E', StringComparison.Ordinal))
         {
             return alone;
@@ -280,12 +324,72 @@ internal static class NumberEditing
     private static string Compact(ReadOnlySpan<byte> field) =>
         Encoding.ASCII.GetString(field).Replace(" ", string.Empty, StringComparison.Ordinal);
 
+    // How many digits G editing writes before the point of a number, or
+    // -1 where it writes the number with an exponent. The limits between
+    // one count and the next are a power of ten less half a unit of the
+    // last digit written, and they are worked out in the number's own
+    // precision and in this order, as the reference compiler's library
+    // does: a number next to a limit then falls on the side it falls on
+    // there, which rounding its digits does not always say.
+    private static int CountPlaces(double size, int digits)
+    {
+        var top = 1.0;
+        for (var index = 0; index < digits; index++)
+        {
+            top *= 10;
+        }
+
+        var edge = 1 - (0.5 / top);
+        if (size < 0.1 * edge || top - size <= 0.5)
+        {
+            return -1;
+        }
+
+        var places = 0;
+        var power = 1.0;
+        while (places < digits && size >= power * edge)
+        {
+            places++;
+            power *= 10;
+        }
+
+        return places;
+    }
+
+    private static int CountPlaces(float size, int digits)
+    {
+        var top = 1.0f;
+        for (var index = 0; index < digits; index++)
+        {
+            top *= 10;
+        }
+
+        var edge = 1 - (0.5f / top);
+        if (size < (float)(0.1 * edge) || top - size <= 0.5f)
+        {
+            return -1;
+        }
+
+        var places = 0;
+        var power = 1.0f;
+        while (places < digits && size >= power * edge)
+        {
+            places++;
+            power *= 10;
+        }
+
+        return places;
+    }
+
     // Sets a number with a point into its field. The zero before the
     // point is optional and goes first when the field is too narrow.
     private static string Pointed(string sign, string whole, string fraction, string tail, int width)
     {
         var rest = "." + fraction + tail;
-        if (whole.Length == 0 && sign.Length + 1 + rest.Length <= width)
+
+        // A point with no digit on either side of it is no number, so the
+        // zero is written there whether it fits or not.
+        if (whole.Length == 0 && (sign.Length + 1 + rest.Length <= width || fraction.Length == 0))
         {
             whole = "0";
         }

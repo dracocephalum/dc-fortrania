@@ -29,6 +29,10 @@ internal sealed class FormatItem
     // The letter an exponent is written with.
     public byte Letter { get; init; }
 
+    // Whether it is ES of Fortran 90: one digit before the point, whatever
+    // the scale factor.
+    public bool IsScientific { get; init; }
+
     public int Scale { get; init; }
 
     public byte[] Characters { get; init; } = [];
