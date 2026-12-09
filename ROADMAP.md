@@ -58,10 +58,10 @@ the reference sources happen never to use.
   what FORTRAN 77 allows is what the target language allows*.
 - **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
   place and not by its name, and may each see as other types.
-- **`COMPLEX`, checked near the largest and the smallest numbers.** The
-  type is built; its functions were measured on values of ordinary
-  size. `PENDING.md`, *`COMPLEX`: two reals side by side, and the
-  reference compiler's arithmetic*.
+- **`COMPLEX`, measured on Linux and FreeBSD.** On Windows it is the
+  reference compiler's to the bit, near the largest and the smallest
+  numbers too. `PENDING.md`, *`COMPLEX`: two reals side by side, and
+  the reference compiler's arithmetic*.
 - **`FORMAT` statements, Hollerith constants, tab-form source**, and the
   input and output not built yet.
 - **A procedure of the language passed as an argument**, and the smaller
@@ -205,6 +205,8 @@ it needs.
   `PENDING.md`, *One caller at a time, and a pool of contexts*.
 - **The runtime handed out as source.** `PENDING.md`, *The runtime can
   be handed out as source*.
+- **Numbers written and read as text without a string for each**, for
+  speed. `PENDING.md`, *Numbers as text, without a string for each*.
 - **Numbers that are not FORTRAN's alone, in a library of their own.**
   The complex types, the error function when it is written, a floating
   point number of 128 bits if one is: each is of use to a program that
