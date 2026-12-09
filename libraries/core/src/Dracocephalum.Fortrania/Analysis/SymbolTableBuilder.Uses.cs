@@ -35,6 +35,12 @@ internal static partial class SymbolTableBuilder
                 case Statement.ArithmeticIf test:
                     Use(test.Value, location);
                     break;
+                case Statement.AssignLabel assign:
+                    UseAsTarget(new Expression.Name(assign.Variable), location);
+                    break;
+                case Statement.AssignedGoTo jump:
+                    Use(new Expression.Name(jump.Variable), location);
+                    break;
                 case Statement.Do loop:
                     Get(loop.Variable, location).AssignedAt ??= location;
                     Use(loop.First, location);

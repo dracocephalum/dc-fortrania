@@ -268,6 +268,14 @@ finds one that is spelled.
   zero**: below it, equal to it, and otherwise, which is also where a
   value that is no number goes, as in the reference compiler's program.
   Where two of the three labels are one, one test is written.
+- **`ASSIGN 10 TO K` gives `K` the number 10, and `GO TO K` tests `K`
+  against each label it may hold**: those the statement lists, or, where
+  it lists none, every label an `ASSIGN` of the unit gives that variable.
+  The language says only that the variable then holds no number a program
+  may use, so any number that tells the labels apart would serve, and the
+  label's own reads best beside the source. A label of a statement that
+  cannot be jumped to may be assigned, since a variable so given may name
+  a format; only the jump is held to where it may land.
 - **Measured against the reference compiler**: MINPACK, whose 23 routines
   are loops that end at labels and jumps and nothing else new, translates,
   compiles without a warning, and solves a least-squares problem and a

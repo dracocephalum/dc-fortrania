@@ -1965,16 +1965,15 @@ The translator is meant to cover the whole language in the end. What the
 reference sources do not use is left until the rest works, and until then
 each of these is reported as unsupported and never translated by guess:
 
-- The assigned `GO TO` and alternate returns. The unconditional and the
-  computed `GO TO`, the arithmetic `IF` and the labels they go to are
-  translated. *Jumps: what FORTRAN 77 allows is what the target language
-  allows*, below, has how each is to be written.
+- Alternate returns, `ERR=` and `END=`. `GO TO` in its three forms, the
+  arithmetic `IF`, `ASSIGN` and the labels they go to are translated.
+  *Jumps: what FORTRAN 77 allows is what the target language allows*,
+  below, has how each is to be written.
 - `COMMON` and `BLOCK DATA`. The reference sources share nothing between
   units but by arguments and by the entry points of one unit.
 - The `COMPLEX` type: a variable of it, and its arithmetic.
 - A function of the language passed as an argument.
-- `IMPLICIT` in any form but `IMPLICIT NONE`, `ASSIGN` and the `GO TO`
-  that goes with it, and `PAUSE`.
+- `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
 
 - `FORMAT` statements. The reference sources give every format as a
   character constant.
@@ -2003,9 +2002,9 @@ each of these is reported as unsupported and never translated by guess:
 
 ## Jumps: what FORTRAN 77 allows is what the target language allows
 
-Begun, and the first part of `ROADMAP.md`, *All of FORTRAN 77*. The
-unconditional and the computed `GO TO`, the arithmetic `IF`, the labels
-they go to and a `DO` that ends at a labelled statement are built:
+Begun, and the first part of `ROADMAP.md`, *All of FORTRAN 77*. `GO TO`
+in its three forms, the arithmetic `IF`, `ASSIGN`, the labels they go to
+and a `DO` that ends at a labelled statement are built:
 `DESIGN.md`, *A jump is written as a jump, and a label as a label*. What
 follows is the ground the rest starts from, written from the language's
 standard, and below it what a count of nine bodies of source found.
@@ -2026,7 +2025,7 @@ be right or fast.
 | `GO TO 10` | `goto L10;` |
 | computed, `GO TO (10, 20, 30), I` | `I` worked out once and tested against each place in turn, each test a jump; a value outside the list goes on to the next statement |
 | arithmetic `IF (X) 10, 20, 30` | a test of the sign and three jumps |
-| assigned, `ASSIGN 10 TO K` and `GO TO K` | `K` holds a number the translator gives the label, and the jump is a `switch` over the labels the unit assigns |
+| assigned, `ASSIGN 10 TO K` and `GO TO K` | `K` holds the label's number, and the jump tests it against each label the statement lists or the unit assigns to `K` |
 | `DO 10 I = 1, N` ... `10 CONTINUE` | a loop; a jump to `10` from inside it is the loop's `continue` |
 | `ERR=10`, `END=10` on a statement of input or output | a test of what the statement handed back, and a jump |
 | an alternate return, `CALL X(*10, *20)` with `RETURN 2` | the method gives back a number, and the caller switches on it |
@@ -2102,9 +2101,9 @@ and not exact.
 - **Loop ends that several loops share, and loop ends that are not
   `CONTINUE`**, are in the older three by the hundred, and are built.
 - **The order of the rest**: the computed `GO TO`, which five of the
-  libraries have, and the arithmetic `IF`, both built; then the assigned
-  `GO TO` with `ASSIGN`. Then what only the validation suite has: `ERR=`
-  and `END=`, alternate returns, and a jump between entry points.
+  libraries have, the arithmetic `IF`, and the assigned `GO TO` with
+  `ASSIGN`, all built. Left is what only the validation suite has:
+  `ERR=` and `END=`, alternate returns, and a jump between entry points.
 - **What stops the other libraries is no jump.** `COMPLEX` in BLAS,
   LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith
   constant passed to its error routine, each a part of *All of FORTRAN

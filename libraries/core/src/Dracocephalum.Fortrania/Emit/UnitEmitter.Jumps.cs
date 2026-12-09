@@ -24,6 +24,12 @@ internal sealed partial class UnitEmitter
     private Dictionary<int, LabelPlace> _labels = [];
     private HashSet<int> _jumpedTo = [];
 
+    // The labels the method's ASSIGN statements give each variable, and
+    // the variables an assigned GO TO goes by without saying which labels
+    // they may hold: such a one may go to any label its variable is given.
+    private Dictionary<string, SortedSet<int>> _assigned = new(StringComparer.Ordinal);
+    private HashSet<string> _followed = new(StringComparer.Ordinal);
+
     // What a label is called in the translation. No FORTRAN name is
     // spelled so: a variable's is in lower case.
     private static string GetLabelName(int label) => string.Create(CultureInfo.InvariantCulture, $"L{label}");
@@ -34,8 +40,16 @@ internal sealed partial class UnitEmitter
     {
         _labels = [];
         _jumpedTo = [];
+        _assigned = new(StringComparer.Ordinal);
+        _followed = new(StringComparer.Ordinal);
         FindLabels(statements, [statements]);
+        foreach (var variable in _followed)
+        {
+            _jumpedTo.UnionWith(GetAssigned(variable));
+        }
     }
+
+    private SortedSet<int> GetAssigned(string variable) => _assigned.TryGetValue(variable, out var labels) ? labels : [];
 
     private void FindLabels(IReadOnlyList<Construct> body, IReadOnlyList<IReadOnlyList<Construct>> enclosing)
     {
@@ -104,6 +118,20 @@ internal sealed partial class UnitEmitter
                 break;
             case Statement.ArithmeticIf test:
                 _jumpedTo.UnionWith([test.Negative, test.Zero, test.Positive]);
+                break;
+            case Statement.AssignLabel assign:
+                if (!_assigned.TryGetValue(assign.Variable, out var given))
+                {
+                    _assigned[assign.Variable] = given = [];
+                }
+
+                given.Add(assign.Label);
+                break;
+            case Statement.AssignedGoTo { Labels.Count: 0 } jump:
+                _followed.Add(jump.Variable);
+                break;
+            case Statement.AssignedGoTo jump:
+                _jumpedTo.UnionWith(jump.Labels);
                 break;
             case Statement.LogicalIf guarded:
                 NoteJumps(guarded.Body);
@@ -190,6 +218,43 @@ internal sealed partial class UnitEmitter
             _ => [To(Compare(TreeExpression.Operation.Less), test.Negative), To(Compare(TreeExpression.Operation.Equal), test.Zero), To(null, test.Positive)],
         };
         _body.Add(new TreeStatement.If(branches));
+    }
+
+    // ASSIGN gives its variable the number of the label, which is what the
+    // variable is then compared with. The language says only that the
+    // variable holds no number a program may use (10.3), so any number
+    // that tells the labels apart serves, and the label's own reads best
+    // beside the source.
+    private void WriteAssignedLabel(Statement.AssignLabel assign)
+    {
+        if (!_labels.ContainsKey(assign.Label))
+        {
+            throw Fault($"ASSIGN {assign.Label} TO {assign.Variable}: no statement of the program unit has that label.");
+        }
+
+        _body.Add(new TreeStatement.Assign(Target(new Expression.Name(assign.Variable)).Node, new TreeExpression.Integer(assign.Label)));
+    }
+
+    // An assigned GO TO goes to the label its variable holds (11.3): the
+    // variable is tested against each label it may hold, those the
+    // statement lists or, where it lists none, every one an ASSIGN of the
+    // method gives it. The language has the variable hold one of them, so a
+    // program that keeps to it never goes on past the tests.
+    private void WriteAssignedJump(Statement.AssignedGoTo jump)
+    {
+        IReadOnlyList<int> labels = jump.Labels.Count > 0 ? [.. jump.Labels.Distinct()] : [.. GetAssigned(jump.Variable)];
+        if (labels.Count == 0)
+        {
+            throw Fault($"GO TO {jump.Variable}: no ASSIGN of the program unit gives {jump.Variable} a label.");
+        }
+
+        var variable = Value(new Expression.Name(jump.Variable)).Node;
+        _body.Add(new TreeStatement.If(
+        [
+            .. labels.Select(label => new TreeStatement.Branch(
+                new TreeExpression.Binary(TreeExpression.Operation.Equal, variable, new TreeExpression.Integer(label)),
+                [Jump(label)])),
+        ]));
     }
 
     private FortranAnalysisException Fault(FormattableString message) =>
