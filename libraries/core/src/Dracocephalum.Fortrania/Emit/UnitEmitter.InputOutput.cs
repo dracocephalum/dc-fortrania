@@ -1,3 +1,4 @@
+using System.Globalization;
 using Dracocephalum.Fortrania.Analysis;
 using Dracocephalum.Fortrania.Syntax;
 
@@ -51,20 +52,20 @@ internal sealed partial class UnitEmitter
         switch (statement)
         {
             case Statement.Open open:
-                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "CONVERT", "IOSTAT"));
+                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "CONVERT", "IOSTAT", "ERR"));
                 break;
 
             case Statement.Close close:
-                var closing = Controls("CLOSE", close.Controls, "UNIT", "STATUS", "IOSTAT");
+                var closing = Controls("CLOSE", close.Controls, "UNIT", "STATUS", "IOSTAT", "ERR");
                 Finish(OnIOFromHere("Close", [Unit(closing), .. Specifier(closing, "STATUS", "status")]), closing);
                 break;
 
             case Statement.Inquire inquire:
-                WriteInquire(Controls("INQUIRE", inquire.Controls, "UNIT", "FILE", "EXIST", "OPENED", "NUMBER", "NAME", "NAMED", "IOSTAT"));
+                WriteInquire(Controls("INQUIRE", inquire.Controls, "UNIT", "FILE", "EXIST", "OPENED", "NUMBER", "NAME", "NAMED", "IOSTAT", "ERR"));
                 break;
 
             case Statement.Rewind rewind:
-                var rewinding = Controls("REWIND", rewind.Controls, "UNIT", "IOSTAT");
+                var rewinding = Controls("REWIND", rewind.Controls, "UNIT", "IOSTAT", "ERR");
                 Finish(OnIOFromHere("Rewind", Unit(rewinding)), rewinding);
                 break;
 
@@ -82,7 +83,7 @@ internal sealed partial class UnitEmitter
                 break;
 
             case Statement.Backspace backspace:
-                var backing = Controls("BACKSPACE", backspace.Controls, "UNIT", "IOSTAT");
+                var backing = Controls("BACKSPACE", backspace.Controls, "UNIT", "IOSTAT", "ERR");
                 Finish(OnIOFromHere("Backspace", Unit(backing)), backing);
                 break;
 
@@ -183,16 +184,65 @@ internal sealed partial class UnitEmitter
             : new TreeExpression.Bytes(address, length);
     }
 
+    // A statement with ERR= or END= goes to that label where it fails or
+    // meets the end of its file, and does not end the program for it
+    // (12.6). The status is above zero for a failure and below it for the
+    // end of the file. It is kept, given to IOSTAT where the statement has
+    // one, and tested; what neither label answers for ends the program as
+    // before, unless IOSTAT has it.
     private void Finish(TreeExpression call, Dictionary<string, Expression?> controls)
     {
-        _body.Add(controls.GetValueOrDefault("IOSTAT") is { } status
-            ? new TreeStatement.Assign(Target(status).Node, call)
-            : new TreeStatement.Evaluate(OnIO("Require", call)));
+        var onError = GetJumpLabel(controls, "ERR");
+        var onEnd = GetJumpLabel(controls, "END");
+        var given = controls.GetValueOrDefault("IOSTAT");
+        if (onError is null && onEnd is null)
+        {
+            _body.Add(given is not null
+                ? new TreeStatement.Assign(Target(given).Node, call)
+                : new TreeStatement.Evaluate(OnIO("Require", call)));
+            return;
+        }
+
+        var status = new TreeExpression.Local(string.Create(CultureInfo.InvariantCulture, $"_status{++_tests}"));
+        _body.Add(new TreeStatement.Declare("int", status.Name, call));
+        if (given is not null)
+        {
+            _body.Add(new TreeStatement.Assign(Target(given).Node, status));
+        }
+
+        var branches = new List<TreeStatement.Branch>();
+        if (onError is { } failed)
+        {
+            branches.Add(new TreeStatement.Branch(new TreeExpression.Binary(TreeExpression.Operation.Greater, status, Zero), [Jump(failed)]));
+        }
+
+        if (onEnd is { } ended)
+        {
+            branches.Add(new TreeStatement.Branch(new TreeExpression.Binary(TreeExpression.Operation.Less, status, Zero), [Jump(ended)]));
+        }
+
+        if (given is null)
+        {
+            branches.Add(new TreeStatement.Branch(null, [new TreeStatement.Evaluate(OnIO("Require", status))]));
+        }
+
+        _body.Add(new TreeStatement.If(branches));
     }
+
+    // The label an ERR= or an END= names, or nothing where the statement
+    // has no such specifier.
+    private int? GetJumpLabel(Dictionary<string, Expression?> controls, string keyword) => controls.GetValueOrDefault(keyword) switch
+    {
+        null => null,
+        Expression.Literal { Type: DataType.Integer } label => int.Parse(label.Text, CultureInfo.InvariantCulture),
+        _ => throw Fault($"{keyword}= names a statement label, and is given something else."),
+    };
 
     private void WriteTransfer(string statement, IReadOnlyList<IOControl> controlList, IReadOnlyList<IOItem> items, bool isRead)
     {
-        var controls = Controls(statement, controlList, "UNIT", "FMT", "REC", "IOSTAT");
+        var controls = isRead
+            ? Controls(statement, controlList, "UNIT", "FMT", "REC", "IOSTAT", "ERR", "END")
+            : Controls(statement, controlList, "UNIT", "FMT", "REC", "IOSTAT", "ERR");
         if (controls.TryGetValue("FMT", out var format))
         {
             // A record number goes with a format and a file: the language

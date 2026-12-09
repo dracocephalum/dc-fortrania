@@ -161,6 +161,65 @@ public class CSharpEmitterJumpTests
               END
         """;
 
+    private const string InputOutput =
+        """
+              PROGRAM IOJUMP
+              INTEGER N, V, W, IOS
+              CHARACTER*4 LINE(2)
+        C     END= at the end of a file, read by a loop made of jumps.
+              OPEN ( UNIT = 11, FILE = 'iojump.txt', STATUS = 'UNKNOWN' )
+              WRITE ( 11, '(I4)' ) 10
+              WRITE ( 11, '(I4)', ERR = 90 ) 20
+              REWIND ( 11, ERR = 90 )
+              N = 0
+           10 READ ( 11, '(I4)', END = 20, ERR = 90 ) V
+              N = N + V
+              GO TO 10
+           20 PRINT '(A,I4)', 'end of file', N
+        C     The end again, with IOSTAT beside END=.
+              READ ( 11, '(I4)', IOSTAT = IOS, END = 30 ) V
+              PRINT '(A)', 'read on'
+           30 IF ( IOS .LT. 0 ) PRINT '(A)', 'status below zero'
+              CLOSE ( 11, STATUS = 'DELETE', ERR = 90 )
+        C     ERR= on a file that is not there, alone and with IOSTAT.
+              OPEN ( UNIT = 12, FILE = 'no-such-folder/none.txt',
+             .       STATUS = 'OLD', ERR = 40 )
+              PRINT '(A)', 'opened'
+              GO TO 50
+           40 PRINT '(A)', 'not opened'
+           50 IOS = 0
+              OPEN ( UNIT = 12, FILE = 'no-such-folder/none.txt',
+             .       STATUS = 'OLD', IOSTAT = IOS, ERR = 60 )
+              PRINT '(A)', 'opened'
+           60 IF ( IOS .GT. 0 ) PRINT '(A)', 'status above zero'
+        C     END= on an internal file of two records.
+              LINE(1) = '   7'
+              LINE(2) = '   8'
+              READ ( LINE, '(I4)', END = 70 ) V, W, N
+              PRINT '(A)', 'three read'
+           70 PRINT '(A,I4,I4)', 'two read', V, W
+              GO TO 100
+           90 PRINT '(A)', 'failed'
+          100 CONTINUE
+              END
+        """;
+
+    // Files in memory, so that the test leaves nothing behind it.
+    private const string InputOutputDriver =
+        """
+            public static string Run()
+            {
+                using var output = new System.IO.StringWriter();
+                using var files = new MemoryFileProvider(FortranHeap.Native);
+                using var io = new FortranIO(new FortranIOOptions { DefaultProvider = nameof(MemoryFileProvider) }, FortranHeap.Native, [files]);
+                using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, io);
+                context.IO.Output = output;
+                context.IO.NewLine = "\n";
+                context.GetOrCreate<Library>().IOJUMP();
+                return output.ToString();
+            }
+        """;
+
     private const string Driver =
         """
             public static string Run()
@@ -238,6 +297,38 @@ public class CSharpEmitterJumpTests
     }
 
     [Fact]
+    public void Run_WhenInputAndOutputNameLabelsForAFailureAndForTheEndOfAFile_ShouldPrintWhatTheReferenceCompilersProgramPrints()
+    {
+        // Arrange
+        var program = TranslatedProgram.Compile(InputOutput, InputOutputDriver);
+
+        // Act
+        var result = program.Run<string>("Run");
+
+        // Assert
+        result.ShouldBe(
+            """
+            end of file  30
+            read on
+            not opened
+            status above zero
+            two read   7   8
+
+            """.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void Emit_WhenAStatementHasNoIostatBesideItsLabels_ShouldEndTheProgramForWhatNeitherAnswersFor()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(InputOutput)[0];
+
+        // Assert
+        translated.ShouldContain("_io.Require(_status");
+        translated.ShouldContain("if (_status");
+    }
+
+    [Fact]
     public void Emit_WhenAnAssignedJumpGivesNoList_ShouldTestForEveryLabelItsVariableIsGiven()
     {
         // Act
@@ -303,6 +394,8 @@ public class CSharpEmitterJumpTests
     [InlineData("      SUBROUTINE S|      INTEGER K|      ASSIGN 10 TO K|      END", 3)]
     [InlineData("      SUBROUTINE S|      INTEGER K|      GO TO K|      END", 3)]
     [InlineData("      SUBROUTINE S|      INTEGER K|      ASSIGN 10 TO K|      GO TO K, ( 10, 20 )|   10 CONTINUE|      END", 4)]
+    [InlineData("      SUBROUTINE S|      REWIND ( 9, ERR = 10 )|      END", 2)]
+    [InlineData("      SUBROUTINE S|      INTEGER K|      K = 10|      REWIND ( 9, ERR = K )|   10 CONTINUE|      END", 4)]
     public void Emit_WhenALabelIsMissingTwiceThereOrNoPlaceToJumpTo_ShouldSayWhere(string source, int line)
     {
         // Act & Assert

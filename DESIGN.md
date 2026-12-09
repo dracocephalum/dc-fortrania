@@ -276,6 +276,11 @@ finds one that is spelled.
   label's own reads best beside the source. A label of a statement that
   cannot be jumped to may be assigned, since a variable so given may name
   a format; only the jump is held to where it may land.
+- **`ERR=` and `END=` on a statement of input or output are a test of
+  what the statement gave back.** Its status is kept, given to `IOSTAT`
+  where the statement has one, and tested: above zero goes to the label
+  of `ERR=`, below zero to that of `END=`. What neither answers for ends
+  the program as it would without them, unless `IOSTAT` has it.
 - **Measured against the reference compiler**: MINPACK, whose 23 routines
   are loops that end at labels and jumps and nothing else new, translates,
   compiles without a warning, and solves a least-squares problem and a
