@@ -140,15 +140,14 @@ public class FixedFormReaderTests
     [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH+ LAST", 1)]
     [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH    )", 1)]
     [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH   AND ALSO 12345", 1)]
-    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENT)01550005", 0)]
-    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH QAG 0010", 0)]
-    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH    10", 0)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENT)01550005", 1)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH QAG 0010", 1)]
     [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH ! and a comment that is long", 0)]
     [InlineData("C     A comment that is long enough to go past the last column that is read, at 72", 0)]
     [InlineData("      TOTAL = FIRST", 0)]
-    public void Read_WhenALineHasSomethingPastColumn72_ShouldCountItUnlessItLooksLikeTheNumberOfACard(string line, int expected)
+    public void Read_WhenALineOfAStatementHasSomethingPastColumn72InAFileThatIsNoDeck_ShouldCountIt(string line, int expected)
     {
-        // Act
+        // Act: one line of two has something there, which is not most.
         var source = Read(line, "      END");
 
         // Assert
@@ -158,8 +157,9 @@ public class FixedFormReaderTests
 
     [Theory]
     [InlineData("DGEFA", "DGEFA", "DGEFA", 0, 0)]
+    [InlineData("00010001", "00020001", "00030001", 0, 0)]
     [InlineData("MOD3 *", "", "REV A.", 0, 0)]
-    [InlineData("", "", "+ MORE", 1, 3)]
+    [InlineData("", "", "00030001", 1, 3)]
     [InlineData("+ MORE", "", "", 1, 1)]
     [InlineData("DGEFA", "DGEFA   AND MORE", "DGEFA", 1, 2)]
     public void Read_WhenLinesHaveSomethingInTheColumnsOfACardsNumber_ShouldTakeTheFileForADeckWhereMostHave(

@@ -21,9 +21,6 @@ internal static class FixedFormReader
     // here was its number in the deck.
     private const int LastCardColumn = 80;
 
-    private static readonly System.Buffers.SearchValues<char> CardNumberCharacters =
-        System.Buffers.SearchValues.Create(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
-
     private const char Apostrophe = '\'';
     private const char Quote = '"';
 
@@ -41,8 +38,7 @@ internal static class FixedFormReader
         var lineNumber = 0;
         var statementLines = 0;
         var numbered = 0;
-        var unlikeNumbers = 0;
-        var firstUnlikeNumber = 0;
+        var firstNumbered = 0;
         var pastLastColumn = 0;
         var firstPastLastColumn = 0;
 
@@ -95,16 +91,17 @@ internal static class FixedFormReader
         }
 
         // Where most lines of statements have something in the columns
-        // of a card's number, the file is a deck of cards, whatever the
-        // numbers look like: a name alone, the mark of a revision. Where
-        // few have, those few are looked at each, and one that does not
-        // look like a number is taken for the end of a statement typed
-        // too long. Past the last column of a card nothing is a number.
+        // of a card's number, the file is a deck of cards, whatever
+        // stands there: a number, a name alone, the mark of a revision.
+        // Where no more than half have, nothing tells the number of a
+        // card from the end of a statement typed too long, and each
+        // such line is counted. Past the last column of a card nothing
+        // is a number, in either.
         var isDeck = numbered * 2 > statementLines;
-        var cutLines = pastLastColumn + (isDeck ? 0 : unlikeNumbers);
-        var firstCutLine = isDeck || firstUnlikeNumber == 0
+        var cutLines = pastLastColumn + (isDeck ? 0 : numbered);
+        var firstCutLine = isDeck || firstNumbered == 0
             ? firstPastLastColumn
-            : firstPastLastColumn == 0 ? firstUnlikeNumber : Math.Min(firstUnlikeNumber, firstPastLastColumn);
+            : firstPastLastColumn == 0 ? firstNumbered : Math.Min(firstNumbered, firstPastLastColumn);
 
         return new FixedFormSource(statements, pendingComments)
         {
@@ -119,14 +116,10 @@ internal static class FixedFormReader
             statementLines++;
             switch (past)
             {
-                case PastColumn72.CardNumber:
-                    numbered++;
-                    break;
-                case PastColumn72.UnlikeANumber:
-                    numbered++;
-                    if (unlikeNumbers++ == 0)
+                case PastColumn72.InCardColumns:
+                    if (numbered++ == 0)
                     {
-                        firstUnlikeNumber = lineNumber;
+                        firstNumbered = lineNumber;
                     }
 
                     break;
@@ -142,9 +135,8 @@ internal static class FixedFormReader
     }
 
     // What a line has past column 72, where nothing is read. The number
-    // of a card ends by column 80, and where it looks like one it is
-    // letters, digits and blanks that end with a digit; it begins at
-    // column 73 with no blank before it, so a blank there tells nothing.
+    // of a card ends by column 80; it begins at column 73 with no blank
+    // before it, so a blank there tells nothing.
     private static PastColumn72 Classify(string line)
     {
         if (line.Length <= FixedFormLine.LastSignificantColumn)
@@ -158,14 +150,9 @@ internal static class FixedFormReader
             return PastColumn72.Nothing;
         }
 
-        if (past.Length > LastCardColumn - FixedFormLine.LastSignificantColumn)
-        {
-            return PastColumn72.PastLastColumn;
-        }
-
-        return char.IsAsciiDigit(past[^1]) && !past.ContainsAnyExcept(CardNumberCharacters)
-            ? PastColumn72.CardNumber
-            : PastColumn72.UnlikeANumber;
+        return past.Length > LastCardColumn - FixedFormLine.LastSignificantColumn
+            ? PastColumn72.PastLastColumn
+            : PastColumn72.InCardColumns;
     }
 
     private static int? ParseLabel(string line, int lineNumber)
@@ -197,11 +184,8 @@ internal static class FixedFormReader
         /// <summary>Nothing, or the end of a comment.</summary>
         Nothing,
 
-        /// <summary>What looks like the number of a card.</summary>
-        CardNumber,
-
-        /// <summary>Something that ends by column 80 and does not look like a number.</summary>
-        UnlikeANumber,
+        /// <summary>Something that ends by column 80, where the number of a card stood.</summary>
+        InCardColumns,
 
         /// <summary>Something that goes past column 80.</summary>
         PastLastColumn,

@@ -103,11 +103,12 @@ card. The file is counted first, as it is for how its lines end:
 
 - **Most lines of statements have something in columns 73 to 80**: the
   file is a deck of cards, and nothing there is warned of, whatever it
-  looks like. Decks were numbered, or carried the name of the routine on
-  every card, or the mark of a revision.
-- **Few have**: each is looked at, and one that is not letters, digits
-  and blanks that end with a digit is taken for the end of a statement
-  typed too long.
+  is. Decks were numbered, or carried the name of the routine on every
+  card, or the mark of a revision, and no rule tells all of those from
+  the end of a statement by their look.
+- **No more than half have**: every such line is counted. Nothing tells
+  the number of one card from a statement typed too long, and what is
+  not known is said.
 - **Past column 80** nothing is the number of a card, in either.
 
 A line that ends in a comment is not counted, since what is cut is the

@@ -55,11 +55,10 @@ public sealed class TranslatorSourceTextTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenAStatementGoesOnPastColumn72_ShouldSaySoAndNotOfTheNumberOfACard()
+    public void Run_WhenAStatementGoesOnPastColumn72_ShouldSaySo()
     {
-        // Arrange: the second line is typed too long, and the third has
-        // the number of its card.
-        Put("core/a.f", "      SUBROUTINE ONE ( N )\n      INTEGER N, FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, EIGHTH\n      N = 12" + new string(' ', 60) + "00010001\n      END\n");
+        // Arrange: the second line of four is typed too long.
+        Put("core/a.f", "      SUBROUTINE ONE ( N )\n      INTEGER N, FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, EIGHTH\n      N = 12\n      END\n");
 
         // Act
         var result = Translate();
