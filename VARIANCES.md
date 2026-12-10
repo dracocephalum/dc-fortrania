@@ -43,6 +43,8 @@ program is met that needs it.
 | An `OPEN` whose `CONVERT` has a value that is none of the four | stops the program, whether or not the statement asks for its status | gives status 5002, as for any other specifier's value it does not know | a library must not stop its host |
 | A formatted `WRITE` that fails part of the way through its list | has written what came before the failure, with no line ending | writes nothing of the record | a record is written when it is whole |
 | A number written with `L` editing | writes it, with the option for old programs: `F` for a number whose bits are all zero and `T` for any other | gives a format error | the language has no such thing, and a number where a logical value was meant is a mistake worth hearing of |
+| A number within a bit of a limit of `G`, a power of ten less half a unit of the last digit written | works the limit out in floating point, and may write the number on the other side of it: `1.0000` for the number of double precision nearest 0.999995, which is below it | writes what the rule gives for the number's exact value, `0.99999` | the rule is the language's; 68 of 14,787 numbers on and beside the limits differ |
+| A number within a bit of a power of ten under `EN` | settles how many digits to work out before it rounds, and writes a digit less, zeros where digits ran out, or the last digit cut off: `9.999999E-06` for the single-precision number nearest 0.00001 under `EN15.6` | rounds the exact value, `10.000000E-06` | the number rounded is what the descriptor asks for; 30 of 13,144 numbers on and beside the powers of ten differ |
 | `TL` where a character variable is read and the position has passed its last character that is no blank | counts back from that character, the blanks after it not counted as part of the record | counts back from where the position is | the record is the variable, as long as it is declared; the second compiler counts as here |
 | A file that is open by one path and asked about by another path to it, a hard link say | takes the two for one file: an `INQUIRE` by the other says it is open, and on which unit | takes them for two files, as it tells a file on disk by its full path | the system's own number for a file is a native call for each system, where the runtime has none, and costs as much to ask as the file to open; `TODO.md` has the option that would give it |
 
@@ -69,6 +71,8 @@ variance from the reference compiler*, has what this is for.
 | A statement that does not fit how its unit was opened | gives one number for nearly every such case, where the reference compiler and the runtime give two | neither |
 | `PAUSE` | writes its line on the screen and not the error unit, goes on at an empty line, runs any other line as a command of the operating system and asks again, and asks without end once the input has ended | neither |
 | `TL` where a character variable is read past its last character that is no blank | counts back from where the position is | here |
+| A number within a bit of a power of ten under `EN` | rounds the exact value | here |
+| `G`, the form it chooses | takes the limits FORTRAN 77 gives, powers of ten with nothing taken off, so that a number which rounds up to the next power is written with a digit more than asked, `100.` under `G10.2` for 99.95, where the reference compiler and the runtime write `0.10E+03` | neither |
 
 The layout of a file is the same from both: the counts around an
 unformatted record in sequence, a record of text by number filled with

@@ -638,11 +638,19 @@ rest of the reference sources and for other programs:
     zero where the rule as followed here rounds to the even digit.
 
   So the rule in exact arithmetic is what two of the three other than
-  the reference compiler do for `EN`, and one for `G`. Which the
-  default is to be, the reference compiler's or the rule, is to be
-  decided when the first setting for a variance is built: the cases
-  the reference compiler made are then the test of the one, and cases
-  worked out exactly the test of the other.
+  the reference compiler do for `EN`, and one for `G`, and it is what
+  the runtime does now: the count above is of the runtime as it was,
+  following the reference compiler. Following the rule it writes what
+  the rule gives in every one of the cases, the ties among them, and
+  differs from the reference compiler in 101.
+- **The reference compiler's `G` and `EN` as a setting.** What that
+  compiler writes for a number within a bit of a limit was built and
+  then taken out: the limits of `G` worked out in the number's own
+  precision, and for `EN` the count of digits settled from an estimate
+  before the number is rounded. Both are in the history of the
+  repository, in the changes that brought `G` and `EN`. To come back as
+  a setting with the others for variances, for a host that is held to
+  that compiler bit for bit.
 - **A comma that ends a field read as a number before its width is
   used up**, which the reference compiler takes: the number is what
   stands before the comma, and the next field begins after it. A comma

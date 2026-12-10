@@ -144,10 +144,9 @@ internal static class NumberEditing
     /// <param name="width">The field's width.</param>
     /// <param name="decimals">The digits after the point.</param>
     /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
-    /// <param name="isSingle">Whether the number is of single precision, which where its first digit stands is then worked out in.</param>
     /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string Engineering(double value, int width, int decimals, int exponentDigits, bool isSingle, bool showsPlus = false)
+    public static string Engineering(double value, int width, int decimals, int exponentDigits, bool showsPlus = false)
     {
         if (!double.IsFinite(value))
         {
@@ -159,29 +158,30 @@ internal static class NumberEditing
         var power = 0;
         if (value != 0)
         {
-            // How many digits are worked out is settled before the
-            // number is rounded to them, from where its first digit
-            // stands, and that is found as the reference compiler's
-            // library finds it: from the number rounded to one digit, and
-            // for a one, which may have come from nines, by a product in
-            // the number's own precision. The digits are then laid out by
-            // where the first of them came to stand. For a number within
-            // a bit of a power of ten the two can differ, and it is then
-            // written with a digit less, or with its last digit cut off:
-            // so it is there, and so it is here.
+            // Where the first digit stands says how many digits come
+            // before the point. Rounding to that many and the decimals
+            // may carry into a place more: the number is then a one and
+            // zeros, with a digit more before the point, or, where there
+            // were three already, with one and the next exponent.
             var size = Math.Abs(value);
-            var (leading, rounded) = Round(size, 1, decimals: null);
-            var estimate = rounded - 1;
-            if (leading[0] == '1' && (isSingle ? IsBelowPower((float)size, estimate) : IsBelowPower(size, estimate)))
+            var first = Round(size, 30, decimals: null).Exponent - 1;
+            var before = (((first % 3) + 3) % 3) + 1;
+            var (digits, exponent) = Round(size, before + decimals, decimals: null);
+            power = first - before + 1;
+            if (exponent - 1 > first)
             {
-                estimate--;
+                if (before == 3)
+                {
+                    before = 1;
+                    power += 3;
+                }
+                else
+                {
+                    before++;
+                    digits += "0";
+                }
             }
 
-            var (digits, exponent) = Round(size, decimals + 1 + (((estimate % 3) + 3) % 3), decimals: null);
-            var first = exponent - 1;
-            var before = (((first % 3) + 3) % 3) + 1;
-            power = first - before + 1;
-            digits = digits.PadRight(before + decimals, '0');
             whole = digits[..before];
             fraction = digits.Substring(before, decimals);
         }
@@ -204,20 +204,21 @@ internal static class NumberEditing
     /// <param name="digits">The significant digits; more than none.</param>
     /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
     /// <param name="scale">The scale factor in effect.</param>
-    /// <param name="isSingle">Whether the number is of single precision, which the limits are then worked out in.</param>
     /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string General(double value, int width, int digits, int exponentDigits, int scale, bool isSingle, bool showsPlus = false)
+    public static string General(double value, int width, int digits, int exponentDigits, int scale, bool showsPlus = false)
     {
         if (!double.IsFinite(value))
         {
             return NotFinite(value, width, showsPlus);
         }
 
-        // Zero is written as a number below ten is.
-        var size = Math.Abs(value);
-        var places = value == 0 ? 1 : isSingle ? CountPlaces((float)size, digits) : CountPlaces(size, digits);
-        if (places < 0)
+        // The number rounded to its digits says the form: where its point
+        // then falls before the first digit or among the digits, it is
+        // written without an exponent. Zero is written as a number below
+        // ten is.
+        var places = value == 0 ? 1 : Round(Math.Abs(value), digits, decimals: null).Exponent;
+        if (places < 0 || places > digits)
         {
             return Exponent(value, width, digits, exponentDigits, 'E', scale, showsPlus);
         }
@@ -497,63 +498,6 @@ internal static class NumberEditing
     private static string Compact(ReadOnlySpan<byte> field) =>
         Encoding.ASCII.GetString(field).Replace(" ", string.Empty, StringComparison.Ordinal);
 
-    // How many digits G editing writes before the point of a number, or
-    // -1 where it writes the number with an exponent. The limits between
-    // one count and the next are a power of ten less half a unit of the
-    // last digit written, and they are worked out in the number's own
-    // precision and in this order, as the reference compiler's library
-    // does: a number next to a limit then falls on the side it falls on
-    // there, which rounding its digits does not always say.
-    private static int CountPlaces(double size, int digits)
-    {
-        var top = 1.0;
-        for (var index = 0; index < digits; index++)
-        {
-            top *= 10;
-        }
-
-        var edge = 1 - (0.5 / top);
-        if (size < 0.1 * edge || top - size <= 0.5)
-        {
-            return -1;
-        }
-
-        var places = 0;
-        var power = 1.0;
-        while (places < digits && size >= power * edge)
-        {
-            places++;
-            power *= 10;
-        }
-
-        return places;
-    }
-
-    private static int CountPlaces(float size, int digits)
-    {
-        var top = 1.0f;
-        for (var index = 0; index < digits; index++)
-        {
-            top *= 10;
-        }
-
-        var edge = 1 - (0.5f / top);
-        if (size < (float)(0.1 * edge) || top - size <= 0.5f)
-        {
-            return -1;
-        }
-
-        var places = 0;
-        var power = 1.0f;
-        while (places < digits && size >= power * edge)
-        {
-            places++;
-            power *= 10;
-        }
-
-        return places;
-    }
-
     // Sets a number with a point into its field. The zero before the
     // point is optional and goes first when the field is too narrow.
     private static string Pointed(string sign, string whole, string fraction, string tail, int width)
@@ -568,31 +512,6 @@ internal static class NumberEditing
         }
 
         return Field(sign + whole + rest, width);
-    }
-
-    // Whether a number is less than ten to a power, as the reference
-    // compiler's library asks it for EN: by the number times ten to the
-    // power the other way, that power made by multiplying tens.
-    private static bool IsBelowPower(double size, int power)
-    {
-        var tens = 1.0;
-        for (var index = Math.Abs(power); index > 0; index--)
-        {
-            tens *= 10;
-        }
-
-        return 1.0 - ((power <= 0 ? tens : 1.0 / tens) * size) > 0;
-    }
-
-    private static bool IsBelowPower(float size, int power)
-    {
-        var tens = 1.0f;
-        for (var index = Math.Abs(power); index > 0; index--)
-        {
-            tens *= 10;
-        }
-
-        return 1.0f - ((power <= 0 ? tens : 1.0f / tens) * size) > 0;
     }
 
     private static string GetSign(double value, bool showsPlus) => double.IsNegative(value) ? "-" : showsPlus ? "+" : string.Empty;

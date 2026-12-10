@@ -322,7 +322,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value, isSingle: true);
+                PutReal(item, value);
             }
         }
     }
@@ -343,7 +343,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value, isSingle: false);
+                PutReal(item, value);
             }
         }
     }
@@ -1292,7 +1292,7 @@ sealed unsafe partial class FortranIOContext
         return true;
     }
 
-    private void PutReal(FormatItem item, double value, bool isSingle)
+    private void PutReal(FormatItem item, double value)
     {
         switch (item.Kind)
         {
@@ -1301,14 +1301,14 @@ sealed unsafe partial class FortranIOContext
                 break;
             case FormatKind.Exponent:
                 Put(item.IsEngineering
-                    ? NumberEditing.Engineering(value, item.Width, item.Digits, item.ExponentDigits, isSingle, _showsPlus)
+                    ? NumberEditing.Engineering(value, item.Width, item.Digits, item.ExponentDigits, _showsPlus)
                     : NumberEditing.Exponent(value, item.Width, item.Digits, item.ExponentDigits, (char)item.Letter, item.IsScientific ? 1 : _scale, _showsPlus));
                 break;
             case FormatKind.General when item.Digits <= 0 && double.IsFinite(value):
                 _status = Fail(FormatError, "G editing of a number needs a count of digits, and more than none.");
                 break;
             case FormatKind.General:
-                Put(NumberEditing.General(value, item.Width, item.Digits, item.ExponentDigits, _scale, isSingle, _showsPlus));
+                Put(NumberEditing.General(value, item.Width, item.Digits, item.ExponentDigits, _scale, _showsPlus));
                 break;
             default:
                 Mismatch(item, "a real number");
