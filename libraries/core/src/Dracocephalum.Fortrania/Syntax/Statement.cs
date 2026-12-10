@@ -33,6 +33,10 @@ internal abstract record Statement
     /// <summary><c>IMPLICIT NONE</c>.</summary>
     public sealed record ImplicitNone : Statement;
 
+    /// <summary><c>IMPLICIT</c> with types and the letters each is given to.</summary>
+    /// <param name="Rules">The ranges of letters, in order, a type with several ranges once for each.</param>
+    public sealed record Implicit(IReadOnlyList<ImplicitRule> Rules) : Statement;
+
     /// <summary><c>SAVE</c>.</summary>
     /// <param name="Names">The variables saved; empty means everything in the program unit.</param>
     public sealed record Save(IReadOnlyList<string> Names) : Statement;

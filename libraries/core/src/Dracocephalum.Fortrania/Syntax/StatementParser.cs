@@ -183,14 +183,55 @@ internal static class StatementParser
         return new Statement.Parameter(constants);
     }
 
-    private static Statement.ImplicitNone ParseImplicit(TokenizedStatement statement)
+    private static Statement ParseImplicit(TokenizedStatement statement)
     {
         if (statement.Tokens.Count == 1 && statement.GetText(statement.Tokens[0]) is "IMPLICITNONE")
         {
             return new Statement.ImplicitNone();
         }
 
-        throw new FortranSyntaxException(statement.Source.Line, "An IMPLICIT statement other than IMPLICIT NONE is not supported yet.");
+        // A type, a length perhaps, and letters or ranges of letters in
+        // parentheses; then a comma and the next type.
+        var reader = SplitKeyword(statement, "IMPLICIT");
+        var rules = new List<ImplicitRule>();
+        do
+        {
+            var word = reader.ReadName("A type is expected in an IMPLICIT statement.");
+            var keyword = Array.Find(TypeKeywords, known => known.Keyword == word);
+            if (keyword.Keyword is null)
+            {
+                throw reader.Fail($"'{word}' is not a type an IMPLICIT statement can give.");
+            }
+
+            var type = new TypeSpecification(keyword.Type, reader.TryParseLength());
+            reader.Expect(TokenKind.LeftParenthesis, "An opening parenthesis is expected before the letters of an IMPLICIT statement.");
+            do
+            {
+                var first = ReadLetter(reader);
+                var last = reader.TryRead(TokenKind.Minus) ? ReadLetter(reader) : first;
+                if (last < first)
+                {
+                    throw reader.Fail($"The letters {first}-{last} of an IMPLICIT statement are not in order.");
+                }
+
+                rules.Add(new ImplicitRule(type, first, last));
+            }
+            while (reader.TryRead(TokenKind.Comma));
+
+            reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the letters of an IMPLICIT statement.");
+        }
+        while (reader.TryRead(TokenKind.Comma));
+
+        reader.ExpectEnd();
+        return new Statement.Implicit(rules);
+    }
+
+    private static char ReadLetter(Reader reader)
+    {
+        var name = reader.ReadName("A letter is expected in an IMPLICIT statement.");
+        return name.Length == 1 && char.IsAsciiLetterUpper(name[0])
+            ? name[0]
+            : throw reader.Fail($"'{name}' stands where an IMPLICIT statement has one letter.");
     }
 
     // A possibly empty list of names separated by commas, to the end of the statement.

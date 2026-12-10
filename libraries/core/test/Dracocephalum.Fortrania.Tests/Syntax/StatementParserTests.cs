@@ -106,7 +106,6 @@ public class StatementParserTests
 
     [InlineData("CHARACTER* NAME")]
     [InlineData("PARAMETER ( N 3 )")]
-    [InlineData("IMPLICIT REAL ( A-H )")]
     [InlineData("SAVE / BLOCK /")]
     [InlineData("INCLUDE ZZCTR")]
     public void Parse_WhenStatementIsMalformedOrUnsupported_ShouldThrowWithTheStatementLine(string text)

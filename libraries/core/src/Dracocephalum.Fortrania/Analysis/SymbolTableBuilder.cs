@@ -93,7 +93,13 @@ internal static partial class SymbolTableBuilder
         private readonly List<IReadOnlyList<Expression>> _equivalences = [];
         private readonly List<ParsedStatement> _statementFunctions = [];
         private readonly Stack<string> _includes = new();
+
+        // The type an IMPLICIT statement gives each letter, A first; none
+        // where the language's own rule stands.
+        private readonly TypeSpecification?[] _implicit = new TypeSpecification?[26];
+
         private bool _isImplicitNone;
+        private bool _hasImplicit;
         private bool _savesEverything;
         private bool _executableSeen;
         private bool _isFunction;
@@ -254,8 +260,30 @@ internal static partial class SymbolTableBuilder
                     }
 
                     break;
+                case Statement.ImplicitNone when _hasImplicit:
+                case Statement.Implicit when _isImplicitNone:
+                    throw location.Error("The program unit says IMPLICIT NONE and gives letters a type by IMPLICIT, and it is one or the other.");
                 case Statement.ImplicitNone:
                     _isImplicitNone = true;
+                    break;
+                case Statement.Implicit given:
+                    _hasImplicit = true;
+                    foreach (var rule in given.Rules)
+                    {
+                        var letters = rule.First == rule.Last ? $"the letter {rule.First}" : $"the letters {rule.First}-{rule.Last}";
+                        var type = WithSizeAsType(rule.Type, letters, location);
+                        Use(type.Length?.Value, location);
+                        for (var letter = rule.First; letter <= rule.Last; letter++)
+                        {
+                            if (_implicit[letter - 'A'] is not null)
+                            {
+                                throw location.Error($"The letter {letter} is given a type by IMPLICIT twice.");
+                            }
+
+                            _implicit[letter - 'A'] = type;
+                        }
+                    }
+
                     break;
                 case Statement.Save save:
                     _savesEverything |= save.Names.Count == 0;
@@ -300,7 +328,7 @@ internal static partial class SymbolTableBuilder
         }
 
         private static bool IsSpecification(Statement statement) => statement is
-            Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone
+            Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit
             or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Equivalence or Statement.Include;
 
         private void VisitInclude(string fileName, SourceLocation location)

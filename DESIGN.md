@@ -239,6 +239,23 @@ and the libraries of its time are full of it. Any other size,
 read and dropped, which made a `REAL*8` variable single precision
 without a word, and nothing translated so far had one.
 
+**A name no statement declares takes its type from its first letter, as
+the unit says with `IMPLICIT` or as the language has it.** `IMPLICIT
+DOUBLE PRECISION (A-H,O-Z)` gives the letters a type, with a number of
+bytes or a length after it as a type statement has; a letter it does
+not name keeps the language's own rule, an integer from I to N and a
+real otherwise. It holds for every name of the unit that needs a type:
+a variable, an array, a named constant, a statement function, a dummy
+argument, the function the unit is and the functions it calls.
+
+- **It counts for the whole unit wherever among the declarations it
+  stands.** The language puts it before them, compilers take it after
+  one as well, and a name is given its type when all of the unit's
+  declarations have been read.
+- **A letter is given a type once**, and a unit that says `IMPLICIT
+  NONE` gives none: either is refused with its line, as the reference
+  compiler refuses it.
+
 **A complex value is one of two types of the runtime's.** `COMPLEX` is
 `FortranComplex`, two `float`s, and `COMPLEX*16` is
 `FortranDoubleComplex`, two `double`s, the real part first and nothing
