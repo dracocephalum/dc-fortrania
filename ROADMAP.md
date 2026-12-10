@@ -56,7 +56,7 @@ the reference sources happen never to use.
   entry point's statements into another's. `DESIGN.md`, *A jump is
   written as a jump, and a label as a label*, and `PENDING.md`, *Jumps:
   what FORTRAN 77 allows is what the target language allows*.
-- **`BLOCK DATA`, and common blocks across projects.** `COMMON` is built
+- **Common blocks across projects.** `COMMON` and `BLOCK DATA` are built
   for the libraries of one project: `DESIGN.md`, *A common block is
   storage of the context, declared by each library and taken on its
   first use*. `PENDING.md`, *Common blocks: what is left*, has the rest.

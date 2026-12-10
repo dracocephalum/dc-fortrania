@@ -630,6 +630,24 @@ of a name, which is what lets them run side by side.
   be mistaken. Of blank common each unit may take what it likes.
 - **`SAVE` of a block's name asks for what a block always has here**: it
   is kept for as long as its context lives.
+- **A block data subprogram is the first values of its blocks, stored
+  when a block's storage is taken.** It is no procedure and nothing
+  calls it. For each block it has values for it becomes one method,
+  which its library hands the block when the library is made and the
+  block runs once, straight after its storage is taken and found zero.
+  A method for each block, and not one for the unit, so that taking one
+  block's storage does not take another's before its size is settled.
+  A value of zero is not stored, and a block given zeros alone has no
+  method.
+- **It follows the rule of sizes.** A block has its first values from
+  one block data subprogram: a second for the same block is refused
+  when the project is translated, and by the block when a library
+  brings one. One that comes for a block that has its storage would
+  never be run, and is refused as a size that does not fit is. A second
+  library of a class brings what the first brought and is given no say.
+- **The rest of a character variable that `DATA` gives a part of is
+  blanks**, which is what the reference compiler has there; one given
+  nothing is zeros, as all storage handed out is.
 
 **What a method takes from the stack is not cleared.** The class the
 translator writes carries `[SkipLocalsInit]`, which holds for every method

@@ -348,18 +348,19 @@ do*, has what is built. Left to do:
 library and taken on its first use*, has what is built: `COMMON` for the
 libraries of one project. Left, in the order it is to be built:
 
-1. **`BLOCK DATA`.** A unit nothing calls, which gives the variables of
-   named blocks their first values. It is to be what its library hands
-   the block when the library is made, and what the block runs when its
-   storage is taken, straight after the storage is zeroed. So it follows
-   the rule of sizes: one that comes for a block that has its storage is
-   refused, and so are two for one block, which the language forbids
-   too. A library that names a block is to be made on the library that
-   holds the block's `BLOCK DATA`, so that a unit nothing calls is not
-   left out, as it is by a linker that is not told to take it. A `DATA`
-   statement for a variable of a block in any other unit, which the
-   language forbids and compilers take, stays refused until a source
-   has one.
+1. **The library that holds a block's `BLOCK DATA` is made with those
+   that name the block.** `BLOCK DATA` is built, `DESIGN.md` has it,
+   and a library's own blocks have their first values from its own
+   block data. Where the block data is in another library of the
+   project, that library has to be made before the block is used, and
+   nothing makes it: a library is made on those it calls into, and
+   nothing calls a block data subprogram. A linker leaves one out the
+   same way unless it is told to take it. A library that names a block
+   is to be made on the library that holds its block data, which wants
+   the blocks a unit names in its summary, as the next step does. A
+   `DATA` statement for a variable of a block in any other unit, which
+   the language forbids and compilers take, stays refused until a
+   source has one.
 2. **A block across projects.** A project that references another and
    names a block that one names is to share it, as a main program
    shares the blocks of the library it is built on: the name of a block
@@ -386,6 +387,20 @@ libraries of one project. Left, in the order it is to be built:
    through `COMMON` want: the block by its name as a span of bytes, and
    a size reserved for it before the libraries are made, which also
    settles an order of making that would otherwise be refused.
+
+To be measured before it is decided:
+
+- **Whether a block's variables are put on multiples of their sizes.**
+  The language puts each straight after the one before, and that is
+  what is built. The reference compiler puts a number on a multiple of
+  its size unless told not to, and warns; what the second compiler does
+  by default is to be looked at too. Three things decide it: how many
+  blocks of the libraries translated have a variable off its alignment,
+  which the translation already reports; what reading one costs on x64
+  and on ARM64, by a benchmark; and which sources lay one block out two
+  ways, since those need the language's places. Whichever is the
+  default, the other is to be a setting of the source: `VARIANCES.md`
+  has the row.
 
 Not planned until something needs it:
 
@@ -1684,6 +1699,28 @@ asks for and no change to a character of what is written:
 - **Every existing test of a field's characters is the check**, and the
   comparison of whole files with the reference compiler's.
 
+## The translator's own speed and shape, looked at as a round
+
+The translator has grown by a feature at a time, `COMPLEX`, formats,
+the forms of later Fortran, `IMPLICIT`, `COMMON`, and nothing has
+measured it since it translated the reference sources alone. A round
+is to be given to it, with no feature in it:
+
+- **How long a translation takes, and where the time goes**: the
+  reference toolkit, the largest of the libraries and the validation
+  suite, each from reading to the last file written, by stage. The
+  benchmark project measures what is translated and not the
+  translating; a measure of the second belongs there.
+- **What has grown past its shape.** The emitter of a unit is one class
+  in a dozen files that share its fields, and each feature added to
+  them; the statement parser and the symbol table builder likewise.
+  What is to be split, and what a tree between the analysis and the
+  writers, which has a section here, would take over, is to be decided
+  with the measurements beside it.
+- **Nothing that changes what is written**: the reference toolkit's
+  translation is to be the same file for file before and after, which
+  is the check a refactoring of this size needs.
+
 ## Measurements still to make
 
 [`docs/rules/performance.md`](docs/rules/performance.md) asks that a change
@@ -2114,7 +2151,6 @@ each of these is reported as unsupported and never translated by guess:
   `IF`, `ASSIGN`, `ERR=` and `END=`, alternate returns and the labels
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
-- `BLOCK DATA`: *Common blocks: what is left*, below.
 
 - A function of the language passed as an argument.
 - `PAUSE`.

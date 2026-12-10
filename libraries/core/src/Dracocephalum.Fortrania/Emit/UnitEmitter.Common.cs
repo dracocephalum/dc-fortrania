@@ -96,6 +96,58 @@ internal sealed partial class UnitEmitter
 
     private static string Describe(string block) => block.Length == 0 ? "blank common" : $"the common block {block}";
 
+    // A block data subprogram is no procedure: it is the first values of
+    // named common blocks, and becomes one method for each block it has
+    // values for, which the library hands the block when it is made and
+    // the block runs when its storage is taken. A value of zero is not
+    // stored, the storage being zero, so a block given zeros alone has no
+    // method.
+    private EmittedUnit EmitBlockData()
+    {
+        var members = new List<TreeMember>();
+        for (var index = 0; index < _commonBlocks.Count; index++)
+        {
+            var block = _commonBlocks[index];
+            var data = new List<TreeStatement>();
+            var named = new List<Symbol>();
+            WriteData(data, named, symbol => _commonPlaces[symbol.Name].Block == block.Name);
+            if (data.Count == 0)
+            {
+                continue;
+            }
+
+            if (block.Name.Length == 0)
+            {
+                throw new SourceLocation(_line, null).Error("A block data subprogram gives blank common its first values, and the language gives them to named blocks alone.");
+            }
+
+            var name = $"_blockData_{UnitName}_{block.Name}";
+            var address = CommonLocal(block.Name);
+            List<TreeStatement> body =
+            [
+                new TreeStatement.Declare("byte*", address, new TreeExpression.Local($"{CSharpEmitter.GetCommonField(block.Name)}.Address")),
+                .. named.Select(symbol => PlacedDeclaration(symbol, address, _commonPlaces[symbol.Name].Offset)),
+                .. data,
+            ];
+            members.Add(new TreeMethod([], "void", name, [], [], [], body) { IsPublic = false, IsKeptOutOfLine = true });
+            _commonBlocks[index] = block with { Initializer = name };
+        }
+
+        var trailing = new StatementBuilder();
+        WriteComments(trailing, WithoutTrailingBlanks(_table.Unit.TrailingComments));
+        var file = new TreeFile(
+            UnitName,
+            _sourceFile,
+            _options.Namespace,
+            _options.ClassName,
+            RuntimeClass,
+            _usesAlias ? _options.RuntimeAlias : null,
+            [.. Suppressed()],
+            members,
+            trailing.Statements);
+        return new EmittedUnit(CSharpFileWriter.Write(file), [], _unaligned, []) { File = file, CommonBlocks = _commonBlocks };
+    }
+
     // The lines that open a method that names variables of common blocks:
     // for each block it names one of, the block's address, taken on the
     // first use of the block by any procedure, and a pointer for each

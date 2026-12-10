@@ -102,6 +102,36 @@ public sealed class TranslatorCommonBlockTests : IDisposable
             .ShouldBe([2.5, 0.0, 1.0]);
     }
 
+    [Fact]
+    public void Run_WhenTwoBlockDataSubprogramsHaveValuesForOneBlock_ShouldRefuseTheSecond()
+    {
+        // Arrange
+        Put("core/one.f", "      BLOCK DATA ONE|      INTEGER N|      COMMON /SHARED/ N|      DATA N / 1 /|      END|".Replace('|', (char)10));
+        Put("core/two.f", "      BLOCK DATA TWO|      INTEGER N|      COMMON /SHARED/ N|      DATA N / 2 /|      END|".Replace('|', (char)10));
+        var project = new TranslationProject
+        {
+            Name = "Example.Toolkit",
+            Settings =
+            [
+                new TranslationOptions
+                {
+                    Folder = _root,
+                    Output = "out",
+                    Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/*.f"] }] }],
+                },
+            ],
+            Summary = Path.Combine(_root, "out", ProjectSummary.GetFileName("Example.Toolkit")),
+        };
+
+        // Act
+        var result = Translator.Run(project, new TranslationRunOptions());
+
+        // Assert
+        result.Succeeded.ShouldBeFalse();
+        result.Messages.ShouldHaveSingleItem().Text.ShouldBe(
+            "TWO gives the common block SHARED its first values, and ONE does too; a block has them from one block data subprogram.");
+    }
+
     private void Put(string path, string text)
     {
         var full = Path.Combine(_root, path);
