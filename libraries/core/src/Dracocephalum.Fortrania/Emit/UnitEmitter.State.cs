@@ -342,7 +342,7 @@ internal sealed partial class UnitEmitter
         }
 
         TreeExpression stored = first.Value is Constant.Character { IsHollerith: true } hollerith
-            ? HollerithNode(hollerith.Value, type)
+            ? HollerithNode(hollerith.Value, type, first.Variable.Name)
             : new TreeExpression.Number(Initial(first.Value, type));
         if (count < 4)
         {
@@ -362,8 +362,11 @@ internal sealed partial class UnitEmitter
 
     // A Hollerith constant given to a number: the runtime reads the
     // number from the characters, which are the same on every machine
-    // where the number is not.
-    private TreeExpression.Call HollerithNode(string characters, DataType type)
+    // where the number is not. Where the characters written are not the
+    // ones the number takes, fewer with blanks after them or more than
+    // fit, the constant as written is noted beside them; and where some
+    // are dropped it is said, which no compiler does.
+    private TreeExpression.Call HollerithNode(string characters, DataType type, string taker)
     {
         var fitted = HollerithValue.FitTo(characters, type);
         if (fitted.Any(character => character > '\u007f'))
@@ -371,7 +374,17 @@ internal sealed partial class UnitEmitter
             throw Unsupported("a Hollerith constant with a character outside ASCII");
         }
 
-        return new TreeExpression.Call(Runtime($"Hollerith<{type.ToCSharpStorageType()}>"), [new TreeExpression.Utf8(fitted)]);
+        if (characters.Length > fitted.Length)
+        {
+            _warnings.Add(new EmittedWarning(
+                _line,
+                $"The Hollerith constant {characters.Length}H{characters} has {characters.Length} characters, and {taker}, which takes it, has room for {fitted.Length}: the rest are dropped."));
+        }
+
+        TreeExpression text = new TreeExpression.Utf8(fitted);
+        return new TreeExpression.Call(
+            Runtime($"Hollerith<{type.ToCSharpStorageType()}>"),
+            [fitted == characters ? text : new TreeExpression.Noted(text, $"{characters.Length}H{characters}")]);
     }
 
     private static bool IsNegativeZero(Constant value) => value switch

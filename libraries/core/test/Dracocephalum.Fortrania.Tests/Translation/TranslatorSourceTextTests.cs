@@ -72,6 +72,26 @@ public sealed class TranslatorSourceTextTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenAHollerithConstantHasMoreCharactersThanTheNumberThatTakesIt_ShouldSayThatTheRestAreDropped()
+    {
+        // Arrange: one too long in an assignment and one in DATA, one
+        // that fits and one that is short, of which nothing is said.
+        Put("core/a.f", "      SUBROUTINE ONE\n      INTEGER I, J, K\n      DATA J / 6HABCDEF /\n      I = 7HTOOLONG\n      K = 4HABCD\n      K = 1HA\n      END\n");
+
+        // Act
+        var result = Translate();
+
+        // Assert: the lines of DATA are not kept, and its warning is at
+        // the head of the unit.
+        result.Succeeded.ShouldBeTrue();
+        result.Messages.Select(message => $"{message.IsError} {message.Line}: {message.Text}").ShouldBe(
+        [
+            "False 4: The Hollerith constant 7HTOOLONG has 7 characters, and I, which takes it, has room for 4: the rest are dropped.",
+            "False 1: The Hollerith constant 6HABCDEF has 6 characters, and J, which takes it, has room for 4: the rest are dropped.",
+        ]);
+    }
+
+    [Fact]
     public void Run_WhenTheLinesOfAFileEndWithCarriageReturnsAlone_ShouldReadEachAsALine()
     {
         // Arrange

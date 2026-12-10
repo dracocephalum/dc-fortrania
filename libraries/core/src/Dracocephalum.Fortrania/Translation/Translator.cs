@@ -1243,6 +1243,10 @@ public static partial class Translator
                             source.Project.Name, source.Settings.Name, unit.Name, unit.File, variable.Name, variable.Offset, variable.Alignment, variable.Line)));
                         _widened.AddRange(emitted.WidenedArguments.Select(argument => new WidenedPlace(
                             source.Project.Name, source.Settings.Name, unit.Name, unit.File, argument.Variable, argument.Procedure, argument.Argument, argument.Line)));
+                        foreach (var warning in emitted.Warnings)
+                        {
+                            Warning(warning.Text, unit.File, warning.Line);
+                        }
                     }
                     catch (FortranDiagnosticException exception)
                     {

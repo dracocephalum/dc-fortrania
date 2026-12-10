@@ -62,7 +62,11 @@ its characters as they lie in memory.
   other. It was the one place where the translator would have written
   an order of bytes into what it translates. It costs nothing: the
   platform's compiler makes the one constant of it, which was looked at
-  in the code it makes, and a reader sees the text.
+  in the code it makes, and a reader sees the text. Where the characters
+  written are not the ones the number takes, the constant as written
+  stands beside them as a comment, `"TOOL"u8 /* 7HTOOLONG */`, and where
+  some are dropped a warning says so. No compiler tried says anything of
+  that.
 - **Passed to a procedure that takes a number or an array of numbers**,
   it is the address of its characters and no length, with blanks after
   them up to a whole number of eight bytes, since the procedure reads

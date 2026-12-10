@@ -63,6 +63,7 @@ internal sealed partial class UnitEmitter
     private readonly List<EmittedMethod> _methods = [];
     private readonly List<UnalignedVariable> _unaligned = [];
     private readonly List<WidenedArgument> _widened = [];
+    private readonly List<EmittedWarning> _warnings = [];
 
     // What the method being written calls of the program's procedures, with
     // what it passes each; the bytes it takes from the stack; and whether it
@@ -156,7 +157,7 @@ internal sealed partial class UnitEmitter
 
         // Where control runs on from one entry point into the next, both
         // methods hold the statements after the second, and so their calls.
-        return new EmittedUnit(CSharpFileWriter.Write(file), _methods, _unaligned, [.. _widened.Distinct()]) { File = file, CommonBlocks = _commonBlocks };
+        return new EmittedUnit(CSharpFileWriter.Write(file), _methods, _unaligned, [.. _widened.Distinct()]) { File = file, CommonBlocks = _commonBlocks, Warnings = [.. _warnings.Distinct()] };
     }
 
     // The statement that names the method, where there is one, gives the
