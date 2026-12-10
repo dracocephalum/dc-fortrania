@@ -3250,19 +3250,23 @@ digit, so that case is settled here: where twenty digits past the last one
 kept still look like a half, the number's whole expansion is taken and
 looked at. It is rare, and only it pays for the long conversion.
 
-**`G` editing takes the reference compiler's limits, worked out as it
-works them out.** A number is written without an exponent where it lies
-between a tenth and ten to the count of digits, each less half a unit of
-the last digit written, and with one otherwise.
+**`G` editing follows the rule of the language for the number's exact
+value.** A number is written without an exponent where it lies between a
+tenth and ten to the count of digits, each less half a unit of the last
+digit written, and with one otherwise.
 
-- **The limits are computed, not read off the rounded digits.** A limit
-  is a power of ten times one less half of ten to the minus count, in
-  the number's own precision, single for a `REAL`. Rounding the number
-  to its digits and looking at where the point falls says the same but
-  for a number within a bit of a limit, where the arithmetic of the
-  limit decides and not the number's exact value. The reference
-  compiler's library does it so, and the same steps in the same order
-  are taken here.
+- **The number is rounded to its digits first, and where the point then
+  falls says the form.** That is the rule, in the words later standards
+  give it, and it needs no limit worked out: the digits come from the
+  number's exact value. A number within a bit of a limit so falls on
+  the side its value puts it.
+- **The reference compiler differs there, and is not followed.** Its
+  library works the limits out in floating point, and a number within
+  a bit of one may fall on the other side: the number of double
+  precision nearest 0.999995 is below it and rounds to `0.99999` in
+  five digits, and that library writes `1.0000`. The runtime did the
+  same steps for a time and wrote the same; it was measured, and the
+  rule taken. `VARIANCES.md` has the row and what was measured.
 - **The number is then written as `F` writes it**, in the field less the
   blanks that stand for the exponent, four or the exponent's digits and
   two. A number that fills that narrower field fills the whole with
@@ -3273,9 +3277,26 @@ the last digit written, and with one otherwise.
 - **`ES` of Fortran 90** is `E` with one digit before the point whatever
   the scale factor, and is taken as the other small forms of that
   language are.
+- **`EN` of Fortran 90** writes an exponent that is a multiple of three,
+  with one to three digits before the point, the number rounded to
+  those and its decimals from its exact value. Where the rounding
+  carries, the number is a one and zeros with a digit more before the
+  point, or with one digit and the next exponent. The reference
+  compiler settles how many digits to work out before it rounds, from
+  an estimate, and for a number within a bit of a power of ten writes
+  a digit less or cuts the last one off; that is not followed either,
+  and `VARIANCES.md` has the row.
 - **A scale factor with `F`** moves the point of the number written, and
   is given to the rounding as so many more digits to keep, so that no
   digit is worked out from a product.
+- **`SP` has a number that is not negative written with a plus sign**,
+  an integer or a number of any other editing, from there to the end of
+  the statement or to an `S` or `SS`, which take it back.
+- **`T`, `TL` and `TR` say the column the next item begins at**, counted
+  from the first, or back or on from where the record has come to. A
+  record written is as long as the furthest column written, whatever
+  was written after it further left, and columns passed over are
+  blanks; `TL` does not go back past the first column.
 
 **A field read as a number is read as the reference compiler's library
 reads it.** The language says what a field of digits, a point and an
@@ -3407,7 +3428,10 @@ test writes every case again and compares the fields character for
 character. A value is kept as its bits, so that the test is given the
 number the program had and not one read back from decimal. The limits
 of `G` have a file of their own: each limit and the numbers one bit to
-either side of it, in both precisions. Cases that read have a field
+either side of it, in both precisions. The cases where that compiler
+departs from the rule are in a file apart, with the field the rule
+gives and the field it wrote, and the test for them holds the runtime
+to the first and away from the second. Cases that read have a field
 where the others have a value, and the number the reference compiler
 read from it.
 

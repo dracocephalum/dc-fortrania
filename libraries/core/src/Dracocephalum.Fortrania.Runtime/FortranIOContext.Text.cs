@@ -40,6 +40,10 @@ sealed unsafe partial class FortranIOContext
     private bool _sawData;
     private int _scale;
 
+    // Whether a number written that is not negative has a plus sign, which
+    // SP says and S and SS take back.
+    private bool _showsPlus;
+
     // Whether a blank in a number read is a zero: what the unit was opened
     // with, until the format says BN or BZ.
     private bool _blanksAreZeros;
@@ -287,10 +291,10 @@ sealed unsafe partial class FortranIOContext
             switch (item.Kind)
             {
                 case FormatKind.Integer:
-                    Put(NumberEditing.Integer(value, item.Width, item.Digits));
+                    Put(NumberEditing.Integer(value, item.Width, item.Digits, _showsPlus));
                     break;
                 case FormatKind.General:
-                    Put(NumberEditing.Integer(value, item.Width, -1));
+                    Put(NumberEditing.Integer(value, item.Width, -1, _showsPlus));
                     break;
                 case FormatKind.Text:
                     PutText(item, new ReadOnlySpan<byte>(&value, sizeof(int)));
@@ -318,7 +322,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value, isSingle: true);
+                PutReal(item, value);
             }
         }
     }
@@ -339,7 +343,7 @@ sealed unsafe partial class FortranIOContext
             }
             else
             {
-                PutReal(item, value, isSingle: false);
+                PutReal(item, value);
             }
         }
     }
@@ -728,6 +732,7 @@ sealed unsafe partial class FortranIOContext
         _frames.Add(new Frame(_format, 1));
         _sawData = false;
         _scale = 0;
+        _showsPlus = false;
         _blanksAreZeros = !IsInternal && _current is { BlanksAreZeros: true };
     }
 
@@ -804,6 +809,23 @@ sealed unsafe partial class FortranIOContext
 
                 case FormatKind.Skip:
                     _column += item.Width;
+                    frame.Index++;
+                    break;
+
+                // A column is counted from one, and TL does not go back
+                // past the first.
+                case FormatKind.Tab:
+                    _column = item.Letter switch
+                    {
+                        (byte)'L' => Math.Max(_column - item.Width, 0),
+                        (byte)'R' => _column + item.Width,
+                        _ => item.Width - 1,
+                    };
+                    frame.Index++;
+                    break;
+
+                case FormatKind.Sign:
+                    _showsPlus = item.ShowsPlus;
                     frame.Index++;
                     break;
 
@@ -1270,21 +1292,23 @@ sealed unsafe partial class FortranIOContext
         return true;
     }
 
-    private void PutReal(FormatItem item, double value, bool isSingle)
+    private void PutReal(FormatItem item, double value)
     {
         switch (item.Kind)
         {
             case FormatKind.Fixed:
-                Put(NumberEditing.Fixed(value, item.Width, item.Digits, _scale));
+                Put(NumberEditing.Fixed(value, item.Width, item.Digits, _scale, _showsPlus));
                 break;
             case FormatKind.Exponent:
-                Put(NumberEditing.Exponent(value, item.Width, item.Digits, item.ExponentDigits, (char)item.Letter, item.IsScientific ? 1 : _scale));
+                Put(item.IsEngineering
+                    ? NumberEditing.Engineering(value, item.Width, item.Digits, item.ExponentDigits, _showsPlus)
+                    : NumberEditing.Exponent(value, item.Width, item.Digits, item.ExponentDigits, (char)item.Letter, item.IsScientific ? 1 : _scale, _showsPlus));
                 break;
             case FormatKind.General when item.Digits <= 0 && double.IsFinite(value):
                 _status = Fail(FormatError, "G editing of a number needs a count of digits, and more than none.");
                 break;
             case FormatKind.General:
-                Put(NumberEditing.General(value, item.Width, item.Digits, item.ExponentDigits, _scale, isSingle));
+                Put(NumberEditing.General(value, item.Width, item.Digits, item.ExponentDigits, _scale, _showsPlus));
                 break;
             default:
                 Mismatch(item, "a real number");

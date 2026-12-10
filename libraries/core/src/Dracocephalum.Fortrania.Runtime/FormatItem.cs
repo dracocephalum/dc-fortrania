@@ -35,6 +35,14 @@ internal sealed class FormatItem
 
     public int Scale { get; init; }
 
+    // Whether it is EN of Fortran 90: an exponent that is a multiple of
+    // three, whatever the scale factor.
+    public bool IsEngineering { get; init; }
+
+    // For SP: whether a number that is not negative is written with a plus
+    // sign from here. S and SS say that it is not.
+    public bool ShowsPlus { get; init; }
+
     // For BN and BZ: whether a blank in a number read is a zero from here.
     public bool BlanksAreZeros { get; init; }
 

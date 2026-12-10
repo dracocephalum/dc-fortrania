@@ -19,6 +19,7 @@ public unsafe class FortranIOContextFormatCaseTests
     [Theory]
     [InlineData("general.txt")]
     [InlineData("general-limits.txt")]
+    [InlineData("signs-tabs-engineering.txt")]
     public void WriteFormatted_WhenAValueIsWrittenWithAFormat_ShouldWriteWhatTheReferenceCompilerWrites(string file)
     {
         // Arrange
@@ -48,8 +49,46 @@ public unsafe class FortranIOContextFormatCaseTests
         differing.ShouldBeEmpty();
     }
 
+    [Fact]
+    public void WriteFormatted_WhenTheReferenceCompilerDepartsFromTheRule_ShouldWriteWhatTheRuleGivesForTheExactValue()
+    {
+        // Arrange: G and EN for numbers within a bit of a limit, where the
+        // reference compiler's library works the limit out in floating
+        // point. The file has what the rule gives, and what that compiler
+        // wrote after it.
+        using var io = new FortranIOContext(TestFortran.CreateIO());
+        var differing = new List<string>();
+        var asTheReference = new List<string>();
+
+        // Act
+        foreach (var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "FormatCases", "exact-where-the-reference-departs.txt")))
+        {
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            var parts = line.Split('~');
+            var written = Write(io, parts[0], parts[1], parts[2]);
+            if (written != parts[3])
+            {
+                differing.Add($"{parts[0]} {parts[1]} {parts[2]}: {parts[3]} and here {written}");
+            }
+
+            if (written == parts[4])
+            {
+                asTheReference.Add(line);
+            }
+        }
+
+        // Assert
+        differing.ShouldBeEmpty();
+        asTheReference.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData("blank-reads.txt")]
+    [InlineData("tab-reads.txt")]
     public void ReadFormatted_WhenAFieldIsReadWithAFormat_ShouldReadWhatTheReferenceCompilerReads(string file)
     {
         // Arrange

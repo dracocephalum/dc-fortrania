@@ -36,6 +36,12 @@ internal enum FormatKind
     /// <summary><c>X</c>: columns passed over.</summary>
     Skip,
 
+    /// <summary><c>T</c>, <c>TL</c> or <c>TR</c>: the column the next item begins at, counted from the first or from where the record has come to.</summary>
+    Tab,
+
+    /// <summary><c>S</c>, <c>SP</c> or <c>SS</c>: whether a number that is not negative is written with a plus sign.</summary>
+    Sign,
+
     /// <summary>A slash: the end of a record.</summary>
     Slash,
 

@@ -602,10 +602,55 @@ rest of the reference sources and for other programs:
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- In formats: `T`, `TL` and `TR`, `S`, `SP` and `SS`, and `EN` and `G0`
-  of later Fortran. The runtime gives a format error for each. The
-  `FORMAT` statements of the libraries' test programs and of the
-  validation suite have `T` and `S` each in fewer than ten of 9,100.
+- In formats: `G0` and the other descriptors of later Fortran, among
+  them those for the rounding and for a decimal comma. The runtime
+  gives a format error for each.
+- **The cases set against three**: the reference compiler, the second
+  compiler and the runtime, side by side for every case, and far more
+  cases, numbers next to every limit among them. Where the two
+  compilers differ a third opinion is in the source of another
+  compiler's runtime, which is read and not run. What two of three
+  agree on, against the reference compiler, is a candidate for the
+  default, with the reference compiler's behaviour as a setting.
+- **A number written as its value asks, where the reference compiler's
+  library does not.** `G` at one of its limits and `EN` within a bit of
+  a power of ten are written as that library writes them, which is not
+  always the number rounded: `DESIGN.md` has both. It was measured on
+  2026-12-10 over 27,931 cases, numbers on each limit and two bits to
+  either side, against the rule of the standard followed in exact
+  arithmetic on the number's exact value:
+  - **The runtime writes what the reference compiler writes in every
+    case.**
+  - **`EN`, 13,144 cases**: the reference compiler departs from the
+    rule in 30 that are no tie, and the second compiler in none.
+  - **`G`, 14,787 cases**: the reference compiler departs in 68 that
+    are no tie, each a number within a bit of a limit. The second
+    compiler departs in 430, and not by accident: it takes the limits
+    of FORTRAN 77, which have no half unit of the last digit taken off
+    them, so a number that rounds up to the next power of ten is
+    written with a digit more, `100.` where the later rule has
+    `.10E+03`.
+  - **A third compiler's library**, read and not run, rounds the exact
+    value to the digits and takes the form from where the point then
+    falls, for `G` and for `EN`: the rule itself, which is also what
+    this runtime did for each before it was set against the cases.
+  - **At a tie**, 168 cases, the second compiler rounds some away from
+    zero where the rule as followed here rounds to the even digit.
+
+  So the rule in exact arithmetic is what two of the three other than
+  the reference compiler do for `EN`, and one for `G`, and it is what
+  the runtime does now: the count above is of the runtime as it was,
+  following the reference compiler. Following the rule it writes what
+  the rule gives in every one of the cases, the ties among them, and
+  differs from the reference compiler in 101.
+- **The reference compiler's `G` and `EN` as a setting.** What that
+  compiler writes for a number within a bit of a limit was built and
+  then taken out: the limits of `G` worked out in the number's own
+  precision, and for `EN` the count of digits settled from an estimate
+  before the number is rounded. Both are in the history of the
+  repository, in the changes that brought `G` and `EN`. To come back as
+  a setting with the others for variances, for a host that is held to
+  that compiler bit for bit.
 - **A comma that ends a field read as a number before its width is
   used up**, which the reference compiler takes: the number is what
   stands before the comma, and the next field begins after it. A comma
@@ -1374,6 +1419,26 @@ It needs the emitter and enough of the runtime to print, which exist; it
 is the last part of `ROADMAP.md`, *All of FORTRAN 77*. Until then the
 compiler is used by hand to settle single questions, and what it settles
 is recorded where the answer is used.
+
+**The validation suite of the language's own time prints what the
+reference compiler's builds print.** It is 192 programs that test a
+compiler of FORTRAN 77 statement by statement and say of each test
+whether it passed. On 2026-12-10 all of them were translated as one
+library, 271 program units, and each run as a program on its own beside
+the reference compiler's build of it, with the data the suite gives nine
+of them on the keyboard: every one printed the same, 10,464 lines, and
+ended with the same status. Four of the suite's tests fail under the
+reference compiler, in three programs, and the same four fail here.
+
+- **It was run by hand**, by scripts kept outside the repository, and
+  the suite is fetched and not committed. It is to be a step that can
+  be run again: a tool that fetches the suite, builds both sides and
+  compares, for a machine that has the reference compiler.
+- **It is not the whole of the language.** The suite tests what a
+  compiler must take, one feature at a time, and little of what
+  programs do with several at once. The libraries are the other half:
+  what each still needs is to be counted again, with what the second
+  stage of a translation refuses and not the first alone.
 
 ## Before Fortrania is published
 
@@ -2154,6 +2219,13 @@ each of these is reported as unsupported and never translated by guess:
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
 
+- **The clock as one of what a context is made with.** A context takes
+  its clock from its options, `Clock`, a `TimeProvider`, and the
+  system's where the options give none. It is a service the context is
+  given, as its heap and its input and output are, and belongs with
+  them in the constructor, after the options, and under the name the
+  platform has for it: `TimeProvider`. The time zone comes with it, so
+  nothing else is needed for a program that is to see another zone.
 - **`CALL SYSTEM` that asks before it runs a command.** A command is
   run where the context's `AllowsCommands` is set and refused where it
   is not, for every command alike. The context is to tell whoever

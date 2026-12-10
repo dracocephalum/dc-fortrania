@@ -33,8 +33,9 @@ internal static class NumberEditing
     /// <param name="value">The number.</param>
     /// <param name="width">The field's width.</param>
     /// <param name="least">The fewest digits to write, or -1 for no such limit. With zero, a zero is written as blanks.</param>
+    /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string Integer(long value, int width, int least)
+    public static string Integer(long value, int width, int least, bool showsPlus = false)
     {
         var digits = Math.Abs((decimal)value).ToString(CultureInfo.InvariantCulture);
         if (least == 0 && value == 0)
@@ -46,7 +47,8 @@ internal static class NumberEditing
             digits = digits.PadLeft(least, '0');
         }
 
-        return Field(value < 0 ? "-" + digits : digits, width);
+        // A zero written with no digit is blanks, and has no sign either.
+        return Field(digits.Length == 0 ? digits : (value < 0 ? "-" : showsPlus ? "+" : string.Empty) + digits, width);
     }
 
     /// <summary><c>Lw</c>.</summary>
@@ -60,15 +62,16 @@ internal static class NumberEditing
     /// <param name="width">The field's width.</param>
     /// <param name="decimals">The digits after the point.</param>
     /// <param name="scale">The scale factor in effect: the number is written multiplied by ten to that power.</param>
+    /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string Fixed(double value, int width, int decimals, int scale = 0)
+    public static string Fixed(double value, int width, int decimals, int scale = 0, bool showsPlus = false)
     {
         if (!double.IsFinite(value))
         {
-            return NotFinite(value, width);
+            return NotFinite(value, width, showsPlus);
         }
 
-        var sign = double.IsNegative(value) ? "-" : string.Empty;
+        var sign = GetSign(value, showsPlus);
 
         // The scale factor moves the point and no digit: so many more of
         // the number's own digits are kept, and none is worked out twice.
@@ -96,12 +99,13 @@ internal static class NumberEditing
     /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
     /// <param name="letter">The letter before the exponent.</param>
     /// <param name="scale">The scale factor in effect: how many digits stand before the point.</param>
+    /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string Exponent(double value, int width, int decimals, int exponentDigits, char letter, int scale)
+    public static string Exponent(double value, int width, int decimals, int exponentDigits, char letter, int scale, bool showsPlus = false)
     {
         if (!double.IsFinite(value))
         {
-            return NotFinite(value, width);
+            return NotFinite(value, width, showsPlus);
         }
 
         // With no scale factor the digits follow the point. A positive one
@@ -113,7 +117,7 @@ internal static class NumberEditing
             return new string('*', width);
         }
 
-        var sign = double.IsNegative(value) ? "-" : string.Empty;
+        var sign = GetSign(value, showsPlus);
         var digits = new string('0', significant);
         var exponent = 0;
         if (value != 0)
@@ -125,33 +129,66 @@ internal static class NumberEditing
         var whole = scale > 0 ? digits[..scale] : string.Empty;
         var fraction = scale > 0 ? digits[scale..] : new string('0', -scale) + digits;
 
-        var size = Math.Abs(exponent).ToString(CultureInfo.InvariantCulture);
-        var mark = exponent < 0 ? "-" : "+";
-        string tail;
-        if (exponentDigits > 0)
+        return GetExponentText(exponent, exponentDigits, letter) is { } tail
+            ? Pointed(sign, whole, fraction, tail, width)
+            : new string('*', width);
+    }
+
+    /// <summary>
+    /// <c>ENw.d</c> or <c>ENw.dEe</c> of Fortran 90: a number with an
+    /// exponent that is a multiple of three, and so with one to three
+    /// digits before the point, the first of them no zero unless the
+    /// number is. The scale factor does not count for it.
+    /// </summary>
+    /// <param name="value">The number.</param>
+    /// <param name="width">The field's width.</param>
+    /// <param name="decimals">The digits after the point.</param>
+    /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
+    /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
+    /// <returns>The field, <paramref name="width"/> characters long.</returns>
+    public static string Engineering(double value, int width, int decimals, int exponentDigits, bool showsPlus = false)
+    {
+        if (!double.IsFinite(value))
         {
-            if (size.Length > exponentDigits)
+            return NotFinite(value, width, showsPlus);
+        }
+
+        var whole = "0";
+        var fraction = new string('0', decimals);
+        var power = 0;
+        if (value != 0)
+        {
+            // Where the first digit stands says how many digits come
+            // before the point. Rounding to that many and the decimals
+            // may carry into a place more: the number is then a one and
+            // zeros, with a digit more before the point, or, where there
+            // were three already, with one and the next exponent.
+            var size = Math.Abs(value);
+            var first = Round(size, 30, decimals: null).Exponent - 1;
+            var before = (((first % 3) + 3) % 3) + 1;
+            var (digits, exponent) = Round(size, before + decimals, decimals: null);
+            power = first - before + 1;
+            if (exponent - 1 > first)
             {
-                return new string('*', width);
+                if (before == 3)
+                {
+                    before = 1;
+                    power += 3;
+                }
+                else
+                {
+                    before++;
+                    digits += "0";
+                }
             }
 
-            tail = letter + mark + size.PadLeft(exponentDigits, '0');
-        }
-        else if (size.Length <= 2)
-        {
-            tail = letter + mark + size.PadLeft(2, '0');
-        }
-        else if (size.Length == 3)
-        {
-            // Three digits take the place of the letter.
-            tail = mark + size;
-        }
-        else
-        {
-            return new string('*', width);
+            whole = digits[..before];
+            fraction = digits.Substring(before, decimals);
         }
 
-        return Pointed(sign, whole, fraction, tail, width);
+        return GetExponentText(power, exponentDigits, 'E') is { } tail
+            ? Pointed(GetSign(value, showsPlus), whole, fraction, tail, width)
+            : new string('*', width);
     }
 
     /// <summary>
@@ -167,26 +204,28 @@ internal static class NumberEditing
     /// <param name="digits">The significant digits; more than none.</param>
     /// <param name="exponentDigits">The digits of the exponent, or -1 where the format gives none.</param>
     /// <param name="scale">The scale factor in effect.</param>
-    /// <param name="isSingle">Whether the number is of single precision, which the limits are then worked out in.</param>
+    /// <param name="showsPlus">Whether a number that is not negative is written with a plus sign, as <c>SP</c> asks.</param>
     /// <returns>The field, <paramref name="width"/> characters long.</returns>
-    public static string General(double value, int width, int digits, int exponentDigits, int scale, bool isSingle)
+    public static string General(double value, int width, int digits, int exponentDigits, int scale, bool showsPlus = false)
     {
         if (!double.IsFinite(value))
         {
-            return NotFinite(value, width);
+            return NotFinite(value, width, showsPlus);
         }
 
-        // Zero is written as a number below ten is.
-        var size = Math.Abs(value);
-        var places = value == 0 ? 1 : isSingle ? CountPlaces((float)size, digits) : CountPlaces(size, digits);
-        if (places < 0)
+        // The number rounded to its digits says the form: where its point
+        // then falls before the first digit or among the digits, it is
+        // written without an exponent. Zero is written as a number below
+        // ten is.
+        var places = value == 0 ? 1 : Round(Math.Abs(value), digits, decimals: null).Exponent;
+        if (places < 0 || places > digits)
         {
-            return Exponent(value, width, digits, exponentDigits, 'E', scale);
+            return Exponent(value, width, digits, exponentDigits, 'E', scale, showsPlus);
         }
 
         // A field too narrow for the blanks keeps one place for the number.
         var blanks = Math.Min(exponentDigits > 0 ? exponentDigits + 2 : 4, width - 1);
-        var plain = Fixed(value, width - blanks, digits - places);
+        var plain = Fixed(value, width - blanks, digits - places, 0, showsPlus);
         return plain.StartsWith('*') ? new string('*', width) : plain + new string(' ', blanks);
     }
 
@@ -459,63 +498,6 @@ internal static class NumberEditing
     private static string Compact(ReadOnlySpan<byte> field) =>
         Encoding.ASCII.GetString(field).Replace(" ", string.Empty, StringComparison.Ordinal);
 
-    // How many digits G editing writes before the point of a number, or
-    // -1 where it writes the number with an exponent. The limits between
-    // one count and the next are a power of ten less half a unit of the
-    // last digit written, and they are worked out in the number's own
-    // precision and in this order, as the reference compiler's library
-    // does: a number next to a limit then falls on the side it falls on
-    // there, which rounding its digits does not always say.
-    private static int CountPlaces(double size, int digits)
-    {
-        var top = 1.0;
-        for (var index = 0; index < digits; index++)
-        {
-            top *= 10;
-        }
-
-        var edge = 1 - (0.5 / top);
-        if (size < 0.1 * edge || top - size <= 0.5)
-        {
-            return -1;
-        }
-
-        var places = 0;
-        var power = 1.0;
-        while (places < digits && size >= power * edge)
-        {
-            places++;
-            power *= 10;
-        }
-
-        return places;
-    }
-
-    private static int CountPlaces(float size, int digits)
-    {
-        var top = 1.0f;
-        for (var index = 0; index < digits; index++)
-        {
-            top *= 10;
-        }
-
-        var edge = 1 - (0.5f / top);
-        if (size < (float)(0.1 * edge) || top - size <= 0.5f)
-        {
-            return -1;
-        }
-
-        var places = 0;
-        var power = 1.0f;
-        while (places < digits && size >= power * edge)
-        {
-            places++;
-            power *= 10;
-        }
-
-        return places;
-    }
-
     // Sets a number with a point into its field. The zero before the
     // point is optional and goes first when the field is too narrow.
     private static string Pointed(string sign, string whole, string fraction, string tail, int width)
@@ -532,14 +514,37 @@ internal static class NumberEditing
         return Field(sign + whole + rest, width);
     }
 
-    private static string NotFinite(double value, int width)
+    private static string GetSign(double value, bool showsPlus) => double.IsNegative(value) ? "-" : showsPlus ? "+" : string.Empty;
+
+    // The exponent of a number as E and D editing write it: the letter, a
+    // sign and two digits, or as many digits as the format gives; three
+    // digits where it gives none take the place of the letter. Nothing
+    // where the exponent has more digits than there is room for.
+    private static string? GetExponentText(int exponent, int exponentDigits, char letter)
+    {
+        var size = Math.Abs(exponent).ToString(CultureInfo.InvariantCulture);
+        var mark = exponent < 0 ? "-" : "+";
+        if (exponentDigits > 0)
+        {
+            return size.Length > exponentDigits ? null : letter + mark + size.PadLeft(exponentDigits, '0');
+        }
+
+        return size.Length switch
+        {
+            <= 2 => letter + mark + size.PadLeft(2, '0'),
+            3 => mark + size,
+            _ => null,
+        };
+    }
+
+    private static string NotFinite(double value, int width, bool showsPlus = false)
     {
         if (double.IsNaN(value))
         {
             return Field("NaN", width);
         }
 
-        var sign = value < 0 ? "-" : string.Empty;
+        var sign = value < 0 ? "-" : showsPlus ? "+" : string.Empty;
         return Field(sign.Length + 8 <= width ? sign + "Infinity" : sign + "Inf", width);
     }
 
