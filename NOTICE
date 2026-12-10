@@ -16,6 +16,13 @@ the License.
 The licence above covers the work written for this repository: the
 translator, the runtime library, the tests and the documentation.
 
+It does not cover the validation suite under
+tools/conformance/src/Dracocephalum.Fortrania.Conformance/Suites/fcvs21,
+which is the work of the National Institute of Standards and Technology
+(NIST), an agency of the United States Department of Commerce, in the
+public domain in the United States, and altered here as the README in
+that folder states, with the statement NIST released it under.
+
 It says nothing about what is translated with them. A translation is a
 derived work of its FORTRAN sources and keeps their terms, whatever those
 are.
