@@ -49,6 +49,37 @@ public unsafe class FortranIOContextFormatCaseTests
     }
 
     [Theory]
+    [InlineData("blank-reads.txt")]
+    public void ReadFormatted_WhenAFieldIsReadWithAFormat_ShouldReadWhatTheReferenceCompilerReads(string file)
+    {
+        // Arrange
+        using var io = new FortranIOContext(TestFortran.CreateIO());
+        var differing = new List<string>();
+        var count = 0;
+
+        // Act
+        foreach (var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "FormatCases", file)))
+        {
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            var parts = line.Split('~');
+            var read = Read(io, parts[0], parts[1], parts[2][1..^1]);
+            count++;
+            if (read != parts[3])
+            {
+                differing.Add($"{parts[0]} {parts[1]} {parts[2]}: {parts[3]} and here {read}");
+            }
+        }
+
+        // Assert
+        count.ShouldBeGreaterThan(0);
+        differing.ShouldBeEmpty();
+    }
+
+    [Theory]
     [InlineData("  12345", "(G7.2)", 123.45)]
     [InlineData(" 1.5E2 ", "(G7.2)", 150.0)]
     [InlineData("  12345", "(2PG7.2)", 1.2344999999999999)]
@@ -119,6 +150,28 @@ public unsafe class FortranIOContextFormatCaseTests
         // Assert
         io.EndWrite().ShouldBe(0);
         Encoding.ASCII.GetString(field).ShouldBe("  abc   T    -42");
+    }
+
+    // What is read from a field: an integer as it is written, a number of
+    // double precision as its bits, or an exclamation mark where the
+    // statement failed.
+    private static string Read(FortranIOContext io, string format, string kind, string field)
+    {
+        var bytes = Encoding.ASCII.GetBytes(field);
+        int whole;
+        double number;
+        fixed (byte* first = bytes)
+        {
+            io.ReadFormatted(first, bytes.Length, 1, Encoding.ASCII.GetBytes("(" + format + ")"));
+            if (kind == "I")
+            {
+                io.Read(&whole);
+                return io.EndRead() == 0 ? whole.ToString(CultureInfo.InvariantCulture) : "!";
+            }
+
+            io.Read(&number);
+            return io.EndRead() == 0 ? BitConverter.DoubleToInt64Bits(number).ToString("X16", CultureInfo.InvariantCulture) : "!";
+        }
     }
 
     // The field a value is written into, in brackets so that its blanks

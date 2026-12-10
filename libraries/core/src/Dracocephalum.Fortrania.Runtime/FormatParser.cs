@@ -138,6 +138,11 @@ internal ref struct FormatParser
                 items.Add(new FormatItem { Kind = FormatKind.Slash, Repeat = counted ? count : 1 });
                 return true;
 
+            // BN and BZ: how a blank in a number read counts from here on.
+            case (byte)'B' when !counted && Peek() is (byte)'N' or (byte)'Z':
+                items.Add(new FormatItem { Kind = FormatKind.Blanks, BlanksAreZeros = _text[_position++] is (byte)'Z' or (byte)'z' });
+                return true;
+
             case (byte)':' when !counted:
                 items.Add(new FormatItem { Kind = FormatKind.Colon });
                 return true;

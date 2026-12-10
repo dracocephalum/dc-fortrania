@@ -52,7 +52,7 @@ internal sealed partial class UnitEmitter
         switch (statement)
         {
             case Statement.Open open:
-                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "CONVERT", "IOSTAT", "ERR"));
+                WriteOpen(Controls("OPEN", open.Controls, "UNIT", "FILE", "STATUS", "ACCESS", "FORM", "RECL", "BLANK", "CONVERT", "IOSTAT", "ERR"));
                 break;
 
             case Statement.Close close:
@@ -61,7 +61,10 @@ internal sealed partial class UnitEmitter
                 break;
 
             case Statement.Inquire inquire:
-                WriteInquire(Controls("INQUIRE", inquire.Controls, "UNIT", "FILE", "EXIST", "OPENED", "NUMBER", "NAME", "NAMED", "IOSTAT", "ERR"));
+                WriteInquire(Controls(
+                    "INQUIRE",
+                    inquire.Controls,
+                    ["UNIT", "FILE", "EXIST", "OPENED", "NUMBER", "NAME", "NAMED", "RECL", "NEXTREC", "IOSTAT", "ERR", .. InquiredText.Select(answer => answer.Keyword)]));
                 break;
 
             case Statement.Rewind rewind:
@@ -87,8 +90,13 @@ internal sealed partial class UnitEmitter
                 Finish(OnIOFromHere("Backspace", Unit(backing)), backing);
                 break;
 
+            case Statement.EndFile endFile:
+                var ending = Controls("ENDFILE", endFile.Controls, "UNIT", "IOSTAT", "ERR");
+                Finish(OnIOFromHere("EndFile", Unit(ending)), ending);
+                break;
+
             default:
-                throw Unsupported("ENDFILE");
+                throw Unsupported("this input or output statement");
         }
     }
 
@@ -123,6 +131,7 @@ internal sealed partial class UnitEmitter
         arguments.AddRange(Specifier(controls, "STATUS", "status"));
         arguments.AddRange(Specifier(controls, "ACCESS", "access"));
         arguments.AddRange(Specifier(controls, "FORM", "form"));
+        arguments.AddRange(Specifier(controls, "BLANK", "blank"));
 
         if (controls.GetValueOrDefault("RECL") is { } length)
         {
@@ -136,6 +145,14 @@ internal sealed partial class UnitEmitter
         Finish(OnIOFromHere("Open", arguments), controls);
     }
 
+    // What INQUIRE answers in words, by keyword, with the runtime's name
+    // for the place the answer goes.
+    private static readonly (string Keyword, string Parameter)[] InquiredText =
+    [
+        ("ACCESS", "access"), ("SEQUENTIAL", "sequential"), ("DIRECT", "direct"), ("FORM", "form"),
+        ("FORMATTED", "formatted"), ("UNFORMATTED", "unformatted"), ("BLANK", "blank"),
+    ];
+
     private void WriteInquire(Dictionary<string, Expression?> controls)
     {
         var byFile = controls.GetValueOrDefault("FILE") is not null;
@@ -146,7 +163,7 @@ internal sealed partial class UnitEmitter
 
         var arguments = new List<TreeExpression> { byFile ? Bytes(controls["FILE"]!) : Unit(controls) };
 
-        foreach (var (keyword, parameter) in new[] { ("EXIST", "exist"), ("OPENED", "opened"), ("NUMBER", "number"), ("NAMED", "named") })
+        foreach (var (keyword, parameter) in new[] { ("EXIST", "exist"), ("OPENED", "opened"), ("NUMBER", "number"), ("NAMED", "named"), ("RECL", "recl"), ("NEXTREC", "nextRecord") })
         {
             if (controls.GetValueOrDefault(keyword) is { } answer)
             {
@@ -154,11 +171,14 @@ internal sealed partial class UnitEmitter
             }
         }
 
-        if (controls.GetValueOrDefault("NAME") is { } name)
+        foreach (var (keyword, parameter) in InquiredText.Prepend(("NAME", "name")))
         {
-            var (address, length) = ArgumentNode(name, null);
-            arguments.Add(new TreeExpression.NamedArgument("name", address));
-            arguments.Add(new TreeExpression.NamedArgument("nameLength", length!));
+            if (controls.GetValueOrDefault(keyword) is { } text)
+            {
+                var (address, length) = ArgumentNode(text, null);
+                arguments.Add(new TreeExpression.NamedArgument(parameter, address));
+                arguments.Add(new TreeExpression.NamedArgument(parameter + "Length", length ?? throw Unsupported($"INQUIRE with {keyword} that is not of type CHARACTER")));
+            }
         }
 
         Finish(OnIOFromHere(byFile ? "InquireFile" : "InquireUnit", arguments), controls);

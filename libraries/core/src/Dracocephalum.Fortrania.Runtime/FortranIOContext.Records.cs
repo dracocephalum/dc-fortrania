@@ -410,6 +410,7 @@ sealed unsafe partial class FortranIOContext
         else
         {
             _recordStart = (long)(record - 1) * _current.RecordLength;
+            _current.NextRecord = record + 1;
             _recordLimit = _current.RecordLength;
             if (_record.Length < _current.RecordLength)
             {

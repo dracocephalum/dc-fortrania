@@ -298,8 +298,8 @@ sealed unsafe partial class FortranIOContext
         var comma = token.IndexOf((byte)',');
         if (_tokenIsComplex
             && comma > 0
-            && NumberEditing.TryReal(token[..comma], decimals: 0, scale: 0, out *real)
-            && NumberEditing.TryReal(token[(comma + 1)..], decimals: 0, scale: 0, out *imaginary))
+            && NumberEditing.TryReal(token[..comma], decimals: 0, scale: 0, blanksAreZeros: false, out *real)
+            && NumberEditing.TryReal(token[(comma + 1)..], decimals: 0, scale: 0, blanksAreZeros: false, out *imaginary))
         {
             return true;
         }
@@ -353,7 +353,7 @@ sealed unsafe partial class FortranIOContext
             return false;
         }
 
-        if (!_tokenIsQuoted && NumberEditing.TryReal(_token.AsSpan(0, _tokenLength), decimals: 0, scale: 0, out *value))
+        if (!_tokenIsQuoted && NumberEditing.TryReal(_token.AsSpan(0, _tokenLength), decimals: 0, scale: 0, blanksAreZeros: false, out *value))
         {
             return true;
         }

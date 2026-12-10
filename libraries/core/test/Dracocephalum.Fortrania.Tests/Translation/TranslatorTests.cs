@@ -364,7 +364,7 @@ public sealed class TranslatorTests : IDisposable
     {
         // Arrange
         Put("core/core.f", Core);
-        Put("core/later.f", "      SUBROUTINE LATER ( N )\n      INTEGER N\n      ENDFILE ( N )\n      END\n");
+        Put("core/later.f", "      SUBROUTINE LATER ( N )\n      INTEGER N\n      OPEN ( N, POSITION = 'APPEND' )\n      END\n");
         var settings = Settings(Project("Example.Toolkit", Source("Core", "core/*.f")));
 
         // Act
@@ -374,7 +374,7 @@ public sealed class TranslatorTests : IDisposable
         result.Succeeded.ShouldBeFalse();
         var message = result.Messages.ShouldHaveSingleItem();
         message.File.ShouldNotBeNull().ShouldEndWith("later.f");
-        message.Text.ShouldBe("Line 3: ENDFILE cannot be translated yet.");
+        message.Text.ShouldBe("Line 3: OPEN with POSITION cannot be translated yet.");
         Directory.Exists(Path.Combine(_root, "out")).ShouldBeFalse();
     }
 

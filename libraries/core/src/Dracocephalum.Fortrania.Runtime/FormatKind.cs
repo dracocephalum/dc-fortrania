@@ -48,6 +48,9 @@ internal enum FormatKind
     /// <summary><c>P</c>: the scale factor.</summary>
     Scale,
 
+    /// <summary><c>BN</c> or <c>BZ</c>: whether a blank in a number read counts for nothing or for a zero.</summary>
+    Blanks,
+
     /// <summary>Characters written as they stand.</summary>
     Literal,
 }

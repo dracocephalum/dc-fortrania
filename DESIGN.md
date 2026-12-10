@@ -3277,6 +3277,41 @@ the last digit written, and with one otherwise.
   is given to the rounding as so many more digits to keep, so that no
   digit is worked out from a product.
 
+**A field read as a number is read as the reference compiler's library
+reads it.** The language says what a field of digits, a point and an
+exponent is, and leaves the rest, which programs meet all the same: a
+field with a sign and nothing else, a blank inside an exponent. So the
+reader is written to that library's answers, which the cases below
+gave, 1,134 of them:
+
+- **A blank counts for nothing, or for a zero**: `BLANK` in `OPEN` says
+  which for the unit, nothing by default, and `BN` and `BZ` in a format
+  say it from there to the end of the statement. Blanks before the
+  field's first character never count, and a field of blanks is zero.
+  As zeros they count in the exponent too, so that a short number at
+  the left of a wide field is a large one.
+- **A sign with nothing after it is zero.** In a field read as an
+  integer it is no number, unless blanks are zeros.
+- **An exponent follows `E`, `D` or `Q`, in either case, or a sign
+  alone.** Blanks straight after the letter never count, and it has to
+  have a digit.
+- **No exponent beyond 9999 either way**, counted once the point is
+  where the format puts it for a field that has none: such a field is
+  no number, where a smaller exponent that the type cannot hold gives
+  an infinity or a zero.
+
+**`ENDFILE` makes the record before the unit's position the last.** The
+file is cut there, as a `WRITE` in sequence cuts it, and the unit is
+left after its end: a `READ` finds the end of the file, and `BACKSPACE`
+steps back over that end before it steps over a record.
+
+**`INQUIRE` answers of a connection what `OPEN` made it**: `ACCESS`,
+`SEQUENTIAL`, `DIRECT`, `FORM`, `FORMATTED`, `UNFORMATTED`, `BLANK`,
+`RECL` and `NEXTREC`, by unit and by file. Where nothing is connected
+the words are the reference compiler's, `UNDEFINED` and `UNKNOWN`, and
+so is the record length of a unit read in sequence, the largest
+integer, which says that it has no limit.
+
 **Formats are set against the reference compiler by cases that are made.**
 A list of formats and a list of values give a program that writes each
 value with each format; what the reference compiler's build of it wrote
@@ -3285,7 +3320,9 @@ test writes every case again and compares the fields character for
 character. A value is kept as its bits, so that the test is given the
 number the program had and not one read back from decimal. The limits
 of `G` have a file of their own: each limit and the numbers one bit to
-either side of it, in both precisions.
+either side of it, in both precisions. Cases that read have a field
+where the others have a value, and the number the reference compiler
+read from it.
 
 **Text in sequence is lines, and bytes.** A unit opened for formatted
 sequential access reads and writes records that are lines. Reading finds
