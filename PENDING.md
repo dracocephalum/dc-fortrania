@@ -2158,12 +2158,6 @@ each of these is reported as unsupported and never translated by guess:
   language that may be passed is: `DESIGN.md`, *A function of the
   language passed as an argument is a method of the runtime*. These two
   take character values, whose lengths a convention places.
-- **`PAUSE` that waits where there is someone to wait for.** It says
-  what it is on the error unit and the program goes on, always. Where
-  the context has a keyboard, a program run on its own or a host that
-  gave one, it is to wait for a line as the reference compiler does,
-  `go` to go on; what any other line does, which ends the program
-  there, is to be decided with it. Where it has none it goes on as now.
 
 - Hollerith constants outside a format, as an argument or in `DATA`.
   In a `FORMAT` statement the characters after a count and an `H` are

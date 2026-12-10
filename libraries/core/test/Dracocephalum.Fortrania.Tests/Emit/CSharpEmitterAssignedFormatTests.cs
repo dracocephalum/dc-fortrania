@@ -109,13 +109,17 @@ public class CSharpEmitterAssignedFormatTests
             public static string[] Run()
             {
                 using var output = new System.IO.StringWriter();
-                using var error = new System.IO.StringWriter();
                 using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                 context.IO.Output = output;
-                context.IO.Error = error;
+                var told = new System.Collections.Generic.List<string>();
+                context.Pausing += (_, pausing) =>
+                {
+                    told.Add(pausing.Text);
+                    pausing.Response = FortranPauseResponse.Resume;
+                };
                 context.IO.NewLine = "~";
                 context.GetOrCreate<Library>().LST();
-                return [output.ToString(), error.ToString()];
+                return [output.ToString(), string.Join('|', told)];
             }
         """;
 
@@ -128,10 +132,9 @@ public class CSharpEmitterAssignedFormatTests
         // Act
         var written = program.Run<string[]>("Run");
 
-        // Assert: PAUSE says what it is on the error unit, and the program
-        // goes on.
+        // Assert: whoever is told of each PAUSE has the program go on.
         written[0].Split('~', StringSplitOptions.RemoveEmptyEntries).ShouldBe(Expected);
-        written[1].Split('~', StringSplitOptions.RemoveEmptyEntries).ShouldBe(["PAUSE ", "PAUSE 7", "PAUSE it's here"]);
+        written[1].ShouldBe("|7|it's here");
     }
 
     [Fact]
@@ -173,7 +176,7 @@ public class CSharpEmitterAssignedFormatTests
 
         // Assert
         translated.ShouldContain("STOP DONE");
-        translated.ShouldContain("throw new FortranStopException();");
+        translated.ShouldContain("throw new FortranStopException(0, \"DONE\"u8);");
     }
 
     [Fact]
@@ -186,6 +189,18 @@ public class CSharpEmitterAssignedFormatTests
         translated.ShouldContain("STOP 42");
         translated.ShouldContain("throw new FortranStopException(42);");
         translated.Split("_io.WriteFormatted").Length.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Emit_WhenAProgramPauses_ShouldTellTheContextWhatTheStatementHasAfterTheWord()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(Unit("      PAUSE|      PAUSE 00007|      PAUSE 'mount it'"))[0];
+
+        // Assert
+        translated.ShouldContain("_context.Pause();");
+        translated.ShouldContain("_context.Pause(\"7\"u8);");
+        translated.ShouldContain("_context.Pause(\"mount it\"u8);");
     }
 
     private static string Unit(string body) =>

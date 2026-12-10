@@ -219,24 +219,27 @@ internal sealed partial class UnitEmitter
                         : throw Unsupported("STOP with anything but digits or a character constant")));
                 }
 
-                _body.Add(new TreeStatement.Throw(new TreeExpression.New(
-                    "FortranStopException",
-                    stop.Code is Expression.Literal { Type: DataType.Integer } code ? [Value(code).Node] : [])));
+                _body.Add(new TreeStatement.Throw(new TreeExpression.New("FortranStopException", stop.Code switch
+                {
+                    null => [],
+                    Expression.Literal { Type: DataType.Integer } code => [Value(code).Node],
+                    var characters => [Zero, new TreeExpression.Utf8(((Constant.Character)_evaluator.TryEvaluate(characters, _line)!).Value)],
+                })));
                 break;
 
             // PAUSE once stopped a program until its operator had it go
-            // on. A library has no operator and must not hold its host:
-            // the statement says what the reference compiler's says, on
-            // the unit that compiler says it on, and the program goes on.
+            // on. The context is told, with what the statement has after
+            // the word, and whoever it tells is the operator: the call
+            // comes back where the program is to go on.
             case Statement.Pause pause:
                 var said = pause.Code switch
                 {
-                    null => "PAUSE ",
-                    Expression.Literal { Type: DataType.Integer } digits => "PAUSE " + digits.Text,
-                    var text when _evaluator.TryEvaluate(text, _line) is Constant.Character constant => "PAUSE " + constant.Value,
+                    null => string.Empty,
+                    Expression.Literal { Type: DataType.Integer } digits => int.Parse(digits.Text, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+                    var text when _evaluator.TryEvaluate(text, _line) is Constant.Character constant => constant.Value,
                     _ => throw Unsupported("PAUSE with anything but digits or a character constant"),
                 };
-                WriteOnErrorUnit(said);
+                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call("_context.Pause", said.Length == 0 ? [] : [new TreeExpression.Utf8(said)])));
                 break;
 
             case Statement.Read or Statement.Write or Statement.Print or Statement.Open or Statement.Close

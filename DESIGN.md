@@ -3353,14 +3353,33 @@ what the function gives where a program refers to it, and the unit
 passes that with its own library for what it belongs to, which the
 method does not look at.
 
-**`PAUSE` says what it is and goes on.** It once stopped a program until
-its operator had it continue. A library has no operator and must not
-hold its host, so the statement writes `PAUSE` and its digits or text
-on the error unit, as the reference compiler does, and nothing waits.
-`STOP` writes what follows it there too, `STOP 7` or `STOP DONE`, and
+**At a `PAUSE` the context tells whoever listens, and the program goes on
+only where the answer is to.** The statement once stopped a program
+until its operator had it continue, and the language says no more of
+it than that: execution ceases, what follows the word can be seen, and
+resuming is not the program's to do. Compilers agree on nothing beyond
+that, `VARIANCES.md` has two of them. So the context has an event,
+`Pausing`, with what the statement has after the word, and whoever
+handles it is the operator: the answer is to resume or to stop.
+
+- **Nobody told, the program ends there**, by the exception `STOP` ends
+  it with. A program that pauses cannot go on until something is done,
+  and with nobody to do it the reference compiler's program ends too.
+  Nothing waits, so a host is not held.
+- **The exception says why**: its `Reason` is that the program paused,
+  where it is `STOP` or `CALL EXIT` otherwise, and its `Text` has what
+  the statement said. Its code is zero, as the reference compiler's
+  program ends with, which a host is not to take for a program that
+  came to its end.
+- **A context that uses the console asks at the keyboard where nobody
+  is told**, in the reference compiler's words and on the error unit:
+  the line typed has the program go on where it is `go`, and anything
+  else ends it, the end of the input too.
+
+`STOP` writes what follows it on the error unit, `STOP 7` or `STOP DONE`, and
 ends the program: with the number where it has one, which a program run
 on its own gives its system, and with zero otherwise. A `STOP` by itself
-writes nothing.
+writes nothing. The exception has the characters as its `Text`.
 
 **A character array named as a format is its elements end to end.** The
 language has it so, and programs that build a format in pieces rely on
