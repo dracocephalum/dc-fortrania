@@ -116,6 +116,14 @@ internal sealed partial class UnitEmitter
             body => new TreeStatement.While(condition, body);
     }
 
+    // Who a statement that ends or pauses the program is of: the library,
+    // and the program unit, as a statement on a unit or a file says it.
+    private TreeExpression[] FromHere() =>
+    [
+        new TreeExpression.Local("this"),
+        new TreeExpression.Local($"{ProgramUnitsClass}.{_options.Convention.ProcedureName(UnitName)}.{ProgramUnitInstance}"),
+    ];
+
     // A line on unit 0, as WRITE ( 0, '(A)' ) of it would write it.
     private void WriteOnErrorUnit(string line) => WriteInputOutput(new Statement.Write(
         [new IOControl(null, new Expression.Literal(DataType.Integer, "0")), new IOControl(null, new Expression.Literal(DataType.Character, "'(A)'"))],
@@ -221,9 +229,9 @@ internal sealed partial class UnitEmitter
 
                 _body.Add(new TreeStatement.Throw(new TreeExpression.New("FortranStopException", stop.Code switch
                 {
-                    null => [],
-                    Expression.Literal { Type: DataType.Integer } code => [Value(code).Node],
-                    var characters => [Zero, new TreeExpression.Utf8(((Constant.Character)_evaluator.TryEvaluate(characters, _line)!).Value)],
+                    null => [.. FromHere(), Zero],
+                    Expression.Literal { Type: DataType.Integer } code => [.. FromHere(), Value(code).Node],
+                    var characters => [.. FromHere(), Zero, new TreeExpression.Utf8(((Constant.Character)_evaluator.TryEvaluate(characters, _line)!).Value)],
                 })));
                 break;
 
@@ -239,7 +247,7 @@ internal sealed partial class UnitEmitter
                     var text when _evaluator.TryEvaluate(text, _line) is Constant.Character constant => constant.Value,
                     _ => throw Unsupported("PAUSE with anything but digits or a character constant"),
                 };
-                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call("_context.Pause", said.Length == 0 ? [] : [new TreeExpression.Utf8(said)])));
+                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call("_context.Pause", [.. FromHere(), .. said.Length == 0 ? Array.Empty<TreeExpression>() : [new TreeExpression.Utf8(said)]])));
                 break;
 
             case Statement.Read or Statement.Write or Statement.Print or Statement.Open or Statement.Close

@@ -102,11 +102,13 @@ sealed unsafe partial class FortranContext
     public event EventHandler<FortranPausingEventArgs>? Pausing;
 
     /// <summary><c>PAUSE</c>: tells whoever listens for <see cref="Pausing"/>, and ends the program unless the answer is to go on.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
     /// <param name="text">The digits or the characters the statement has after <c>PAUSE</c>; empty where it has none.</param>
     /// <exception cref="FortranStopException">The program is not to go on. Its <see cref="FortranStopException.Reason"/> is <see cref="FortranStopReason.Pause"/>.</exception>
-    public void Pause(ReadOnlySpan<byte> text = default)
+    public void Pause(FortranLibrary library, FortranProgramUnit programUnit, ReadOnlySpan<byte> text = default)
     {
-        var pausing = new FortranPausingEventArgs(Encoding.UTF8.GetString(text));
+        var pausing = new FortranPausingEventArgs(library, programUnit, Encoding.UTF8.GetString(text));
         if (Pausing is { } told)
         {
             told(this, pausing);
@@ -118,7 +120,7 @@ sealed unsafe partial class FortranContext
 
         if (pausing.Response != FortranPauseResponse.Resume)
         {
-            throw new FortranStopException(0, text) { Reason = FortranStopReason.Pause };
+            throw new FortranStopException(library, programUnit, 0, text) { Reason = FortranStopReason.Pause };
         }
     }
 

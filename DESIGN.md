@@ -3359,16 +3359,18 @@ until its operator had it continue, and the language says no more of
 it than that: execution ceases, what follows the word can be seen, and
 resuming is not the program's to do. Compilers agree on nothing beyond
 that, `VARIANCES.md` has two of them. So the context has an event,
-`Pausing`, with what the statement has after the word, and whoever
-handles it is the operator: the answer is to resume or to stop.
+`Pausing`, with what the statement has after the word, the program unit
+it is in and the library that unit is of, and whoever handles it is the
+operator: the answer is to resume or to stop.
 
 - **Nobody told, the program ends there**, by the exception `STOP` ends
   it with. A program that pauses cannot go on until something is done,
   and with nobody to do it the reference compiler's program ends too.
   Nothing waits, so a host is not held.
-- **The exception says why**: its `Reason` is that the program paused,
-  where it is `STOP` or `CALL EXIT` otherwise, and its `Text` has what
-  the statement said. Its code is zero, as the reference compiler's
+- **The exception says why, and who**: its `Reason` is that the program
+  paused, where it is `STOP` or `CALL EXIT` otherwise, its `Text` has
+  what the statement said, and its `Library` and `ProgramUnit` are
+  those of the statement, for a `STOP` as for a `PAUSE`. Its code is zero, as the reference compiler's
   program ends with, which a host is not to take for a program that
   came to its end.
 - **A context that uses the console asks at the keyboard where nobody

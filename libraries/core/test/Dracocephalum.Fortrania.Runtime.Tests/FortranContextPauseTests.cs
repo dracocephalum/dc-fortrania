@@ -1,5 +1,6 @@
 using System.Text;
 using Shouldly;
+using static Dracocephalum.Fortrania.Runtime.Tests.ProgramUnits;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
@@ -15,14 +16,17 @@ public unsafe class FortranContextPauseTests
     {
         // Arrange
         using var context = Create(new FortranContextOptions());
+        var library = new PausingLibrary(context);
 
         // Act
-        var stop = Should.Throw<FortranStopException>(() => context.Pause("mount tape 7"u8));
+        var stop = Should.Throw<FortranStopException>(() => context.Pause(library, Caller, "mount tape 7"u8));
 
         // Assert: zero is what the reference compiler's program ends with.
         stop.Reason.ShouldBe(FortranStopReason.Pause);
         stop.Text.ShouldBe("mount tape 7");
         stop.ExitCode.ShouldBe(0);
+        stop.Library.ShouldBeSameAs(library);
+        stop.ProgramUnit.ShouldBeSameAs(Caller);
     }
 
     [Theory]
@@ -32,23 +36,24 @@ public unsafe class FortranContextPauseTests
     {
         // Arrange
         using var context = Create(new FortranContextOptions());
+        var library = new PausingLibrary(context);
         var told = new List<string>();
         context.Pausing += (_, pausing) =>
         {
-            told.Add(pausing.Text);
+            told.Add($"{pausing.ProgramUnit.Name} of {pausing.Library.GetType().Name}: {pausing.Text}");
             pausing.Response = response;
         };
 
         // Act
         var thrown = Record.Exception(() =>
         {
-            context.Pause();
-            context.Pause("7"u8);
+            context.Pause(library, Caller);
+            context.Pause(library, Caller, "7"u8);
         });
 
         // Assert
         (thrown is FortranStopException).ShouldBe(stops);
-        told.ShouldBe(stops ? [string.Empty] : [string.Empty, "7"]);
+        told.ShouldBe(stops ? ["CALLER of PausingLibrary: "] : ["CALLER of PausingLibrary: ", "CALLER of PausingLibrary: 7"]);
     }
 
     [Theory]
@@ -61,12 +66,13 @@ public unsafe class FortranContextPauseTests
     {
         // Arrange
         using var context = Create(new FortranContextOptions { UsesConsole = true });
+        var library = new PausingLibrary(context);
         using var error = new StringWriter { NewLine = "\n" };
         context.IO.Error = error;
         context.IO.Input = new StringReader(typed);
 
         // Act
-        var thrown = Record.Exception(() => context.Pause("7"u8));
+        var thrown = Record.Exception(() => context.Pause(library, Caller, "7"u8));
 
         // Assert
         (thrown is FortranStopException).ShouldBe(stops);
@@ -97,7 +103,15 @@ public unsafe class FortranContextPauseTests
         stop.ExitCode.ShouldBe(3);
         new FortranStopException(7).Reason.ShouldBe(FortranStopReason.Stop);
         new FortranStopException(0, "DONE"u8).Text.ShouldBe("DONE");
+        stop.Library.ShouldBeNull();
+        var library = new PausingLibrary(context);
+        var said = new FortranStopException(library, Caller, 0, "DONE"u8);
+        said.Library.ShouldBeSameAs(library);
+        said.ProgramUnit.ShouldBeSameAs(Caller);
+        said.Text.ShouldBe("DONE");
     }
 
     private static FortranContext Create(FortranContextOptions options) => new(options, FortranHeap.Native, TestFortran.CreateIO());
+
+    private sealed class PausingLibrary(FortranContext context) : FortranLibrary(context);
 }

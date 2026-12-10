@@ -114,7 +114,7 @@ public class CSharpEmitterAssignedFormatTests
                 var told = new System.Collections.Generic.List<string>();
                 context.Pausing += (_, pausing) =>
                 {
-                    told.Add(pausing.Text);
+                    told.Add(pausing.ProgramUnit.Name + ":" + pausing.Text);
                     pausing.Response = FortranPauseResponse.Resume;
                 };
                 context.IO.NewLine = "~";
@@ -134,7 +134,7 @@ public class CSharpEmitterAssignedFormatTests
 
         // Assert: whoever is told of each PAUSE has the program go on.
         written[0].Split('~', StringSplitOptions.RemoveEmptyEntries).ShouldBe(Expected);
-        written[1].ShouldBe("|7|it's here");
+        written[1].ShouldBe("LST:|LST:7|LST:it's here");
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public class CSharpEmitterAssignedFormatTests
 
         // Assert
         translated.ShouldContain("STOP DONE");
-        translated.ShouldContain("throw new FortranStopException(0, \"DONE\"u8);");
+        translated.ShouldContain("throw new FortranStopException(this, ProgramUnits.S.Value, 0, \"DONE\"u8);");
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class CSharpEmitterAssignedFormatTests
 
         // Assert: a STOP by itself says nothing.
         translated.ShouldContain("STOP 42");
-        translated.ShouldContain("throw new FortranStopException(42);");
+        translated.ShouldContain("throw new FortranStopException(this, ProgramUnits.S.Value, 42);");
         translated.Split("_io.WriteFormatted").Length.ShouldBe(2);
     }
 
@@ -198,9 +198,9 @@ public class CSharpEmitterAssignedFormatTests
         var translated = TranslatedProgram.Translate(Unit("      PAUSE|      PAUSE 00007|      PAUSE 'mount it'"))[0];
 
         // Assert
-        translated.ShouldContain("_context.Pause();");
-        translated.ShouldContain("_context.Pause(\"7\"u8);");
-        translated.ShouldContain("_context.Pause(\"mount it\"u8);");
+        translated.ShouldContain("_context.Pause(this, ProgramUnits.S.Value);");
+        translated.ShouldContain("_context.Pause(this, ProgramUnits.S.Value, \"7\"u8);");
+        translated.ShouldContain("_context.Pause(this, ProgramUnits.S.Value, \"mount it\"u8);");
     }
 
     private static string Unit(string body) =>
