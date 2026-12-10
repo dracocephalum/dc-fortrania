@@ -2063,7 +2063,7 @@ each of these is reported as unsupported and never translated by guess:
   units but by arguments and by the entry points of one unit.
 
 - A function of the language passed as an argument.
-- `IMPLICIT` in any form but `IMPLICIT NONE`, and `PAUSE`.
+- `PAUSE`.
 
 - Hollerith constants outside a format, as an argument or in `DATA`.
   In a `FORMAT` statement the characters after a count and an `H` are

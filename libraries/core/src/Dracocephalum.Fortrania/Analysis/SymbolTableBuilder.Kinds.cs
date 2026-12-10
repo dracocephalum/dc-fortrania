@@ -145,8 +145,10 @@ internal static partial class SymbolTableBuilder
                 throw entry.FirstSeenAt.Error($"{entry.Name} has no type, and the program unit says IMPLICIT NONE.");
             }
 
-            // The default rule: I to N is an integer, anything else a real.
-            return entry.Name[0] is >= 'I' and <= 'N' ? ImplicitInteger : ImplicitReal;
+            // What an IMPLICIT statement gives the first letter, wherever
+            // among the declarations it stands; or the language's own
+            // rule: I to N is an integer, anything else a real.
+            return _implicit[entry.Name[0] - 'A'] ?? (entry.Name[0] is >= 'I' and <= 'N' ? ImplicitInteger : ImplicitReal);
         }
 
         private static void Reject(Draft entry, SourceLocation? use, string how, SymbolKind kind)
