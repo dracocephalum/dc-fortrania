@@ -1,6 +1,3 @@
-using System.Buffers.Binary;
-using System.Text;
-using Dracocephalum.Fortrania.Analysis;
 using Dracocephalum.Fortrania.Syntax;
 
 namespace Dracocephalum.Fortrania.Emit;
@@ -13,11 +10,10 @@ namespace Dracocephalum.Fortrania.Emit;
 /// what the reference compiler still does.
 /// </summary>
 /// <remarks>
-/// The bytes are read as the processors .NET runs on keep a number, the
-/// least significant first. A real number made of such bytes is written
-/// into the translation as a number, which gives the same bytes back
-/// unless they are no number at all; characters of the seven-bit set
-/// never are.
+/// The translation is given the characters and not the number they are:
+/// which number that is depends on the order a machine keeps the bytes of
+/// a number in, and one translation runs on machines of either order. The
+/// runtime reads the number from the characters where it runs.
 /// </remarks>
 internal static class HollerithValue
 {
@@ -40,38 +36,13 @@ internal static class HollerithValue
     public static string PadToWholeNumbers(string characters) =>
         characters.PadRight((characters.Length + LargestNumberSize - 1) / LargestNumberSize * LargestNumberSize);
 
-    /// <summary>Makes the constant of a type that has the characters as its bytes.</summary>
-    /// <param name="characters">The characters of the Hollerith constant.</param>
+    /// <summary>Fits characters to what takes them: as many as it has bytes, blanks after them where they are fewer.</summary>
+    /// <param name="characters">The characters of a Hollerith constant.</param>
     /// <param name="type">The type of what takes them: any but character.</param>
-    /// <returns>The constant, or <see langword="null"/> where the bytes are no number of that type.</returns>
-    public static Constant? TryConvert(string characters, DataType type)
+    /// <returns>The characters that become its bytes.</returns>
+    public static string FitTo(string characters, DataType type)
     {
-        Span<byte> bytes = stackalloc byte[16];
-        bytes.Fill((byte)' ');
         var size = type.GetStorageSize();
-        Encoding.Latin1.GetBytes(characters.AsSpan(0, Math.Min(characters.Length, size)), bytes);
-
-        var first = BinaryPrimitives.ReadInt32LittleEndian(bytes);
-        var second = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
-        var wide = BinaryPrimitives.ReadInt64LittleEndian(bytes);
-        Constant value = type switch
-        {
-            DataType.Integer or DataType.Logical => new Constant.Integer(first),
-            DataType.Real => new Constant.Real(BitConverter.Int32BitsToSingle(first)),
-            DataType.DoublePrecision => new Constant.DoublePrecision(BitConverter.Int64BitsToDouble(wide)),
-            DataType.Complex => new Constant.Complex(BitConverter.Int32BitsToSingle(first), BitConverter.Int32BitsToSingle(second)),
-            _ => new Constant.DoubleComplex(
-                BitConverter.Int64BitsToDouble(wide),
-                BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(bytes[8..]))),
-        };
-
-        return value switch
-        {
-            Constant.Real real when float.IsNaN(real.Value) => null,
-            Constant.DoublePrecision number when double.IsNaN(number.Value) => null,
-            Constant.Complex complex when float.IsNaN(complex.RealPart) || float.IsNaN(complex.ImaginaryPart) => null,
-            Constant.DoubleComplex complex when double.IsNaN(complex.RealPart) || double.IsNaN(complex.ImaginaryPart) => null,
-            _ => value,
-        };
+        return characters.Length >= size ? characters[..size] : characters.PadRight(size);
     }
 }

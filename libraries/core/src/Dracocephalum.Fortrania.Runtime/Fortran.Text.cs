@@ -43,6 +43,38 @@ static unsafe partial class Fortran
     public static byte* AddrOf(ReadOnlySpan<byte> constant) =>
         (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetReference(constant));
 
+    /// <summary>
+    /// Gives the number a Hollerith constant is where a number takes it:
+    /// its characters as they lie in memory, read as that number. FORTRAN
+    /// before 77 kept text so, <c>4HABCD</c> in an integer.
+    /// </summary>
+    /// <typeparam name="T">What takes the constant: a number of the language, or a complex one.</typeparam>
+    /// <param name="characters">
+    /// The characters, as many as a <typeparamref name="T"/> has bytes: a
+    /// <c>u8</c> literal the translator wrote, with blanks after the
+    /// constant's own where it had fewer.
+    /// </param>
+    /// <returns>The number those bytes are on the machine that runs.</returns>
+    /// <remarks>
+    /// The bytes are the same on every machine and the number is not: one
+    /// that keeps the most significant byte first reads another number
+    /// from them, and prints the same text from it, which is what the
+    /// constant is for. So the number is read here and not written into
+    /// the translation.
+    /// </remarks>
+    /// <exception cref="ArgumentException"><paramref name="characters"/> are fewer than a <typeparamref name="T"/> has bytes.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static T Hollerith<T>(ReadOnlySpan<byte> characters)
+        where T : unmanaged
+    {
+        if (characters.Length < sizeof(T))
+        {
+            throw new ArgumentException("A Hollerith constant is given fewer characters than the number that takes it has bytes.", nameof(characters));
+        }
+
+        return Unsafe.ReadUnaligned<T>(ref MemoryMarshal.GetReference(characters));
+    }
+
     /// <summary>Stores one character where a procedure can be given its address, as <c>CHAR</c> needs.</summary>
     /// <param name="slot">A local variable of the caller set aside for it.</param>
     /// <param name="value">The character's code.</param>

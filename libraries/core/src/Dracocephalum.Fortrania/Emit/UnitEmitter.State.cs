@@ -341,7 +341,9 @@ internal sealed partial class UnitEmitter
             return;
         }
 
-        var stored = new TreeExpression.Number(Initial(first.Value, type));
+        TreeExpression stored = first.Value is Constant.Character { IsHollerith: true } hollerith
+            ? HollerithNode(hollerith.Value, type, first.Variable.Name)
+            : new TreeExpression.Number(Initial(first.Value, type));
         if (count < 4)
         {
             for (var index = 0; index < count; index++)
@@ -358,6 +360,33 @@ internal sealed partial class UnitEmitter
         }
     }
 
+    // A Hollerith constant given to a number: the runtime reads the
+    // number from the characters, which are the same on every machine
+    // where the number is not. Where the characters written are not the
+    // ones the number takes, fewer with blanks after them or more than
+    // fit, the constant as written is noted beside them; and where some
+    // are dropped it is said, which no compiler does.
+    private TreeExpression.Call HollerithNode(string characters, DataType type, string taker)
+    {
+        var fitted = HollerithValue.FitTo(characters, type);
+        if (fitted.Any(character => character > '\u007f'))
+        {
+            throw Unsupported("a Hollerith constant with a character outside ASCII");
+        }
+
+        if (characters.Length > fitted.Length)
+        {
+            _warnings.Add(new EmittedWarning(
+                _line,
+                $"The Hollerith constant {characters.Length}H{characters} has {characters.Length} characters, and {taker}, which takes it, has room for {fitted.Length}: the rest are dropped."));
+        }
+
+        TreeExpression text = new TreeExpression.Utf8(fitted);
+        return new TreeExpression.Call(
+            Runtime($"Hollerith<{type.ToCSharpStorageType()}>"),
+            [fitted == characters ? text : new TreeExpression.Noted(text, $"{characters.Length}H{characters}")]);
+    }
+
     private static bool IsNegativeZero(Constant value) => value switch
     {
         Constant.Real real => float.IsNegative(real.Value),
@@ -371,8 +400,6 @@ internal sealed partial class UnitEmitter
     {
         return (type, value) switch
         {
-            (_, Constant.Character { IsHollerith: true } text) => HollerithValue.TryConvert(text.Value, type)
-                ?? throw Unsupported("a Hollerith constant whose characters are no number of the type that takes them"),
             (DataType.Logical, Constant.Logical logical) => new Constant.Integer(logical.Value ? 1 : 0),
             (DataType.Integer, Constant.Integer) => value,
             (DataType.Integer, Constant.Real real) => new Constant.Integer((int)real.Value),
