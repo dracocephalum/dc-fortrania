@@ -3357,8 +3357,10 @@ method does not look at.
 its operator had it continue. A library has no operator and must not
 hold its host, so the statement writes `PAUSE` and its digits or text
 on the error unit, as the reference compiler does, and nothing waits.
-`STOP` with a character constant writes its line there too, and ends
-the program as any `STOP` does.
+`STOP` writes what follows it there too, `STOP 7` or `STOP DONE`, and
+ends the program: with the number where it has one, which a program run
+on its own gives its system, and with zero otherwise. A `STOP` by itself
+writes nothing.
 
 **A character array named as a format is its elements end to end.** The
 language has it so, and programs that build a format in pieces rely on

@@ -202,10 +202,17 @@ internal sealed partial class UnitEmitter
                 _body.Add(new TreeStatement.GoTo(turned.CycleLabel));
                 break;
 
-            // What STOP says in characters is said on the error unit, as
-            // the reference compiler says it, before the program ends.
+            // What follows STOP is said on the error unit before the
+            // program ends, as the reference compiler says it: digits as
+            // the number they are, which is also what the program ends
+            // with, and characters as they stand. A STOP by itself says
+            // nothing.
             case Statement.Stop stop:
-                if (stop.Code is not (null or Expression.Literal { Type: DataType.Integer }))
+                if (stop.Code is Expression.Literal { Type: DataType.Integer } number)
+                {
+                    WriteOnErrorUnit("STOP " + int.Parse(number.Text, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture));
+                }
+                else if (stop.Code is not null)
                 {
                     WriteOnErrorUnit("STOP " + (_evaluator.TryEvaluate(stop.Code, _line) is Constant.Character text
                         ? text.Value

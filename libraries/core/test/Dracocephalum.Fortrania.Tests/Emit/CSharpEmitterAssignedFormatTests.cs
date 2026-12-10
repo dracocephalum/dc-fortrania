@@ -176,6 +176,18 @@ public class CSharpEmitterAssignedFormatTests
         translated.ShouldContain("throw new FortranStopException();");
     }
 
+    [Fact]
+    public void Emit_WhenStopHasDigits_ShouldSayTheNumberOnTheErrorUnitAndStopWithIt()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(Unit("      INTEGER N|      IF ( N .EQ. 1 ) STOP 00042|      STOP"))[0];
+
+        // Assert: a STOP by itself says nothing.
+        translated.ShouldContain("STOP 42");
+        translated.ShouldContain("throw new FortranStopException(42);");
+        translated.Split("_io.WriteFormatted").Length.ShouldBe(2);
+    }
+
     private static string Unit(string body) =>
         ("      SUBROUTINE S|" + body + "|      END|").Replace('|', (char)10);
 }
