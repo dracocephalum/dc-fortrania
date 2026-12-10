@@ -34,6 +34,7 @@ internal sealed partial class UnitEmitter
     {
         null => CSharpEmitter.MainProgramName,
         Statement.Program program => program.Name,
+        Statement.BlockData blockData => blockData.Name ?? CSharpEmitter.BlockDataName,
         var heading => heading.ProcedureHeading().Name,
     };
 
@@ -47,11 +48,15 @@ internal sealed partial class UnitEmitter
         LayOutCommons();
 
         // A common block is given its values by a block data subprogram,
-        // which nothing calls, and by no other unit.
-        if (_table.Symbols.FirstOrDefault(symbol => initialized.Contains(symbol.Name) && IsInCommon(symbol)) is { } given)
+        // which nothing calls, and by no other unit; and such a unit gives
+        // values to nothing else, having no statement that could use them.
+        var isBlockData = _table.Unit.Header?.Statement is Statement.BlockData;
+        if (_table.Symbols.FirstOrDefault(symbol => initialized.Contains(symbol.Name) && IsInCommon(symbol) != isBlockData) is { } given)
         {
             _line = given.Line;
-            throw Unsupported("a DATA statement for a variable of a common block, outside a block data subprogram");
+            throw isBlockData
+                ? new SourceLocation(given.Line, given.IncludeFile).Error($"{given.Name} is given a value in a block data subprogram, and is in no common block.")
+                : Unsupported("a DATA statement for a variable of a common block, outside a block data subprogram");
         }
 
         bool IsKeptAlone(Symbol symbol) => symbol.IsSaved || _table.SavesEverything || initialized.Contains(symbol.Name);
@@ -210,12 +215,19 @@ internal sealed partial class UnitEmitter
         file.AddRange(kept.Select(KeptDeclaration));
     }
 
+    // The character elements a DATA statement gives a part of, each of
+    // which is blanks first.
+    private readonly HashSet<(Symbol Variable, long Element)> _blanked = [];
+
     // One element, or part of one, that a DATA statement gives a value.
     private readonly record struct Initialized(Symbol Variable, long Element, int? First, int? Length, Constant Value);
 
-    private void WriteData(List<TreeStatement> data, List<Symbol> named)
+    // The statements that store the DATA values, and the variables they
+    // name: of every variable, or of those wanted alone.
+    private void WriteData(List<TreeStatement> data, List<Symbol> named, Func<Symbol, bool>? isWanted = null)
     {
         _line = (_table.Unit.Header ?? _table.Unit.End).Source.Line;
+        _blanked.Clear();
 
         foreach (var group in _table.Data)
         {
@@ -236,7 +248,10 @@ internal sealed partial class UnitEmitter
                 throw Unsupported("a DATA statement with a different number of values than of variables");
             }
 
-            var items = places.Select((place, index) => new Initialized(place.Variable, place.Element, place.First, place.Length, values[index])).ToList();
+            var items = places
+                .Select((place, index) => new Initialized(place.Variable, place.Element, place.First, place.Length, values[index]))
+                .Where(item => isWanted is null || isWanted(item.Variable))
+                .ToList();
 
             // Elements that follow one another and take the same value are
             // written together.
@@ -295,6 +310,15 @@ internal sealed partial class UnitEmitter
 
             if (first.First is { } position)
             {
+                // The rest of a variable given a part is blanks under the
+                // reference compiler, where one given nothing is zeros.
+                if (_blanked.Add((first.Variable, first.Element)))
+                {
+                    TreeExpression element = first.Element == 0 ? name : Add(Plus(name), Plus(new TreeExpression.Integer(first.Element * size)));
+                    var blank = new TreeExpression.Converted("byte", new TreeExpression.Character(' '));
+                    data.Add(new TreeStatement.Evaluate(new TreeExpression.MemberCall(new TreeExpression.New("Span<byte>", [element, length]), "Fill", [blank])));
+                }
+
                 var address = Add(Plus(name), Plus(new TreeExpression.Integer((first.Element * size) + position - 1)));
                 data.Add(Stores(address, new TreeExpression.Integer(first.Length!.Value)));
             }

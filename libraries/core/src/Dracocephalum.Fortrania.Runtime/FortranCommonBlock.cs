@@ -35,6 +35,11 @@ sealed unsafe class FortranCommonBlock
     private byte* _address;
     private string _largestDeclarer = string.Empty;
 
+    // What stores the block's first values, run once when its storage is
+    // taken, and the block data subprogram it was written from.
+    private Action? _storeInitialValues;
+    private string? _initialValuesFrom;
+
     internal FortranCommonBlock(FortranHeapContext heap, string scope, string name)
     {
         _heap = heap;
@@ -62,9 +67,53 @@ sealed unsafe class FortranCommonBlock
         if (_address == null)
         {
             _address = _heap.Allocate(FortranHeapUsage.CommonBlocks, Size, Alignment);
+
+            // The address is set first: what stores the values asks for it.
+            var store = _storeInitialValues;
+            _storeInitialValues = null;
+            store?.Invoke();
         }
 
         return _address;
+    }
+
+    /// <summary>
+    /// Gives the block what stores its first values, those a block data
+    /// subprogram has for it. It is run once, when the block's storage is
+    /// taken, on storage that is zero.
+    /// </summary>
+    /// <param name="source">The block data subprogram, by a name that is the same for every library of its class.</param>
+    /// <param name="store">What stores the values.</param>
+    /// <exception cref="InvalidOperationException">
+    /// Another block data subprogram gives the block its first values, or
+    /// the block has its storage already and so will not be given these.
+    /// </exception>
+    /// <remarks>A second library of a class brings the values the first brought, and is given no say.</remarks>
+    public void SetInitialValues(string source, Action store)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(store);
+        if (_initialValuesFrom == source)
+        {
+            return;
+        }
+
+        var block = Name.Length == 0 ? "Blank common" : $"The common block {Name}";
+        if (_initialValuesFrom is not null)
+        {
+            throw new InvalidOperationException(
+                $"{block} of {Scope} is given its first values by {_initialValuesFrom}, and {source} would give them too. A block has them from one block data subprogram.");
+        }
+
+        if (_address != null)
+        {
+            throw new InvalidOperationException(
+                $"{block} of {Scope} has its storage, and {source} comes with its first values, which it would never be given. "
+                + "Make the library before any procedure that uses the block runs.");
+        }
+
+        _initialValuesFrom = source;
+        _storeInitialValues = store;
     }
 
     // A library says how many bytes its units take of the block. One that

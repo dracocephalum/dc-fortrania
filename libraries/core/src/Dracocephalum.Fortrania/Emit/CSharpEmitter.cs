@@ -11,6 +11,9 @@ internal sealed class CSharpEmitter
     /// <summary>The name of the method a main program becomes when the source gives it none.</summary>
     public const string MainProgramName = "MAIN";
 
+    /// <summary>The name a block data subprogram is written under when it has none of its own, of which a program has one at most.</summary>
+    public const string BlockDataName = "BLOCKDATA";
+
     private readonly EmitOptions _options;
     private readonly Func<string, ProcedureInterface?> _findProcedure;
 
@@ -68,7 +71,10 @@ internal sealed class CSharpEmitter
         .. units.SelectMany(unit => unit.CommonBlocks)
             .GroupBy(block => block.Name, StringComparer.Ordinal)
             .OrderBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => new EmittedCommonBlock(group.Key, group.Max(block => block.Size))),
+            .Select(group => new EmittedCommonBlock(group.Key, group.Max(block => block.Size))
+            {
+                Initializer = group.FirstOrDefault(block => block.Initializer is not null)?.Initializer,
+            }),
     ];
 
     /// <summary>
@@ -205,6 +211,10 @@ internal sealed class CSharpEmitter
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"{GetCommonField(block.Name)} = context.SharedMemory.DeclareCommonBlock(\"{_options.CommonScope ?? _options.Namespace}\", \"{block.Name}\", {block.Size}, nameof({name}));"));
+            if (block.Initializer is { } initializer)
+            {
+                file.Line($"{GetCommonField(block.Name)}.SetInitialValues(\"{name}.{initializer}\", {initializer});");
+            }
         }
 
         if (choices.Count > 0)

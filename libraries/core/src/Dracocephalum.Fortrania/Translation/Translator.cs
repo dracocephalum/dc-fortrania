@@ -90,7 +90,7 @@ public static partial class Translator
     // One program unit as it was read.
     private sealed record Unit(string File, SymbolTable Table, UnitSummary Summary)
     {
-        public string Name => Summary.Name ?? CSharpEmitter.MainProgramName;
+        public string Name => Summary.Name ?? (Summary.Kind == UnitKind.BlockData ? CSharpEmitter.BlockDataName : CSharpEmitter.MainProgramName);
 
         // The platform the unit stands in for its base on, where it was read
         // from a variant's files; nothing for one of the source's own.
@@ -753,7 +753,11 @@ public static partial class Translator
             var named = source.Units.Where(unit => unit.Variant is null).GroupBy(unit => unit.Name, StringComparer.Ordinal).ToList();
             foreach (var unnamed in named.Where(group => group.Count() > 1).SelectMany(group => group.Skip(1)).Where(unit => unit.Summary.Name is null))
             {
-                Error($"The source {source.Settings.Name} has more than one main program without a name, and each would be {CSharpEmitter.MainProgramName}; give each a PROGRAM statement with a name of its own.", unnamed.File);
+                Error(
+                    unnamed.Summary.Kind == UnitKind.BlockData
+                        ? $"The source {source.Settings.Name} has more than one block data subprogram without a name, and a program has one at most; give each a name of its own."
+                        : $"The source {source.Settings.Name} has more than one main program without a name, and each would be {CSharpEmitter.MainProgramName}; give each a PROGRAM statement with a name of its own.",
+                    unnamed.File);
             }
 
             var bases = named.ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
@@ -1141,7 +1145,7 @@ public static partial class Translator
 
         private void Emit()
         {
-            var commonUses = new List<(Project Project, string Block, Unit Unit, long Size)>();
+            var commonUses = new List<(Project Project, string Block, Unit Unit, long Size, bool HasValues)>();
             foreach (var source in _sources.Where(source => !source.IsSummarized))
             {
                 var options = new EmitOptions(source.Namespace, source.ClassName)
@@ -1176,7 +1180,7 @@ public static partial class Translator
                         }
 
                         emittedUnits[unit] = emitted;
-                        commonUses.AddRange(emitted.CommonBlocks.Select(block => (source.Project, block.Name, unit, block.Size)));
+                        commonUses.AddRange(emitted.CommonBlocks.Select(block => (source.Project, block.Name, unit, block.Size, block.Initializer is not null)));
                         _unaligned.AddRange(emitted.UnalignedVariables.Select(variable => new UnalignedPlace(
                             source.Project.Name, source.Settings.Name, unit.Name, unit.File, variable.Name, variable.Offset, variable.Alignment, variable.Line)));
                         _widened.AddRange(emitted.WidenedArguments.Select(argument => new WidenedPlace(
@@ -1206,6 +1210,14 @@ public static partial class Translator
             // of a named one are said, since one of them may be mistaken.
             foreach (var block in commonUses.Where(use => use.Block.Length > 0).GroupBy(use => (use.Project, use.Block)))
             {
+                var givers = block.Where(use => use.HasValues).ToList();
+                foreach (var second in givers.Skip(1))
+                {
+                    Error(
+                        $"{second.Unit.Name} gives the common block {block.Key.Block} its first values, and {givers[0].Unit.Name} does too; a block has them from one block data subprogram.",
+                        second.Unit.File);
+                }
+
                 var largest = block.MaxBy(use => use.Size);
                 foreach (var smaller in block.Where(use => use.Size < largest.Size))
                 {

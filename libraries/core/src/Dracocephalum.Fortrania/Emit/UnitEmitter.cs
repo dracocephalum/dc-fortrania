@@ -99,14 +99,13 @@ internal sealed partial class UnitEmitter
 
     public EmittedUnit Emit()
     {
-        var isFunction = _table.Unit.Header?.Statement switch
-        {
-            Statement.Function => true,
-            Statement.BlockData => throw Unsupported("a block data subprogram"),
-            _ => false,
-        };
+        var isFunction = _table.Unit.Header?.Statement is Statement.Function;
 
         LayOutState();
+        if (_table.Unit.Header?.Statement is Statement.BlockData)
+        {
+            return EmitBlockData();
+        }
 
         var methods = new List<TreeMethod>();
         if (_table.EntryPoints.Count > 1)
