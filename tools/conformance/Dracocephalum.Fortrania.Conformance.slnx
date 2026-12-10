@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dracocephalum.Fortrania.Conformance/Dracocephalum.Fortrania.Conformance.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Dracocephalum.Fortrania.Conformance.Tests/Dracocephalum.Fortrania.Conformance.Tests.csproj" />
+  </Folder>
+  <Project Path="../../libraries/core/src/Dracocephalum.Fortrania.Cli/Dracocephalum.Fortrania.Cli.csproj" />
+  <Project Path="../../libraries/core/src/Dracocephalum.Fortrania.Runtime/Dracocephalum.Fortrania.Runtime.csproj" />
+  <Project Path="../../libraries/core/src/Dracocephalum.Fortrania/Dracocephalum.Fortrania.csproj" />
+</Solution>

@@ -14,4 +14,9 @@
     <ProjectReference Include="../Dracocephalum.Fortrania/Dracocephalum.Fortrania.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The tool that sets a translation against a reference compiler translates a suite by the command, as a user would. -->
+    <InternalsVisibleTo Include="Dracocephalum.Fortrania.Conformance" />
+  </ItemGroup>
+
 </Project>

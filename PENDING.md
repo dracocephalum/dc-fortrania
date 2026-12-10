@@ -591,6 +591,21 @@ the package. Left to do:
   can say where to download the folder it names*. Still to come: the
   archive format of the toolkit's own packages, `.tar.Z`, which .NET does
   not read.
+- **FORTRAN files as items of a project, beside its C#.** A project
+  translates what a settings file names, and the translation is a
+  library of its own that the project holds. Wanted beside it: a file
+  of FORTRAN, `.f` and in time `.f90`, named in a C# project as a file
+  of C# is, translated when the project is built into the folder the
+  build keeps what it makes in, and compiled with the project's own
+  code into its one assembly, as a file that describes messages is
+  turned into code by the package for those. No settings file for the
+  common case, and nothing translated is kept among the sources.
+  To be settled when it is taken up: what such files are one library
+  of, and its class and namespace; how a file says what a settings
+  file says now, its dialect and its conventions; whether projects in
+  another language of the platform can take them, which wants the
+  translation written in that language or the files compiled apart;
+  and what an editor sees of procedures that exist only after a build.
 
 ## Input and output still to build
 
@@ -1430,10 +1445,27 @@ of them on the keyboard: every one printed the same, 10,464 lines, and
 ended with the same status. Four of the suite's tests fail under the
 reference compiler, in three programs, and the same four fail here.
 
-- **It was run by hand**, by scripts kept outside the repository, and
-  the suite is fetched and not committed. It is to be a step that can
-  be run again: a tool that fetches the suite, builds both sides and
-  compares, for a machine that has the reference compiler.
+- **It is run by a tool, by hand**: `tools/conformance`, whose `suite`
+  command is given the suite as a folder, builds both sides and
+  compares. The suite is not committed. Not by the pipeline that
+  builds every change, which is to stay quick: the tool needs the
+  reference compiler and takes minutes. Left of it:
+  - **The suite fetched by the tool**, from an address and with a hash
+    it holds, as a translation's settings fetch sources. The copy at
+    hand is a `.tar.bz2` from a server of files, neither of which the
+    fetcher takes; an address that serves it as one of the archives it
+    does take is to be found.
+  - **The institute's own copy of the suite.** The copy run was altered
+    so that compilers of Fortran 95 take it, and has the Hollerith
+    strings of its `FORMAT` statements written between apostrophes, so
+    it does not test `H` in a format. The original was not found where
+    it was published; it is to be found and run beside the other.
+  - **A workflow started by hand**, for the systems other than the one
+    it was run on, and not one that runs for every change.
+  - **The cases of formats made by the tool**: a second command, for
+    what scripts outside the repository do now, from lists kept in the
+    tool's project, with the second compiler beside the first.
+  - **The libraries' own test programs** run the same way.
 - **It is not the whole of the language.** The suite tests what a
   compiler must take, one feature at a time, and little of what
   programs do with several at once. The libraries are the other half:

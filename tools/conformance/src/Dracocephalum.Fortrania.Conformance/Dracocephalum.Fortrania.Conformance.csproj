@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- What is checked is the translator and the runtime as they are in the
+         tree, so that a change is checked before it is merged:
+         agentics/rules/layout.md, "A component that is never released may
+         reference another by project". The command translates a suite as a
+         user's would, and the runtime is what the translation is built on. -->
+    <ProjectReference Include="../../../../libraries/core/src/Dracocephalum.Fortrania.Cli/Dracocephalum.Fortrania.Cli.csproj" />
+    <ProjectReference Include="../../../../libraries/core/src/Dracocephalum.Fortrania.Runtime/Dracocephalum.Fortrania.Runtime.csproj" />
+  </ItemGroup>
+
+</Project>
