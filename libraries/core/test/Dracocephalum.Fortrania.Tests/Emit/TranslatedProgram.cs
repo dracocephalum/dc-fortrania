@@ -32,7 +32,11 @@ internal sealed class TranslatedProgram
     private TranslatedProgram(Assembly assembly) => _assembly = assembly;
 
     /// <summary>Translates every program unit of <paramref name="fortran"/>, one C# file each.</summary>
-    public static IReadOnlyList<string> Translate(string fortran, EmitOptions? options = null)
+    public static IReadOnlyList<string> Translate(string fortran, EmitOptions? options = null) => Translate(fortran, options, null);
+
+    // The same, with the common blocks the units name added to a list,
+    // which the class is then written with.
+    private static List<string> Translate(string fortran, EmitOptions? options, List<EmittedCommonBlock>? commonBlocks)
     {
         using var reader = new StringReader(fortran);
         var tables = SourceParser.Parse(FixedFormReader.Read(reader)).Units
@@ -54,7 +58,9 @@ internal sealed class TranslatedProgram
         }
 
         var emitter = new CSharpEmitter(options ?? new EmitOptions(Namespace, ClassName), catalogue.Find);
-        return tables.Select(table => emitter.Emit(table)).ToList();
+        var units = tables.Select(table => emitter.EmitUnit(table)).ToList();
+        commonBlocks?.AddRange(CSharpEmitter.GatherCommonBlocks(units));
+        return units.Select(unit => unit.Text).ToList();
     }
 
     /// <summary>
@@ -64,8 +70,10 @@ internal sealed class TranslatedProgram
     /// </summary>
     public static TranslatedProgram Compile(string fortran, string driver, EmitOptions? options = null)
     {
-        var whole = new CSharpEmitter(options ?? new EmitOptions(Namespace, ClassName), _ => null).EmitClass();
-        var sources = Translate(fortran, options).Append(whole).Append(
+        var commonBlocks = new List<EmittedCommonBlock>();
+        var units = Translate(fortran, options, commonBlocks);
+        var whole = new CSharpEmitter(options ?? new EmitOptions(Namespace, ClassName), _ => null).EmitClass(null, [], commonBlocks);
+        var sources = units.Append(whole).Append(
             $$"""
             using System;
             using Dracocephalum.Fortrania.Runtime;
@@ -150,8 +158,9 @@ internal sealed class TranslatedProgram
             };
 
             var emitter = new CSharpEmitter(options, library.Catalogue.Find);
-            files.AddRange(library.Tables.Select(table => emitter.Emit(table)));
-            files.Add(emitter.EmitClass());
+            var units = library.Tables.Select(table => emitter.EmitUnit(table)).ToList();
+            files.AddRange(units.Select(unit => unit.Text));
+            files.Add(emitter.EmitClass(null, [], CSharpEmitter.GatherCommonBlocks(units)));
         }
 
         return files;

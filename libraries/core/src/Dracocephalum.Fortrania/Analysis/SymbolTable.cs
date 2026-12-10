@@ -18,8 +18,10 @@ internal sealed class SymbolTable
         IReadOnlyList<ParsedStatement> entryPoints,
         IReadOnlyList<DataGroup> data,
         IReadOnlyList<IReadOnlyList<Expression>> equivalences,
-        IReadOnlyList<ParsedStatement> statementFunctions)
+        IReadOnlyList<ParsedStatement> statementFunctions,
+        IReadOnlyList<CommonBlock> commonBlocks)
     {
+        CommonBlocks = commonBlocks;
         Unit = unit;
         IsImplicitNone = isImplicitNone;
         SavesEverything = savesEverything;
@@ -39,6 +41,9 @@ internal sealed class SymbolTable
 
     /// <summary>Gets a value indicating whether the unit has a <c>SAVE</c> with no names, which saves every variable it may.</summary>
     public bool SavesEverything { get; }
+
+    /// <summary>Gets the common blocks the unit declares, in the order it first names them.</summary>
+    public IReadOnlyList<CommonBlock> CommonBlocks { get; }
 
     /// <summary>Gets the names, in the order they first appear.</summary>
     public IReadOnlyList<Symbol> Symbols { get; }

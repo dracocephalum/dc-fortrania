@@ -44,12 +44,22 @@ internal sealed partial class UnitEmitter
         var initialized = new HashSet<string>(StringComparer.Ordinal);
         Roots(_table.Data.SelectMany(group => group.Targets), initialized);
         LayOutOverlays();
+        LayOutCommons();
+
+        // A common block is given its values by a block data subprogram,
+        // which nothing calls, and by no other unit.
+        if (_table.Symbols.FirstOrDefault(symbol => initialized.Contains(symbol.Name) && IsInCommon(symbol)) is { } given)
+        {
+            _line = given.Line;
+            throw Unsupported("a DATA statement for a variable of a common block, outside a block data subprogram");
+        }
 
         bool IsKeptAlone(Symbol symbol) => symbol.IsSaved || _table.SavesEverything || initialized.Contains(symbol.Name);
 
         // Variables that share storage are kept together or not at all,
-        // and take their places in the block as one.
-        foreach (var overlay in _overlays)
+        // and take their places in the block as one. Those laid over a
+        // variable of a common block have their places there.
+        foreach (var overlay in _overlays.Where(overlay => !overlay.IsInCommon))
         {
             overlay.IsKept = overlay.Starts.Keys.Any(IsKeptAlone);
             if (!overlay.IsKept)
@@ -68,7 +78,7 @@ internal sealed partial class UnitEmitter
 
         foreach (var symbol in _table.Symbols.Where(symbol => symbol is { Kind: SymbolKind.Variable, IsDummyArgument: false, IsEntryPoint: false }))
         {
-            if (_overlayOf.ContainsKey(symbol.Name))
+            if (_overlayOf.ContainsKey(symbol.Name) || IsInCommon(symbol))
             {
                 continue;
             }

@@ -56,8 +56,10 @@ the reference sources happen never to use.
   entry point's statements into another's. `DESIGN.md`, *A jump is
   written as a jump, and a label as a label*, and `PENDING.md`, *Jumps:
   what FORTRAN 77 allows is what the target language allows*.
-- **`COMMON` and `BLOCK DATA`.** Storage that several units share by its
-  place and not by its name, and may each see as other types.
+- **`BLOCK DATA`, and common blocks across projects.** `COMMON` is built
+  for the libraries of one project: `DESIGN.md`, *A common block is
+  storage of the context, declared by each library and taken on its
+  first use*. `PENDING.md`, *Common blocks: what is left*, has the rest.
 - **`COMPLEX`, measured on Linux and FreeBSD.** On Windows it is the
   reference compiler's to the bit, near the largest and the smallest
   numbers too. `PENDING.md`, *`COMPLEX`: two reals side by side, and

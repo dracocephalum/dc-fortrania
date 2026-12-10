@@ -38,7 +38,8 @@ internal static class StatementParser
             StatementKind.Dimension => new Statement.Dimension(ParseEntityList(SplitKeyword(statement, "DIMENSION"))),
             StatementKind.Parameter => ParseParameter(statement),
             StatementKind.Implicit => ParseImplicit(statement),
-            StatementKind.Save => new Statement.Save(ParseNameList(SplitKeyword(statement, "SAVE"))),
+            StatementKind.Save => ParseSave(statement),
+            StatementKind.Common => ParseCommon(statement),
             StatementKind.External => new Statement.External(ParseNameList(SplitKeyword(statement, "EXTERNAL"))),
             StatementKind.Intrinsic => new Statement.Intrinsic(ParseNameList(SplitKeyword(statement, "INTRINSIC"))),
             StatementKind.Include => ParseInclude(statement),
@@ -232,6 +233,75 @@ internal static class StatementParser
         return name.Length == 1 && char.IsAsciiLetterUpper(name[0])
             ? name[0]
             : throw reader.Fail($"'{name}' stands where an IMPLICIT statement has one letter.");
+    }
+
+    // Names of variables, and of common blocks between slashes, in any
+    // order; none at all saves everything.
+    private static Statement.Save ParseSave(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "SAVE");
+        var names = new List<string>();
+        var blocks = new List<string>();
+        if (reader.IsAtEnd)
+        {
+            return new Statement.Save(names, blocks);
+        }
+
+        do
+        {
+            if (reader.TryRead(TokenKind.Slash))
+            {
+                blocks.Add(reader.ReadName("The name of a common block is expected between the slashes."));
+                reader.Expect(TokenKind.Slash, "A slash is expected after the name of a common block.");
+            }
+            else
+            {
+                names.Add(reader.ReadName("A name is expected."));
+            }
+        }
+        while (reader.TryRead(TokenKind.Comma));
+
+        reader.ExpectEnd();
+        return new Statement.Save(names, blocks);
+    }
+
+    // Variables, each with its bounds where it is an array, that go into
+    // blank common until a name between slashes says another block; two
+    // slashes with nothing between them say blank common again. The comma
+    // before a block's name may be left out.
+    private static Statement.Common ParseCommon(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "COMMON");
+        var blocks = new List<CommonBlockDeclaration>();
+        do
+        {
+            var name = string.Empty;
+            if (reader.TryRead(TokenKind.Slash))
+            {
+                if (!reader.TryRead(TokenKind.Slash))
+                {
+                    name = reader.ReadName("The name of a common block is expected between the slashes.");
+                    reader.Expect(TokenKind.Slash, "A slash is expected after the name of a common block.");
+                }
+            }
+            else if (!reader.TryRead(TokenKind.Concatenate) && blocks.Count > 0)
+            {
+                throw reader.Fail("The name of a common block between slashes, or a comma, is expected.");
+            }
+
+            var entities = new List<DeclaredEntity>();
+            do
+            {
+                var variable = reader.ReadName("The name of a variable is expected in a COMMON statement.");
+                entities.Add(new DeclaredEntity(variable, reader.TryRead(TokenKind.LeftParenthesis) ? ParseDimensions(reader) : [], null));
+            }
+            while (reader.TryRead(TokenKind.Comma) && !reader.IsAtBlockName);
+
+            blocks.Add(new CommonBlockDeclaration(name, entities));
+        }
+        while (!reader.IsAtEnd);
+
+        return new Statement.Common(blocks);
     }
 
     // A possibly empty list of names separated by commas, to the end of the statement.
@@ -868,6 +938,9 @@ internal static class StatementParser
 
             return statement.GetText(statement.Tokens[position++]).ToString();
         }
+
+        // True when a slash is next, or two, which open a common block's name.
+        public bool IsAtBlockName => Current is TokenKind.Slash or TokenKind.Concatenate;
 
         // True when a name is next and an equals sign follows it.
         public bool IsNameThenAssign =>

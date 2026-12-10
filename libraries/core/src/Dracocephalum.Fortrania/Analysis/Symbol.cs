@@ -42,6 +42,9 @@ internal sealed record Symbol(
     string? IncludeFile,
     int Line)
 {
+    /// <summary>Gets the name of the common block the unit puts the variable in, empty for blank common, or <see langword="null"/> when it is in none.</summary>
+    public string? CommonBlock { get; init; }
+
     /// <summary>Gets a value indicating whether the name is an array.</summary>
     public bool IsArray => Dimensions.Count > 0;
 

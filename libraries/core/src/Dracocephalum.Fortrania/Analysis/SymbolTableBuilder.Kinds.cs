@@ -46,6 +46,13 @@ internal static partial class SymbolTableBuilder
                 return SymbolKind.Variable;
             }
 
+            if (entry.CommonBlock is not null)
+            {
+                Reject(entry, entry.CalledAt, "called", SymbolKind.Variable);
+                Reject(entry, entry.ReferencedAt, "given arguments or subscripts", SymbolKind.Variable);
+                return SymbolKind.Variable;
+            }
+
             if (entry.IsEntryPoint)
             {
                 return ClassifyEntryPoint(entry);

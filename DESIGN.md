@@ -580,6 +580,57 @@ not tell the two apart. The memory is the program's, held by its context,
 and is freed when the context is disposed; the garbage collector does not
 free it.
 
+**A common block is storage of the context, declared by each library and
+taken on its first use.** `COMMON` is the one storage FORTRAN 77 has
+that every unit of a program reaches: a block is shared by its name,
+and each unit lays it out with its own variables, so that only the bytes
+are the same from one unit to the next. Here a block is an object of the
+context, a `FortranCommonBlock`, that the libraries naming it all hold,
+and the context is the program: two contexts each have their own block
+of a name, which is what lets them run side by side.
+
+- **A unit lays a block out by itself.** Its variables follow one
+  another in the order its `COMMON` statements give them, with nothing
+  between, which is where the language puts them; a variable that
+  `EQUIVALENCE` lays over one of them has its place there too, and may
+  make the block longer at its end. Nothing is asked of the other
+  units' variables: a unit that sees two numbers where another sees an
+  array of four words reads the same bytes.
+- **In a method a variable of a block is a pointer**, as one the unit
+  keeps between calls is: the method takes the block's address from the
+  block's object, tests it, and declares a pointer for each variable it
+  names. No such variable is kept in a local while the method runs,
+  since any procedure it calls may change it.
+- **A library declares its blocks when it is made, and says how many
+  bytes its units take of each.** The class holds a field for every
+  block its units name, set in its constructor from the context's
+  `SharedMemory`. Nothing is taken then: the block notes the largest
+  size declared.
+- **The storage is taken the first time a procedure uses the block**, at
+  the largest size declared by then, and is zero. So the libraries of a
+  program, made one after another before anything runs, have all said
+  their size before the block is given one. Storage that is taken never
+  moves and never grows: an address into it is held by whatever method
+  is running and by whatever was passed one.
+- **After that a library that fits joins, and one that does not is
+  refused.** A library made later that takes no more of the block than
+  it has uses it; one that takes more is refused when it is made, with
+  both sizes and both libraries in the message.
+- **A block's name is known within its project.** The libraries of one
+  project share the block of a name. Two projects that happen to use
+  one name each have their own, as two libraries may each have a
+  procedure of one name: in a collection of libraries by many hands,
+  two that meet in a name by chance would otherwise write over each
+  other, as they would in one FORTRAN program. A library declares a
+  block under its project, and the context says which block that is,
+  which is where a wider or a narrower sharing can be said later.
+- **Units that take different amounts of a named block are said when
+  they are translated**, and the block is given the larger: the language
+  has a named block the same size everywhere, and one of the units may
+  be mistaken. Of blank common each unit may take what it likes.
+- **`SAVE` of a block's name asks for what a block always has here**: it
+  is kept for as long as its context lives.
+
 **What a method takes from the stack is not cleared.** The class the
 translator writes carries `[SkipLocalsInit]`, which holds for every method
 of every file of it, so a local array or character variable on the stack
@@ -959,7 +1010,7 @@ place in the arena cannot.
     call's, and placed by this setting. Saved state is a unit's, its
     `SAVE` and `DATA`, in a block of its own for each library. Context
     state is the program's, what its units share: files, the screen,
-    `COMMON` when it is translated. `GLOSSARY.md` has each.
+    common blocks. `GLOSSARY.md` has each.
 - **What a unit does not keep is taken for a call, however large it
   is.** A unit's block holds what the program has it keep, `SAVE` and
   `DATA`, and nothing for its size: an array, a set that shares storage
@@ -1167,8 +1218,8 @@ runs and not where it finds the others.
   naming the library that is of another and the one it differs from; the
   class every library derives from does it. What a context holds for all its
   libraries is then theirs together: the files and their units, the
-  local buffers, and `COMMON` storage when that is translated, which
-  FORTRAN shares by name across a program.
+  local buffers, and the common blocks, which FORTRAN shares by name
+  across a program.
 - **Two libraries that call each other are refused when they are
   translated**, each named, with the advice to declare their sources as
   one library: neither could be made first. It can only happen within a
@@ -1202,7 +1253,7 @@ of a class where the context has made one, and makes none.
 
   | | They share | Each has its own |
   |---|---|---|
-  | Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, local buffers, `COMMON` when it is translated | what a library saves, its `SAVE` and `DATA` |
+  | Two libraries of a class in one context | files, units and what `INQUIRE` answers, the screen and keyboard, local buffers, common blocks | what a library saves, its `SAVE` and `DATA` |
   | Two contexts with one `FortranIO` | the files themselves, by the rules for sharing them | units, the screen and keyboard, local buffers, what a library saves |
 
 - **What works so is a library that keeps what it knows in `SAVE` and

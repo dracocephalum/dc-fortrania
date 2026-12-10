@@ -11,6 +11,9 @@ internal sealed record EmittedUnit(
     IReadOnlyList<UnalignedVariable> UnalignedVariables,
     IReadOnlyList<WidenedArgument> WidenedArguments)
 {
+    /// <summary>Gets the common blocks the unit names, each with the bytes the unit takes of it, in the order it first names them.</summary>
+    public IReadOnlyList<EmittedCommonBlock> CommonBlocks { get; init; } = [];
+
     // The unit as a tree, which the text was written from, for a pass to be
     // made over it once what the pass needs is known of the whole program.
     internal TreeFile? File { get; init; }

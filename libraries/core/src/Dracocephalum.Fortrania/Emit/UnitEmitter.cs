@@ -157,7 +157,7 @@ internal sealed partial class UnitEmitter
 
         // Where control runs on from one entry point into the next, both
         // methods hold the statements after the second, and so their calls.
-        return new EmittedUnit(CSharpFileWriter.Write(file), _methods, _unaligned, [.. _widened.Distinct()]) { File = file };
+        return new EmittedUnit(CSharpFileWriter.Write(file), _methods, _unaligned, [.. _widened.Distinct()]) { File = file, CommonBlocks = _commonBlocks };
     }
 
     // The statement that names the method, where there is one, gives the
@@ -434,6 +434,7 @@ internal sealed partial class UnitEmitter
         }
 
         WriteStateAccess(file);
+        WriteCommonAccess(file);
         WriteOverlays(file);
 
         foreach (var symbol in _table.Symbols.Where(symbol => _named.Contains(symbol) && IsStray(symbol)))
