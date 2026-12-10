@@ -341,7 +341,9 @@ internal sealed partial class UnitEmitter
             return;
         }
 
-        var stored = new TreeExpression.Number(Initial(first.Value, type));
+        TreeExpression stored = first.Value is Constant.Character { IsHollerith: true } hollerith
+            ? HollerithNode(hollerith.Value, type)
+            : new TreeExpression.Number(Initial(first.Value, type));
         if (count < 4)
         {
             for (var index = 0; index < count; index++)
@@ -358,6 +360,20 @@ internal sealed partial class UnitEmitter
         }
     }
 
+    // A Hollerith constant given to a number: the runtime reads the
+    // number from the characters, which are the same on every machine
+    // where the number is not.
+    private TreeExpression.Call HollerithNode(string characters, DataType type)
+    {
+        var fitted = HollerithValue.FitTo(characters, type);
+        if (fitted.Any(character => character > '\u007f'))
+        {
+            throw Unsupported("a Hollerith constant with a character outside ASCII");
+        }
+
+        return new TreeExpression.Call(Runtime($"Hollerith<{type.ToCSharpStorageType()}>"), [new TreeExpression.Utf8(fitted)]);
+    }
+
     private static bool IsNegativeZero(Constant value) => value switch
     {
         Constant.Real real => float.IsNegative(real.Value),
@@ -371,8 +387,6 @@ internal sealed partial class UnitEmitter
     {
         return (type, value) switch
         {
-            (_, Constant.Character { IsHollerith: true } text) => HollerithValue.TryConvert(text.Value, type)
-                ?? throw Unsupported("a Hollerith constant whose characters are no number of the type that takes them"),
             (DataType.Logical, Constant.Logical logical) => new Constant.Integer(logical.Value ? 1 : 0),
             (DataType.Integer, Constant.Integer) => value,
             (DataType.Integer, Constant.Real real) => new Constant.Integer((int)real.Value),

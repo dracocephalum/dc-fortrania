@@ -98,8 +98,12 @@ public class CSharpEmitterHollerithTests
     }
 
     [Theory]
-    [InlineData("      INTEGER I|      I = 4HABCD", "i = 1145258561;")]
-    [InlineData("      INTEGER I|      I = 1HA", "i = 538976321;")]
+    [InlineData("      INTEGER I|      I = 4HABCD", "i = Hollerith<int>(\"ABCD\"u8);")]
+    [InlineData("      INTEGER I|      I = 1HA", "i = Hollerith<int>(\"A   \"u8);")]
+    [InlineData("      INTEGER I|      I = 6HABCDEF", "i = Hollerith<int>(\"ABCD\"u8);")]
+    [InlineData("      DOUBLE PRECISION D|      D = 2HAB", "d = Hollerith<double>(\"AB      \"u8);")]
+    [InlineData("      COMPLEX Z|      DATA Z / 5HABCDE /", "z[0] = Hollerith<FortranComplex>(\"ABCDE   \"u8);")]
+    [InlineData("      LOGICAL L|      DATA L / 1HT /", "l[0] = Hollerith<int>(\"T   \"u8);")]
     public void Emit_WhenAHollerithConstantIsGiven_ShouldWriteItsCharactersAsWhatTakesThemKeepsThem(string body, string expected)
     {
         // Act

@@ -149,9 +149,9 @@ internal sealed partial class UnitEmitter
                 }
 
                 // A Hollerith constant given to a number is its characters
-                // as that number, which is known here.
+                // read as that number.
                 _body.Add(new TreeStatement.Assign(target.Node, assignment.Value is Expression.Literal { IsHollerith: true } hollerith
-                    ? new TreeExpression.Number(Initial(new Constant.Character(HollerithValue.GetCharacters(hollerith)) { IsHollerith = true }, target.Type))
+                    ? HollerithNode(HollerithValue.GetCharacters(hollerith), target.Type)
                     : StoredNode(Value(assignment.Value), target.Type)));
                 break;
 

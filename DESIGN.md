@@ -54,7 +54,15 @@ its characters as they lie in memory.
 - **Given to a number, in `DATA` or by an assignment**, it is that
   number: its characters from the left, blanks after them up to the size
   of what takes them, and no more characters than that size. The
-  translator works the number out and writes it as a number.
+  translation has the characters and not the number, `I = 4HABCD` as
+  `i = Hollerith<int>("ABCD"u8)`, and the runtime reads the number from
+  them. Which number four characters are depends on the order a machine
+  keeps the bytes of a number in, and one translation runs on machines
+  of either order: written as a number, it would print `DCBA` on the
+  other. It was the one place where the translator would have written
+  an order of bytes into what it translates. It costs nothing: the
+  platform's compiler makes the one constant of it, which was looked at
+  in the code it makes, and a reader sees the text.
 - **Passed to a procedure that takes a number or an array of numbers**,
   it is the address of its characters and no length, with blanks after
   them up to a whole number of eight bytes, since the procedure reads
