@@ -384,7 +384,8 @@ sealed partial class FortranIO : IFortranIO, IDisposable
             if ((said.Status is { } status && (isInquiry || request.Status != status))
                 || (said.AccessMethod is { } method && (isInquiry || request.AccessMethod != method))
                 || (said.Form is { } form && (isInquiry || request.Form != form))
-                || (said.Unit is { } unit && request.Unit != unit))
+                || (said.Unit is { } unit && request.Unit != unit)
+                || (said.IsImplicit is { } isImplicit && request.IsImplicit != isImplicit))
             {
                 return false;
             }

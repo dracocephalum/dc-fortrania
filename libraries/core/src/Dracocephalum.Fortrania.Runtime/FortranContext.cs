@@ -81,6 +81,17 @@ sealed partial class FortranContext : IDisposable
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
+        try
+        {
+            IO.ImplicitOpenFileNameTemplate = options.ImplicitOpenFileNameTemplate is { } template
+                ? FortranFileNameTemplate.Parse(template, Environment.GetEnvironmentVariable)
+                : null;
+        }
+        catch (FormatException exception)
+        {
+            throw new ArgumentException(exception.Message, nameof(options), exception);
+        }
+
         IO.ByteOrder = options.ByteOrder;
         OSPlatform = options.OSPlatform;
         if (options.NewLine is { } ending)

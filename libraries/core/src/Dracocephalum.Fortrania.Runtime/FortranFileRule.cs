@@ -56,6 +56,9 @@ sealed record FortranFileRule
     /// <summary>Gets the number of the unit the statement has to name.</summary>
     public int? Unit { get; init; }
 
+    /// <summary>Gets whether the file has to be one no <c>OPEN</c> asked for, <see cref="FortranFileRequest.IsImplicit"/>, or one that an <c>OPEN</c> did.</summary>
+    public bool? IsImplicit { get; init; }
+
     /// <summary>Gets how the unit's records have to be reached, as an <c>OPEN</c> says with <c>ACCESS=</c>.</summary>
     public FortranFileAccessMethod? AccessMethod { get; init; }
 

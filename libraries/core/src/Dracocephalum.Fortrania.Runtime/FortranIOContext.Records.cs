@@ -427,11 +427,21 @@ sealed unsafe partial class FortranIOContext
         _transfer = Transfer.UnformattedSequential;
         _recordPosition = 0;
         _current = Find(unit);
+
+        // A failure to open the file of a unit no OPEN connected is the
+        // statement's, with the status the OPEN would have given.
+        int? failed = null;
+        if (_current is null && CurrentProgramUnit is { } programUnit)
+        {
+            failed = OpenImplicitly(programUnit, unit, isFormatted: false);
+            _current = failed == 0 ? Find(unit) : null;
+        }
+
         _swaps = _current is { Swaps: true };
 
         if (_current is null)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+            _status = failed is null or 0 ? Fail(OptionConflict, $"Unit {unit} is not connected to a file.") : failed.Value;
         }
         else if (_current.IsFormatted)
         {

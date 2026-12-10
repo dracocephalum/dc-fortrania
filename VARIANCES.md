@@ -25,7 +25,7 @@ program is met that needs it.
 
 | Where | The reference compiler | Here | Why |
 |---|---|---|---|
-| A `READ` or `WRITE` on a unit that is not connected | connects the unit to a file it names itself, `fort.` and the unit number, in the working directory | gives status 5001 | a library must not leave files where its host happens to run |
+| A `READ`, `WRITE` or `ENDFILE` on a unit that is not connected | connects the unit to a file it names itself, `fort.` and the unit number, in the working directory | gives status 5001, unless the context's `ImplicitOpenFileNameTemplate` names such files, `fort.{unit}` for the reference compiler's name; a program run on its own has that name | a library must not leave files where its host happens to run, unasked |
 | A statement after one that failed | was seen to refuse a good `READ` of a record after a `WRITE` that overran another | is not affected by the earlier failure | it looks like an accident of that library and not like something to rely on |
 | A `WRITE` to a file that may only be read | not measured | gives status 13, the operating system's number for it | a number had to be chosen; it is to be replaced by the measured one |
 | A carriage return with no line feed after it, in text that is read | is part of the record | ends the record | a file made on any system is to be read on any other |

@@ -189,6 +189,13 @@ internal sealed partial class UnitEmitter
     private TreeExpression[] Specifier(Dictionary<string, Expression?> controls, string keyword, string parameter) =>
         controls.GetValueOrDefault(keyword) is { } value ? [new TreeExpression.NamedArgument(parameter, Bytes(value))] : [];
 
+    // A format as a span of bytes. A character array named whole is the
+    // format its elements make end to end (12.4), and not its first.
+    private TreeExpression FormatBytes(Expression format) =>
+        format is Expression.Name name && _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true, Type.Type: DataType.Character } array
+            ? new TreeExpression.Bytes(new TreeExpression.Local(Local(array)), WholeSize(array))
+            : Bytes(format);
+
     // A character value as a span of bytes: a constant as its literal, and
     // anything else as its address and length.
     private TreeExpression Bytes(Expression value)
@@ -355,7 +362,7 @@ internal sealed partial class UnitEmitter
         // say how each is written or read. A unit given by its number is
         // one value; a character variable, which is no file, is three.
         var method = (isRead ? "Read" : "Write") + (format is null ? "List" : "Formatted");
-        TreeExpression[] arguments = format is null ? unit : [.. unit, Bytes(format)];
+        TreeExpression[] arguments = format is null ? unit : [.. unit, FormatBytes(format)];
         if (record is not null)
         {
             // By name, as an unformatted statement gives it.

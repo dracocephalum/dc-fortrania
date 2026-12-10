@@ -199,6 +199,11 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// </summary>
     public int CurrentUnit { get; private set; } = -1;
 
+    // The name of the file of a unit that a statement uses and no OPEN
+    // connected, which the context's options gave; none where such a
+    // statement fails.
+    internal FortranFileNameTemplate? ImplicitOpenFileNameTemplate { get; set; }
+
     /// <summary>
     /// Gets the number of the record the statement being carried out names
     /// by <c>REC</c>, or the last one that was; zero for a statement that
@@ -231,7 +236,37 @@ sealed unsafe partial class FortranIOContext : IDisposable
         ReadOnlySpan<byte> form = default,
         int? recl = null,
         ReadOnlySpan<byte> convert = default,
-        ReadOnlySpan<byte> blank = default)
+        ReadOnlySpan<byte> blank = default) =>
+        Open(programUnit, unit, file, status, access, form, recl, convert, blank, isImplicit: false);
+
+    // Connects a unit that a statement reads or writes in sequence and no
+    // OPEN connected, where the context was given a name for such files:
+    // as an OPEN that names the file would, for the kind of transfer the
+    // statement is. It gives the status of that OPEN, zero where the unit
+    // is now connected, and nothing where the context has no such name
+    // and the unit stays as it was.
+    private int? OpenImplicitly(FortranProgramUnit programUnit, int unit, bool isFormatted)
+    {
+        if (ImplicitOpenFileNameTemplate is not { } template || unit < 0)
+        {
+            return null;
+        }
+
+        var name = Encoding.UTF8.GetBytes(template.GetName(unit));
+        return Open(programUnit, unit, name, default, default, isFormatted ? "FORMATTED"u8 : "UNFORMATTED"u8, null, default, default, isImplicit: true);
+    }
+
+    private int Open(
+        FortranProgramUnit programUnit,
+        int unit,
+        ReadOnlySpan<byte> file,
+        ReadOnlySpan<byte> status,
+        ReadOnlySpan<byte> access,
+        ReadOnlySpan<byte> form,
+        int? recl,
+        ReadOnlySpan<byte> convert,
+        ReadOnlySpan<byte> blank,
+        bool isImplicit)
     {
         SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -341,6 +376,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
             Form = isFormatted.Value ? FortranFileForm.Formatted : FortranFileForm.Unformatted,
             RecordLength = length,
             ByteOrder = said.Value,
+            IsImplicit = isImplicit,
         };
 
         // The context's own input and output, and then the shared one,
@@ -670,7 +706,12 @@ sealed unsafe partial class FortranIOContext : IDisposable
 
         if (Find(unit) is not { } connected)
         {
-            return Fail(NotConnected, $"Unit {unit} is not connected to a file, and cannot be given an end.");
+            if (OpenImplicitly(programUnit, unit, isFormatted: false) is not 0 and var failed)
+            {
+                return failed ?? Fail(NotConnected, $"Unit {unit} is not connected to a file, and cannot be given an end.");
+            }
+
+            connected = Find(unit)!;
         }
 
         if (connected.IsDirect)
