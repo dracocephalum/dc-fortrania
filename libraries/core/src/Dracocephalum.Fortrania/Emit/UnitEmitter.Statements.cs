@@ -116,6 +116,19 @@ internal sealed partial class UnitEmitter
             body => new TreeStatement.While(condition, body);
     }
 
+    // Who a statement that ends or pauses the program is of: the library,
+    // and the program unit, as a statement on a unit or a file says it.
+    private TreeExpression[] FromHere() =>
+    [
+        new TreeExpression.Local("this"),
+        new TreeExpression.Local($"{ProgramUnitsClass}.{_options.Convention.ProcedureName(UnitName)}.{ProgramUnitInstance}"),
+    ];
+
+    // A line on unit 0, as WRITE ( 0, '(A)' ) of it would write it.
+    private void WriteOnErrorUnit(string line) => WriteInputOutput(new Statement.Write(
+        [new IOControl(null, new Expression.Literal(DataType.Integer, "0")), new IOControl(null, new Expression.Literal(DataType.Character, "'(A)'"))],
+        [new IOItem.Value(new Expression.Literal(DataType.Character, "'" + line.Replace("'", "''", StringComparison.Ordinal) + "'"))]));
+
     private void Write(Statement statement, Symbol? result)
     {
         ReleaseSlots();
@@ -197,13 +210,44 @@ internal sealed partial class UnitEmitter
                 _body.Add(new TreeStatement.GoTo(turned.CycleLabel));
                 break;
 
+            // What follows STOP is said on the error unit before the
+            // program ends, as the reference compiler says it: digits as
+            // the number they are, which is also what the program ends
+            // with, and characters as they stand. A STOP by itself says
+            // nothing.
             case Statement.Stop stop:
+                if (stop.Code is Expression.Literal { Type: DataType.Integer } number)
+                {
+                    WriteOnErrorUnit("STOP " + int.Parse(number.Text, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture));
+                }
+                else if (stop.Code is not null)
+                {
+                    WriteOnErrorUnit("STOP " + (_evaluator.TryEvaluate(stop.Code, _line) is Constant.Character text
+                        ? text.Value
+                        : throw Unsupported("STOP with anything but digits or a character constant")));
+                }
+
                 _body.Add(new TreeStatement.Throw(new TreeExpression.New("FortranStopException", stop.Code switch
                 {
-                    null => [],
-                    Expression.Literal { Type: DataType.Integer } code => [Value(code).Node],
-                    _ => throw Unsupported("STOP with a character constant"),
+                    null => [.. FromHere(), Zero],
+                    Expression.Literal { Type: DataType.Integer } code => [.. FromHere(), Value(code).Node],
+                    var characters => [.. FromHere(), Zero, new TreeExpression.Utf8(((Constant.Character)_evaluator.TryEvaluate(characters, _line)!).Value)],
                 })));
+                break;
+
+            // PAUSE once stopped a program until its operator had it go
+            // on. The context is told, with what the statement has after
+            // the word, and whoever it tells is the operator: the call
+            // comes back where the program is to go on.
+            case Statement.Pause pause:
+                var said = pause.Code switch
+                {
+                    null => string.Empty,
+                    Expression.Literal { Type: DataType.Integer } digits => int.Parse(digits.Text, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+                    var text when _evaluator.TryEvaluate(text, _line) is Constant.Character constant => constant.Value,
+                    _ => throw Unsupported("PAUSE with anything but digits or a character constant"),
+                };
+                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call("_context.Pause", [.. FromHere(), .. said.Length == 0 ? Array.Empty<TreeExpression>() : [new TreeExpression.Utf8(said)]])));
                 break;
 
             case Statement.Read or Statement.Write or Statement.Print or Statement.Open or Statement.Close

@@ -100,9 +100,11 @@ internal sealed partial class UnitEmitter
             return CallThrough(called!, arguments, addresses.Concat(lengths));
         }
 
+        // A procedure of the compiler's library that ends the program says
+        // who ends it, as STOP does.
         if (system is not null)
         {
-            return new TreeExpression.Call($"_context.{system}", addresses);
+            return new TreeExpression.Call($"_context.{system}", name == "EXIT" ? [.. FromHere(), .. addresses] : addresses);
         }
 
         RecordCall(name, passes, passesOnArgument);

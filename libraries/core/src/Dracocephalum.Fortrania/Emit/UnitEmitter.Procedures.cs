@@ -20,6 +20,32 @@ internal sealed partial class UnitEmitter
 {
     private const string Untyped = "void*";
 
+    // The functions of the language a program may pass as arguments, by
+    // their specific names, each with the type of its arguments; the
+    // runtime has a method for each. LEN and INDEX, whose arguments bring
+    // lengths that a convention places, are not among them yet.
+    private static readonly Dictionary<string, DataType> PassedIntrinsics = new(StringComparer.Ordinal)
+    {
+        ["AINT"] = DataType.Real, ["DINT"] = DataType.DoublePrecision, ["ANINT"] = DataType.Real, ["DNINT"] = DataType.DoublePrecision,
+        ["NINT"] = DataType.Real, ["IDNINT"] = DataType.DoublePrecision,
+        ["IABS"] = DataType.Integer, ["ABS"] = DataType.Real, ["DABS"] = DataType.DoublePrecision, ["CABS"] = DataType.Complex,
+        ["MOD"] = DataType.Integer, ["AMOD"] = DataType.Real, ["DMOD"] = DataType.DoublePrecision,
+        ["ISIGN"] = DataType.Integer, ["SIGN"] = DataType.Real, ["DSIGN"] = DataType.DoublePrecision,
+        ["IDIM"] = DataType.Integer, ["DIM"] = DataType.Real, ["DDIM"] = DataType.DoublePrecision, ["DPROD"] = DataType.Real,
+        ["AIMAG"] = DataType.Complex, ["CONJG"] = DataType.Complex,
+        ["SQRT"] = DataType.Real, ["DSQRT"] = DataType.DoublePrecision, ["CSQRT"] = DataType.Complex,
+        ["EXP"] = DataType.Real, ["DEXP"] = DataType.DoublePrecision, ["CEXP"] = DataType.Complex,
+        ["ALOG"] = DataType.Real, ["DLOG"] = DataType.DoublePrecision, ["CLOG"] = DataType.Complex,
+        ["ALOG10"] = DataType.Real, ["DLOG10"] = DataType.DoublePrecision,
+        ["SIN"] = DataType.Real, ["DSIN"] = DataType.DoublePrecision, ["CSIN"] = DataType.Complex,
+        ["COS"] = DataType.Real, ["DCOS"] = DataType.DoublePrecision, ["CCOS"] = DataType.Complex,
+        ["TAN"] = DataType.Real, ["DTAN"] = DataType.DoublePrecision,
+        ["ASIN"] = DataType.Real, ["DASIN"] = DataType.DoublePrecision, ["ACOS"] = DataType.Real, ["DACOS"] = DataType.DoublePrecision,
+        ["ATAN"] = DataType.Real, ["DATAN"] = DataType.DoublePrecision, ["ATAN2"] = DataType.Real, ["DATAN2"] = DataType.DoublePrecision,
+        ["SINH"] = DataType.Real, ["DSINH"] = DataType.DoublePrecision, ["COSH"] = DataType.Real, ["DCOSH"] = DataType.DoublePrecision,
+        ["TANH"] = DataType.Real, ["DTANH"] = DataType.DoublePrecision,
+    };
+
     // What the unit's own calls show of each of its dummy procedures.
     private readonly Dictionary<string, ProcedureShape?> _ownShapes = new(StringComparer.Ordinal);
 
@@ -115,9 +141,23 @@ internal sealed partial class UnitEmitter
                 new TreeExpression.Local(TargetName(Local(procedure))));
         }
 
+        // A function of the language is passed under its specific name
+        // (15.10), and is then a method of the runtime in the form a
+        // passed procedure has. It belongs to nothing, and is given this
+        // library where a procedure is given its own.
         if (procedure.Kind == SymbolKind.IntrinsicFunction)
         {
-            throw Unsupported("a function of the language as an argument");
+            if (!PassedIntrinsics.TryGetValue(procedure.Name, out var argument))
+            {
+                throw Unsupported($"{procedure.Name} as an argument: a function of the language is passed under a specific name, and not one that converts a type, compares character values, or takes any number of arguments");
+            }
+
+            var intrinsic = Intrinsics.Find(procedure.Name)!;
+            var type = PointerType(intrinsic.Result ?? argument, Enumerable.Repeat((AddressType(argument), false), intrinsic.MinimumArguments));
+            var method = new TreeExpression.AddressOf(new TreeExpression.Local($"global::Dracocephalum.Fortrania.Runtime.FortranSpecificFunctions.{procedure.Name}"));
+            return (
+                type == wanted ? method : new TreeExpression.Converted(wanted, new TreeExpression.Converted(type, method)),
+                new TreeExpression.Local("this"));
         }
 
         var target = FindAnywhere(procedure.Name)

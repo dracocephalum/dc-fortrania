@@ -51,6 +51,10 @@ sealed partial class FortranContext : IDisposable
     private nint _handle;
     private bool _isDisposed;
 
+    // Whether a PAUSE that nobody is told of is asked about at the
+    // keyboard: where the context uses the console.
+    private bool _asksAtKeyboard;
+
     /// <summary>Initializes a new instance of the <see cref="FortranContext"/> class as a host has decided it.</summary>
     /// <param name="options">What the program is given. It is read now and not again.</param>
     /// <param name="heap">
@@ -107,6 +111,7 @@ sealed partial class FortranContext : IDisposable
         if (options.UsesConsole)
         {
             IO.UseConsole();
+            _asksAtKeyboard = true;
         }
 
         CommandLine = options.CommandLine;

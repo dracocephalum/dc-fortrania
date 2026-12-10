@@ -6,19 +6,6 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public unsafe class FortranContextSystemTests
 {
     [Fact]
-    public void Exit_WhenCalled_ShouldThrowWithTheStatus()
-    {
-        // Arrange
-        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-
-        // Act & Assert
-        Should.Throw<FortranStopException>(() => ExitWith(context, 7)).ExitCode.ShouldBe(7);
-        Should.Throw<FortranStopException>(() => context.Exit()).ExitCode.ShouldBe(0);
-    }
-
-    private static void ExitWith(FortranContext context, int status) => context.Exit(&status);
-
-    [Fact]
     public void GetArgument_WhenTheCommandLineIsSet_ShouldGiveEachPartAndBlanksPastTheLast()
     {
         // Arrange

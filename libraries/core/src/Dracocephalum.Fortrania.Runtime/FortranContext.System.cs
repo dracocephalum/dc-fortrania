@@ -78,13 +78,74 @@ sealed unsafe partial class FortranContext
     public void Flush(int* unit) => IO.Require(IO.Flush(*unit));
 
     /// <summary><c>CALL EXIT</c> with no status: ends the program, here by throwing.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the call is in.</param>
     /// <exception cref="FortranStopException">Always.</exception>
-    public void Exit() => throw new FortranStopException(0);
+    public void Exit(FortranLibrary library, FortranProgramUnit programUnit) =>
+        throw new FortranStopException(library, programUnit, 0) { Reason = FortranStopReason.Exit };
 
     /// <summary><c>CALL EXIT ( STATUS )</c>: ends the program with a status, here by throwing.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the call is in.</param>
     /// <param name="status">The status the program ends with.</param>
     /// <exception cref="FortranStopException">Always.</exception>
-    public void Exit(int* status) => throw new FortranStopException(*status);
+    public void Exit(FortranLibrary library, FortranProgramUnit programUnit, int* status) =>
+        throw new FortranStopException(library, programUnit, *status) { Reason = FortranStopReason.Exit };
+
+    /// <summary>
+    /// Occurs when the program reaches a <c>PAUSE</c> statement, which once
+    /// stopped a program until its operator had it go on. Whoever is told
+    /// is the operator: the program goes on where the answer is
+    /// <see cref="FortranPauseResponse.Resume"/>, and ends there otherwise,
+    /// which is also what it does where nobody is told.
+    /// </summary>
+    /// <remarks>
+    /// A context that uses the console and has nobody to tell asks at the
+    /// keyboard, as the reference compiler's program does: it writes the
+    /// statement on the error unit and goes on where the line typed is
+    /// <c>go</c>.
+    /// </remarks>
+    public event EventHandler<FortranPausingEventArgs>? Pausing;
+
+    /// <summary><c>PAUSE</c>: tells whoever listens for <see cref="Pausing"/>, and ends the program unless the answer is to go on.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="text">The digits or the characters the statement has after <c>PAUSE</c>; empty where it has none.</param>
+    /// <exception cref="FortranStopException">The program is not to go on. Its <see cref="FortranStopException.Reason"/> is <see cref="FortranStopReason.Pause"/>.</exception>
+    public void Pause(FortranLibrary library, FortranProgramUnit programUnit, ReadOnlySpan<byte> text = default)
+    {
+        var pausing = new FortranPausingEventArgs(library, programUnit, Encoding.UTF8.GetString(text));
+        if (Pausing is { } told)
+        {
+            told(this, pausing);
+        }
+        else if (_asksAtKeyboard)
+        {
+            AskAtKeyboard(pausing);
+        }
+
+        if (pausing.Response != FortranPauseResponse.Resume)
+        {
+            throw new FortranStopException(library, programUnit, 0, text) { Reason = FortranStopReason.Pause };
+        }
+    }
+
+    // What the reference compiler's program does at a PAUSE, in its words:
+    // the statement on the error unit, and a line from the keyboard, which
+    // has the program go on where it is "go" and end otherwise, the end of
+    // the input too.
+    private void AskAtKeyboard(FortranPausingEventArgs pausing)
+    {
+        var error = IO.Error ?? Console.Error;
+        error.WriteLine("PAUSE " + pausing.Text);
+        error.WriteLine("To resume execution, type go.  Other input will terminate the job.");
+        error.Flush();
+        if ((IO.Input ?? Console.In).ReadLine() is { } line && line.Trim() == "go")
+        {
+            error.WriteLine("RESUMED");
+            pausing.Response = FortranPauseResponse.Resume;
+        }
+    }
 
     /// <summary><c>IARGC ( )</c>: the number of arguments on the command line, the program's own name not counted.</summary>
     /// <returns>The number of arguments.</returns>

@@ -3335,6 +3335,54 @@ fails as it did.
   the command line it has for the same reason: it is then the program
   the reference compiler would have built.
 
+**A format given by a variable is one of the formats its unit assigns the
+variable.** `ASSIGN 10 TO F` gives the variable the label's number, as
+it does for an assigned `GO TO`, and `WRITE ( 6, F )` tests the variable
+against each label of a `FORMAT` statement that an `ASSIGN` of the
+method gives it, and passes that statement's text. The texts are
+constants of the method, so nothing is looked up when the program runs
+but the number.
+
+**A function of the language passed as an argument is a method of the
+runtime.** The language lets a program pass one under its specific name,
+`SIN` or `DSQRT` or `IABS`, and not one that converts a type, compares
+character values, or takes any number of arguments. A passed procedure
+is the address of a static method and what it belongs to; the runtime's
+`FortranSpecificFunctions` has such a method for each name, which gives
+what the function gives where a program refers to it, and the unit
+passes that with its own library for what it belongs to, which the
+method does not look at.
+
+**At a `PAUSE` the context tells whoever listens, and the program goes on
+only where the answer is to.** The statement once stopped a program
+until its operator had it continue, and the language says no more of
+it than that: execution ceases, what follows the word can be seen, and
+resuming is not the program's to do. Compilers agree on nothing beyond
+that, `VARIANCES.md` has two of them. So the context has an event,
+`Pausing`, with what the statement has after the word, the program unit
+it is in and the library that unit is of, and whoever handles it is the
+operator: the answer is to resume or to stop.
+
+- **Nobody told, the program ends there**, by the exception `STOP` ends
+  it with. A program that pauses cannot go on until something is done,
+  and with nobody to do it the reference compiler's program ends too.
+  Nothing waits, so a host is not held.
+- **The exception says why, and who**: its `Reason` is that the program
+  paused, where it is `STOP` or `CALL EXIT` otherwise, its `Text` has
+  what the statement said, and its `Library` and `ProgramUnit` are
+  those of the statement, for a `STOP` as for a `PAUSE`. Its code is zero, as the reference compiler's
+  program ends with, which a host is not to take for a program that
+  came to its end.
+- **A context that uses the console asks at the keyboard where nobody
+  is told**, in the reference compiler's words and on the error unit:
+  the line typed has the program go on where it is `go`, and anything
+  else ends it, the end of the input too.
+
+`STOP` writes what follows it on the error unit, `STOP 7` or `STOP DONE`, and
+ends the program: with the number where it has one, which a program run
+on its own gives its system, and with zero otherwise. A `STOP` by itself
+writes nothing. The exception has the characters as its `Text`.
+
 **A character array named as a format is its elements end to end.** The
 language has it so, and programs that build a format in pieces rely on
 it; an element of one is that element alone.
