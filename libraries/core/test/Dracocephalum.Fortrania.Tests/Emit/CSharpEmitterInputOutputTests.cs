@@ -327,9 +327,9 @@ public class CSharpEmitterInputOutputTests
     }
 
     [Theory]
-    [InlineData("      SUBROUTINE S ( X )|      ENDFILE ( 9 )|      END", "Line 2: ENDFILE cannot be translated yet.")]
-    [InlineData("      SUBROUTINE S ( X )|      OPEN ( 9, BLANK='ZERO' )|      END", "Line 2: OPEN with BLANK cannot be translated yet.")]
-    [InlineData("      SUBROUTINE S ( X )|      INTEGER N|      INQUIRE ( 9, RECL=N )|      END", "Line 3: INQUIRE with RECL cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S ( X )|      ENDFILE ( 9, IOMSG=X )|      END", "Line 2: ENDFILE with IOMSG cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S ( X )|      OPEN ( 9, POSITION='APPEND' )|      END", "Line 2: OPEN with POSITION cannot be translated yet.")]
+    [InlineData("      SUBROUTINE S ( X )|      INTEGER N|      INQUIRE ( 9, PAD=N )|      END", "Line 3: INQUIRE with PAD cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( X, T )|      DOUBLE PRECISION T ( * )|      WRITE ( 9, REC=1 ) T|      END", "Line 3: an array of assumed size in an input or output list cannot be translated yet.")]
     public void Emit_WhenAStatementIsOfAKindNotTranslatedYet_ShouldSayWhatAndWhere(string source, string message)
     {

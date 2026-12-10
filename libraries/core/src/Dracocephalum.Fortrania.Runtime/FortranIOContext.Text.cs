@@ -39,6 +39,10 @@ sealed unsafe partial class FortranIOContext
     private int _reversion;
     private bool _sawData;
     private int _scale;
+
+    // Whether a blank in a number read is a zero: what the unit was opened
+    // with, until the format says BN or BZ.
+    private bool _blanksAreZeros;
     private bool _staysOnLine;
 
     // What kind of statement is in progress.
@@ -461,7 +465,7 @@ sealed unsafe partial class FortranIOContext
             {
                 Mismatch(item, "an integer");
             }
-            else if (NumberEditing.TryInteger(Field(item.Width), out var number))
+            else if (NumberEditing.TryInteger(Field(item.Width), _blanksAreZeros, out var number))
             {
                 *value = number;
             }
@@ -633,6 +637,7 @@ sealed unsafe partial class FortranIOContext
         else
         {
             _recordStart = (long)(record - 1) * _current.RecordLength;
+            _current.NextRecord = record + 1;
         }
     }
 
@@ -655,6 +660,8 @@ sealed unsafe partial class FortranIOContext
                 _status = Fail(BadOption, $"Unit {unit.Number} has no record at the number asked for.");
                 return;
             }
+
+            unit.NextRecord = (int)(_recordStart / length) + 2;
 
             // A last record that the file ends in the middle of counts as
             // followed by blanks.
@@ -683,6 +690,7 @@ sealed unsafe partial class FortranIOContext
         _line.AsSpan(_lineLength, length - _lineLength).Fill(Blank);
         unit.File.Write(_recordStart, _line.AsSpan(0, length));
         _recordStart += length;
+        unit.NextRecord = (int)(_recordStart / length) + 1;
     }
 
     private void BeginFormat(ReadOnlySpan<byte> format)
@@ -711,6 +719,7 @@ sealed unsafe partial class FortranIOContext
         _frames.Add(new Frame(_format, 1));
         _sawData = false;
         _scale = 0;
+        _blanksAreZeros = !IsInternal && _current is { BlanksAreZeros: true };
     }
 
     // Follows the format to the next item that takes a value, doing on the
@@ -805,6 +814,11 @@ sealed unsafe partial class FortranIOContext
 
                 case FormatKind.Scale:
                     _scale = item.Scale;
+                    frame.Index++;
+                    break;
+
+                case FormatKind.Blanks:
+                    _blanksAreZeros = item.BlanksAreZeros;
                     frame.Index++;
                     break;
 
@@ -1238,7 +1252,7 @@ sealed unsafe partial class FortranIOContext
             return false;
         }
 
-        if (!NumberEditing.TryReal(Field(item.Width), item.Digits, _scale, out *value))
+        if (!NumberEditing.TryReal(Field(item.Width), item.Digits, _scale, _blanksAreZeros, out *value))
         {
             _status = Fail(BadValue, "A field read as a number does not hold one.");
             return false;

@@ -220,6 +220,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <c>LITTLE_ENDIAN</c> or <c>BIG_ENDIAN</c>. Left out, the context
     /// decides. It says nothing to a unit that is connected already.
     /// </param>
+    /// <param name="blank">How a blank in a number read from the unit counts: <c>NULL</c>, the default, for nothing, or <c>ZERO</c> for a zero.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int Open(
         FortranProgramUnit programUnit,
@@ -229,7 +230,8 @@ sealed unsafe partial class FortranIOContext : IDisposable
         ReadOnlySpan<byte> access = default,
         ReadOnlySpan<byte> form = default,
         int? recl = null,
-        ReadOnlySpan<byte> convert = default)
+        ReadOnlySpan<byte> convert = default,
+        ReadOnlySpan<byte> blank = default)
     {
         SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -273,9 +275,16 @@ sealed unsafe partial class FortranIOContext : IDisposable
             _ => null,
         };
 
-        if (isDirect is null || isFormatted is null || wanted is null)
+        var blanksAreZeros = Keyword(blank) switch
         {
-            return Fail(BadOption, $"Unit {unit} cannot be opened: STATUS, ACCESS or FORM has a value the language does not know.");
+            "" or "NULL" => false,
+            "ZERO" => true,
+            _ => (bool?)null,
+        };
+
+        if (isDirect is null || isFormatted is null || wanted is null || blanksAreZeros is null)
+        {
+            return Fail(BadOption, $"Unit {unit} cannot be opened: STATUS, ACCESS, FORM or BLANK has a value the language does not know.");
         }
 
         if (said is null)
@@ -415,7 +424,7 @@ sealed unsafe partial class FortranIOContext : IDisposable
         }
 
         var swaps = !isFormatted.Value && order != FortranByteOrder.Default && order != MachineOrder;
-        Connect(new Unit(unit, opened, connection, name, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps });
+        Connect(new Unit(unit, opened, connection, name, isDirect.Value, isFormatted.Value, isScratch, length) { Swaps = swaps, BlanksAreZeros = blanksAreZeros.Value });
         return 0;
     }
 
@@ -467,6 +476,22 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="name">Is set to the file's name, followed by blanks.</param>
     /// <param name="nameLength">The length of <paramref name="name"/>.</param>
     /// <param name="named">Is set to true, as a logical value: a file inquired about by name has one.</param>
+    /// <param name="access">Is set to <c>SEQUENTIAL</c> or <c>DIRECT</c>, as the unit is connected, or to <c>UNDEFINED</c> where there is no connection. This and the answers after it are text followed by blanks, each with its length.</param>
+    /// <param name="accessLength">The length of <paramref name="access"/>.</param>
+    /// <param name="sequential">Is set to whether the connection is for access in sequence, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="sequentialLength">The length of <paramref name="sequential"/>.</param>
+    /// <param name="direct">Is set to whether it is for direct access, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="directLength">The length of <paramref name="direct"/>.</param>
+    /// <param name="form">Is set to <c>FORMATTED</c> or <c>UNFORMATTED</c>, or to <c>UNDEFINED</c> where there is no connection.</param>
+    /// <param name="formLength">The length of <paramref name="form"/>.</param>
+    /// <param name="formatted">Is set to whether it is for formatted input and output, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="formattedLength">The length of <paramref name="formatted"/>.</param>
+    /// <param name="unformatted">Is set to whether it is for unformatted input and output, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="unformattedLength">The length of <paramref name="unformatted"/>.</param>
+    /// <param name="blank">Is set to <c>NULL</c> or <c>ZERO</c>, as a blank in a number read counts, or to <c>UNDEFINED</c> where the connection is not for formatted input and output.</param>
+    /// <param name="blankLength">The length of <paramref name="blank"/>.</param>
+    /// <param name="recl">Is set to the length of a record for direct access, to the largest number for access in sequence, which has no limit here, and to -1 where there is no connection.</param>
+    /// <param name="nextRecord">Is set to the number after that of the last record read or written by direct access, one where none was, and to zero for any other connection or none.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int InquireFile(
         FortranProgramUnit programUnit,
@@ -476,7 +501,23 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int* number = null,
         byte* name = null,
         int nameLength = 0,
-        int* named = null)
+        int* named = null,
+        byte* access = null,
+        int accessLength = 0,
+        byte* sequential = null,
+        int sequentialLength = 0,
+        byte* direct = null,
+        int directLength = 0,
+        byte* form = null,
+        int formLength = 0,
+        byte* formatted = null,
+        int formattedLength = 0,
+        byte* unformatted = null,
+        int unformattedLength = 0,
+        byte* blank = null,
+        int blankLength = 0,
+        int* recl = null,
+        int* nextRecord = null)
     {
         SetCurrent(programUnit, unit: -1);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -516,6 +557,15 @@ sealed unsafe partial class FortranIOContext : IDisposable
         Set(number, connected?.Number ?? -1);
         Set(named, true);
         SetText(name, nameLength, asked);
+        SetText(access, accessLength, connected is null ? "UNDEFINED" : connected.IsDirect ? "DIRECT" : "SEQUENTIAL");
+        SetText(sequential, sequentialLength, ToAnswer(connected is null ? null : !connected.IsDirect));
+        SetText(direct, directLength, ToAnswer(connected?.IsDirect));
+        SetText(form, formLength, connected is null ? "UNDEFINED" : connected.IsFormatted ? "FORMATTED" : "UNFORMATTED");
+        SetText(formatted, formattedLength, ToAnswer(connected?.IsFormatted));
+        SetText(unformatted, unformattedLength, ToAnswer(connected is null ? null : !connected.IsFormatted));
+        SetText(blank, blankLength, connected is not { IsFormatted: true } ? "UNDEFINED" : connected.BlanksAreZeros ? "ZERO" : "NULL");
+        Set(recl, connected is null ? -1 : !connected.IsDirect ? int.MaxValue : connected.IsFormatted ? connected.RecordLength : connected.RecordLength / RecordLengthUnit);
+        Set(nextRecord, connected is { IsDirect: true } ? connected.NextRecord : 0);
         return 0;
     }
 
@@ -528,6 +578,22 @@ sealed unsafe partial class FortranIOContext : IDisposable
     /// <param name="name">Is set to the name of the file the unit is connected to, followed by blanks; left alone when there is none.</param>
     /// <param name="nameLength">The length of <paramref name="name"/>.</param>
     /// <param name="named">Is set to whether that file has a name, as a logical value.</param>
+    /// <param name="access">Is set to <c>SEQUENTIAL</c> or <c>DIRECT</c>, as the unit is connected, or to <c>UNDEFINED</c> where there is no connection. This and the answers after it are text followed by blanks, each with its length.</param>
+    /// <param name="accessLength">The length of <paramref name="access"/>.</param>
+    /// <param name="sequential">Is set to whether the connection is for access in sequence, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="sequentialLength">The length of <paramref name="sequential"/>.</param>
+    /// <param name="direct">Is set to whether it is for direct access, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="directLength">The length of <paramref name="direct"/>.</param>
+    /// <param name="form">Is set to <c>FORMATTED</c> or <c>UNFORMATTED</c>, or to <c>UNDEFINED</c> where there is no connection.</param>
+    /// <param name="formLength">The length of <paramref name="form"/>.</param>
+    /// <param name="formatted">Is set to whether it is for formatted input and output, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="formattedLength">The length of <paramref name="formatted"/>.</param>
+    /// <param name="unformatted">Is set to whether it is for unformatted input and output, <c>YES</c> or <c>NO</c>, or to <c>UNKNOWN</c> where there is no connection.</param>
+    /// <param name="unformattedLength">The length of <paramref name="unformatted"/>.</param>
+    /// <param name="blank">Is set to <c>NULL</c> or <c>ZERO</c>, as a blank in a number read counts, or to <c>UNDEFINED</c> where the connection is not for formatted input and output.</param>
+    /// <param name="blankLength">The length of <paramref name="blank"/>.</param>
+    /// <param name="recl">Is set to the length of a record for direct access, to the largest number for access in sequence, which has no limit here, and to -1 where there is no connection.</param>
+    /// <param name="nextRecord">Is set to the number after that of the last record read or written by direct access, one where none was, and to zero for any other connection or none.</param>
     /// <returns>Zero, or what went wrong.</returns>
     public int InquireUnit(
         FortranProgramUnit programUnit,
@@ -537,7 +603,23 @@ sealed unsafe partial class FortranIOContext : IDisposable
         int* number = null,
         byte* name = null,
         int nameLength = 0,
-        int* named = null)
+        int* named = null,
+        byte* access = null,
+        int accessLength = 0,
+        byte* sequential = null,
+        int sequentialLength = 0,
+        byte* direct = null,
+        int directLength = 0,
+        byte* form = null,
+        int formLength = 0,
+        byte* formatted = null,
+        int formattedLength = 0,
+        byte* unformatted = null,
+        int unformattedLength = 0,
+        byte* blank = null,
+        int blankLength = 0,
+        int* recl = null,
+        int* nextRecord = null)
     {
         SetCurrent(programUnit, unit);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -558,6 +640,65 @@ sealed unsafe partial class FortranIOContext : IDisposable
             SetText(name, nameLength, fileName);
         }
 
+        // The screen and the keyboard are text in sequence.
+        bool? isDirect = connected is not null ? connected.IsDirect : standard is not null ? false : null;
+        bool? isFormatted = connected is not null ? connected.IsFormatted : standard is not null ? true : null;
+        SetText(access, accessLength, isDirect is null ? "UNDEFINED" : isDirect.Value ? "DIRECT" : "SEQUENTIAL");
+        SetText(sequential, sequentialLength, ToAnswer(!isDirect));
+        SetText(direct, directLength, ToAnswer(isDirect));
+        SetText(form, formLength, isFormatted is null ? "UNDEFINED" : isFormatted.Value ? "FORMATTED" : "UNFORMATTED");
+        SetText(formatted, formattedLength, ToAnswer(isFormatted));
+        SetText(unformatted, unformattedLength, ToAnswer(!isFormatted));
+        SetText(blank, blankLength, isFormatted != true ? "UNDEFINED" : connected is { BlanksAreZeros: true } ? "ZERO" : "NULL");
+        Set(recl, isDirect is null ? -1 : !isDirect.Value ? int.MaxValue : connected!.IsFormatted ? connected.RecordLength : connected.RecordLength / RecordLengthUnit);
+        Set(nextRecord, connected is { IsDirect: true } ? connected.NextRecord : 0);
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>ENDFILE</c>: makes the record before the unit's position the last
+    /// of its file, and leaves the unit after the end, where a read finds
+    /// the end of the file and <c>BACKSPACE</c> or <c>REWIND</c> leads back.
+    /// </summary>
+    /// <param name="programUnit">The program unit the statement is in.</param>
+    /// <param name="unit">The unit number.</param>
+    /// <returns>Zero, or what went wrong.</returns>
+    public int EndFile(FortranProgramUnit programUnit, int unit)
+    {
+        SetCurrent(programUnit, unit);
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+        if (Find(unit) is not { } connected)
+        {
+            return Fail(NotConnected, $"Unit {unit} is not connected to a file, and cannot be given an end.");
+        }
+
+        if (connected.IsDirect)
+        {
+            return Fail(OptionConflict, $"Unit {unit} is opened for direct access, and a file of records by number has no end to write.");
+        }
+
+        if (!connected.CanSeek)
+        {
+            // A file that takes bytes in the order they come ends where
+            // the last of them was written.
+            return 0;
+        }
+
+        try
+        {
+            // What a write does: the record written becomes the last.
+            connected.HasWritten = true;
+            Settle(connected);
+            connected.BufferCount = 0;
+            connected.BufferStart = -1;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return Fail(ToStatus(exception), $"Unit {unit} could not be given an end: {exception.Message}");
+        }
+
+        connected.IsAtEnd = true;
         return 0;
     }
 
@@ -778,6 +919,13 @@ sealed unsafe partial class FortranIOContext : IDisposable
         handlers(in closing);
     }
 
+    private static string ToAnswer(bool? answer) => answer switch
+    {
+        true => "YES",
+        false => "NO",
+        null => "UNKNOWN",
+    };
+
     private static void Set(int* answer, bool value)
     {
         if (answer != null)
@@ -976,6 +1124,14 @@ sealed unsafe partial class FortranIOContext : IDisposable
         public bool IsFormatted { get; } = isFormatted;
 
         public bool IsScratch { get; } = isScratch;
+
+        // Whether a blank in a number read from the unit is a zero, as
+        // OPEN said with BLANK, until a format says otherwise.
+        public bool BlanksAreZeros { get; init; }
+
+        // For direct access: the number after that of the last record
+        // read or written, which INQUIRE answers with.
+        public int NextRecord { get; set; } = 1;
 
         // Whether the file is of the other byte order than the machine,
         // so that every number of an unformatted transfer, and the counts

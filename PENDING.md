@@ -598,17 +598,22 @@ the package. Left to do:
 reference sources uses: 256 statements in 69 program units. Left for the
 rest of the reference sources and for other programs:
 
-- `ENDFILE`, which no source of the reference sources uses.
 - `END=` and `ERR=`, which are jumps and come with them: *Jumps: what
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- The other answers `INQUIRE` can give, and `BLANK` in `OPEN`.
-- In formats: `T`, `TL` and `TR`, `BN` and `BZ`, `S`, `SP` and `SS`,
-  and `EN` and `G0` of later Fortran. The runtime gives a format error
-  for each. The `FORMAT` statements of the libraries' test programs and
-  of the validation suite have `T`, `BN` and `BZ` and `S` each in fewer
-  than ten of 9,100.
+- In formats: `T`, `TL` and `TR`, `S`, `SP` and `SS`, and `EN` and `G0`
+  of later Fortran. The runtime gives a format error for each. The
+  `FORMAT` statements of the libraries' test programs and of the
+  validation suite have `T` and `S` each in fewer than ten of 9,100.
+- **A comma that ends a field read as a number before its width is
+  used up**, which the reference compiler takes: the number is what
+  stands before the comma, and the next field begins after it. A comma
+  in such a field is a field that holds no number here.
+- **What the reference compiler refuses around `ENDFILE` and is taken
+  here**: a `WRITE` after it with no `BACKSPACE` or `REWIND` between,
+  which writes on from the end, and a second `ENDFILE` on a unit that
+  is after its end, which does nothing.
 - **More of the formats checked by cases that are made**, as `DESIGN.md`,
   *Formats are set against the reference compiler by cases that are
   made*, has it for `G`, `ES` and a scale factor with `F`. To come: the

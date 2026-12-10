@@ -35,6 +35,9 @@ internal sealed class FormatItem
 
     public int Scale { get; init; }
 
+    // For BN and BZ: whether a blank in a number read is a zero from here.
+    public bool BlanksAreZeros { get; init; }
+
     public byte[] Characters { get; init; } = [];
 
     public List<FormatItem> Items { get; init; } = [];

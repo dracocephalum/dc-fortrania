@@ -22,6 +22,11 @@ internal static class NumberEditing
     // asking for this many gives the exact value.
     private const int ExactDigits = 770;
 
+    // The largest exponent a field read as a number may have, either way.
+    private const int LargestExponent = 9999;
+
+    private const byte Blank = (byte)' ';
+
     private static readonly SearchValues<char> MantissaCharacters = SearchValues.Create("+-.0123456789");
 
     /// <summary><c>Iw</c> or <c>Iw.m</c>.</summary>
@@ -244,70 +249,200 @@ internal static class NumberEditing
     }
 
     /// <summary>Reads a field as an integer.</summary>
-    /// <param name="field">The field's characters. Blanks in it do not count, and a field of blanks is zero.</param>
+    /// <param name="field">The field's characters. A field of blanks is zero.</param>
+    /// <param name="blanksAreZeros">Whether a blank after the field's first character that is none counts as a zero; otherwise blanks do not count.</param>
     /// <param name="value">The number.</param>
     /// <returns>Whether the field holds an integer that fits.</returns>
-    public static bool TryInteger(ReadOnlySpan<byte> field, out int value)
+    public static bool TryInteger(ReadOnlySpan<byte> field, bool blanksAreZeros, out int value)
     {
-        var text = Compact(field);
-        if (text.Length == 0)
-        {
-            value = 0;
-            return true;
-        }
-
-        return int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
-    }
-
-    /// <summary>Reads a field as a number, for <c>F</c>, <c>E</c> or <c>D</c>.</summary>
-    /// <param name="field">The field's characters. Blanks in it do not count, and a field of blanks is zero.</param>
-    /// <param name="decimals">Where the field has no point: how many of its last digits follow one.</param>
-    /// <param name="scale">The scale factor in effect, which a field without an exponent is divided by ten to the power of.</param>
-    /// <param name="value">The number.</param>
-    /// <returns>Whether the field holds a number.</returns>
-    public static bool TryReal(ReadOnlySpan<byte> field, int decimals, int scale, out double value)
-    {
-        var text = Compact(field).ToUpperInvariant();
         value = 0;
-        if (text.Length == 0)
+        var index = field.IndexOfAnyExcept(Blank);
+        if (index < 0)
         {
             return true;
         }
 
-        // The exponent may come after E or D, or after a sign alone.
-        var split = text.IndexOfAny(['E', 'D']);
-        if (split < 0)
+        var isNegative = field[index] == '-';
+        if (field[index] is (byte)'+' or (byte)'-')
         {
-            split = text.IndexOfAny(['+', '-'], 1);
+            index++;
         }
 
-        var mantissa = split < 0 ? text : text[..split];
-        var exponent = 0;
-        if (split >= 0)
+        // Kept below zero, where the most negative integer fits.
+        long number = 0;
+        var hasDigits = false;
+        for (; index < field.Length; index++)
         {
-            var power = text[split] is 'E' or 'D' ? text[(split + 1)..] : text[split..];
-            if (power.Length > 0 && !int.TryParse(power, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
+            var character = field[index];
+            if (character == Blank)
+            {
+                if (!blanksAreZeros)
+                {
+                    continue;
+                }
+
+                character = (byte)'0';
+            }
+            else if (character is < (byte)'0' or > (byte)'9')
+            {
+                return false;
+            }
+
+            hasDigits = true;
+            number = (number * 10) - (character - '0');
+            if (number < int.MinValue)
             {
                 return false;
             }
         }
-        else
+
+        if (!hasDigits || (!isNegative && number == int.MinValue))
         {
-            exponent = -scale;
+            return false;
         }
 
-        if (!mantissa.Contains('.', StringComparison.Ordinal))
+        value = (int)(isNegative ? number : -number);
+        return true;
+    }
+
+    /// <summary>Reads a field as a number, for <c>F</c>, <c>E</c>, <c>D</c> or <c>G</c>, as the reference compiler's library reads one.</summary>
+    /// <param name="field">The field's characters. A field of blanks is zero.</param>
+    /// <param name="decimals">Where the field has no point: how many of its last digits follow one.</param>
+    /// <param name="scale">The scale factor in effect, which a field without an exponent is divided by ten to the power of.</param>
+    /// <param name="blanksAreZeros">Whether a blank after the field's first character that is none counts as a zero; otherwise blanks do not count.</param>
+    /// <param name="value">The number.</param>
+    /// <returns>Whether the field holds a number.</returns>
+    public static bool TryReal(ReadOnlySpan<byte> field, int decimals, int scale, bool blanksAreZeros, out double value)
+    {
+        value = 0;
+        var index = field.IndexOfAnyExcept(Blank);
+        if (index < 0)
+        {
+            return true;
+        }
+
+        var isNegative = field[index] == '-';
+        if (field[index] is (byte)'+' or (byte)'-')
+        {
+            // A sign with nothing after it is zero, and not a negative one.
+            if (field[++index..].IndexOfAnyExcept(Blank) < 0)
+            {
+                return true;
+            }
+        }
+
+        // The digits and the point, then E and an exponent of at most
+        // five digits, which is what is given to the conversion.
+        var text = field.Length <= 256 ? stackalloc char[field.Length + 8] : new char[field.Length + 8];
+        var length = 0;
+        var hasPoint = false;
+        for (; index < field.Length; index++)
+        {
+            var character = field[index];
+            if (character == Blank)
+            {
+                if (blanksAreZeros)
+                {
+                    text[length++] = '0';
+                }
+            }
+            else if (character is >= (byte)'0' and <= (byte)'9')
+            {
+                text[length++] = (char)character;
+            }
+            else if (character == '.' && !hasPoint)
+            {
+                hasPoint = true;
+                text[length++] = '.';
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        // The exponent comes after a letter, or after a sign alone.
+        // Blanks between the letter and what follows never count.
+        long exponent = -scale;
+        if (index < field.Length)
+        {
+            var letter = field[index] | 0x20;
+            if (letter is 'e' or 'd' or 'q')
+            {
+                index++;
+                var next = field[index..].IndexOfAnyExcept(Blank);
+                index = next < 0 ? field.Length : index + next;
+            }
+            else if (field[index] is not ((byte)'+' or (byte)'-'))
+            {
+                return false;
+            }
+
+            var isSmall = index < field.Length && field[index] == '-';
+            if (index < field.Length && field[index] is (byte)'+' or (byte)'-')
+            {
+                index++;
+            }
+
+            exponent = 0;
+            var hasDigits = false;
+            for (; index < field.Length; index++)
+            {
+                var character = field[index];
+                if (character == Blank)
+                {
+                    if (!blanksAreZeros)
+                    {
+                        continue;
+                    }
+
+                    character = (byte)'0';
+                }
+                else if (character is < (byte)'0' or > (byte)'9')
+                {
+                    return false;
+                }
+
+                hasDigits = true;
+                exponent = Math.Min((exponent * 10) + (character - '0'), LargestExponent + 1L + int.MaxValue);
+            }
+
+            if (!hasDigits)
+            {
+                return false;
+            }
+
+            exponent = isSmall ? -exponent : exponent;
+        }
+
+        if (!hasPoint)
         {
             exponent -= decimals;
         }
 
-        return mantissa.Length > 0
-            && mantissa.AsSpan().IndexOfAnyExcept(MantissaCharacters) < 0
-            && double.TryParse(
-                string.Create(CultureInfo.InvariantCulture, $"{mantissa}E{exponent}"),
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out value);
+        // The reference compiler's library takes no exponent of more than
+        // four digits, counted once the point is where the format has it.
+        if (Math.Abs(exponent) > LargestExponent)
+        {
+            return false;
+        }
+
+        if (text[..length].IndexOfAnyExcept('.') >= 0)
+        {
+            text[length++] = 'E';
+            exponent.TryFormat(text[length..], out var written, default, CultureInfo.InvariantCulture);
+            if (!double.TryParse(text[..(length + written)], NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            {
+                return false;
+            }
+        }
+
+        if (isNegative)
+        {
+            value = -value;
+        }
+
+        return true;
     }
 
     /// <summary>Reads a field as a logical value: its first letter decides, after blanks and an optional point.</summary>
