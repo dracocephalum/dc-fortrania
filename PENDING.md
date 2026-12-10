@@ -615,10 +615,34 @@ rest of the reference sources and for other programs:
 - **A number written as its value asks, where the reference compiler's
   library does not.** `G` at one of its limits and `EN` within a bit of
   a power of ten are written as that library writes them, which is not
-  always the number rounded: `DESIGN.md` has both. The second compiler
-  rounds in each case seen. A setting of the context for the rounded
-  number, for a host that is not held to the reference compiler, is to
-  come with the settings for variances.
+  always the number rounded: `DESIGN.md` has both. It was measured on
+  2026-12-10 over 27,931 cases, numbers on each limit and two bits to
+  either side, against the rule of the standard followed in exact
+  arithmetic on the number's exact value:
+  - **The runtime writes what the reference compiler writes in every
+    case.**
+  - **`EN`, 13,144 cases**: the reference compiler departs from the
+    rule in 30 that are no tie, and the second compiler in none.
+  - **`G`, 14,787 cases**: the reference compiler departs in 68 that
+    are no tie, each a number within a bit of a limit. The second
+    compiler departs in 430, and not by accident: it takes the limits
+    of FORTRAN 77, which have no half unit of the last digit taken off
+    them, so a number that rounds up to the next power of ten is
+    written with a digit more, `100.` where the later rule has
+    `.10E+03`.
+  - **A third compiler's library**, read and not run, rounds the exact
+    value to the digits and takes the form from where the point then
+    falls, for `G` and for `EN`: the rule itself, which is also what
+    this runtime did for each before it was set against the cases.
+  - **At a tie**, 168 cases, the second compiler rounds some away from
+    zero where the rule as followed here rounds to the even digit.
+
+  So the rule in exact arithmetic is what two of the three other than
+  the reference compiler do for `EN`, and one for `G`. Which the
+  default is to be, the reference compiler's or the rule, is to be
+  decided when the first setting for a variance is built: the cases
+  the reference compiler made are then the test of the one, and cases
+  worked out exactly the test of the other.
 - **A comma that ends a field read as a number before its width is
   used up**, which the reference compiler takes: the number is what
   stands before the comma, and the next field begins after it. A comma
