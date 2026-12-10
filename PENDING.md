@@ -1488,25 +1488,26 @@ count stopped at the first.
 | EISPACK | 75 | 0 | |
 | FFTPACK | 50 | 0 | |
 | MINPACK | 23 | 0 | |
-| QUADPACK | 70 | 18 | a Hollerith constant passed to its error routine in 17; a carriage return alone inside a comment in one |
-| ODEPACK | 6, of 99 units | 3 | a routine that two of its files both have in 2; a procedure passed that is defined in a file set aside in one |
+| QUADPACK | 70 | 0 | |
+| ODEPACK | 3 and 3, of 96 units each | 0 | |
 | LAPACK | 2,038 | 78 | Fortran 90: `RECURSIVE` in 36, `::` in a declaration in 14, an array constructor in 10, a section of an array in 8, `MAXLOC` in 6, a local array sized by an argument in 4 |
 
-- **Of this stage**: Hollerith constants in a call, for QUADPACK.
-- **A carriage return alone in a line of source.** The reader of source
-  takes it for the end of the line, as the runtime does where a program
-  reads text, so that a file made on any system is read. One file of
-  QUADPACK has one in the middle of a comment, a damaged character, and
-  what follows it is then a line that is no comment. The reference
-  compiler does not end a line there. To be decided: whether the reader
-  of source keeps it as a line ending, which no system has written
-  since the last that used it alone, or takes only a line feed and the
-  two together.
-- **Of how a library is put together, and not of the language**: the two
-  files of ODEPACK that each carry the same routines are one version
-  and another of one thing, to be given as one. *A routine that a
-  referenced library already has*, under the settings, is the same
-  matter between libraries.
+- **QUADPACK was refused 18 files** when first counted, 17 for a
+  Hollerith constant passed to its error routine and one for a carriage
+  return on its own inside a comment. Both are read now: `DESIGN.md`,
+  *A Hollerith constant is a character constant that a number may take*
+  and *How a file ends its lines is told from the file*.
+- **ODEPACK is two libraries in one folder**, of single and of double
+  precision, three files each, and the helpers of the one are in the
+  other under the same names, twelve of them. Each set is translated
+  whole. Given together they are refused, each name said with both
+  files. Still open: whether a procedure two files define word for
+  word is taken once, with a warning, so that the folder is given as it
+  is published. *A routine that a referenced library already has*,
+  under the settings, is the same matter between libraries.
+- **A setting that says how a file's lines end**, a line feed only or a
+  carriage return too, for a file the count reads wrongly. None was
+  met; the warning says when one is.
 - **Of the next language**: everything LAPACK is refused for. The
   largest library was kept in FORTRAN 77 for most of its life, and its
   newer routines are not.
@@ -1840,6 +1841,77 @@ asks for and no change to a character of what is written:
   is.
 - **Every existing test of a field's characters is the check**, and the
   comparison of whole files with the reference compiler's.
+
+## Arrays of the next language: what was talked through
+
+Not designed yet, and not of this stage. What follows is where a
+discussion of 2026-12-11 came out, to start the design from.
+
+- **What is fixed and what is not.** An array of Fortran 90 always has
+  its type and its number of dimensions known when it is translated.
+  What may be known only as it runs is its bounds, how far apart its
+  elements lie where it is a section of another, and whether it is
+  allocated at all.
+- **A descriptor for each number of dimensions**, one to seven, generic
+  in the type of the element: the address of the data, and for each
+  dimension a lower bound, an extent and a stride. It is passed by its
+  address, as everything is. The data is not after it: a section is a
+  descriptor of its own over memory another owns, and nothing is copied
+  to make one.
+- **The arrays of FORTRAN 77 stay bare addresses**, as they are, with
+  nothing of what is written for them changed. The two meet at a call:
+  an old array passed where a descriptor is taken has one made for it
+  where the call is, and a descriptor passed where an old array is
+  taken gives its address where its data lies together, and is copied
+  in and out where it does not.
+- **An expression of whole arrays is written as loops** by the
+  translator, and needs no object of the runtime. A temporary is made
+  only where the two sides of an assignment overlap, and for what a
+  function gives.
+- **Every array that owns memory is one block**, of any size the
+  machine gives. A view may be over elements that do not lie together;
+  nothing else is.
+- **Memory taken as a routine runs is given back as it leaves**: an
+  array sized by an argument, a temporary, an allocatable that is not
+  kept. The routine is written with a block that gives them back
+  however it is left, `STOP` too, and only a routine that has such
+  arrays. An allocatable that is kept, and one of a module, lives as
+  long as its context. What a pointer was allocated is the program's
+  to give back, and the context gives back what is left.
+- **The heap stays the native one** unless a host gives another. A heap
+  of the collector's own arrays, pinned, with everything inside the
+  managed world, is to be tried and measured, not assumed.
+- **Sizes of two gigabytes and more.** The heap takes them. A span does
+  not hold more than two thousand million elements, so what is built on
+  spans works through a larger array in parts, or by addresses. To be
+  shown by a test that allocates past four gigabytes and reads both
+  ends, run by hand.
+- **The platform's routines over whole arrays are used where they are
+  faster**, in parts for a large array, and what they give is set
+  against exact results:
+  - **Element by element**, sums, products, quotients, roots of single
+    elements: the same bits as a loop.
+  - **Over all elements**, a sum or a product of an array: not the same
+    bits, since the order of the additions changes; usually nearer the
+    exact result. The reference compiler keeps the order unless asked
+    not to. So a setting chooses, and a translation with the order kept
+    is what is set against the reference compiler bit for bit.
+  - **Exponentials, logarithms and the like** may differ in the last
+    bit from the ones used for single numbers.
+- **An exact referee** for those comparisons, in the conformance tool:
+  whole-number arithmetic of any size gives sums, products and dot
+  products exactly, each rounded once; quotients and roots with a
+  rounding step; and the rest wants a library of arbitrary precision,
+  which the tool may refer to and the runtime may not.
+- **Alignment.** A large array may ask the heap for the alignment the
+  widest registers want. A number in a common block may lie off its
+  own, which the layout of the language requires.
+
+Free form is the least of the next language, a matter of how lines are
+read. The order proposed: the small forms the largest library counted
+is refused for, `RECURSIVE`, `::`, a local array sized by an argument,
+as extensions first; then free form, which opens the test programs of
+others; then modules; then arrays, designed before they are built.
 
 ## The translator's own speed and shape, looked at as a round
 
@@ -2318,9 +2390,10 @@ each of these is reported as unsupported and never translated by guess:
   language passed as an argument is a method of the runtime*. These two
   take character values, whose lengths a convention places.
 
-- Hollerith constants outside a format, as an argument or in `DATA`.
-  In a `FORMAT` statement the characters after a count and an `H` are
-  translated.
+- A Hollerith constant compared with a number, or as an operand of
+  arithmetic, which the reference compiler refuses too; and one after a
+  sign. Elsewhere they are translated: `DESIGN.md`, *A Hollerith
+  constant is a character constant that a number may take*.
 - Arithmetic on complex values in a constant expression: `PARAMETER ( Z
   = (1.0, 0.0) * 2 )` is said to be no constant expression. A complex
   constant alone, with or without a sign, is one. The arithmetic is the
@@ -2480,10 +2553,10 @@ and not exact.
   suite has, with alternate returns. A jump between entry points is
   left, and nothing counted has one: the libraries have no `ENTRY`, and
   the suite's units that have one do not jump. It stays refused.
-- **What stops the other libraries is no jump.** `COMPLEX` in BLAS,
+- **What stopped the other libraries was no jump.** `COMPLEX` in BLAS,
   LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith
   constant passed to its error routine, each a part of *All of FORTRAN
-  77* of its own.
+  77* of its own, and each built since.
 - **The count is not kept as a tool.** It decided the order, and the
   parser now reads what it read.
 

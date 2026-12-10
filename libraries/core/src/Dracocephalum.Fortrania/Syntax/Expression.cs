@@ -19,7 +19,18 @@ internal abstract record Expression
     /// <summary>A constant.</summary>
     /// <param name="Type">Its type.</param>
     /// <param name="Text">Its text as normalized by the lexer; a character constant keeps its quotes.</param>
-    public sealed record Literal(DataType Type, string Text) : Expression;
+    public sealed record Literal(DataType Type, string Text) : Expression
+    {
+        /// <summary>
+        /// Gets a value indicating whether the constant was written as a
+        /// Hollerith constant, a count, an <c>H</c> and its characters. It
+        /// is a character constant of those characters wherever one may
+        /// stand, and where a number is wanted, in <c>DATA</c>, in an
+        /// assignment and as an argument, it is its characters as they
+        /// lie in memory.
+        /// </summary>
+        public bool IsHollerith { get; init; }
+    }
 
     /// <summary>A complex constant: two numbers in parentheses, <c>(1.0, -2.0)</c>.</summary>
     /// <param name="Real">The real part: a literal that is a number, with or without a sign.</param>

@@ -18,4 +18,11 @@ internal sealed record ActualArgument(ActualArgumentKind Kind, DataType? Type, s
     /// here may still be one element.
     /// </summary>
     public string? Subscripts { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether what is passed is a Hollerith
+    /// constant, which a procedure may take as a number or an array of
+    /// numbers as well as text: it is its characters either way.
+    /// </summary>
+    public bool IsHollerith { get; init; }
 }

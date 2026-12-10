@@ -100,6 +100,42 @@ public class FixedFormReaderTests
     }
 
     [Fact]
+    public void Read_WhenAHollerithConstantIsContinued_ShouldPadTheShortLineToColumn72()
+    {
+        // Arrange: the first line ends at column 23, so 49 blanks belong
+        // to the constant, between the five characters typed before them
+        // and the eight of the next line.
+        string[] lines =
+        [
+            "      CALL S ( 62HABCDE",
+            "     .12345678, 62 )",
+        ];
+
+        // Act
+        var source = Read(lines);
+
+        // Assert
+        var expected = "CALL S ( 62HABCDE" + new string(' ', 49) + "12345678, 62 )";
+        source.Statements.ShouldHaveSingleItem().Text.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("      CALL S ( 9HDON'T STOP, 9 ) ! and no more", "CALL S ( 9HDON'T STOP, 9 )", "! and no more")]
+    [InlineData("      CALL S ( 5HA ! B, 5 )", "CALL S ( 5HA ! B, 5 )", null)]
+    [InlineData("      X = 3H'!'", "X = 3H'!'", null)]
+    [InlineData("      DATA A / 2 * 2H!!/", "DATA A / 2 * 2H!!/", null)]
+    [InlineData("      REAL*4 H ! the height", "REAL*4 H", "! the height")]
+    public void Read_WhenMarksStandAmongTheCharactersOfAHollerithConstant_ShouldTakeThemAsCharacters(string line, string expected, string? comment)
+    {
+        // Act
+        var statement = Read([line]).Statements.ShouldHaveSingleItem();
+
+        // Assert
+        statement.Text.ShouldBe(expected);
+        statement.InteriorComments.ShouldBe(comment is null ? [] : [comment]);
+    }
+
+    [Fact]
     public void Read_WhenCharacterConstantIsContinued_ShouldPadTheShortLineToColumn72()
     {
         // Arrange

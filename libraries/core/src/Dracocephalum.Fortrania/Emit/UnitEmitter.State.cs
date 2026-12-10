@@ -371,6 +371,8 @@ internal sealed partial class UnitEmitter
     {
         return (type, value) switch
         {
+            (_, Constant.Character { IsHollerith: true } text) => HollerithValue.TryConvert(text.Value, type)
+                ?? throw Unsupported("a Hollerith constant whose characters are no number of the type that takes them"),
             (DataType.Logical, Constant.Logical logical) => new Constant.Integer(logical.Value ? 1 : 0),
             (DataType.Integer, Constant.Integer) => value,
             (DataType.Integer, Constant.Real real) => new Constant.Integer((int)real.Value),

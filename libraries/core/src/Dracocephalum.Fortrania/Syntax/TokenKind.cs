@@ -21,6 +21,9 @@ internal enum TokenKind
     /// <summary>A character constant, quotes included.</summary>
     CharacterLiteral,
 
+    /// <summary>A Hollerith constant, whose text is a character constant of its characters.</summary>
+    HollerithLiteral,
+
     /// <summary><c>.TRUE.</c> or <c>.FALSE.</c>.</summary>
     LogicalLiteral,
 

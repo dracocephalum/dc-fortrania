@@ -272,11 +272,13 @@ internal static class TypeChecker
         }
 
         // Numbers convert among themselves on assignment; a logical or a
-        // character value goes only into its own kind.
+        // character value goes only into its own kind. A Hollerith
+        // constant goes into any: it is its characters, whatever keeps
+        // them.
         private void ExpectAssignable(DataType target, Expression value, string what, SourceLocation at)
         {
             var type = _typer.ResolveType(value, at);
-            var fits = target.IsNumeric() ? type.IsNumeric() : target == type;
+            var fits = value is Expression.Literal { IsHollerith: true } || (target.IsNumeric() ? type.IsNumeric() : target == type);
             if (!fits)
             {
                 throw at.Error($"{what} is of type {target}, and what is assigned to it is of type {type}.");

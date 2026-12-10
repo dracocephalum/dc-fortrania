@@ -522,7 +522,7 @@ internal static class UnitSummarizer
                     return new ActualArgument(ActualArgumentKind.ArrayElement, type, array.Name) { Subscripts = ExpressionKey.Of(reference.Arguments) };
 
                 default:
-                    return new ActualArgument(ActualArgumentKind.Value, type, null);
+                    return new ActualArgument(ActualArgumentKind.Value, type, null) { IsHollerith = whole is Expression.Literal { IsHollerith: true } };
             }
         }
     }

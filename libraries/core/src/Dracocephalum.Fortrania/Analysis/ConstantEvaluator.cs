@@ -106,7 +106,7 @@ internal sealed class ConstantEvaluator
             case DataType.Character:
                 // The delimiter is doubled to stand for itself inside.
                 var delimiter = text[..1];
-                return new Constant.Character(text[1..^1].Replace(delimiter + delimiter, delimiter, StringComparison.Ordinal));
+                return new Constant.Character(text[1..^1].Replace(delimiter + delimiter, delimiter, StringComparison.Ordinal)) { IsHollerith = literal.IsHollerith };
 
             default:
                 throw at.Error($"A constant of type {literal.Type} is not supported yet.");

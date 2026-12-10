@@ -161,6 +161,15 @@ internal sealed partial class UnitEmitter
                     ? (element.Node, element.LengthNode)
                     : (Cast(new TreeExpression.AddressOf(element.Node), element.Type, expected), null);
 
+            // A Hollerith constant where a number or an array of numbers
+            // is taken is the address of its characters and no length.
+            // Blanks follow them up to a whole number of the largest
+            // numbers, since the procedure reads numbers and not
+            // characters.
+            case Expression.Literal { IsHollerith: true } hollerith when expected is { } type && type != DataType.Character:
+                var characters = HollerithValue.PadToWholeNumbers(HollerithValue.GetCharacters(hollerith));
+                return (new TreeExpression.Converted($"{type.ToCSharpStorageType()}*", Text(characters).Node), null);
+
             default:
                 var value = Value(argument);
                 return value.Type == DataType.Character ? (value.Node, value.LengthNode) : (Passed(value, expected), null);

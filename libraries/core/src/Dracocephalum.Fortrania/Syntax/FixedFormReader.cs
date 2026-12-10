@@ -33,7 +33,10 @@ internal static class FixedFormReader
         Builder? current = null;
         var lineNumber = 0;
 
-        while (reader.ReadLine() is { } line)
+        // The whole file is read before its first line is cut, since how
+        // its lines end is told from all of it.
+        var lines = SourceLines.Split(reader.ReadToEnd());
+        foreach (var line in lines.Lines)
         {
             lineNumber++;
 
@@ -78,7 +81,11 @@ internal static class FixedFormReader
             statements.Add(current.Build());
         }
 
-        return new FixedFormSource(statements, pendingComments);
+        return new FixedFormSource(statements, pendingComments)
+        {
+            StrayCarriageReturns = lines.StrayCarriageReturns,
+            FirstStrayLine = lines.FirstStrayLine,
+        };
     }
 
     private static int? ParseLabel(string line, int lineNumber)
@@ -116,6 +123,18 @@ internal static class FixedFormReader
         // or a quotation mark; the other one inside it is a character.
         private char _mark;
 
+        // How many characters of a Hollerith constant the lines so far
+        // have left for the next line to give.
+        private int _hollerithLeft;
+
+        // The last character that is no blank of the lines so far, which
+        // a count at the start of the next line follows.
+        private char _lastSignificant = ' ';
+
+        // Whether the statement begins as a DATA statement does, where a
+        // count and an H may follow an asterisk.
+        private bool _isData;
+
         public List<string> InteriorComments { get; } = [];
 
         public void Append(string line)
@@ -127,6 +146,10 @@ internal static class FixedFormReader
             }
 
             var field = significant[StatementFieldIndex..];
+            if (_text.Length == 0)
+            {
+                _isData = HollerithConstant.IsData(field);
+            }
 
             // A doubled mark inside a constant closes it and opens it
             // again, which leaves the state where it was, so no special
@@ -137,7 +160,11 @@ internal static class FixedFormReader
             for (var index = 0; index < field.Length; index++)
             {
                 var character = field[index];
-                if (_inCharacterConstant)
+                if (_hollerithLeft > 0)
+                {
+                    _hollerithLeft--;
+                }
+                else if (_inCharacterConstant)
                 {
                     _inCharacterConstant = character != _mark;
                 }
@@ -146,8 +173,11 @@ internal static class FixedFormReader
                     _inCharacterConstant = true;
                     _mark = character;
                 }
-                else if (character is 'H' or 'h' && CountBefore(field, index) is { } count)
+                else if (character is 'H' or 'h' && HollerithConstant.TryReadCount(field, index, _lastSignificant, _isData) is { } count)
                 {
+                    // The characters of the constant are passed over, and
+                    // so are those of it that the next line has.
+                    _hollerithLeft = Math.Max(0, index + count - (field.Length - 1));
                     index += count;
                 }
                 else if (character == '!')
@@ -159,32 +189,25 @@ internal static class FixedFormReader
             }
 
             _text.Append(field);
+            if (field.TrimEnd() is [.., var last])
+            {
+                _lastSignificant = last;
+            }
 
             // A line is 72 columns wide however little of it was typed. When
             // a character constant runs on to the next line, the blanks up to
-            // column 72 are part of the constant, as compilers treat them.
-            if (_inCharacterConstant && significant.Length < FixedFormLine.LastSignificantColumn)
+            // column 72 are part of the constant, as compilers treat them,
+            // and the same of the characters after a count and an H.
+            if (_hollerithLeft > 0 && significant.Length < FixedFormLine.LastSignificantColumn)
+            {
+                var blanks = Math.Min(_hollerithLeft, FixedFormLine.LastSignificantColumn - significant.Length);
+                _text.Append(' ', blanks);
+                _hollerithLeft -= blanks;
+            }
+            else if (_inCharacterConstant && significant.Length < FixedFormLine.LastSignificantColumn)
             {
                 _text.Append(' ', FixedFormLine.LastSignificantColumn - significant.Length);
             }
-        }
-
-        // The count before an H at the given place, where the H follows
-        // digits that follow a parenthesis, a comma or a slash: so many
-        // characters after it are text, whatever they are.
-        private static int? CountBefore(ReadOnlySpan<char> field, int index)
-        {
-            var start = index;
-            while (start > 0 && (char.IsAsciiDigit(field[start - 1]) || field[start - 1] == ' '))
-            {
-                start--;
-            }
-
-            var digits = field[start..index].ToString().Replace(" ", string.Empty, StringComparison.Ordinal);
-            var before = field[..start].TrimEnd();
-            return digits.Length is > 0 and < 6 && !before.IsEmpty && before[^1] is '(' or ',' or '/'
-                ? int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture)
-                : null;
         }
 
         public FixedFormStatement Build()

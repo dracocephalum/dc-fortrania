@@ -158,6 +158,47 @@ public class LexerTests
         exception.Line.ShouldBe(7);
     }
 
+    [Theory]
+    [InlineData("CALL XERROR ( 8Hit's a !, 9 )", "Name:CALLXERROR", "HollerithLiteral:'it''s a !'", "RightParenthesis:)")]
+    [InlineData("X = 4HA  B", "Name:X", "HollerithLiteral:'A  B'", "")]
+    [InlineData("X = 1 2 H twelve chars", "Name:X", "HollerithLiteral:' twelve char'", "Name:S")]
+    [InlineData("DATA A, B / 2HAB, 2 * 2HCD /", "Name:DATAA", "HollerithLiteral:'CD'", "Slash:/")]
+    [InlineData("INTEGER I / 3HABC /", "Name:INTEGERI", "HollerithLiteral:'ABC'", "Slash:/")]
+    [InlineData("IF ( I .EQ. 2HAB ) I = 1", "Name:IF", "HollerithLiteral:'AB'", "IntegerLiteral:1")]
+    public void Tokenize_WhenACountAndAnHStandWhereAConstantMay_ShouldTakeSoManyCharactersAsAHollerithConstant(string text, string first, string constant, string last)
+    {
+        // Act
+        var tokens = Describe(Tokenize(text));
+
+        // Assert
+        tokens[0].ShouldBe(first);
+        tokens.ShouldContain(constant);
+        if (last.Length > 0)
+        {
+            tokens[^1].ShouldBe(last);
+        }
+    }
+
+    [Theory]
+    [InlineData("REAL*4 HEIGHT", "Name:REAL", "Star:*", "IntegerLiteral:4", "Name:HEIGHT")]
+    [InlineData("X = 2 * 4 HOURS", "Name:X", "Assign:=", "IntegerLiteral:2", "Star:*", "IntegerLiteral:4", "Name:HOURS")]
+    [InlineData("DO 10 H = 1, 5", "Name:DO10H", "Assign:=", "IntegerLiteral:1", "Comma:,", "IntegerLiteral:5")]
+    [InlineData("A1H = B2H", "Name:A1H", "Assign:=", "Name:B2H")]
+    [InlineData("COMMON / B / H1", "Name:COMMON", "Slash:/", "Name:B", "Slash:/", "Name:H1")]
+    public void Tokenize_WhenACountAndAnHStandWhereANameGoesOn_ShouldNotTakeAHollerithConstant(string text, params string[] expected)
+    {
+        // Act & Assert
+        Describe(Tokenize(text)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Tokenize_WhenAHollerithConstantHasFewerCharactersThanItsCount_ShouldThrow()
+    {
+        // Act & Assert
+        Should.Throw<FortranSyntaxException>(() => Tokenize("X = 9HABC"))
+            .Message.ShouldContain("A Hollerith constant of 9 characters has fewer after its H.");
+    }
+
     private static TokenizedStatement Tokenize(string text) =>
         Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], []));
 
