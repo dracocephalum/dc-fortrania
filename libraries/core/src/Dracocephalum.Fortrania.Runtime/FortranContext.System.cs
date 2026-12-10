@@ -78,13 +78,19 @@ sealed unsafe partial class FortranContext
     public void Flush(int* unit) => IO.Require(IO.Flush(*unit));
 
     /// <summary><c>CALL EXIT</c> with no status: ends the program, here by throwing.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the call is in.</param>
     /// <exception cref="FortranStopException">Always.</exception>
-    public void Exit() => throw new FortranStopException(0) { Reason = FortranStopReason.Exit };
+    public void Exit(FortranLibrary library, FortranProgramUnit programUnit) =>
+        throw new FortranStopException(library, programUnit, 0) { Reason = FortranStopReason.Exit };
 
     /// <summary><c>CALL EXIT ( STATUS )</c>: ends the program with a status, here by throwing.</summary>
+    /// <param name="library">The library the program unit is of.</param>
+    /// <param name="programUnit">The program unit the call is in.</param>
     /// <param name="status">The status the program ends with.</param>
     /// <exception cref="FortranStopException">Always.</exception>
-    public void Exit(int* status) => throw new FortranStopException(*status) { Reason = FortranStopReason.Exit };
+    public void Exit(FortranLibrary library, FortranProgramUnit programUnit, int* status) =>
+        throw new FortranStopException(library, programUnit, *status) { Reason = FortranStopReason.Exit };
 
     /// <summary>
     /// Occurs when the program reaches a <c>PAUSE</c> statement, which once

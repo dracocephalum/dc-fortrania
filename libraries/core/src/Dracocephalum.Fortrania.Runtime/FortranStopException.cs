@@ -84,7 +84,7 @@ sealed class FortranStopException : FortranRuntimeException
     /// </summary>
     public FortranStopReason Reason { get; init; }
 
-    /// <summary>Gets the library whose program unit ended the program, or <see langword="null"/> where the exception was not made for a statement: by <c>CALL EXIT</c>, or by a host.</summary>
+    /// <summary>Gets the library whose program unit ended the program, or <see langword="null"/> where the exception was made by a host and not for a statement of a program.</summary>
     public FortranLibrary? Library { get; }
 
     /// <summary>Gets the program unit the statement that ended the program is in, or <see langword="null"/> where <see cref="Library"/> is.</summary>

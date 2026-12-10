@@ -119,7 +119,7 @@ public class CSharpEmitterProgramTests
         file.ShouldContain("_context.DateAndTime(clock, clock_len, clock + 1 * clock_len, clock_len, clock + 2 * clock_len, clock_len, parts);");
         file.ShouldContain("_context.Flush(status);");
         file.ShouldContain("_context.Flush();");
-        file.ShouldContain("_context.Exit();");
+        file.ShouldContain("_context.Exit(this, ProgramUnits.calls_.Value);");
     }
 
     [Fact]

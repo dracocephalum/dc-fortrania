@@ -2154,6 +2154,18 @@ each of these is reported as unsupported and never translated by guess:
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
 
+- **`CALL SYSTEM` that asks before it runs a command.** A command is
+  run where the context's `AllowsCommands` is set and refused where it
+  is not, for every command alike. The context is to tell whoever
+  listens, as it does at a `PAUSE`: the command, the program unit and
+  the library that asks, and the answer whether it is run. With nobody
+  told, the setting decides as now.
+- **Who a statement is of, for those that do not say.** `STOP`, `PAUSE`
+  and `CALL EXIT` give the library and the program unit; a statement on
+  a unit or a file gives the program unit alone, which is what a rule
+  for files takes them by; the other procedures of the compiler's
+  library, the command line, the environment and the clock, give
+  neither. To be given where a host is seen to need it.
 - `LEN` and `INDEX` passed as arguments. Any other function of the
   language that may be passed is: `DESIGN.md`, *A function of the
   language passed as an argument is a method of the runtime*. These two

@@ -85,13 +85,14 @@ public unsafe class FortranContextPauseTests
     {
         // Arrange
         using var context = Create(new FortranContextOptions());
+        var library = new PausingLibrary(context);
         var status = 3;
         FortranStopException? stop = null;
 
         // Act
         try
         {
-            context.Exit(&status);
+            context.Exit(library, Caller, &status);
         }
         catch (FortranStopException caught)
         {
@@ -101,10 +102,12 @@ public unsafe class FortranContextPauseTests
         // Assert
         stop.ShouldNotBeNull().Reason.ShouldBe(FortranStopReason.Exit);
         stop.ExitCode.ShouldBe(3);
+        Should.Throw<FortranStopException>(() => context.Exit(library, Caller)).ExitCode.ShouldBe(0);
         new FortranStopException(7).Reason.ShouldBe(FortranStopReason.Stop);
         new FortranStopException(0, "DONE"u8).Text.ShouldBe("DONE");
-        stop.Library.ShouldBeNull();
-        var library = new PausingLibrary(context);
+        stop.Library.ShouldBeSameAs(library);
+        stop.ProgramUnit.ShouldBeSameAs(Caller);
+        new FortranStopException(7).Library.ShouldBeNull();
         var said = new FortranStopException(library, Caller, 0, "DONE"u8);
         said.Library.ShouldBeSameAs(library);
         said.ProgramUnit.ShouldBeSameAs(Caller);
