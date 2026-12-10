@@ -47,7 +47,8 @@ internal static class NumberEditing
             digits = digits.PadLeft(least, '0');
         }
 
-        return Field((value < 0 ? "-" : showsPlus ? "+" : string.Empty) + digits, width);
+        // A zero written with no digit is blanks, and has no sign either.
+        return Field(digits.Length == 0 ? digits : (value < 0 ? "-" : showsPlus ? "+" : string.Empty) + digits, width);
     }
 
     /// <summary><c>Lw</c>.</summary>

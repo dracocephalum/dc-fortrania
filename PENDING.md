@@ -1388,6 +1388,26 @@ is the last part of `ROADMAP.md`, *All of FORTRAN 77*. Until then the
 compiler is used by hand to settle single questions, and what it settles
 is recorded where the answer is used.
 
+**The validation suite of the language's own time prints what the
+reference compiler's builds print.** It is 192 programs that test a
+compiler of FORTRAN 77 statement by statement and say of each test
+whether it passed. On 2026-12-10 all of them were translated as one
+library, 271 program units, and each run as a program on its own beside
+the reference compiler's build of it, with the data the suite gives nine
+of them on the keyboard: every one printed the same, 10,464 lines, and
+ended with the same status. Four of the suite's tests fail under the
+reference compiler, in three programs, and the same four fail here.
+
+- **It was run by hand**, by scripts kept outside the repository, and
+  the suite is fetched and not committed. It is to be a step that can
+  be run again: a tool that fetches the suite, builds both sides and
+  compares, for a machine that has the reference compiler.
+- **It is not the whole of the language.** The suite tests what a
+  compiler must take, one feature at a time, and little of what
+  programs do with several at once. The libraries are the other half:
+  what each still needs is to be counted again, with what the second
+  stage of a translation refuses and not the first alone.
+
 ## Before Fortrania is published
 
 Fortrania was begun beside the library it was written to translate, NASA's
