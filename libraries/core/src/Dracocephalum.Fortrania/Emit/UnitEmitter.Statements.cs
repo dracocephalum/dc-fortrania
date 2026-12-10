@@ -116,6 +116,11 @@ internal sealed partial class UnitEmitter
             body => new TreeStatement.While(condition, body);
     }
 
+    // A line on unit 0, as WRITE ( 0, '(A)' ) of it would write it.
+    private void WriteOnErrorUnit(string line) => WriteInputOutput(new Statement.Write(
+        [new IOControl(null, new Expression.Literal(DataType.Integer, "0")), new IOControl(null, new Expression.Literal(DataType.Character, "'(A)'"))],
+        [new IOItem.Value(new Expression.Literal(DataType.Character, "'" + line.Replace("'", "''", StringComparison.Ordinal) + "'"))]));
+
     private void Write(Statement statement, Symbol? result)
     {
         ReleaseSlots();
@@ -197,13 +202,34 @@ internal sealed partial class UnitEmitter
                 _body.Add(new TreeStatement.GoTo(turned.CycleLabel));
                 break;
 
+            // What STOP says in characters is said on the error unit, as
+            // the reference compiler says it, before the program ends.
             case Statement.Stop stop:
-                _body.Add(new TreeStatement.Throw(new TreeExpression.New("FortranStopException", stop.Code switch
+                if (stop.Code is not (null or Expression.Literal { Type: DataType.Integer }))
                 {
-                    null => [],
-                    Expression.Literal { Type: DataType.Integer } code => [Value(code).Node],
-                    _ => throw Unsupported("STOP with a character constant"),
-                })));
+                    WriteOnErrorUnit("STOP " + (_evaluator.TryEvaluate(stop.Code, _line) is Constant.Character text
+                        ? text.Value
+                        : throw Unsupported("STOP with anything but digits or a character constant")));
+                }
+
+                _body.Add(new TreeStatement.Throw(new TreeExpression.New(
+                    "FortranStopException",
+                    stop.Code is Expression.Literal { Type: DataType.Integer } code ? [Value(code).Node] : [])));
+                break;
+
+            // PAUSE once stopped a program until its operator had it go
+            // on. A library has no operator and must not hold its host:
+            // the statement says what the reference compiler's says, on
+            // the unit that compiler says it on, and the program goes on.
+            case Statement.Pause pause:
+                var said = pause.Code switch
+                {
+                    null => "PAUSE ",
+                    Expression.Literal { Type: DataType.Integer } digits => "PAUSE " + digits.Text,
+                    var text when _evaluator.TryEvaluate(text, _line) is Constant.Character constant => "PAUSE " + constant.Value,
+                    _ => throw Unsupported("PAUSE with anything but digits or a character constant"),
+                };
+                WriteOnErrorUnit(said);
                 break;
 
             case Statement.Read or Statement.Write or Statement.Print or Statement.Open or Statement.Close

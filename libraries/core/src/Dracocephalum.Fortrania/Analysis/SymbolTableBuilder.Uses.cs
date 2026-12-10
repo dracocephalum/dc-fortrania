@@ -56,6 +56,9 @@ internal static partial class SymbolTableBuilder
                 case Statement.Stop stop:
                     Use(stop.Code, location);
                     break;
+                case Statement.Pause pause:
+                    Use(pause.Code, location);
+                    break;
                 case Statement.Read read:
                     Use(read.Controls, location);
                     Use(read.Items, location);

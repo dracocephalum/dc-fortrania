@@ -622,9 +622,6 @@ rest of the reference sources and for other programs:
   lists for the letters built before there were any, `I`, `F`, `E`, `D`,
   `L` and `A`, fields too narrow and formats that are wrong among them.
   Each new edit descriptor comes with its lists.
-- A format given by an integer variable that `ASSIGN` gave a label of a
-  `FORMAT` statement. The `ASSIGN` is translated, and the statement that
-  uses the variable so is refused with its line.
 
 **The screen and keyboard are files**, built, `DESIGN.md`, *The screen and
 the keyboard are units 6, 0 and 5 until a file is opened on them, and are
@@ -2157,8 +2154,16 @@ each of these is reported as unsupported and never translated by guess:
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
 
-- A function of the language passed as an argument.
-- `PAUSE`.
+- `LEN` and `INDEX` passed as arguments. Any other function of the
+  language that may be passed is: `DESIGN.md`, *A function of the
+  language passed as an argument is a method of the runtime*. These two
+  take character values, whose lengths a convention places.
+- **`PAUSE` that waits where there is someone to wait for.** It says
+  what it is on the error unit and the program goes on, always. Where
+  the context has a keyboard, a program run on its own or a host that
+  gave one, it is to wait for a line as the reference compiler does,
+  `go` to go on; what any other line does, which ends the program
+  there, is to be decided with it. Where it has none it goes on as now.
 
 - Hollerith constants outside a format, as an argument or in `DATA`.
   In a `FORMAT` statement the characters after a count and an `H` are
@@ -2191,8 +2196,7 @@ each of these is reported as unsupported and never translated by guess:
   section of an array, `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array
   constructors; and lines for the C preprocessor.
 - Tab-form source.
-- Smaller forms of what is otherwise translated: `STOP` with a character
-  constant; a `DATA` subscript or count that is not plain integer
+- Smaller forms of what is otherwise translated: a `DATA` subscript or count that is not plain integer
   arithmetic; a character function whose length the unit that calls it
   does not fix; a concatenation of assumed length assigned to part of
   itself; and a statement function that passes a procedure on, or calls

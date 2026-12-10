@@ -122,7 +122,6 @@ public class CSharpEmitterFormatStatementTests
     [Theory]
     [InlineData("      PRINT 100, 1", "The format is the label 100, and no FORMAT statement of the unit has it.")]
     [InlineData("      FORMAT ( I5 )", "A FORMAT statement has no label, so nothing can name it.")]
-    [InlineData("      INTEGER K|      ASSIGN 10 TO K|      PRINT K, 1|   10 FORMAT ( I5 )", "a format given by an integer variable")]
     public void Emit_WhenAFormatCannotBeFound_ShouldSayWhy(string body, string expected)
     {
         // Act & Assert

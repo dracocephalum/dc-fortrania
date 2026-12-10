@@ -53,6 +53,7 @@ internal static class StatementParser
             StatementKind.Do => ParseDo(statement),
             StatementKind.DoWhile => ParseDoWhile(statement),
             StatementKind.Stop => ParseStop(statement),
+            StatementKind.Pause => ParsePause(statement),
             StatementKind.Return => ParseReturn(statement),
             StatementKind.Else => ExpectAlone(statement, new Statement.Else()),
             StatementKind.EndIf => ExpectAlone(statement, new Statement.EndIf()),
@@ -524,6 +525,14 @@ internal static class StatementParser
         var condition = reader.ParseCondition();
         reader.ExpectEnd();
         return new Statement.DoWhile(label, condition);
+    }
+
+    private static Statement.Pause ParsePause(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "PAUSE");
+        var code = reader.IsAtEnd ? null : reader.ParseConstant();
+        reader.ExpectEnd();
+        return new Statement.Pause(code);
     }
 
     private static Statement.Stop ParseStop(TokenizedStatement statement)

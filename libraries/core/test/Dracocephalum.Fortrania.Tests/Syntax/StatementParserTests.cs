@@ -117,11 +117,12 @@ public class StatementParserTests
     [Fact]
     public void Parse_WhenKindHasNoParserYet_ShouldThrow()
     {
-        // Arrange
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, "PAUSE", 7, [], []));
+        // Arrange: a FORMAT statement is told from its text before the
+        // lexer reads it, and is the one kind that never comes here.
+        var statement = Lexer.Tokenize(new FixedFormStatement(null, "FORMAT", 7, [], []));
 
         // Act & Assert
-        Should.Throw<FortranSyntaxException>(() => StatementParser.Parse(statement, StatementKind.Pause));
+        Should.Throw<FortranSyntaxException>(() => StatementParser.Parse(statement, StatementKind.Format));
     }
 
     private static Statement Parse(string text)

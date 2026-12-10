@@ -177,6 +177,10 @@ internal abstract record Statement
         public Expression? Alternate { get; init; }
     }
 
+    /// <summary><c>PAUSE</c>.</summary>
+    /// <param name="Code">The integer or character constant written after it, or <see langword="null"/>.</param>
+    public sealed record Pause(Expression? Code) : Statement;
+
     /// <summary><c>STOP</c>.</summary>
     /// <param name="Code">The integer or character constant written after it, or <see langword="null"/>.</param>
     public sealed record Stop(Expression? Code) : Statement;

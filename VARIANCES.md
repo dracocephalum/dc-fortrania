@@ -19,6 +19,7 @@ program is met that needs it.
 | `CALL SYSTEM` | has the operating system run the command | runs nothing and gives status -1, unless the context's `AllowsCommands` is set | a library is not to start programs on its host's behalf unasked |
 | The variables of a common block | puts each on a multiple of its size, leaving bytes unused before a number of eight bytes that follows one of four, and warns | puts each straight after the one before, as the language has it | a unit that lays the block out with other variables, an array of words over two numbers, must find them where the language says; the reference compiler does the same when told not to align |
 | Two libraries that name one common block | share it, being one program | share it where they are of one project, and each have their own where they are of two | libraries by many hands meet in a name by chance, and would write over each other; `PENDING.md`, *Common blocks: what is left*, has how a wider sharing is to be said |
+| `PAUSE` | writes `PAUSE` and what follows it on the error unit, then waits for a line from the keyboard: `go` goes on, and anything else, the end of the input too, ends the program | writes the same line and goes on | a library has no operator to wait for, and must not hold its host; `PENDING.md` has the waiting for a context that has a keyboard |
 | `IARGC` and `GETARG` | give the command line of the process | give the command line the context was told, none unless it was told one | the process's command line is its host's, not the library's |
 
 ## Input and output

@@ -319,9 +319,7 @@ public class CSharpEmitterTests
     [InlineData("      SUBROUTINE S ( C )|      CHARACTER*(*) C, F|      C = F ( )|      END", "Line 3: a CHARACTER function whose length the calling unit does not fix cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( C, N )|      INTEGER N|      CHARACTER*(N) C|      C = 'A'|      END", "Line 4: a CHARACTER length that is not constant cannot be translated yet.")]
     [InlineData("      SUBROUTINE S ( I )|      I = ISHFTC ( I, 2 )|      END", "Line 2: the intrinsic function ISHFTC cannot be translated yet.")]
-    [InlineData("      SUBROUTINE S|      INTRINSIC SIN|      CALL T ( SIN )|      END", "Line 3: a function of the language as an argument cannot be translated yet.")]
     [InlineData("      SUBROUTINE S|      EXTERNAL U|      CALL T ( U )|      END", "Line 3: a procedure as an argument that the program does not define cannot be translated yet.")]
-    [InlineData("      SUBROUTINE S|      STOP 'DONE'|      END", "Line 2: STOP with a character constant cannot be translated yet.")]
     public void Emit_WhenUnitUsesWhatIsNotTranslatedYet_ShouldSayWhatAndWhere(string source, string message)
     {
         // Act & Assert

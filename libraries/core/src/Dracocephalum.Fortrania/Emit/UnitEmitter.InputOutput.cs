@@ -191,10 +191,47 @@ internal sealed partial class UnitEmitter
 
     // A format as a span of bytes. A character array named whole is the
     // format its elements make end to end (12.4), and not its first.
-    private TreeExpression FormatBytes(Expression format) =>
-        format is Expression.Name name && _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true, Type.Type: DataType.Character } array
-            ? new TreeExpression.Bytes(new TreeExpression.Local(Local(array)), WholeSize(array))
-            : Bytes(format);
+    private TreeExpression FormatBytes(Expression format)
+    {
+        if (format is Expression.Name name && _table.Find(name.Identifier) is { Kind: SymbolKind.Variable, IsArray: true, Type.Type: DataType.Character } array)
+        {
+            return new TreeExpression.Bytes(new TreeExpression.Local(Local(array)), WholeSize(array));
+        }
+
+        _typer ??= new ExpressionTyper(_table);
+        return _typer.ResolveType(format, _line, null) == DataType.Integer ? AssignedFormat(format) : Bytes(format);
+    }
+
+    // A format given by an integer variable is that of the FORMAT
+    // statement whose label an ASSIGN gave the variable (10.3): the
+    // variable holds the label's number, and is tested against each label
+    // of a FORMAT statement that an ASSIGN of the method gives it. The
+    // language has it hold one of them, so the last is not tested for.
+    private TreeExpression AssignedFormat(Expression format)
+    {
+        if (format is not Expression.Name { Identifier: var variable })
+        {
+            throw Unsupported("a format given by an integer that is not a variable");
+        }
+
+        var labels = GetAssigned(variable).Where(_formats.ContainsKey).ToList();
+        if (labels.Count == 0)
+        {
+            throw Fault($"The format is the variable {variable}, and no ASSIGN of the program unit gives it the label of a FORMAT statement.");
+        }
+
+        var held = Value(format).Node;
+        TreeExpression chosen = new TreeExpression.Utf8(_formats[labels[^1]]);
+        for (var index = labels.Count - 2; index >= 0; index--)
+        {
+            chosen = new TreeExpression.Conditional(
+                new TreeExpression.Binary(TreeExpression.Operation.Equal, held, new TreeExpression.Integer(labels[index])),
+                new TreeExpression.Utf8(_formats[labels[index]]),
+                chosen);
+        }
+
+        return labels.Count == 1 ? chosen : new TreeExpression.Grouped(chosen);
+    }
 
     // A character value as a span of bytes: a constant as its literal, and
     // anything else as its address and length.
@@ -276,12 +313,6 @@ internal sealed partial class UnitEmitter
             return _formats.TryGetValue(int.Parse(label.Text, CultureInfo.InvariantCulture), out var text)
                 ? new Expression.Literal(DataType.Character, "'" + text.Replace("'", "''", StringComparison.Ordinal) + "'")
                 : throw Fault($"The format is the label {label.Text}, and no FORMAT statement of the unit has it.");
-        }
-
-        _typer ??= new ExpressionTyper(_table);
-        if (format is not null && _typer.ResolveType(format, _line, null) == DataType.Integer)
-        {
-            throw Unsupported("a format given by an integer variable, which a label is assigned to");
         }
 
         return format;
