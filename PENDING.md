@@ -602,10 +602,23 @@ rest of the reference sources and for other programs:
   FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
-- In formats: `T`, `TL` and `TR`, `S`, `SP` and `SS`, and `EN` and `G0`
-  of later Fortran. The runtime gives a format error for each. The
-  `FORMAT` statements of the libraries' test programs and of the
-  validation suite have `T` and `S` each in fewer than ten of 9,100.
+- In formats: `G0` and the other descriptors of later Fortran, among
+  them those for the rounding and for a decimal comma. The runtime
+  gives a format error for each.
+- **The cases set against three**: the reference compiler, the second
+  compiler and the runtime, side by side for every case, and far more
+  cases, numbers next to every limit among them. Where the two
+  compilers differ a third opinion is in the source of another
+  compiler's runtime, which is read and not run. What two of three
+  agree on, against the reference compiler, is a candidate for the
+  default, with the reference compiler's behaviour as a setting.
+- **A number written as its value asks, where the reference compiler's
+  library does not.** `G` at one of its limits and `EN` within a bit of
+  a power of ten are written as that library writes them, which is not
+  always the number rounded: `DESIGN.md` has both. The second compiler
+  rounds in each case seen. A setting of the context for the rounded
+  number, for a host that is not held to the reference compiler, is to
+  come with the settings for variances.
 - **A comma that ends a field read as a number before its width is
   used up**, which the reference compiler takes: the number is what
   stands before the comma, and the next field begins after it. A comma
@@ -2154,6 +2167,13 @@ each of these is reported as unsupported and never translated by guess:
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
 
+- **The clock as one of what a context is made with.** A context takes
+  its clock from its options, `Clock`, a `TimeProvider`, and the
+  system's where the options give none. It is a service the context is
+  given, as its heap and its input and output are, and belongs with
+  them in the constructor, after the options, and under the name the
+  platform has for it: `TimeProvider`. The time zone comes with it, so
+  nothing else is needed for a program that is to see another zone.
 - **`CALL SYSTEM` that asks before it runs a command.** A command is
   run where the context's `AllowsCommands` is set and refused where it
   is not, for every command alike. The context is to tell whoever

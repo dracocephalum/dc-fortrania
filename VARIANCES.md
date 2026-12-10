@@ -43,6 +43,7 @@ program is met that needs it.
 | An `OPEN` whose `CONVERT` has a value that is none of the four | stops the program, whether or not the statement asks for its status | gives status 5002, as for any other specifier's value it does not know | a library must not stop its host |
 | A formatted `WRITE` that fails part of the way through its list | has written what came before the failure, with no line ending | writes nothing of the record | a record is written when it is whole |
 | A number written with `L` editing | writes it, with the option for old programs: `F` for a number whose bits are all zero and `T` for any other | gives a format error | the language has no such thing, and a number where a logical value was meant is a mistake worth hearing of |
+| `TL` where a character variable is read and the position has passed its last character that is no blank | counts back from that character, the blanks after it not counted as part of the record | counts back from where the position is | the record is the variable, as long as it is declared; the second compiler counts as here |
 | A file that is open by one path and asked about by another path to it, a hard link say | takes the two for one file: an `INQUIRE` by the other says it is open, and on which unit | takes them for two files, as it tells a file on disk by its full path | the system's own number for a file is a native call for each system, where the runtime has none, and costs as much to ask as the file to open; `TODO.md` has the option that would give it |
 
 ## Set against a second compiler
@@ -67,6 +68,7 @@ variance from the reference compiler*, has what this is for.
 | A file reached by two paths, a hard link to it say, where it is open by one and asked about by the other | says it is not open, where the reference compiler says it is and on which unit | here |
 | A statement that does not fit how its unit was opened | gives one number for nearly every such case, where the reference compiler and the runtime give two | neither |
 | `PAUSE` | writes its line on the screen and not the error unit, goes on at an empty line, runs any other line as a command of the operating system and asks again, and asks without end once the input has ended | neither |
+| `TL` where a character variable is read past its last character that is no blank | counts back from where the position is | here |
 
 The layout of a file is the same from both: the counts around an
 unformatted record in sequence, a record of text by number filled with

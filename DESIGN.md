@@ -3273,9 +3273,27 @@ the last digit written, and with one otherwise.
 - **`ES` of Fortran 90** is `E` with one digit before the point whatever
   the scale factor, and is taken as the other small forms of that
   language are.
+- **`EN` of Fortran 90** writes an exponent that is a multiple of three,
+  with one to three digits before the point. How many digits are worked
+  out is settled before the number is rounded, as the reference
+  compiler's library settles it, from the number rounded to one digit
+  and, where that digit is a one, from a product in the number's own
+  precision; the digits are then laid out by where the first of them
+  came to stand. For a number within a bit of a power of ten the two
+  differ, and it is written with a digit less or with its last digit
+  cut off. The second compiler rounds such a number as its value asks,
+  and so did this runtime before it was set against the cases.
 - **A scale factor with `F`** moves the point of the number written, and
   is given to the rounding as so many more digits to keep, so that no
   digit is worked out from a product.
+- **`SP` has a number that is not negative written with a plus sign**,
+  an integer or a number of any other editing, from there to the end of
+  the statement or to an `S` or `SS`, which take it back.
+- **`T`, `TL` and `TR` say the column the next item begins at**, counted
+  from the first, or back or on from where the record has come to. A
+  record written is as long as the furthest column written, whatever
+  was written after it further left, and columns passed over are
+  blanks; `TL` does not go back past the first column.
 
 **A field read as a number is read as the reference compiler's library
 reads it.** The language says what a field of digits, a point and an

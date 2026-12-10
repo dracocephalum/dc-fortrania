@@ -143,6 +143,29 @@ internal ref struct FormatParser
                 items.Add(new FormatItem { Kind = FormatKind.Blanks, BlanksAreZeros = _text[_position++] is (byte)'Z' or (byte)'z' });
                 return true;
 
+            // T and a column, TL and TR and a count of columns. The letter
+            // kept is T, L or R.
+            case (byte)'T' when !counted:
+                var tab = Peek() is (byte)'L' or (byte)'R' ? _text[_position++] : (byte)'T';
+                if (!TryNumber(out var columns) || columns == 0)
+                {
+                    return false;
+                }
+
+                items.Add(new FormatItem { Kind = FormatKind.Tab, Width = columns, Letter = (byte)(tab & ~0x20) });
+                return true;
+
+            // S, SP and SS.
+            case (byte)'S' when !counted:
+                var showsPlus = Peek() == 'P';
+                if (Peek() is (byte)'P' or (byte)'S')
+                {
+                    _position++;
+                }
+
+                items.Add(new FormatItem { Kind = FormatKind.Sign, ShowsPlus = showsPlus });
+                return true;
+
             case (byte)':' when !counted:
                 items.Add(new FormatItem { Kind = FormatKind.Colon });
                 return true;
@@ -244,9 +267,11 @@ internal ref struct FormatParser
 
     private bool TryReal(List<FormatItem> items, byte letter, int repeat)
     {
-        // ES of Fortran 90 is E with one digit before the point.
+        // ES of Fortran 90 is E with one digit before the point, and EN
+        // E with an exponent that is a multiple of three.
         var isScientific = letter == 'E' && Peek() == 'S';
-        if (isScientific)
+        var isEngineering = letter == 'E' && Peek() == 'N';
+        if (isScientific || isEngineering)
         {
             _position++;
         }
@@ -277,6 +302,7 @@ internal ref struct FormatParser
             ExponentDigits = exponent,
             Letter = letter,
             IsScientific = isScientific,
+            IsEngineering = isEngineering,
         });
         return true;
     }

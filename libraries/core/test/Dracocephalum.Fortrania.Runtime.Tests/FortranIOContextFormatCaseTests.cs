@@ -19,6 +19,7 @@ public unsafe class FortranIOContextFormatCaseTests
     [Theory]
     [InlineData("general.txt")]
     [InlineData("general-limits.txt")]
+    [InlineData("signs-tabs-engineering.txt")]
     public void WriteFormatted_WhenAValueIsWrittenWithAFormat_ShouldWriteWhatTheReferenceCompilerWrites(string file)
     {
         // Arrange
@@ -50,6 +51,7 @@ public unsafe class FortranIOContextFormatCaseTests
 
     [Theory]
     [InlineData("blank-reads.txt")]
+    [InlineData("tab-reads.txt")]
     public void ReadFormatted_WhenAFieldIsReadWithAFormat_ShouldReadWhatTheReferenceCompilerReads(string file)
     {
         // Arrange
