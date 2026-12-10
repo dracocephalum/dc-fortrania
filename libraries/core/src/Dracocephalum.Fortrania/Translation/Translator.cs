@@ -1141,11 +1141,13 @@ public static partial class Translator
 
         private void Emit()
         {
+            var commonUses = new List<(Project Project, string Block, Unit Unit, long Size)>();
             foreach (var source in _sources.Where(source => !source.IsSummarized))
             {
                 var options = new EmitOptions(source.Namespace, source.ClassName)
                 {
                     References = ReferTo(source),
+                    CommonScope = source.Project.Name,
                 };
 
                 var emitter = new CSharpEmitter(options, source.Catalogue.Find);
@@ -1174,6 +1176,7 @@ public static partial class Translator
                         }
 
                         emittedUnits[unit] = emitted;
+                        commonUses.AddRange(emitted.CommonBlocks.Select(block => (source.Project, block.Name, unit, block.Size)));
                         _unaligned.AddRange(emitted.UnalignedVariables.Select(variable => new UnalignedPlace(
                             source.Project.Name, source.Settings.Name, unit.Name, unit.File, variable.Name, variable.Offset, variable.Alignment, variable.Line)));
                         _widened.AddRange(emitted.WidenedArguments.Select(argument => new WidenedPlace(
@@ -1194,7 +1197,22 @@ public static partial class Translator
                     }
                 }
 
-                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source));
+                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values));
+            }
+
+            // The language has a named block the same size in every unit,
+            // and blank common as each unit takes it. The largest is what
+            // the block is given either way, and the units that take less
+            // of a named one are said, since one of them may be mistaken.
+            foreach (var block in commonUses.Where(use => use.Block.Length > 0).GroupBy(use => (use.Project, use.Block)))
+            {
+                var largest = block.MaxBy(use => use.Size);
+                foreach (var smaller in block.Where(use => use.Size < largest.Size))
+                {
+                    Warning(
+                        $"{smaller.Unit.Name} takes {smaller.Size} bytes of the common block {block.Key.Block}, and {largest.Unit.Name} takes {largest.Size}; the block is given the larger size.",
+                        smaller.Unit.File);
+                }
             }
         }
 
@@ -1304,6 +1322,7 @@ public static partial class Translator
                 var options = new EmitOptions(source.Namespace, source.ClassName)
                 {
                     References = ReferTo(source),
+                    CommonScope = source.Project.Name,
                 };
                 var emitter = new CSharpEmitter(options, source.Catalogue.Find);
                 source.Files[FileName(source.ClassName)] = emitter.EmitClass(
@@ -1313,7 +1332,8 @@ public static partial class Translator
                         reach,
                         [.. _references.GetValueOrDefault(source.Project, []).Select(project => project.Name)],
                         region.HasLargeBuffers),
-                    GetChoices(source));
+                    GetChoices(source),
+                    CSharpEmitter.GatherCommonBlocks(source.Emitted.Values));
 
                 // The constants in a file of their own beside the class's,
                 // named as no unit can be, a FORTRAN name having no dot.

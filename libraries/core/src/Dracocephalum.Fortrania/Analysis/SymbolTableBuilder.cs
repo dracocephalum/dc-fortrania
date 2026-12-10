@@ -58,6 +58,8 @@ internal static partial class SymbolTableBuilder
 
         public bool IsStatementFunction { get; set; }
 
+        public string? CommonBlock { get; set; }
+
         // Where the name is first used in each way, or null when it never is.
         public SourceLocation? CalledAt { get; set; }
 
@@ -81,7 +83,10 @@ internal static partial class SymbolTableBuilder
             IsIntrinsic,
             IsStatementFunction,
             FirstSeenAt.IncludeFile,
-            FirstSeenAt.Line);
+            FirstSeenAt.Line)
+        {
+            CommonBlock = CommonBlock,
+        };
     }
 
     private sealed partial class Builder(Func<string, IncludeFile?> resolveInclude)
@@ -93,6 +98,12 @@ internal static partial class SymbolTableBuilder
         private readonly List<IReadOnlyList<Expression>> _equivalences = [];
         private readonly List<ParsedStatement> _statementFunctions = [];
         private readonly Stack<string> _includes = new();
+
+        // The unit's common blocks in the order first named, each with its
+        // variables in the order the statements put them there, and the
+        // blocks a SAVE statement names with where it does.
+        private readonly List<(string Name, List<string> Members)> _commons = [];
+        private readonly Dictionary<string, SourceLocation> _savedBlocks = new(StringComparer.Ordinal);
 
         // The type an IMPLICIT statement gives each letter, A first; none
         // where the language's own rule stands.
@@ -136,7 +147,21 @@ internal static partial class SymbolTableBuilder
                 _entryPoints,
                 _data,
                 _equivalences,
-                _statementFunctions);
+                _statementFunctions,
+                FinishCommons());
+        }
+
+        private List<CommonBlock> FinishCommons()
+        {
+            foreach (var (block, location) in _savedBlocks)
+            {
+                if (!_commons.Exists(known => known.Name == block))
+                {
+                    throw location.Error($"SAVE names the common block {block}, and the program unit has no such block.");
+                }
+            }
+
+            return [.. _commons.Select(block => new CommonBlock(block.Name, block.Members, _savedBlocks.ContainsKey(block.Name)))];
         }
 
         private void Visit(IReadOnlyList<Construct> body, bool isNested)
@@ -285,8 +310,39 @@ internal static partial class SymbolTableBuilder
                     }
 
                     break;
+                case Statement.Common common:
+                    foreach (var block in common.Blocks)
+                    {
+                        var members = _commons.Find(known => known.Name == block.Name).Members;
+                        if (members is null)
+                        {
+                            members = [];
+                            _commons.Add((block.Name, members));
+                        }
+
+                        foreach (var entity in block.Entities)
+                        {
+                            var entry = Get(entity.Name, location);
+                            if (entry.CommonBlock is not null)
+                            {
+                                throw location.Error($"{entry.Name} is put in a common block twice.");
+                            }
+
+                            entry.CommonBlock = block.Name;
+                            members.Add(entry.Name);
+                            SetDimensions(entry, entity.Dimensions, location);
+                            Check(entry, location);
+                        }
+                    }
+
+                    break;
                 case Statement.Save save:
-                    _savesEverything |= save.Names.Count == 0;
+                    _savesEverything |= save.Names.Count == 0 && save.Blocks.Count == 0;
+                    foreach (var block in save.Blocks)
+                    {
+                        _savedBlocks.TryAdd(block, location);
+                    }
+
                     foreach (var name in save.Names)
                     {
                         var entry = Get(name, location);
@@ -329,7 +385,7 @@ internal static partial class SymbolTableBuilder
 
         private static bool IsSpecification(Statement statement) => statement is
             Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit
-            or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Equivalence or Statement.Include;
+            or Statement.Common or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Equivalence or Statement.Include;
 
         private void VisitInclude(string fileName, SourceLocation location)
         {
@@ -499,7 +555,14 @@ internal static partial class SymbolTableBuilder
             var isConstant = entry.ConstantValue is not null;
 
             string? conflict = null;
-            if (isConstant && entry.IsDummyArgument)
+            if (entry.CommonBlock is not null
+                && (isConstant || entry.IsDummyArgument || entry.IsSaved || entry.IsExternal || entry.IsIntrinsic || entry.IsEntryPoint || entry.IsStatementFunction))
+            {
+                // A variable of a block is kept with its block, by SAVE of
+                // the block's name between slashes and not of its own.
+                conflict = "in a common block and " + (entry.IsSaved ? "saved by its own name" : "anything but a variable");
+            }
+            else if (isConstant && entry.IsDummyArgument)
             {
                 conflict = "a named constant and a dummy argument";
             }

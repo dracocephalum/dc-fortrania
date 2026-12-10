@@ -20,7 +20,7 @@ internal sealed partial class UnitEmitter
 
     // Whether the method has a variable as a pointer to a place laid out
     // for it: one kept between calls, or one that shares storage.
-    private bool IsPlaced(Symbol symbol) => IsKept(symbol) || _overlayOf.ContainsKey(symbol.Name);
+    private bool IsPlaced(Symbol symbol) => IsKept(symbol) || IsInCommon(symbol) || _overlayOf.ContainsKey(symbol.Name);
 
     // Works out which variables share storage and where each begins,
     // counted in bytes from the first byte of the set.
@@ -86,7 +86,13 @@ internal sealed partial class UnitEmitter
             // least a multiple of the pointer's size, which is all that a
             // processor that faults asks of any type. So a member is taken
             // to be off its alignment when its start is. Character data has
-            // none to be off.
+            // none to be off. A set laid over a variable of a common block
+            // is placed with the block, and looked at there.
+            if (overlay.Starts.Keys.Any(member => member.CommonBlock is not null))
+            {
+                continue;
+            }
+
             foreach (var (member, start) in overlay.Starts)
             {
                 if (member.Type!.Type != DataType.Character && start % member.Type.Type.GetNumberSize() != 0)
@@ -133,7 +139,7 @@ internal sealed partial class UnitEmitter
     // variable named.
     private void WriteOverlays(List<TreeStatement> file)
     {
-        foreach (var overlay in _overlays.Where(overlay => !overlay.IsKept))
+        foreach (var overlay in _overlays.Where(overlay => !overlay.IsKept && !overlay.IsInCommon))
         {
             var named = _table.Symbols.Where(symbol => overlay.Starts.ContainsKey(symbol) && _named.Contains(symbol)).ToList();
             if (named.Count == 0)
@@ -153,6 +159,8 @@ internal sealed partial class UnitEmitter
         public long Size { get; set; }
 
         public bool IsKept { get; set; }
+
+        public bool IsInCommon { get; set; }
 
         public string Block { get; set; } = string.Empty;
     }

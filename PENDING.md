@@ -342,6 +342,61 @@ do*, has what is built. Left to do:
     carry. Wanted so far: `msil` and `cil` for `il`, and `vb` for
     `visualbasic`.
 
+## Common blocks: what is left
+
+`DESIGN.md`, *A common block is storage of the context, declared by each
+library and taken on its first use*, has what is built: `COMMON` for the
+libraries of one project. Left, in the order it is to be built:
+
+1. **`BLOCK DATA`.** A unit nothing calls, which gives the variables of
+   named blocks their first values. It is to be what its library hands
+   the block when the library is made, and what the block runs when its
+   storage is taken, straight after the storage is zeroed. So it follows
+   the rule of sizes: one that comes for a block that has its storage is
+   refused, and so are two for one block, which the language forbids
+   too. A library that names a block is to be made on the library that
+   holds the block's `BLOCK DATA`, so that a unit nothing calls is not
+   left out, as it is by a linker that is not told to take it. A `DATA`
+   statement for a variable of a block in any other unit, which the
+   language forbids and compilers take, stays refused until a source
+   has one.
+2. **A block across projects.** A project that references another and
+   names a block that one names is to share it, as a main program
+   shares the blocks of the library it is built on: the name of a block
+   is then found as the name of a procedure is, in the project and in
+   those it references. The sizes are in each project's summary, and a
+   library is given the block with the largest of them. Where a project
+   references two that each have a block of one name and do not
+   reference each other, and names the block itself, the three are one
+   block in FORTRAN and the translator cannot know that it is meant:
+   refused, until the settings say.
+3. **A group, said by the settings or by the host.** Which libraries
+   share the block of a name is to be something that can be said:
+   libraries A and B one block and C and D another of the same name,
+   under a program that uses all four; a block shared by every library
+   of the context, as FORTRAN has it; a block kept to one library. A
+   library declares a block under its project and the context says
+   which block that is, so a policy there needs no library translated
+   again. The same lookup is what a coarray needs, an image's own copy
+   of a name and another image's by its number: `ROADMAP.md` has
+   coarrays, and the class that holds the blocks is named for both,
+   `FortranSharedMemoryContext`, with a counterpart shared by a group of
+   contexts to come then.
+4. **A host that reads and sets a block**, as libraries configured
+   through `COMMON` want: the block by its name as a span of bytes, and
+   a size reserved for it before the libraries are made, which also
+   settles an order of making that would otherwise be refused.
+
+Not planned until something needs it:
+
+- **A block that grows where it lies**, by address space reserved for
+  it beforehand and taken a page at a time, which would take away the
+  refusal of a library that comes late and takes more. It costs a page
+  or more for each block and code for each platform below the heap.
+- **A variable of a block kept in a local while a method runs**, as a
+  kept scalar is, where the calls of the program show that nothing the
+  method calls reaches the block. To be measured first.
+
 ## What a translation's settings do not do yet
 
 `DESIGN.md`, *What is translated is set out in settings files, and the
@@ -2059,8 +2114,7 @@ each of these is reported as unsupported and never translated by guess:
   `IF`, `ASSIGN`, `ERR=` and `END=`, alternate returns and the labels
   they go to are translated: `DESIGN.md`, *A jump is written as a jump,
   and a label as a label*.
-- `COMMON` and `BLOCK DATA`. The reference sources share nothing between
-  units but by arguments and by the entry points of one unit.
+- `BLOCK DATA`: *Common blocks: what is left*, below.
 
 - A function of the language passed as an argument.
 - `PAUSE`.

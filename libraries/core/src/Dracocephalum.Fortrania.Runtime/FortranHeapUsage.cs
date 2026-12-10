@@ -25,4 +25,7 @@ enum FortranHeapUsage
 
     /// <summary>What is held of a file in memory: a file a program makes in a <see cref="MemoryFileProvider"/>, and what a <see cref="FortranIO"/> holds of a file as its rules say.</summary>
     Files,
+
+    /// <summary>The common blocks of a program: the storage of each <see cref="FortranCommonBlock"/>.</summary>
+    CommonBlocks,
 }

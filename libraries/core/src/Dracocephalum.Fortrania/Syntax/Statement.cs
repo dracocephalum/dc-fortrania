@@ -38,8 +38,13 @@ internal abstract record Statement
     public sealed record Implicit(IReadOnlyList<ImplicitRule> Rules) : Statement;
 
     /// <summary><c>SAVE</c>.</summary>
-    /// <param name="Names">The variables saved; empty means everything in the program unit.</param>
-    public sealed record Save(IReadOnlyList<string> Names) : Statement;
+    /// <param name="Names">The variables saved.</param>
+    /// <param name="Blocks">The common blocks saved, each named between slashes. With no variable and no block, everything in the program unit is saved.</param>
+    public sealed record Save(IReadOnlyList<string> Names, IReadOnlyList<string> Blocks) : Statement;
+
+    /// <summary><c>COMMON</c>.</summary>
+    /// <param name="Blocks">The blocks named, in order, each with the variables put in it; a block may be named more than once.</param>
+    public sealed record Common(IReadOnlyList<CommonBlockDeclaration> Blocks) : Statement;
 
     /// <summary><c>EXTERNAL</c>.</summary>
     /// <param name="Names">The procedures named.</param>
