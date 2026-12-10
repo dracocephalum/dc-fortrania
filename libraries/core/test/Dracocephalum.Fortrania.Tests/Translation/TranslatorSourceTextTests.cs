@@ -55,6 +55,24 @@ public sealed class TranslatorSourceTextTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenAStatementGoesOnPastColumn72_ShouldSaySoAndNotOfTheNumberOfACard()
+    {
+        // Arrange: the second line is typed too long, and the third has
+        // the number of its card.
+        Put("core/a.f", "      SUBROUTINE ONE ( N )\n      INTEGER N, FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, EIGHTH\n      N = 12" + new string(' ', 60) + "00010001\n      END\n");
+
+        // Act
+        var result = Translate();
+
+        // Assert
+        result.Succeeded.ShouldBeTrue();
+        var message = result.Messages.ShouldHaveSingleItem();
+        message.IsError.ShouldBeFalse();
+        message.Line.ShouldBe(2);
+        message.Text.ShouldBe("A statement goes on past column 72, where nothing is read, in 1 lines of the file.");
+    }
+
+    [Fact]
     public void Run_WhenTheLinesOfAFileEndWithCarriageReturnsAlone_ShouldReadEachAsALine()
     {
         // Arrange

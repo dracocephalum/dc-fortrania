@@ -19,4 +19,15 @@ internal sealed record FixedFormSource(
 
     /// <summary>Gets the line the first of them was taken out of, from one, or zero where there is none.</summary>
     public int FirstStrayLine { get; init; }
+
+    /// <summary>
+    /// Gets how many lines of statements have something past column 72
+    /// that looks cut off from the statement, and not like the number of
+    /// a card: it goes past column 80, or is not letters, digits and
+    /// blanks that end with a digit. It is not read.
+    /// </summary>
+    public int CutLines { get; init; }
+
+    /// <summary>Gets the first such line, from one, or zero where there is none.</summary>
+    public int FirstCutLine { get; init; }
 }

@@ -17,6 +17,13 @@ internal static class FixedFormReader
     // Columns 1 to 5 hold the label.
     private const int LabelFieldLength = 5;
 
+    // The last column a card had: what stands past column 72 and up to
+    // here was its number in the deck.
+    private const int LastCardColumn = 80;
+
+    private static readonly System.Buffers.SearchValues<char> CardNumberCharacters =
+        System.Buffers.SearchValues.Create(" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
+
     private const char Apostrophe = '\'';
     private const char Quote = '"';
 
@@ -32,6 +39,8 @@ internal static class FixedFormReader
         var pendingComments = new List<string>();
         Builder? current = null;
         var lineNumber = 0;
+        var cutLines = 0;
+        var firstCutLine = 0;
 
         // The whole file is read before its first line is cut, since how
         // its lines end is told from all of it.
@@ -58,7 +67,7 @@ internal static class FixedFormReader
 
                     current = new Builder(ParseLabel(line, lineNumber), lineNumber, pendingComments);
                     pendingComments = [];
-                    current.Append(line);
+                    NoteCut(current.Append(line));
                     break;
 
                 case FixedFormLineKind.Continuation:
@@ -71,7 +80,7 @@ internal static class FixedFormReader
                     // sit inside it, and stay with it.
                     current.InteriorComments.AddRange(pendingComments);
                     pendingComments.Clear();
-                    current.Append(line);
+                    NoteCut(current.Append(line));
                     break;
             }
         }
@@ -83,9 +92,42 @@ internal static class FixedFormReader
 
         return new FixedFormSource(statements, pendingComments)
         {
+            CutLines = cutLines,
+            FirstCutLine = firstCutLine,
             StrayCarriageReturns = lines.StrayCarriageReturns,
             FirstStrayLine = lines.FirstStrayLine,
         };
+
+        void NoteCut(bool isCut)
+        {
+            if (isCut && cutLines++ == 0)
+            {
+                firstCutLine = lineNumber;
+            }
+        }
+    }
+
+    // Whether what a line has past column 72 looks like a part of its
+    // statement and not like the number of a card. The number of a card
+    // ends by column 80, is letters, digits and blanks, and ends with a
+    // digit; it begins at column 73 with no blank before it, so a blank
+    // there tells nothing. What stands there is not read either way.
+    private static bool IsCut(string line)
+    {
+        if (line.Length <= FixedFormLine.LastSignificantColumn)
+        {
+            return false;
+        }
+
+        var past = line.AsSpan(FixedFormLine.LastSignificantColumn).TrimEnd();
+        if (past.IsEmpty)
+        {
+            return false;
+        }
+
+        return past.Length > LastCardColumn - FixedFormLine.LastSignificantColumn
+            || !char.IsAsciiDigit(past[^1])
+            || past.ContainsAnyExcept(CardNumberCharacters);
     }
 
     private static int? ParseLabel(string line, int lineNumber)
@@ -137,13 +179,18 @@ internal static class FixedFormReader
 
         public List<string> InteriorComments { get; } = [];
 
-        public void Append(string line)
+        // Adds a line to the statement, and tells whether what the line
+        // has past column 72 looks cut off from it. A line that ends in
+        // a comment does not: what is cut is the comment's.
+        public bool Append(string line)
         {
             var significant = line.AsSpan(0, Math.Min(line.Length, FixedFormLine.LastSignificantColumn));
             if (significant.Length <= StatementFieldIndex)
             {
-                return;
+                return false;
             }
+
+            var endsInComment = false;
 
             var field = significant[StatementFieldIndex..];
             if (_text.Length == 0)
@@ -184,6 +231,7 @@ internal static class FixedFormReader
                 {
                     InteriorComments.Add(field[index..].TrimEnd().ToString());
                     field = field[..index];
+                    endsInComment = true;
                     break;
                 }
             }
@@ -208,6 +256,8 @@ internal static class FixedFormReader
             {
                 _text.Append(' ', FixedFormLine.LastSignificantColumn - significant.Length);
             }
+
+            return !endsInComment && IsCut(line);
         }
 
         public FixedFormStatement Build()

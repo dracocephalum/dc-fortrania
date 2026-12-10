@@ -93,6 +93,19 @@ in the fixed form what runs past column 72 is not read. The warning is
 what tells whoever has such a file. A setting that says which rule a
 file is read by is planned for the day one is met.
 
+**A statement typed past column 72 is said too.** Nothing past that
+column is read, which is the rule of the form: columns 73 to 80 were the
+number of a card in its deck. A statement that was typed too long is cut
+the same way, silently, and then means something else or nothing. So what
+a line of a statement has past column 72 is looked at, and a warning says
+how many lines of the file have something there that is no number of a
+card: something that goes past column 80, or is not letters, digits and
+blanks that end with a digit. A line that ends in a comment is not
+counted, since what is cut is the comment's. The number of a card
+begins at column 73 with no blank before it, so a blank there tells
+nothing: the validation suite has 72,323 such lines and the warning says
+nothing of them.
+
 **A name two files define is said with both files**, and each such name
 of a run, where the first alone was said before and without the other
 file. A library that comes as two sets of files, each with the helpers

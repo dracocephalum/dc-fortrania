@@ -135,6 +135,27 @@ public class FixedFormReaderTests
         statement.InteriorComments.ShouldBe(comment is null ? [] : [comment]);
     }
 
+    [Theory]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH + EIGHTH", 1)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH+ LAST", 1)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH    )", 1)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH   AND ALSO 12345", 1)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENT)01550005", 0)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH QAG 0010", 0)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH + SIXTH + SEVENTH    10", 0)]
+    [InlineData("      TOTAL = FIRST + SECOND + THIRD + FOURTH + FIFTH ! and a comment that is long", 0)]
+    [InlineData("C     A comment that is long enough to go past the last column that is read, at 72", 0)]
+    [InlineData("      TOTAL = FIRST", 0)]
+    public void Read_WhenALineHasSomethingPastColumn72_ShouldCountItUnlessItLooksLikeTheNumberOfACard(string line, int expected)
+    {
+        // Act
+        var source = Read(line, "      END");
+
+        // Assert
+        source.CutLines.ShouldBe(expected);
+        source.FirstCutLine.ShouldBe(expected);
+    }
+
     [Fact]
     public void Read_WhenCharacterConstantIsContinued_ShouldPadTheShortLineToColumn72()
     {

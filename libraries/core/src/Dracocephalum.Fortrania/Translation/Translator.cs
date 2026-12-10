@@ -889,6 +889,17 @@ public static partial class Translator
                     lines.FirstStrayLine);
             }
 
+            // What stands past column 72 is not read, which is the
+            // form's rule and the number of a card where there is one;
+            // a statement typed too long is cut the same, and silently.
+            if (lines.CutLines > 0)
+            {
+                Warning(
+                    $"A statement goes on past column 72, where nothing is read, in {lines.CutLines} lines of the file.",
+                    file,
+                    lines.FirstCutLine);
+            }
+
             return lines;
         }
 

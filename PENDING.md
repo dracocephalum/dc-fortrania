@@ -1455,11 +1455,16 @@ reference compiler, in three programs, and the same four fail here.
     hand is a `.tar.bz2` from a server of files, neither of which the
     fetcher takes; an address that serves it as one of the archives it
     does take is to be found.
-  - **The institute's own copy of the suite.** The copy run was altered
-    so that compilers of Fortran 95 take it, and has the Hollerith
-    strings of its `FORMAT` statements written between apostrophes, so
-    it does not test `H` in a format. The original was not found where
-    it was published; it is to be found and run beside the other.
+  - **The institute's own copy of the suite** is no longer where it
+    was published, and a copy of that address kept by an archive of
+    the web has it: `fcvs21.tar.Z`, 1,423,425 bytes, 192 programs and
+    nine files of data, with the Hollerith strings of its `FORMAT`
+    statements as they were written and the number of each card in
+    columns 73 to 80. As archived, each file begins with a `PROGRAM`
+    line that was put before it, and 40 of them have their own as
+    well, which the reference compiler refuses; with those two lines
+    dropped from the 40 it is run as the other copy is. The archive is
+    of a format the fetcher does not take.
   - **A workflow started by hand**, for the systems other than the one
     it was run on, and not one that runs for every change.
   - **The cases of formats made by the tool**: a second command, for
