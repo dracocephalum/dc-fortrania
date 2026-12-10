@@ -64,11 +64,13 @@ the reference sources happen never to use.
   reference compiler's to the bit, near the largest and the smallest
   numbers too. `PENDING.md`, *`COMPLEX`: two reals side by side, and
   the reference compiler's arithmetic*.
-- **Hollerith constants outside a format, tab-form source**, and the
-  input and output not built yet, the edit descriptor `G` first.
-  `FORMAT` statements are built.
-- **A procedure of the language passed as an argument**, and the smaller
-  refusals the translator lists.
+- **Input and output is built**, statements and formats, and what a
+  format writes and reads is set against the reference compiler by
+  cases that are made: `DESIGN.md`, *Formats are set against the
+  reference compiler by cases that are made*.
+- **Hollerith constants outside a format**, which one of the libraries
+  counted passes to its error routine, **tab-form source**, and the
+  smaller refusals the translator lists.
 - **A setting that has a unit reached again throw**, as the reference
   compiler has one. A unit that calls itself is refused already.
 - **Storage of two gigabytes or more in a program unit.**
@@ -77,6 +79,14 @@ the reference sources happen never to use.
   the platform has a type for. After what the libraries need.
 - **Conformance tests against a reference compiler**, so that the
   language is covered by tests of its own and not by one library's.
+  The validation suite of the language's own time, 192 programs, was
+  translated and run by hand, and prints what the reference compiler's
+  builds print; it is to be a tool that runs it again.
+
+**Where the libraries stand**, each counted through both stages of a
+translation on 2026-12-11: five of the eight translate whole, and the
+other three want one thing each that is of this stage, or of the next.
+`PENDING.md`, *What the libraries still need, counted*, has the table.
 
 It needs: nothing of the stages here, and the first release waits for
 it. `PENDING.md`, *FORTRAN 77 that Fortrania does not handle yet*, *Jumps:

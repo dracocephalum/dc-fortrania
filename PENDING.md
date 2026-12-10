@@ -1440,6 +1440,49 @@ reference compiler, in three programs, and the same four fail here.
   what each still needs is to be counted again, with what the second
   stage of a translation refuses and not the first alone.
 
+## What the libraries still need, counted
+
+Eight libraries of the language's time stand for what a translator of
+FORTRAN 77 is for, beside the reference sources. On 2026-12-11 each was
+translated, the files refused set aside, and the rest translated again,
+until nothing was refused: so that what the second stage of a
+translation refuses is counted with what the first does. An earlier
+count stopped at the first.
+
+| Library | Files | Refused | For what |
+|---|---|---|---|
+| BLAS | 147 | 0 | |
+| LINPACK | 176 | 0 | |
+| EISPACK | 75 | 0 | |
+| FFTPACK | 50 | 0 | |
+| MINPACK | 23 | 0 | |
+| QUADPACK | 70 | 18 | a Hollerith constant passed to its error routine in 17; a carriage return alone inside a comment in one |
+| ODEPACK | 6, of 99 units | 3 | a routine that two of its files both have in 2; a procedure passed that is defined in a file set aside in one |
+| LAPACK | 2,038 | 78 | Fortran 90: `RECURSIVE` in 36, `::` in a declaration in 14, an array constructor in 10, a section of an array in 8, `MAXLOC` in 6, a local array sized by an argument in 4 |
+
+- **Of this stage**: Hollerith constants in a call, for QUADPACK.
+- **A carriage return alone in a line of source.** The reader of source
+  takes it for the end of the line, as the runtime does where a program
+  reads text, so that a file made on any system is read. One file of
+  QUADPACK has one in the middle of a comment, a damaged character, and
+  what follows it is then a line that is no comment. The reference
+  compiler does not end a line there. To be decided: whether the reader
+  of source keeps it as a line ending, which no system has written
+  since the last that used it alone, or takes only a line feed and the
+  two together.
+- **Of how a library is put together, and not of the language**: the two
+  files of ODEPACK that each carry the same routines are one version
+  and another of one thing, to be given as one. *A routine that a
+  referenced library already has*, under the settings, is the same
+  matter between libraries.
+- **Of the next language**: everything LAPACK is refused for. The
+  largest library was kept in FORTRAN 77 for most of its life, and its
+  newer routines are not.
+- **Translating is not running.** BLAS and LINPACK were run against the
+  reference compiler's builds and agreed; the others translate, and are
+  to be run by the tool that runs the validation suite, each with the
+  test programs it comes with.
+
 ## Before Fortrania is published
 
 Fortrania was begun beside the library it was written to translate, NASA's
