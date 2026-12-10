@@ -67,6 +67,14 @@ readonly struct FortranFileRequest
         init => _name = value;
     }
 
+    /// <summary>
+    /// Gets a value indicating whether no <c>OPEN</c> asked for the file:
+    /// a statement read or wrote a unit that was not connected, and the
+    /// context connects such a unit, to a file whose name it made from
+    /// <see cref="FortranContextOptions.ImplicitOpenFileNameTemplate"/>.
+    /// </summary>
+    public bool IsImplicit { get; init; }
+
     /// <summary>Gets whether the file has to be there already, as the <c>OPEN</c> said.</summary>
     public FortranFileStatus Status { get; init; }
 

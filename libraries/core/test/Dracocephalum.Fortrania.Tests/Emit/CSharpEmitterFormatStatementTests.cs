@@ -129,6 +129,18 @@ public class CSharpEmitterFormatStatementTests
         Should.Throw<Exception>(() => TranslatedProgram.Translate(Unit(body))).Message.ShouldContain(expected);
     }
 
+    [Fact]
+    public void Emit_WhenTheFormatIsACharacterArrayNamedWhole_ShouldPassItsElementsEndToEnd()
+    {
+        // Act
+        var translated = TranslatedProgram.Translate(
+            "      SUBROUTINE S ( N )|      INTEGER N|      CHARACTER*5 PARTS(4)|      WRITE ( 6, PARTS ) N|      WRITE ( 6, PARTS(2) ) N|      END|".Replace('|', (char)10))[0];
+
+        // Assert
+        translated.ShouldContain("new(parts, 20)");
+        translated.ShouldContain("new(parts + 1 * 5, 5)");
+    }
+
     private static string Unit(string body) =>
         ("      SUBROUTINE S|" + body + "|      END|").Replace('|', (char)10);
 }

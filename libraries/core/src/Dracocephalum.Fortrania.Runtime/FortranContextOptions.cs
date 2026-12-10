@@ -34,7 +34,27 @@ sealed class FortranContextOptions
         UsesConsole = true,
         CommandLine = Environment.GetCommandLineArgs(),
         AllowsCommands = true,
+        ImplicitOpenFileNameTemplate = "fort.{unit}",
     };
+
+    /// <summary>
+    /// Gets or sets the name of the file a unit is connected to when a
+    /// statement reads or writes it in sequence and no <c>OPEN</c>
+    /// connected it, with <c>{unit}</c> where the unit's number goes:
+    /// <c>fort.{unit}</c> is the name compilers give such a file. Left
+    /// <see langword="null"/>, such a statement fails, and a library
+    /// leaves no file where nobody asked for one.
+    /// </summary>
+    /// <remarks>
+    /// <c>{unit:000}</c> writes the number with a format of the
+    /// platform's, and <c>{env:NAME}</c> is the value an environment
+    /// variable has when the context is made. The unit is connected as an
+    /// <c>OPEN</c> that names the file would connect it, for formatted or
+    /// unformatted transfer as the statement is, and what the name stands
+    /// for is the <see cref="FortranIO"/>'s to say, as for any file: a
+    /// rule may take such a file by <see cref="FortranFileRule.IsImplicit"/>.
+    /// </remarks>
+    public string? ImplicitOpenFileNameTemplate { get; set; }
 
     /// <summary>
     /// Gets or sets a name for the context, by which a host's code tells

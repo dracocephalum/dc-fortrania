@@ -3300,6 +3300,45 @@ gave, 1,134 of them:
   no number, where a smaller exponent that the type cannot hold gives
   an infinity or a zero.
 
+**A unit no `OPEN` connected is opened by the statement that uses it,
+where the context names the file.** The language leaves it to a compiler
+which units a program may use unopened, and compilers since the first
+on Unix connect any unit, to a file `fort.` and the unit's number in the
+working directory. A library does not: it would leave files wherever its
+host happens to run. So a context has an option,
+`ImplicitOpenFileNameTemplate`, nothing by default, and the statement
+fails as it did.
+
+- **Given the template, the statement opens the unit as an `OPEN` that
+  names the file would**, and goes on: for formatted transfer where the
+  statement has a format, and for unformatted where it has none, in
+  sequence either way. `ENDFILE` opens for unformatted transfer, which
+  is what the reference compiler was seen to do; `REWIND` opens nothing
+  and `BACKSPACE` fails, as there. Access by record number is never
+  implied, having a record length to say.
+- **The template is the file's name with `{unit}` for the number**:
+  `fort.{unit}` is the name compilers use, and `{unit:000}` writes the
+  number by a format of the platform's. `{env:NAME}` is an environment
+  variable. Named placeholders, since the template is written in a
+  settings file by whoever runs the program; a numbered one would be
+  the platform's own notation and say nothing there.
+- **It is taken apart once, when the context is made**: the variables
+  are read then and never again, a placeholder that is not known or a
+  variable that is not set is refused then, and a name is afterwards
+  the pieces with the number between them. A template without `{unit}`
+  is refused, since it would give every unit one file.
+- **What the name stands for is the `FortranIO`'s to say, as for any
+  file.** The request says that no `OPEN` asked for it, `IsImplicit`,
+  and a rule may take files by that: to memory, to a folder, or to no
+  provider, which refuses them.
+- **A program run on its own has `fort.{unit}`**, with the console and
+  the command line it has for the same reason: it is then the program
+  the reference compiler would have built.
+
+**A character array named as a format is its elements end to end.** The
+language has it so, and programs that build a format in pieces rely on
+it; an element of one is that element alone.
+
 **`ENDFILE` makes the record before the unit's position the last.** The
 file is cut there, as a `WRITE` in sequence cuts it, and the unit is
 left after its end: a `READ` finds the end of the file, and `BACKSPACE`
