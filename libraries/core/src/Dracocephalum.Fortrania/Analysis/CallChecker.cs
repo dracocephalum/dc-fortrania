@@ -94,8 +94,9 @@ internal static class CallChecker
             }
 
             // Characters and numbers are kept in storage of different kinds,
-            // which the language never lets stand in for each other.
-            if (!passesProcedure && (actual.Type == DataType.Character) != (dummy.Type == DataType.Character))
+            // which the language never lets stand in for each other. A
+            // Hollerith constant is the one thing that is either.
+            if (!passesProcedure && !actual.IsHollerith && (actual.Type == DataType.Character) != (dummy.Type == DataType.Character))
             {
                 throw at.Error($"Argument {index + 1} of {call.Name} is of type {actual.Type}, and {dummy.Name} there is of type {dummy.Type}.");
             }

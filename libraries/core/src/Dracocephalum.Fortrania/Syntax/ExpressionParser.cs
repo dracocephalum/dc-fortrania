@@ -140,6 +140,8 @@ internal static class ExpressionParser
                     return ReadLiteral(DataType.DoublePrecision);
                 case TokenKind.CharacterLiteral:
                     return ReadLiteral(DataType.Character);
+                case TokenKind.HollerithLiteral:
+                    return ReadLiteral(DataType.Character) with { IsHollerith = true };
                 case TokenKind.LogicalLiteral:
                     return ReadLiteral(DataType.Logical);
 

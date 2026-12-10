@@ -1131,14 +1131,15 @@ internal static class StatementParser
                 TokenKind.IntegerLiteral => DataType.Integer,
                 TokenKind.RealLiteral => DataType.Real,
                 TokenKind.DoubleLiteral => DataType.DoublePrecision,
-                TokenKind.CharacterLiteral => DataType.Character,
+                TokenKind.CharacterLiteral or TokenKind.HollerithLiteral => DataType.Character,
                 TokenKind.LogicalLiteral => DataType.Logical,
                 _ => null,
             };
 
             if (type is not null)
             {
-                return new Expression.Literal(type.Value, statement.GetText(statement.Tokens[position++]).ToString());
+                var isHollerith = Current == TokenKind.HollerithLiteral;
+                return new Expression.Literal(type.Value, statement.GetText(statement.Tokens[position++]).ToString()) { IsHollerith = isHollerith };
             }
 
             if (Current == TokenKind.Name)

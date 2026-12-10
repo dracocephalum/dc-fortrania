@@ -81,5 +81,12 @@ internal abstract record Constant
     {
         /// <inheritdoc/>
         public override DataType Type => DataType.Character;
+
+        /// <summary>
+        /// Gets a value indicating whether the value was written as a
+        /// Hollerith constant, which may be given to a number where a
+        /// character constant may not, as its characters in memory.
+        /// </summary>
+        public bool IsHollerith { get; init; }
     }
 }

@@ -9,10 +9,12 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// <remarks>
 /// It finds no keywords: <c>DO 10 I = 1, 5</c> gives the name <c>DO10I</c>,
 /// for the parser to split (<c>DESIGN.md</c>, <i>Fortrania's lexer finds no
-/// keywords</i>). Two things the standard allows are not recognized: a
-/// Hollerith constant, and a name starting with <c>E</c> or <c>D</c> directly
-/// after a length, as in <c>REAL*8 E1</c>, which reads as the number
-/// <c>8E1</c>.
+/// keywords</i>). One thing the standard allows is not recognized: a name
+/// starting with <c>E</c> or <c>D</c> directly after a length, as in
+/// <c>REAL*8 E1</c>, which reads as the number <c>8E1</c>. A Hollerith
+/// constant, which the standard keeps in a format only, is read where
+/// <see cref="HollerithConstant"/> finds one, and is a token of its own
+/// that holds a character constant of the same characters.
 /// </remarks>
 internal static class Lexer
 {
@@ -27,13 +29,21 @@ internal static class Lexer
     {
         ArgumentNullException.ThrowIfNull(statement);
 
-        var text = Normalize(statement);
+        var hollerith = new List<int>();
+        var text = Normalize(statement, hollerith);
         var tokens = new List<Token>();
         var position = 0;
+        var nextHollerith = 0;
 
         while (position < text.Length)
         {
             var token = ReadToken(text, position, statement.Line);
+            if (nextHollerith < hollerith.Count && hollerith[nextHollerith] == position)
+            {
+                token = token with { Kind = TokenKind.HollerithLiteral };
+                nextHollerith++;
+            }
+
             tokens.Add(token);
             position += token.Length;
         }
@@ -41,12 +51,15 @@ internal static class Lexer
         return new TokenizedStatement(statement, text, tokens);
     }
 
-    // Removes blanks and upper-cases letters, leaving character constants as written.
-    private static string Normalize(FixedFormStatement statement)
+    // Removes blanks and upper-cases letters, leaving character constants
+    // as written. A Hollerith constant is written as a character constant
+    // of its characters, and where each begins is noted.
+    private static string Normalize(FixedFormStatement statement, List<int> hollerith)
     {
         var source = statement.Text;
         var text = new StringBuilder(source.Length);
         var delimiter = '\0';
+        var isData = HollerithConstant.IsData(source);
 
         for (var index = 0; index < source.Length; index++)
         {
@@ -75,6 +88,26 @@ internal static class Lexer
             {
                 delimiter = character;
                 text.Append(character);
+            }
+            else if (character is 'H' or 'h' && HollerithConstant.TryReadCount(source, index, ' ', isData) is { } count)
+            {
+                if (index + count >= source.Length)
+                {
+                    throw new FortranSyntaxException(statement.Line, $"A Hollerith constant of {count} characters has fewer after its H.");
+                }
+
+                // The count was written as digits already; they are the
+                // last of the text, and the constant takes their place.
+                var digits = text.Length;
+                while (digits > 0 && char.IsAsciiDigit(text[digits - 1]))
+                {
+                    digits--;
+                }
+
+                text.Length = digits;
+                hollerith.Add(digits);
+                text.Append(HollerithConstant.ToCharacterConstant(source.AsSpan(index + 1, count)));
+                index += count;
             }
             else if (character is not (' ' or '\t'))
             {

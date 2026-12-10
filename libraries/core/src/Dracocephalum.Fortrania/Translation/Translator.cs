@@ -844,13 +844,24 @@ public static partial class Translator
             try
             {
                 using var reader = new StreamReader(file);
-                foreach (var unit in SourceParser.Parse(FixedFormReader.Read(reader)).Units)
+                foreach (var unit in SourceParser.Parse(ReadLines(reader, file)).Units)
                 {
                     var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name));
                     TypeChecker.Check(table);
                     var summary = UnitSummarizer.Summarize(table);
                     if (variant is null)
                     {
+                        // A name two files define is said with both
+                        // files, and the rest of this one is still read.
+                        if (FindDefinedBefore(source, summary) is { } twice)
+                        {
+                            Error(
+                                $"{twice.Entry.Name} is defined here and in {twice.Unit.File}, line {twice.Other.Line}; a library has one procedure of a name.",
+                                file,
+                                twice.Entry.Line);
+                            continue;
+                        }
+
                         source.Catalogue.Add(summary);
                     }
 
@@ -861,6 +872,53 @@ public static partial class Translator
             {
                 Error(exception.Message, file);
             }
+        }
+
+        // The statements of a file. A carriage return that ended no line
+        // was taken out of it, which is right for one left in a line by
+        // accident and wrong for a part of the file whose lines end with
+        // them where the rest's do not, so it is said.
+        private FixedFormSource ReadLines(TextReader reader, string file)
+        {
+            var lines = FixedFormReader.Read(reader);
+            if (lines.StrayCarriageReturns > 0)
+            {
+                Warning(
+                    $"A carriage return that ends no line was taken out, {lines.StrayCarriageReturns} in all: the lines of the file end otherwise.",
+                    file,
+                    lines.FirstStrayLine);
+            }
+
+            // What stands past column 72 is not read, which is the
+            // form's rule and the number of a card where there is one;
+            // a statement typed too long is cut the same, and silently.
+            if (lines.CutLines > 0)
+            {
+                Warning(
+                    $"A statement goes on past column 72, where nothing is read, in {lines.CutLines} lines of the file.",
+                    file,
+                    lines.FirstCutLine);
+            }
+
+            return lines;
+        }
+
+        // The entry point of a unit that a unit read before it in the
+        // same source has too, with that unit and its entry point.
+        private static (ProcedureInterface Entry, Unit Unit, ProcedureInterface Other)? FindDefinedBefore(Source source, UnitSummary summary)
+        {
+            foreach (var entry in summary.EntryPoints)
+            {
+                foreach (var unit in source.Units.Where(unit => unit.Variant is null))
+                {
+                    if (unit.Summary.EntryPoints.FirstOrDefault(other => other.Name == entry.Name) is { } other)
+                    {
+                        return (entry, unit, other);
+                    }
+                }
+            }
+
+            return null;
         }
 
         // An include file is looked for beside the file that includes it,
@@ -883,7 +941,7 @@ public static partial class Translator
                 {
                     NoteRead(path);
                     using var reader = new StreamReader(path);
-                    return _includes[path] = SourceParser.ParseInclude(FixedFormReader.Read(reader));
+                    return _includes[path] = SourceParser.ParseInclude(ReadLines(reader, path));
                 }
             }
 

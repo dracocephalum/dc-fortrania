@@ -30,6 +30,98 @@ standards do. It would lex the reference sources, which are written with
 blanks in the conventional places, but it would not be FORTRAN 77, and the
 translator is meant to be general.
 
+## A Hollerith constant is a character constant that a number may take
+
+`4HABCD` is a count, an `H`, and so many characters that are text whatever
+they are. FORTRAN 77 keeps it in a format and names it elsewhere only as
+what the standard before it had; the libraries of that time still pass
+one to a routine and give one as a value in `DATA`.
+
+**Nothing marks where one begins.** `4HABCD` is spelled as the end of
+`REAL*4 HABCD` is. So one is taken only where a constant may stand and a
+name may not go on: after an opening parenthesis, a comma, a slash, an
+equals sign or an operator written between periods, and after the
+asterisk of a repeat count in a `DATA` statement alone. `HollerithConstant`
+has the rule, for the reader of lines, which must not take a mark among
+the characters for the start of a comment or of a constant, and for the
+lexer.
+
+**The lexer writes it as a character constant** of its characters, and
+gives it a token of its own kind. From there on it is a character
+constant, with one thing more it may do: where a number is wanted, it is
+its characters as they lie in memory.
+
+- **Given to a number, in `DATA` or by an assignment**, it is that
+  number: its characters from the left, blanks after them up to the size
+  of what takes them, and no more characters than that size. The
+  translator works the number out and writes it as a number.
+- **Passed to a procedure that takes a number or an array of numbers**,
+  it is the address of its characters and no length, with blanks after
+  them up to a whole number of eight bytes, since the procedure reads
+  numbers.
+- **Passed to a procedure that takes text, or to one the translation
+  does not have**, it is passed as a character constant is, with its
+  count as its length.
+- **Compared with a number it is refused**, as the reference compiler
+  refuses it, and so is a character constant given to a number, which is
+  not this.
+
+All of it is what the reference compiler was seen to do, and Intel's
+beside it. `VARIANCES.md` has the two places where the reference
+compiler's answer is whatever lay in memory.
+
+## How a file ends its lines is told from the file
+
+A line feed ends a line, with a carriage return before it or without. A
+carriage return on its own ended lines on systems of long ago, and is
+also what a conversion or an editor leaves in the middle of a line by
+accident. One file of a library counted has one, inside a comment.
+
+**The file is counted before it is cut**, in `SourceLines`: the carriage
+returns on their own, and the line feeds.
+
+- **As many of the first as of the second, or more**: they are the
+  file's line ends, and each ends a line as a line feed does.
+- **Fewer**: they are strays. Each is taken out as though it were not
+  there, ending nothing and filling no column, which is what the
+  reference compiler does with one wherever it stands.
+
+**What was taken out is said**, a warning with the count and the first
+line. The second rule reads one file wrongly: a part from a system of
+long ago set into a file that is not, whose lines then run together, and
+in the fixed form what runs past column 72 is not read. The warning is
+what tells whoever has such a file. A setting that says which rule a
+file is read by is planned for the day one is met.
+
+**A statement typed past column 72 is said too.** Nothing past that
+column is read, which is the rule of the form: columns 73 to 80 were the
+number of a card in its deck. A statement that was typed too long is cut
+the same way, silently, and then means something else or nothing. So what
+a line of a statement has past column 72 is looked at, and a warning says
+how many lines of the file have something there that is no number of a
+card. The file is counted first, as it is for how its lines end:
+
+- **Most lines of statements have something in columns 73 to 80**: the
+  file is a deck of cards, and nothing there is warned of, whatever it
+  is. Decks were numbered, or carried the name of the routine on every
+  card, or the mark of a revision, and no rule tells all of those from
+  the end of a statement by their look.
+- **No more than half have**: every such line is counted. Nothing tells
+  the number of one card from a statement typed too long, and what is
+  not known is said.
+- **Past column 80** nothing is the number of a card, in either.
+
+A line that ends in a comment is not counted, since what is cut is the
+comment's, and comment lines are not looked at. The number of a card
+begins at column 73 with no blank before it, so a blank there tells
+nothing: the validation suite has 72,323 such lines and the warning says
+nothing of them.
+
+**A name two files define is said with both files**, and each such name
+of a run, where the first alone was said before and without the other
+file. A library that comes as two sets of files, each with the helpers
+of the other, is given as one set.
+
 ## What a name means is kept per program unit, not per use
 
 In FORTRAN 77 a name stands for one thing throughout a program unit: a

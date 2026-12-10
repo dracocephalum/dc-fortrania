@@ -68,9 +68,10 @@ the reference sources happen never to use.
   format writes and reads is set against the reference compiler by
   cases that are made: `DESIGN.md`, *Formats are set against the
   reference compiler by cases that are made*.
-- **Hollerith constants outside a format**, which one of the libraries
-  counted passes to its error routine, **tab-form source**, and the
-  smaller refusals the translator lists.
+- **Hollerith constants outside a format are translated**, in `DATA`,
+  in an assignment and as an argument, and with them every library of
+  FORTRAN 77 that was counted is translated whole.
+- **Tab-form source**, and the smaller refusals the translator lists.
 - **A setting that has a unit reached again throw**, as the reference
   compiler has one. A unit that calls itself is refused already.
 - **Storage of two gigabytes or more in a program unit.**
