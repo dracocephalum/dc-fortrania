@@ -23,8 +23,9 @@ internal sealed record FixedFormSource(
     /// <summary>
     /// Gets how many lines of statements have something past column 72
     /// that looks cut off from the statement, and not like the number of
-    /// a card: it goes past column 80, or is not letters, digits and
-    /// blanks that end with a digit. It is not read.
+    /// a card: it goes past column 80, or, in a file where few lines have
+    /// anything there, is not letters, digits and blanks that end with a
+    /// digit. It is not read.
     /// </summary>
     public int CutLines { get; init; }
 

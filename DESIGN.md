@@ -99,9 +99,19 @@ number of a card in its deck. A statement that was typed too long is cut
 the same way, silently, and then means something else or nothing. So what
 a line of a statement has past column 72 is looked at, and a warning says
 how many lines of the file have something there that is no number of a
-card: something that goes past column 80, or is not letters, digits and
-blanks that end with a digit. A line that ends in a comment is not
-counted, since what is cut is the comment's. The number of a card
+card. The file is counted first, as it is for how its lines end:
+
+- **Most lines of statements have something in columns 73 to 80**: the
+  file is a deck of cards, and nothing there is warned of, whatever it
+  looks like. Decks were numbered, or carried the name of the routine on
+  every card, or the mark of a revision.
+- **Few have**: each is looked at, and one that is not letters, digits
+  and blanks that end with a digit is taken for the end of a statement
+  typed too long.
+- **Past column 80** nothing is the number of a card, in either.
+
+A line that ends in a comment is not counted, since what is cut is the
+comment's, and comment lines are not looked at. The number of a card
 begins at column 73 with no blank before it, so a blank there tells
 nothing: the validation suite has 72,323 such lines and the warning says
 nothing of them.

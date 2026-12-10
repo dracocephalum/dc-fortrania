@@ -156,6 +156,26 @@ public class FixedFormReaderTests
         source.FirstCutLine.ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData("DGEFA", "DGEFA", "DGEFA", 0, 0)]
+    [InlineData("MOD3 *", "", "REV A.", 0, 0)]
+    [InlineData("", "", "+ MORE", 1, 3)]
+    [InlineData("+ MORE", "", "", 1, 1)]
+    [InlineData("DGEFA", "DGEFA   AND MORE", "DGEFA", 1, 2)]
+    public void Read_WhenLinesHaveSomethingInTheColumnsOfACardsNumber_ShouldTakeTheFileForADeckWhereMostHave(
+        string first, string second, string third, int expected, int expectedLine)
+    {
+        // Arrange: three lines of statements, each filled to column 72.
+        static string Line(string text, string past) => text.PadRight(72) + past;
+
+        // Act
+        var source = Read(Line("      SUBROUTINE S", first), Line("      X = 1", second), Line("      END", third));
+
+        // Assert
+        source.CutLines.ShouldBe(expected);
+        source.FirstCutLine.ShouldBe(expectedLine);
+    }
+
     [Fact]
     public void Read_WhenCharacterConstantIsContinued_ShouldPadTheShortLineToColumn72()
     {

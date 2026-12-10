@@ -39,8 +39,12 @@ internal static class FixedFormReader
         var pendingComments = new List<string>();
         Builder? current = null;
         var lineNumber = 0;
-        var cutLines = 0;
-        var firstCutLine = 0;
+        var statementLines = 0;
+        var numbered = 0;
+        var unlikeNumbers = 0;
+        var firstUnlikeNumber = 0;
+        var pastLastColumn = 0;
+        var firstPastLastColumn = 0;
 
         // The whole file is read before its first line is cut, since how
         // its lines end is told from all of it.
@@ -90,6 +94,18 @@ internal static class FixedFormReader
             statements.Add(current.Build());
         }
 
+        // Where most lines of statements have something in the columns
+        // of a card's number, the file is a deck of cards, whatever the
+        // numbers look like: a name alone, the mark of a revision. Where
+        // few have, those few are looked at each, and one that does not
+        // look like a number is taken for the end of a statement typed
+        // too long. Past the last column of a card nothing is a number.
+        var isDeck = numbered * 2 > statementLines;
+        var cutLines = pastLastColumn + (isDeck ? 0 : unlikeNumbers);
+        var firstCutLine = isDeck || firstUnlikeNumber == 0
+            ? firstPastLastColumn
+            : firstPastLastColumn == 0 ? firstUnlikeNumber : Math.Min(firstUnlikeNumber, firstPastLastColumn);
+
         return new FixedFormSource(statements, pendingComments)
         {
             CutLines = cutLines,
@@ -98,36 +114,58 @@ internal static class FixedFormReader
             FirstStrayLine = lines.FirstStrayLine,
         };
 
-        void NoteCut(bool isCut)
+        void NoteCut(PastColumn72 past)
         {
-            if (isCut && cutLines++ == 0)
+            statementLines++;
+            switch (past)
             {
-                firstCutLine = lineNumber;
+                case PastColumn72.CardNumber:
+                    numbered++;
+                    break;
+                case PastColumn72.UnlikeANumber:
+                    numbered++;
+                    if (unlikeNumbers++ == 0)
+                    {
+                        firstUnlikeNumber = lineNumber;
+                    }
+
+                    break;
+                case PastColumn72.PastLastColumn:
+                    if (pastLastColumn++ == 0)
+                    {
+                        firstPastLastColumn = lineNumber;
+                    }
+
+                    break;
             }
         }
     }
 
-    // Whether what a line has past column 72 looks like a part of its
-    // statement and not like the number of a card. The number of a card
-    // ends by column 80, is letters, digits and blanks, and ends with a
-    // digit; it begins at column 73 with no blank before it, so a blank
-    // there tells nothing. What stands there is not read either way.
-    private static bool IsCut(string line)
+    // What a line has past column 72, where nothing is read. The number
+    // of a card ends by column 80, and where it looks like one it is
+    // letters, digits and blanks that end with a digit; it begins at
+    // column 73 with no blank before it, so a blank there tells nothing.
+    private static PastColumn72 Classify(string line)
     {
         if (line.Length <= FixedFormLine.LastSignificantColumn)
         {
-            return false;
+            return PastColumn72.Nothing;
         }
 
         var past = line.AsSpan(FixedFormLine.LastSignificantColumn).TrimEnd();
         if (past.IsEmpty)
         {
-            return false;
+            return PastColumn72.Nothing;
         }
 
-        return past.Length > LastCardColumn - FixedFormLine.LastSignificantColumn
-            || !char.IsAsciiDigit(past[^1])
-            || past.ContainsAnyExcept(CardNumberCharacters);
+        if (past.Length > LastCardColumn - FixedFormLine.LastSignificantColumn)
+        {
+            return PastColumn72.PastLastColumn;
+        }
+
+        return char.IsAsciiDigit(past[^1]) && !past.ContainsAnyExcept(CardNumberCharacters)
+            ? PastColumn72.CardNumber
+            : PastColumn72.UnlikeANumber;
     }
 
     private static int? ParseLabel(string line, int lineNumber)
@@ -151,6 +189,22 @@ internal static class FixedFormReader
         }
 
         return label;
+    }
+
+    /// <summary>What a line of a statement has past column 72.</summary>
+    private enum PastColumn72
+    {
+        /// <summary>Nothing, or the end of a comment.</summary>
+        Nothing,
+
+        /// <summary>What looks like the number of a card.</summary>
+        CardNumber,
+
+        /// <summary>Something that ends by column 80 and does not look like a number.</summary>
+        UnlikeANumber,
+
+        /// <summary>Something that goes past column 80.</summary>
+        PastLastColumn,
     }
 
     /// <summary>The statement being assembled from an initial line and its continuation lines.</summary>
@@ -179,15 +233,15 @@ internal static class FixedFormReader
 
         public List<string> InteriorComments { get; } = [];
 
-        // Adds a line to the statement, and tells whether what the line
-        // has past column 72 looks cut off from it. A line that ends in
-        // a comment does not: what is cut is the comment's.
-        public bool Append(string line)
+        // Adds a line to the statement, and tells what the line has past
+        // column 72. A line that ends in a comment has nothing there
+        // that matters: what is cut is the comment's.
+        public PastColumn72 Append(string line)
         {
             var significant = line.AsSpan(0, Math.Min(line.Length, FixedFormLine.LastSignificantColumn));
             if (significant.Length <= StatementFieldIndex)
             {
-                return false;
+                return PastColumn72.Nothing;
             }
 
             var endsInComment = false;
@@ -257,7 +311,7 @@ internal static class FixedFormReader
                 _text.Append(' ', FixedFormLine.LastSignificantColumn - significant.Length);
             }
 
-            return !endsInComment && IsCut(line);
+            return endsInComment ? PastColumn72.Nothing : Classify(line);
         }
 
         public FixedFormStatement Build()
