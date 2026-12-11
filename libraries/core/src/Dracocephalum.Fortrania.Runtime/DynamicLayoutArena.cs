@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: Apache-2.0
+// Part of the Fortrania runtime, which code translated from FORTRAN 77 calls.
+
+#nullable enable
+
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+
+namespace Dracocephalum.Fortrania.Runtime;
+
+/// <summary>
+/// The native memory of a context that procedures take their working
+/// buffers from where a call needs buffers of its own: a procedure that
+/// may be running twice at once, one that calls itself or is come back to
+/// by those it calls, cannot have the one place in the
+/// <see cref="BufferArena"/> that others have. Each call takes a frame as
+/// it is entered and lets go of it as it returns.
+/// </summary>
+/// <remarks>
+/// <para>
+/// It is a stack, as the thread's is, and not of one piece. Frames are
+/// taken one after another from a chunk of the context's heap, and a
+/// frame that does not fit what is left of the chunk begins the next,
+/// which is taken from the heap then. A chunk never moves and no frame
+/// lies in two, so an address into a frame is good until the frame is
+/// let go of, and a procedure sees ordinary memory. Calls end in the
+/// reverse of the order they began in, so letting go is setting the
+/// arena back to where it stood: <see cref="GetMark"/> on the way in,
+/// <see cref="Release"/> on the way out.
+/// </para>
+/// <para>
+/// Chunks are powers of two, from <see cref="SmallestChunkBytes"/> to
+/// <see cref="LargestChunkBytes"/>, each twice the one before. A frame
+/// larger than the largest has a chunk of its own size. A chunk that no
+/// frame is in any more is given back to the heap at once, but for one
+/// kept above the chunk in use: without it, a loop whose calls cross
+/// from one chunk into the next would take and give back a chunk at
+/// every turn. When no frame is left the arena keeps its first chunk
+/// and nothing else, and one that was never used holds nothing.
+/// </para>
+/// <para>
+/// A frame is not cleared: what a procedure finds in a buffer it has not
+/// stored to is what the language calls undefined. A context, and so its
+/// arena, is used by one thread at a time.
+/// </para>
+/// </remarks>
+#if FORTRANIA_RUNTIME_INTERNAL
+internal
+#else
+public
+#endif
+sealed unsafe class DynamicLayoutArena : IDisposable
+{
+    /// <summary>The bytes of the smallest chunk, which is the first unless a frame asks for more.</summary>
+    public const int SmallestChunkBytes = 64 * 1024;
+
+    /// <summary>The bytes of the largest chunk frames share; a frame larger than this has a chunk of its own.</summary>
+    public const int LargestChunkBytes = 1024 * 1024;
+
+    // Buffers hold numbers of every kind; a line of cache is the most any
+    // of them, or a vector over them, asks for.
+    private const int Alignment = 64;
+
+    private readonly FortranHeapContext _heap;
+
+    // The chunks, the first at the bottom, each with its size.
+    private readonly List<(nint Address, long Bytes)> _chunks = [];
+
+    // The chunk frames are being taken from: which it is, where it lies,
+    // how large it is, and how much of it is taken.
+    private int _current;
+    private byte* _base;
+    private long _limit;
+    private long _top;
+    private bool _isDisposed;
+
+    // The size the first chunk is made at least, which is what the arena
+    // keeps while no frame is taken.
+    private long _heldWhenEmpty = SmallestChunkBytes;
+
+    internal DynamicLayoutArena(FortranHeapContext heap) => _heap = heap;
+
+    /// <summary>Gets a value indicating whether no frame is taken: no procedure that takes one is running.</summary>
+    public bool IsEmpty => _current == 0 && _top == 0;
+
+    /// <summary>Gets the bytes of the chunks the arena holds, in use or kept.</summary>
+    public long HeldBytes { get; private set; }
+
+    /// <summary>Gets how many chunks the arena holds.</summary>
+    public int ChunkCount => _chunks.Count;
+
+    /// <summary>
+    /// Gets the bytes the arena keeps while no frame is taken, once one
+    /// was: the size of its first chunk. It is what the libraries of the
+    /// context said their calls need, a power of two from
+    /// <see cref="SmallestChunkBytes"/> to <see cref="LargestChunkBytes"/>.
+    /// </summary>
+    public long HeldWhenEmptyBytes => _heldWhenEmpty;
+
+    /// <summary>
+    /// Raises what the arena keeps while no frame is taken, for a library
+    /// whose calls need more than those before it. Nothing is taken or
+    /// given back for it then: a first chunk smaller than this is given
+    /// back when no frame is left in it, and the next is made this large.
+    /// </summary>
+    /// <param name="bytes">What the calls of a library are likely to need together; more than <see cref="LargestChunkBytes"/> is taken for that.</param>
+    internal void Hold(long bytes) =>
+        _heldWhenEmpty = Math.Max(_heldWhenEmpty, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Clamp(bytes, SmallestChunkBytes, LargestChunkBytes)));
+
+    /// <summary>Says where the arena stands, for <see cref="Release"/> to set it back to.</summary>
+    /// <returns>The mark.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public FrameMark GetMark() => new(_current, _top);
+
+    /// <summary>Takes a frame.</summary>
+    /// <param name="bytes">How many bytes the call needs.</param>
+    /// <returns>The address of the frame, a multiple of 64, which is good until the arena is set back past it.</returns>
+    /// <exception cref="ObjectDisposedException">The context has been disposed.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public byte* Take(long bytes)
+    {
+        // What is left is compared with what is asked, and not the end of
+        // the frame with the end of the chunk: a count too large to add
+        // is then too large, and not a small number.
+        var start = (_top + (Alignment - 1)) & -Alignment;
+        if (bytes >= 0 && bytes <= _limit - start)
+        {
+            _top = start + bytes;
+            return _base + start;
+        }
+
+        return TakeFromNextChunk(bytes);
+    }
+
+    /// <summary>Lets go of every frame taken since a mark, and gives back to the heap the chunks nothing is in any more, but for one.</summary>
+    /// <param name="mark">Where the arena stood, as <see cref="GetMark"/> said.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void Release(FrameMark mark)
+    {
+        // Back to where no frame is left, the chunks kept are looked at
+        // too, which is no part of a call that returns into another.
+        if (mark.Chunk == _current && mark.Top != 0)
+        {
+            _top = mark.Top;
+            return;
+        }
+
+        ReleaseChunks(mark);
+    }
+
+    /// <summary>Lets go of every frame, as a call that found the arena empty does however it ends.</summary>
+    public void Clear() => Release(default);
+
+    /// <summary>Gives every chunk back. No address into the arena may be used afterwards.</summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        FreeFrom(0);
+        Enter(0, 0);
+    }
+
+    private byte* TakeFromNextChunk(long bytes)
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
+
+        // The chunk kept above the one in use serves if the frame fits it.
+        // A first chunk no frame is in is the same case: nothing was taken
+        // of it, and what does not fit it replaces it.
+        var next = _chunks.Count == 0 || (_current == 0 && _top == 0) ? 0 : _current + 1;
+        if (next < _chunks.Count && _chunks[next].Bytes < bytes)
+        {
+            FreeFrom(next);
+        }
+
+        if (next == _chunks.Count)
+        {
+            var size = ChooseChunkBytes(bytes, next == 0 ? _heldWhenEmpty / 2 : _chunks[next - 1].Bytes);
+            _chunks.Add(((nint)_heap.AllocateBlock(FortranHeapUsage.CallFrames, size, Alignment, zeroed: false), size));
+            HeldBytes += size;
+        }
+
+        Enter(next, bytes);
+        return _base;
+    }
+
+    // A chunk for a frame: of the frame's own size where that is more than
+    // chunks are, and otherwise a power of two that holds it, twice the
+    // chunk before at least and the largest at most.
+    private static long ChooseChunkBytes(long bytes, long before)
+    {
+        if (bytes > LargestChunkBytes)
+        {
+            return (bytes + (Alignment - 1)) & -Alignment;
+        }
+
+        var doubled = Math.Min(Math.Max(before * 2, SmallestChunkBytes), LargestChunkBytes);
+        return Math.Max(doubled, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Max(bytes, 1)));
+    }
+
+    private void ReleaseChunks(FrameMark mark)
+    {
+        // One chunk is kept above the one gone back to, while a frame is
+        // left; with none left the first chunk alone is kept, and not
+        // even that where it was made for one frame larger than chunks
+        // are, or is smaller than what is to be kept now, so that the
+        // next is made that large.
+        var isEmpty = mark.Chunk == 0 && mark.Top == 0;
+        var kept = isEmpty ? 1 : mark.Chunk + 2;
+        if (isEmpty && _chunks.Count > 0 && (_chunks[0].Bytes > LargestChunkBytes || _chunks[0].Bytes < _heldWhenEmpty))
+        {
+            kept = 0;
+        }
+
+        FreeFrom(kept);
+        Enter(mark.Chunk, mark.Top);
+    }
+
+    private void FreeFrom(int first)
+    {
+        for (var index = _chunks.Count - 1; index >= first; index--)
+        {
+            HeldBytes -= _chunks[index].Bytes;
+            _heap.FreeBlock((byte*)_chunks[index].Address);
+            _chunks.RemoveAt(index);
+        }
+    }
+
+    private void Enter(int chunk, long top)
+    {
+        _current = chunk;
+        _top = top;
+        if (chunk < _chunks.Count)
+        {
+            _base = (byte*)_chunks[chunk].Address;
+            _limit = _chunks[chunk].Bytes;
+        }
+        else
+        {
+            _base = null;
+            _limit = 0;
+        }
+    }
+}
