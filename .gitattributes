@@ -116,6 +116,11 @@
 # records the hash of each (agentics/rules/dependencies.md)
 licenses/** -text
 
+# A validation suite kept as its publisher has it, byte for byte: the
+# README beside each says where it is from and what was altered.
+tools/conformance/src/Dracocephalum.Fortrania.Conformance/Suites/**/*.FOR -text
+tools/conformance/src/Dracocephalum.Fortrania.Conformance/Suites/**/*.DAT -text
+
 # Exclude files from exporting
 .gitattributes export-ignore
 .gitignore     export-ignore

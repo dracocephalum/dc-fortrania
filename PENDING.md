@@ -1405,6 +1405,17 @@ and ship. What is known before starting:
 - .NET's `char` is 16 bits on every platform, and `wchar_t` is 32 bits
   outside Windows, so this serves no `wchar_t` caller there.
 
+**Characters outside ASCII in a constant, in the ordinary variant**, are
+refused today, in a character constant and in a Hollerith one. A thought
+and no plan: text is written into a translation as bytes of UTF-8
+already, so a constant could hold any character. What is not settled is
+the count. The count of a Hollerith constant, and the length of a
+character one, are of characters as written, and what a number or a
+variable holds is bytes; with such a character the two differ, and a
+constant cut to the size of a number may be cut inside a character. It
+would be cut by bytes, the warning would say so, and the comment beside
+it would give the bytes that are left.
+
 ## Conformance tests against a reference compiler
 
 The reference sources do not use all of FORTRAN 77, so their regression
@@ -1455,16 +1466,15 @@ reference compiler, in three programs, and the same four fail here.
     hand is a `.tar.bz2` from a server of files, neither of which the
     fetcher takes; an address that serves it as one of the archives it
     does take is to be found.
-  - **The institute's own copy of the suite** is no longer where it
-    was published, and a copy of that address kept by an archive of
-    the web has it: `fcvs21.tar.Z`, 1,423,425 bytes, 192 programs and
-    nine files of data, with the Hollerith strings of its `FORMAT`
-    statements as they were written and the number of each card in
-    columns 73 to 80. As archived, each file begins with a `PROGRAM`
-    line that was put before it, and 40 of them have their own as
-    well, which the reference compiler refuses; with those two lines
-    dropped from the 40 it is run as the other copy is. The archive is
-    of a format the fetcher does not take.
+  - **The institute's own copy of the suite is kept with the tool**,
+    under `Suites/fcvs21` in its project, with a README that has where
+    it is from, the institute's statement on its use and what was
+    altered: two lines taken off 40 of its programs, which no compiler
+    takes as they were archived. Left: **the tool fetching the archive
+    it came from and showing that the copy kept is that archive and
+    the one alteration**, which wants the format of the archive read,
+    `.tar.Z`, as the fetcher of sources is to read it for the
+    toolkit's own packages.
   - **A workflow started by hand**, for the systems other than the one
     it was run on, and not one that runs for every change.
   - **The cases of formats made by the tool**: a second command, for

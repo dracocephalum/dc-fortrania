@@ -32,6 +32,10 @@ is the translator and the runtime as they are in the tree.
 
     dotnet run --project src/Dracocephalum.Fortrania.Conformance -- suite --sources <folder> --work <folder>
 
+For the suite kept with the tool:
+
+    dotnet run --project src/Dracocephalum.Fortrania.Conformance -- suite --sources src/Dracocephalum.Fortrania.Conformance/Suites/fcvs21 --pattern "*.FOR" --work <folder>
+
 It needs the reference compiler, gfortran, on the path, or named with
 `--compiler`. The folder given as `--work` is emptied and filled again.
 A run of the validation suite named below takes a few minutes.
@@ -47,19 +51,23 @@ own tests, which start no program.
 
 ## Configuration
 
-None beside the command line. No suite is kept in this repository: a
-suite is fetched by whoever runs the tool and given as a folder.
+None beside the command line. A suite is given as a folder: one kept
+with the tool, under `Suites` in its project, or any other.
 
 ## Notes
 
-- **The suite it was written for** is the FORTRAN 77 validation suite of
-  the United States' standards institute, version 2.1, 192 programs, in
-  the copy that was altered a little so that compilers of Fortran 95 take
-  it: one `FORMAT` statement made to conform, and the Hollerith strings
-  in `FORMAT` statements written between apostrophes. So that copy does
-  not test `H` in a format. The institute's own copy is to be found and
-  run beside it: `PENDING.md` at the root, *Conformance tests against a
-  reference compiler*.
+- **The suite kept with it** is the FORTRAN 77 validation suite of the
+  United States' standards institute, version 2.1, 192 programs and
+  nine files of data, as the institute published it but for two lines
+  taken off 40 of the programs. `Suites/fcvs21/README.md` in the project
+  has where it is from, the institute's statement on its use, and what
+  was altered. It is not this repository's work and not under its
+  licence.
+- **Another copy of that suite is about**, altered so that compilers of
+  Fortran 95 take it: one `FORMAT` statement made to conform, and the
+  Hollerith strings in `FORMAT` statements written between apostrophes,
+  so that it does not test `H` in a format. The tool was first run on
+  that one, and both print the same.
 - **A program that waits for a keyboard** it was given nothing for is
   stopped after `--timeout` seconds, on either side, and counted as
   differing.
