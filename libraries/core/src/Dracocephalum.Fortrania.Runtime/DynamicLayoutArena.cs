@@ -89,9 +89,8 @@ sealed unsafe class DynamicLayoutArena : IDisposable
 
     internal DynamicLayoutArena(FortranHeapContext heap) => _heap = heap;
 
-    // Where the context keeps local buffers, which says of a buffer sized
-    // as a call begins whether it may be on the stack.
-    internal LocalBufferPlacement Chosen { get; init; }
+    // Where the context keeps the buffers sized as a call begins.
+    internal BufferPlacement Chosen { get; init; }
 
     /// <summary>
     /// Says whether a buffer whose size a call has just worked out is to
@@ -107,9 +106,9 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryTakeFromStack(long bytes, ref long stackLeft)
     {
-        if (Chosen != LocalBufferPlacement.Balanced)
+        if (Chosen != BufferPlacement.Balanced)
         {
-            return Chosen == LocalBufferPlacement.Stack;
+            return Chosen == BufferPlacement.Stack;
         }
 
         if (bytes > stackLeft)
@@ -120,6 +119,13 @@ sealed unsafe class DynamicLayoutArena : IDisposable
         stackLeft -= bytes;
         return true;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the context keeps every buffer
+    /// sized as a call begins on the stack, so that a procedure which has
+    /// nothing else to take a frame for takes none.
+    /// </summary>
+    public bool IsStackOnly => Chosen == BufferPlacement.Stack;
 
     /// <summary>Gets a value indicating whether no frame is taken: no procedure that takes one is running.</summary>
     public bool IsEmpty => _current == 0 && _top == 0;

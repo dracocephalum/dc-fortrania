@@ -1111,7 +1111,8 @@ place in the arena cannot.
   procedure entered after the change takes its buffers from the new copy,
   and those running finish in the old. It is all done when a library is
   made and when a copy opens or closes, and nothing of it on a call.
-- **The setting has three values**, `LocalBufferPlacement`: the stack
+- **The setting has three values**, `LocalBufferPlacement`, of the type
+  `BufferPlacement`: the stack
   for everything, the arena for everything, and between them the one a
   context has unless it is told otherwise, balanced, which is the stack
   for what is small and the arena for what is too large for it. What
@@ -1382,11 +1383,26 @@ such a routine ends by a fault as the translation did. So a call has
 - **Both numbers are the translation's**, and what is left of the page
   is written into the code for the buffers sized as the call begins;
   the context says only where it keeps buffers.
-- **A context that chose the stack for everything keeps it**, for all
-  of them and however large, as it was asked. One that chose the arenas
-  has nothing but scalars on the stack: such arrays are frames whatever
-  their size, and so are the buffers that fit the stack of a procedure
-  that has no place, which the region says, `SmallSource`.
+- **A context chooses for the buffers sized as a call begins apart
+  from the others**, `AutomaticBufferPlacement`, with the same three
+  values and balanced unless it is told otherwise. The stack keeps all
+  of them there and however large, as it was asked; the arenas has
+  every one a frame whatever its size. It does not follow
+  `LocalBufferPlacement`, so the stack for what has a known size and
+  frames for what has not is to be had, which is what one of the
+  reference compilers does, and a context that is to keep everything
+  on the stack, or nothing but scalars, sets both. More kinds of
+  buffer sized as a program runs come with the array language, a
+  function's array for a result and what an expression of arrays is
+  worked out in, and are this setting's.
+- **What is left of the page does not know what the context chose for
+  the others.** It is the translation's number, the page less the
+  buffers of a known size that were counted, also where those are in
+  the arena and took nothing of the stack: the array then has a little
+  less of it than it could.
+- **A context that chose the arenas for the buffers of a known size**
+  has those that fit the stack of a procedure without a place in a
+  frame too, which the region says, `SmallSource`.
 
 **A translation says how much stack each procedure can take.** The emitter
 counts what each method takes with `stackalloc` and which procedures it

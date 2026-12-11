@@ -1196,7 +1196,7 @@ copy of the arena of its own. Left to do:
   test, no entry and no opener, and registers its project for that mode.
   The context already refuses a library translated for the other mode
   than it asks for; nothing yet makes such a library, the translator
-  writing `LocalBufferPlacement.Balanced` always. Since cores, a call inside a
+  writing `BufferPlacement.Balanced` always. Since cores, a call inside a
   project makes one test, so what fixing saves is that test, under a
   nanosecond on a method that does nothing and nothing measured on one that
   works. Measured again since: a method that takes 64 bytes from the

@@ -199,7 +199,7 @@ internal sealed class CSharpEmitter
             var refersTo = string.Join(", ", region.RefersTo.Select(name => $"\"{name}\""));
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"{LocalBuffersPass.RegionField} = context.StaticLayoutArena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], LocalBufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
+                $"{LocalBuffersPass.RegionField} = context.StaticLayoutArena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], BufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
             if (region.Frames.Count > 0)
             {
                 // What its calls that take a frame need, for the context to

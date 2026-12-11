@@ -128,12 +128,25 @@ sealed class FortranContextOptions
 
     /// <summary>
     /// Gets or sets where the program's procedures keep their working
-    /// buffers. Left as it is, each library keeps them where it was
-    /// translated to, and one that serves both on the stack. A library
-    /// translated for one place alone refuses a context that asks for the
-    /// other.
+    /// buffers of a size known when translating. Left as it is, each
+    /// library keeps them where it was translated to, and one that serves
+    /// both on the stack. A library translated for one place alone refuses
+    /// a context that asks for the other. It says nothing of the buffers
+    /// sized as a call begins: <see cref="AutomaticBufferPlacement"/>.
     /// </summary>
-    public LocalBufferPlacement LocalBufferPlacement { get; set; }
+    public BufferPlacement LocalBufferPlacement { get; set; }
+
+    /// <summary>
+    /// Gets or sets where the program's procedures keep the buffers whose
+    /// size a call works out as it begins: a local array sized by an
+    /// argument. Left as it is, one that fits what the call may still
+    /// take of the stack is there and the others in the context's arena
+    /// of frames. It is set apart from
+    /// <see cref="LocalBufferPlacement"/> and does not follow it: a
+    /// context that is to keep everything on the stack, or nothing, sets
+    /// both.
+    /// </summary>
+    public BufferPlacement AutomaticBufferPlacement { get; set; }
 
     /// <summary>
     /// Gets or sets how many calls through a procedure argument may run one

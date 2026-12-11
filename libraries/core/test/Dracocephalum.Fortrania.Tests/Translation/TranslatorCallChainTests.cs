@@ -237,7 +237,7 @@ public sealed class TranslatorCallChainTests : IDisposable
             public static string[] Run()
             {
                 var results = new System.Collections.Generic.List<string>();
-                foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Stack, LocalBufferPlacement.Arena })
+                foreach (var placement in new[] { BufferPlacement.Balanced, BufferPlacement.Stack, BufferPlacement.Arena })
                 {
                     using var output = new System.IO.StringWriter();
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));

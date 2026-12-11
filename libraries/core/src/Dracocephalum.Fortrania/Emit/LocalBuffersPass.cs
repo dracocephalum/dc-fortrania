@@ -96,7 +96,7 @@ internal static class LocalBuffersPass
                     // A place for what has a size, and frames for what has
                     // none until the call begins: the core lets go of the
                     // frames its body takes.
-                    members.Add(MakeFrameEnterMethod(core, ToBodyName(method.Name), ToGuardName(method.Name), "LargeSource"));
+                    members.Add(MakeFrameEnterMethod(core, ToBodyName(method.Name), ToGuardName(method.Name), FrameArena + ".IsStackOnly"));
                     members.Add(core with { Name = ToBodyName(method.Name), Comments = [new TreeStatement.Comment($"What {method.Name} does, reached from its core, which lets go of the frames it takes.")] });
                     members.Add(MakeFrameGuard(core, ToGuardName(method.Name), ToBodyName(method.Name)));
                 }
@@ -113,7 +113,7 @@ internal static class LocalBuffersPass
                 // for the stack or of a size the call learns as it
                 // begins, and for the rest too in a context that keeps
                 // nothing on the stack.
-                members.Add(MakeFrameEnterMethod(method, ToCoreName(method.Name), ToGuardName(method.Name), TakesFrames(method) || HasLarge(method) ? "LargeSource" : "SmallSource"));
+                members.Add(MakeFrameEnterMethod(method, ToCoreName(method.Name), ToGuardName(method.Name), GetKeepsStackCondition(method)));
                 members.Add(BudgetFrames(ApplyFrame(method, whyOnStack(procedure) ?? []), GetStackSpent(method)));
                 members.Add(MakeFrameGuard(method, ToGuardName(method.Name), ToCoreName(method.Name)));
             }
@@ -191,6 +191,27 @@ internal static class LocalBuffersPass
         return method with { Declarations = declarations };
     }
 
+    // What holds where a method without a place takes no frame: the
+    // region says the stack of its buffers of a known size, of the first
+    // to ask for the arenas among them, since a context that keeps those
+    // on the stack keeps the rest there; and the arena of frames says it
+    // of those sized as the call begins, which the context chooses apart.
+    private static string GetKeepsStackCondition(TreeMethod method)
+    {
+        var conditions = new List<string>();
+        if (CollectBuffers(method).Count > 0)
+        {
+            conditions.Add($"{RegionField}.{(HasLarge(method) ? "LargeSource" : "SmallSource")} == BufferSource.Stack");
+        }
+
+        if (TakesFrames(method))
+        {
+            conditions.Add(FrameArena + ".IsStackOnly");
+        }
+
+        return string.Join(" && ", conditions);
+    }
+
     private static bool HasLarge(TreeMethod method) => CollectBuffers(method).Any(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge);
 
     // Whether a method takes a frame of a size it works out: a local
@@ -253,7 +274,7 @@ internal static class LocalBuffersPass
     // arena of frames stands, calls the core, which takes the frame, and
     // sets the arena back: a throw is then the business of the call that
     // found the arena empty, which no procedure between has to see to.
-    private static TreeMethod MakeFrameEnterMethod(TreeMethod method, string body, string guard, string source)
+    private static TreeMethod MakeFrameEnterMethod(TreeMethod method, string body, string guard, string keepsStack)
     {
         var mark = new TreeExpression.Local(Mark);
         var core = method.MakeCallOf(body);
@@ -262,15 +283,13 @@ internal static class LocalBuffersPass
             ? [new TreeStatement.Evaluate(core), release]
             : [new TreeStatement.Declare("var", Result, core), release, new TreeStatement.Return(new TreeExpression.Local(Result))];
 
-        // Where the region says the stack of what the method would take a
-        // frame for, it takes none and goes straight on: the first to ask
-        // for the arenas among what it has, since a context that keeps
-        // those on the stack keeps the rest there.
+        // Where the context keeps on the stack all the method would take
+        // a frame for, it takes none and goes straight on.
         var statements = new List<TreeStatement>();
         statements.Add(new TreeStatement.If(
         [
             new TreeStatement.Branch(
-                new TreeExpression.Local($"{RegionField}.{source} == BufferSource.Stack"),
+                new TreeExpression.Local(keepsStack),
                 method.ForwardTo(body)),
         ]));
 

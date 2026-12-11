@@ -149,10 +149,10 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
             public static string[] Run()
             {
                 var results = new System.Collections.Generic.List<string>();
-                foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Stack, LocalBufferPlacement.Arena })
+                foreach (var placement in new[] { BufferPlacement.Balanced, BufferPlacement.Stack, BufferPlacement.Arena })
                 {
                     using var output = new System.IO.StringWriter();
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement, AutomaticBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     context.IO.Output = output;
                     context.IO.NewLine = "~";
                     var library = context.GetOrCreate<Example.Toolkit.Core>();
@@ -218,10 +218,10 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
         one.ShouldContain("byte* w_onStack = stackalloc byte[(int)w_bytes];");
         one.ShouldContain("_context.DynamicLayoutArena.Clear();");
 
-        // It has no place, and asks the region only whether the context
-        // keeps everything on the stack, to go straight on then.
-        one.ShouldContain("if (_region.LargeSource == BufferSource.Stack)");
-        one.ShouldNotContain("StaticLayoutArena");
+        // It has no place and no other buffer, and asks only whether the
+        // context keeps such arrays on the stack, to go straight on then.
+        one.ShouldContain("if (_context.DynamicLayoutArena.IsStackOnly)");
+        one.ShouldNotContain("_region");
     }
 
     [Theory]
@@ -256,9 +256,9 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
                 public static double[] Run()
                 {
                     var results = new System.Collections.Generic.List<double>();
-                    foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Arena })
+                    foreach (var placement in new[] { BufferPlacement.Balanced, BufferPlacement.Arena })
                     {
-                        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement, AutomaticBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                         var number = 375;
                         double sum = 0;
                         context.GetOrCreate<Example.Toolkit.Core>().LOTS(&number, &sum);
@@ -345,7 +345,7 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
                 public static double[] Run()
                 {
                     var results = new System.Collections.Generic.List<double>();
-                    foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Arena, LocalBufferPlacement.Stack })
+                    foreach (var placement in new[] { BufferPlacement.Balanced, BufferPlacement.Arena, BufferPlacement.Stack })
                     {
                         using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                         var number = 100;
@@ -373,6 +373,73 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
         down.ShouldContain("if (_region.SmallSource == BufferSource.Stack)");
         down.ShouldContain("_locals = _context.DynamicLayoutArena.Take(80);");
         program.Run<double[]>("Run").ShouldBe([5050.0, 1.0, 0.0, 5050.0, 1.0, 1.0, 5050.0, 1.0, 0.0]);
+    }
+
+    [Fact]
+    public void Run_WhenAContextChoosesApartForBuffersSizedAsACallBegins_ShouldKeepThoseWhereItSaysWhateverItChoseForTheRest()
+    {
+        // Arrange: an array of 16 KB, more than a call may take of the
+        // stack where what is small is kept there.
+        const string Apart =
+            """
+                  SUBROUTINE APART ( N, S )
+                  INTEGER N
+                  DOUBLE PRECISION S
+                  DOUBLE PRECISION W ( N )
+                  CHARACTER*6000 TEXT
+                  TEXT = 'A'
+                  W ( 1 ) = ICHAR ( TEXT ( 1:1 ) )
+                  W ( N ) = N
+                  S = W ( 1 ) + W ( N )
+                  END
+
+            """;
+        const string ApartDriver =
+            """
+            using Dracocephalum.Fortrania.Runtime;
+
+            namespace Translated;
+
+            public static unsafe class Driver
+            {
+                public static double[] Run() =>
+                [
+                    .. Run(BufferPlacement.Stack, BufferPlacement.Arena),
+                    .. Run(BufferPlacement.Arena, BufferPlacement.Stack),
+                    .. Run(BufferPlacement.Balanced, BufferPlacement.Balanced),
+                    .. Run(BufferPlacement.Balanced, BufferPlacement.Stack),
+                    .. Run(BufferPlacement.Stack, BufferPlacement.Stack),
+                ];
+
+                private static double[] Run(BufferPlacement local, BufferPlacement automatic)
+                {
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = local, AutomaticBufferPlacement = automatic }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    var number = 2000;
+                    double sum = 0;
+                    context.GetOrCreate<Example.Toolkit.Core>().APART(&number, &sum);
+                    return [sum, context.DynamicLayoutArena.IsEmpty ? 1 : 0, context.DynamicLayoutArena.HeldBytes > 0 ? 1 : 0];
+                }
+            }
+            """;
+
+        // Act
+        var result = Translate(Apart);
+        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
+        var program = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(ApartDriver));
+
+        // Assert: a frame was taken, which a block the arena holds
+        // afterwards shows, where the context chose the arenas for such
+        // buffers or what is small for the stack, and none where it
+        // chose the stack for them.
+        program.Run<double[]>("Run").ShouldBe(
+        [
+            2065.0, 1.0, 1.0,
+            2065.0, 1.0, 0.0,
+            2065.0, 1.0, 1.0,
+            2065.0, 1.0, 0.0,
+            2065.0, 1.0, 0.0,
+        ]);
     }
 
     private TranslationResult Translate(string source)

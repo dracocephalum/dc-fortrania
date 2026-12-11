@@ -126,12 +126,12 @@ public unsafe class FortranHeapContextTests
     {
         // Arrange
         var heap = new CountingHeap();
-        var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, heap, TestFortran.CreateIO());
+        var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, heap, TestFortran.CreateIO());
 
         // Act
         context.StateMemory.Allocate(40);
         context.StateMemory.Allocate(24);
-        context.StaticLayoutArena.Register("Library", 4096, 4096, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        context.StaticLayoutArena.Register("Library", 4096, 4096, [], BufferPlacement.Balanced, hasLargeBuffers: false);
         context.StaticLayoutArena.Push();
         var state = context.Heap.GetBytes(FortranHeapUsage.SavedState);
         var buffers = context.Heap.GetBytes(FortranHeapUsage.LocalBuffers);
