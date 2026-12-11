@@ -526,6 +526,7 @@
       "dracocephalum.fortrania.conformance": {
         "type": "Project",
         "dependencies": {
+          "Dracocephalum.Fortrania": "[0.1.0-dev, )",
           "Dracocephalum.Fortrania.Cli": "[0.1.0-dev, )",
           "Dracocephalum.Fortrania.Runtime": "[0.1.0-dev, )"
         }

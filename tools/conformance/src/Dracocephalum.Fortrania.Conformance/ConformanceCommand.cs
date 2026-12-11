@@ -24,6 +24,7 @@ internal static class ConformanceCommand
 
           conformance suite --sources <folder> --work <folder> [--pattern <files>]
                             [--compiler <name>] [--timeout <seconds>]
+          conformance verify --suite <folder> --work <folder>
 
         suite translates every program in a folder as one library, builds it, builds
         each program with the reference compiler too, runs both and says which print
@@ -37,6 +38,14 @@ internal static class ConformanceCommand
           --compiler  the reference compiler, gfortran unless given: a name on the
                       path, or a path
           --timeout   how many seconds one program may run, 60 unless given
+
+        verify shows that a suite kept with the tool is what its publisher handed
+        out: it fetches the archive the suite's source.json names, checks its hash,
+        takes the first two lines off each program whose first line is there again
+        as its third, and sets every file against the one kept, byte for byte.
+
+          --suite     the folder of the suite, which has a source.json
+          --work      the folder the archive is fetched under; it is emptied first
         """;
 
     /// <summary>Runs what a command line asks.</summary>
@@ -61,9 +70,20 @@ internal static class ConformanceCommand
             return arguments.Count == 0 ? Misused : Agreed;
         }
 
+        if (arguments[0] == "verify")
+        {
+            if (TryReadVerifyOptions(arguments, workingDirectory, out var wrong) is not { } asked)
+            {
+                await error.WriteLineAsync(wrong).ConfigureAwait(false);
+                return Misused;
+            }
+
+            return SuiteVerifier.Run(asked, output, error);
+        }
+
         if (arguments[0] != "suite")
         {
-            await error.WriteLineAsync($"'{arguments[0]}' is not a command; the command is suite.").ConfigureAwait(false);
+            await error.WriteLineAsync($"'{arguments[0]}' is not a command; the commands are suite and verify.").ConfigureAwait(false);
             return Misused;
         }
 
@@ -83,22 +103,9 @@ internal static class ConformanceCommand
     /// <returns>The options, or <see langword="null"/> where the command line cannot be followed.</returns>
     internal static SuiteOptions? TryReadSuiteOptions(IReadOnlyList<string> arguments, string workingDirectory, out string mistake)
     {
-        var values = new Dictionary<string, string>(StringComparer.Ordinal);
-        for (var index = 1; index < arguments.Count; index += 2)
+        if (TryReadValues(arguments, ["--sources", "--work", "--pattern", "--compiler", "--timeout"], out mistake) is not { } values)
         {
-            if (arguments[index] is not ("--sources" or "--work" or "--pattern" or "--compiler" or "--timeout"))
-            {
-                mistake = $"'{arguments[index]}' is not an option of suite.";
-                return null;
-            }
-
-            if (index + 1 == arguments.Count)
-            {
-                mistake = $"{arguments[index]} is given nothing.";
-                return null;
-            }
-
-            values[arguments[index]] = arguments[index + 1];
+            return null;
         }
 
         if (!values.TryGetValue("--sources", out var sources) || !values.TryGetValue("--work", out var work))
@@ -128,5 +135,52 @@ internal static class ConformanceCommand
             Compiler = values.GetValueOrDefault("--compiler", "gfortran"),
             ProgramTimeout = timeout,
         };
+    }
+
+    /// <summary>Reads the options of the verify command.</summary>
+    /// <param name="arguments">The command line, the command first.</param>
+    /// <param name="workingDirectory">The folder a path that is not full is taken from.</param>
+    /// <param name="mistake">What is wrong with the command line, where something is.</param>
+    /// <returns>The options, or <see langword="null"/> where the command line cannot be followed.</returns>
+    internal static VerifyOptions? TryReadVerifyOptions(IReadOnlyList<string> arguments, string workingDirectory, out string mistake)
+    {
+        if (TryReadValues(arguments, ["--suite", "--work"], out mistake) is not { } values)
+        {
+            return null;
+        }
+
+        if (!values.TryGetValue("--suite", out var suite) || !values.TryGetValue("--work", out var work))
+        {
+            mistake = "verify needs --suite, the folder of a suite kept with the tool, and --work, a folder to fetch its archive under.";
+            return null;
+        }
+
+        return new VerifyOptions { Suite = Path.GetFullPath(suite, workingDirectory), Work = Path.GetFullPath(work, workingDirectory) };
+    }
+
+    // The options of a command line and what each is given, or nothing
+    // where one is none of the command's or is given nothing.
+    private static Dictionary<string, string>? TryReadValues(IReadOnlyList<string> arguments, string[] known, out string mistake)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var index = 1; index < arguments.Count; index += 2)
+        {
+            if (Array.IndexOf(known, arguments[index]) < 0)
+            {
+                mistake = $"'{arguments[index]}' is not an option of {arguments[0]}.";
+                return null;
+            }
+
+            if (index + 1 == arguments.Count)
+            {
+                mistake = $"{arguments[index]} is given nothing.";
+                return null;
+            }
+
+            values[arguments[index]] = arguments[index + 1];
+        }
+
+        mistake = string.Empty;
+        return values;
     }
 }
