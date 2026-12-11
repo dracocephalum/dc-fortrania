@@ -29,6 +29,7 @@ public sealed class TranslatorDownloadTests : IDisposable
     [InlineData("toolkit.tar")]
     [InlineData("toolkit.tar.gz")]
     [InlineData("toolkit.tgz")]
+    [InlineData("toolkit.tar.Z")]
     [InlineData("toolkit.zip")]
     public void Run_WhenTheFolderOfAVariableIsNotThere_ShouldDownloadAndExpandItAndTranslateFromIt(string name)
     {
@@ -144,7 +145,7 @@ public sealed class TranslatorDownloadTests : IDisposable
         var server = new FakeServer([1, 2, 3]);
 
         // Act
-        var result = Translator.Run(Settings(Variable("toolkit.tar.Z", [1, 2, 3], strip: 0)), new TranslationRunOptions { HttpHandler = server });
+        var result = Translator.Run(Settings(Variable("toolkit.tar.bz2", [1, 2, 3], strip: 0)), new TranslationRunOptions { HttpHandler = server });
 
         // Assert
         result.Messages.ShouldHaveSingleItem().Text.ShouldContain("is of a kind that cannot be expanded");
@@ -349,13 +350,24 @@ public sealed class TranslatorDownloadTests : IDisposable
         }
         else
         {
-            using var compressed = name.EndsWith(".tar", StringComparison.Ordinal) ? stream : (Stream)new GZipStream(stream, CompressionLevel.Fastest, leaveOpen: true);
+            using var plain = new MemoryStream();
+            using var compressed = Path.GetExtension(name) switch
+            {
+                ".tar" => stream,
+                ".Z" => plain,
+                _ => (Stream)new GZipStream(stream, CompressionLevel.Fastest, leaveOpen: true),
+            };
             using (var tar = new TarWriter(compressed, leaveOpen: true))
             {
                 foreach (var (path, text) in files)
                 {
                     tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, path) { DataStream = new MemoryStream(Encoding.UTF8.GetBytes(text)) });
                 }
+            }
+
+            if (name.EndsWith(".Z", StringComparison.Ordinal))
+            {
+                stream.Write(UnixCompressEncoder.Compress(plain.ToArray()));
             }
         }
 
