@@ -75,6 +75,36 @@ public class ConformanceCommandTests
     }
 
     [Fact]
+    public void TryReadVerifyOptions_WhenBothFoldersAreGiven_ShouldTakeThemFromTheWorkingFolder()
+    {
+        // Arrange
+        var root = Path.Combine(Path.GetTempPath(), "conformance");
+
+        // Act
+        var options = ConformanceCommand.TryReadVerifyOptions(["verify", "--work", "made", "--suite", "kept"], root, out var mistake);
+
+        // Assert
+        mistake.ShouldBeEmpty();
+        options.ShouldNotBeNull();
+        options.Suite.ShouldBe(Path.Combine(root, "kept"));
+        options.Work.ShouldBe(Path.Combine(root, "made"));
+    }
+
+    [Theory]
+    [InlineData("verify --suite a", "verify needs --suite, the folder of a suite kept with the tool, and --work, a folder to fetch its archive under.")]
+    [InlineData("verify --suite a --work b --sources c", "'--sources' is not an option of verify.")]
+    [InlineData("verify --suite", "--suite is given nothing.")]
+    public void TryReadVerifyOptions_WhenTheCommandLineCannotBeFollowed_ShouldSayWhy(string commandLine, string expected)
+    {
+        // Act
+        var options = ConformanceCommand.TryReadVerifyOptions(commandLine.Split(' '), Path.GetTempPath(), out var mistake);
+
+        // Assert
+        options.ShouldBeNull();
+        mistake.ShouldBe(expected);
+    }
+
+    [Fact]
     public async Task RunAsync_WhenTheCommandIsNotOne_ShouldSaySo()
     {
         // Arrange
@@ -86,7 +116,7 @@ public class ConformanceCommandTests
 
         // Assert
         status.ShouldBe(ConformanceCommand.Misused);
-        error.ToString().ShouldStartWith("'cases' is not a command; the command is suite.");
+        error.ToString().ShouldStartWith("'cases' is not a command; the commands are suite and verify.");
     }
 
     [Fact]

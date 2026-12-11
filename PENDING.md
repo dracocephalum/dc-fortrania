@@ -1469,11 +1469,9 @@ reference compiler, in three programs, and the same four fail here.
     under `Suites/fcvs21` in its project, with a README that has where
     it is from, the institute's statement on its use and what was
     altered: two lines taken off 40 of its programs, which no compiler
-    takes as they were archived. Left: **the tool fetching the archive
-    it came from and showing that the copy kept is that archive and
-    the one alteration**, which wants the format of the archive read,
-    `.tar.Z`, as the fetcher of sources is to read it for the
-    toolkit's own packages.
+    takes as they were archived. The tool's `verify` fetches the archive it came
+    from and shows that the copy kept is that archive and the one
+    alteration.
   - **A workflow started by hand**, for the systems other than the one
     it was run on, and not one that runs for every change.
   - **The cases of formats made by the tool**: a second command, for

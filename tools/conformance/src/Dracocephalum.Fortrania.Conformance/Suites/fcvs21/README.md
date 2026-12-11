@@ -91,3 +91,16 @@ Nothing else differs from the archive: not the other 152 programs, not
 the nine files of data, not a line of the forty after their second, and
 not the number of each card in columns 73 to 80. The files are kept
 byte for byte, their lines ending as the archive has them.
+
+## Showing that this is so
+
+`source.json` beside this file has the address of the archive and its
+hash. From the folder `tools/conformance`:
+
+    dotnet run --project src/Dracocephalum.Fortrania.Conformance -- verify --suite src/Dracocephalum.Fortrania.Conformance/Suites/fcvs21 --work <folder>
+
+fetches the archive, refuses it unless its hash is the one named, takes
+the first two lines off each program whose first line is there again as
+its third, and sets every file against the one kept here, byte for
+byte. It says how many files there are and how many were altered, and
+names any that differ.

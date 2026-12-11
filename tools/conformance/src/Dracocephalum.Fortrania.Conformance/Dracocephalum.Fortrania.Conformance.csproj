@@ -13,6 +13,7 @@
          reference another by project". The command translates a suite as a
          user's would, and the runtime is what the translation is built on. -->
     <ProjectReference Include="../../../../libraries/core/src/Dracocephalum.Fortrania.Cli/Dracocephalum.Fortrania.Cli.csproj" />
+    <ProjectReference Include="../../../../libraries/core/src/Dracocephalum.Fortrania/Dracocephalum.Fortrania.csproj" />
     <ProjectReference Include="../../../../libraries/core/src/Dracocephalum.Fortrania.Runtime/Dracocephalum.Fortrania.Runtime.csproj" />
   </ItemGroup>
 
