@@ -179,7 +179,7 @@ the usual container. The translator and the runtime depend on none of it.
 
 The heap is built for native memory, `DESIGN.md`, *A context's memory
 comes from one heap*: `FortranHeapContext`, which `StateMemory` and
-`BufferArena` take their memory from, and the shared `FortranHeap` behind
+`StaticLayoutArena` take their memory from, and the shared `FortranHeap` behind
 it. Left of what was decided:
 
 - **Two more places for a heap to take memory from**, each a class

@@ -123,14 +123,14 @@ public class CSharpEmitterProcedureArgumentTests
                 private static double _DRIVER_passes_SQUARE(object target, double* a1)
                 {
                     Library library = Unsafe.As<Library>(target);
-                    library.Context.Arena.Push();
+                    library.Context.StaticLayoutArena.Push();
                     try
                     {
                         return library.SQUARE(a1);
                     }
                     finally
                     {
-                        library.Context.Arena.Pop();
+                        library.Context.StaticLayoutArena.Pop();
                     }
                 }
 
@@ -173,8 +173,8 @@ public class CSharpEmitterProcedureArgumentTests
         // Assert
         files[1].ShouldContain("(delegate*<object, byte*, int*, int, void> s, object s_target, int* n)");
         files[2].ShouldContain("private static void _BOTH_passes_SHOW(object target, byte* a1, int* a2, int a1_len)");
-        files[2].ShouldContain("library.Context.Arena.Push();");
+        files[2].ShouldContain("library.Context.StaticLayoutArena.Push();");
         files[2].ShouldContain("library.show_(a1, a2, a1_len);");
-        files[2].ShouldContain("library.Context.Arena.Pop();");
+        files[2].ShouldContain("library.Context.StaticLayoutArena.Pop();");
     }
 }

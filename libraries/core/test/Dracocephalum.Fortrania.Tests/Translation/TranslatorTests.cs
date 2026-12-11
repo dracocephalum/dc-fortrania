@@ -902,7 +902,7 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
                     context.GetOrCreate<Example.Toolkit.Core>().TOP(&result);
-                    return (result, context.Arena.Bytes);
+                    return (result, context.StaticLayoutArena.Bytes);
                 }
             }
             """;
@@ -935,7 +935,7 @@ public sealed class TranslatorTests : IDisposable
         runf.ShouldContain("double* w = (double*)_locals;");
         Text("out/Example.Toolkit/Generated/Core/SUMUP.g.cs").ShouldContain("byte* tag = _locals + 240;");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 496, 496, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);");
+            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 496, 496, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -1021,7 +1021,7 @@ public sealed class TranslatorTests : IDisposable
                     // Again, since a second call finds the arena as the
                     // first left it.
                     library.BIG(&result);
-                    return (result, context.Arena.Bytes);
+                    return (result, context.StaticLayoutArena.Bytes);
                 }
             }
             """;
@@ -1059,7 +1059,7 @@ public sealed class TranslatorTests : IDisposable
         big.ShouldNotContain("_locals");
         big.ShouldNotContain("_stateMemory");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.Arena.Register(\"Example.Toolkit\", 12840, 12840, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);");
+            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 12840, 12840, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -2172,9 +2172,9 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
                     context.GetOrCreate<Example.Kit.SmallLib>().SMALL(&x);
-                    var small = context.Arena.Bytes;
+                    var small = context.StaticLayoutArena.Bytes;
                     context.GetOrCreate<Example.Kit.CallerLib>().CALLER(&x);
-                    return [small, context.Arena.Bytes, (long)x];
+                    return [small, context.StaticLayoutArena.Bytes, (long)x];
                 }
             }
             """;
@@ -2254,7 +2254,7 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
                     context.GetOrCreate<Example.Toolkit.Core>().OUTER(&n);
-                    return [n, context.Arena.Depth];
+                    return [n, context.StaticLayoutArena.Depth];
                 }
             }
             """;
@@ -2301,11 +2301,11 @@ public sealed class TranslatorTests : IDisposable
                     try
                     {
                         context.GetOrCreate<Example.Toolkit.Core>().STOPS(&n);
-                        return [-1, context.Arena.Depth];
+                        return [-1, context.StaticLayoutArena.Depth];
                     }
                     catch (FortranStopException stop)
                     {
-                        return [stop.ExitCode, context.Arena.Depth];
+                        return [stop.ExitCode, context.StaticLayoutArena.Depth];
                     }
                 }
             }
@@ -2354,7 +2354,7 @@ public sealed class TranslatorTests : IDisposable
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
                     context.GetOrCreate<Example.Toolkit.FirstLib>().PLAIN(&n);
-                    return [n, context.Arena.Depth];
+                    return [n, context.StaticLayoutArena.Depth];
                 }
             }
             """;

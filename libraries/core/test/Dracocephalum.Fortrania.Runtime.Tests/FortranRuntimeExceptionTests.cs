@@ -24,11 +24,11 @@ public class FortranRuntimeExceptionTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions { CallbackDepth = 1 }, FortranHeap.Native, TestFortran.CreateIO());
-        context.Arena.Push();
-        context.Arena.Push();
+        context.StaticLayoutArena.Push();
+        context.StaticLayoutArena.Push();
 
         // Act
-        var thrown = Should.Throw<FortranRuntimeException>(context.Arena.Push);
+        var thrown = Should.Throw<FortranRuntimeException>(context.StaticLayoutArena.Push);
 
         // Assert
         thrown.ShouldBeOfType<FortranCallbackDepthException>().Limit.ShouldBe(1);

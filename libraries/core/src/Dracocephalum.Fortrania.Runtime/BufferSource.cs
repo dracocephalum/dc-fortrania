@@ -23,7 +23,7 @@ enum BufferSource
     /// </summary>
     None,
 
-    /// <summary>At its place in the copy of the arena now open, from <see cref="BufferRegion.Start"/>.</summary>
+    /// <summary>At its place in the copy of the arena now open, from <see cref="StaticLayoutRegion.Start"/>.</summary>
     Arena,
 
     /// <summary>From the stack.</summary>

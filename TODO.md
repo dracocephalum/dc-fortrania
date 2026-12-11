@@ -85,7 +85,7 @@ undecided adds it here rather than mentioning it once in a conversation.
       of one.
 
 - [ ] **The arena of local buffers has nothing around it.** The runtime
-      has the arena, `BufferArena`, with its regions and its copies, and
+      has the arena, `StaticLayoutArena`, with its regions and its copies, and
       translated code keeps its buffers there where a context says. A
       page that cannot be touched at each end of a copy is decided and
       not built: it needs the operating

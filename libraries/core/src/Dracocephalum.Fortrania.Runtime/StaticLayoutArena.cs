@@ -54,7 +54,7 @@ internal
 #else
 public
 #endif
-sealed unsafe class BufferArena : IDisposable
+sealed unsafe class StaticLayoutArena : IDisposable
 {
     // Buffers hold numbers of every kind; a line of cache is the most any
     // of them, or a vector over them, asks for.
@@ -63,7 +63,7 @@ sealed unsafe class BufferArena : IDisposable
     private readonly FortranHeapContext _heap;
     private readonly LocalBufferPlacement _chosen;
     private readonly int _depthLimit;
-    private readonly List<BufferRegion> _regions = [];
+    private readonly List<StaticLayoutRegion> _regions = [];
 
     // The copy made for each depth reached so far, by the depth: zero
     // where none is made yet, or where the one there was replaced. The
@@ -80,14 +80,14 @@ sealed unsafe class BufferArena : IDisposable
     // of them is on the stack, so that a copy is in use while none is
     // open. Both are worked out when a library is made, and only read on
     // a call.
-    private BufferRegion[] _placed = [];
+    private StaticLayoutRegion[] _placed = [];
     private bool _usesCopyAtNoDepth;
 
     private long _bytes;
     private int _depth;
     private bool _isDisposed;
 
-    internal BufferArena(FortranHeapContext heap, LocalBufferPlacement chosen, int callbackDepth)
+    internal StaticLayoutArena(FortranHeapContext heap, LocalBufferPlacement chosen, int callbackDepth)
     {
         _heap = heap;
         _chosen = chosen;
@@ -139,14 +139,14 @@ sealed unsafe class BufferArena : IDisposable
     /// <param name="hasLargeBuffers">Whether a procedure of the project has a buffer too large for the stack, which lies in the region whatever is chosen for the others.</param>
     /// <returns>The region.</returns>
     /// <exception cref="InvalidOperationException">The context asks for one place and the project was translated for the other.</exception>
-    public BufferRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, LocalBufferPlacement translatedFor, bool hasLargeBuffers)
+    public StaticLayoutRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, LocalBufferPlacement translatedFor, bool hasLargeBuffers)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentOutOfRangeException.ThrowIfNegative(ownBytes);
         ArgumentOutOfRangeException.ThrowIfLessThan(reachBytes, ownBytes);
         ObjectDisposedException.ThrowIf(_isDisposed, this);
 
-        BufferRegion? region = null;
+        StaticLayoutRegion? region = null;
         foreach (var known in _regions)
         {
             if (known.Project == project)
@@ -173,7 +173,7 @@ sealed unsafe class BufferArena : IDisposable
             // The context's choice where it made one, else the project's,
             // and the stack where neither did.
             var place = _chosen != LocalBufferPlacement.Balanced ? _chosen : translatedFor;
-            region = new BufferRegion(project, ownBytes, reachBytes, refersTo.ToArray(), place, hasLargeBuffers);
+            region = new StaticLayoutRegion(project, ownBytes, reachBytes, refersTo.ToArray(), place, hasLargeBuffers);
             _regions.Add(region);
         }
 
@@ -382,7 +382,7 @@ sealed unsafe class BufferArena : IDisposable
     // or could not be.
     private void FindPlaced()
     {
-        var placed = new List<BufferRegion>();
+        var placed = new List<StaticLayoutRegion>();
         var usesCopyAtNoDepth = false;
         foreach (var region in _regions)
         {

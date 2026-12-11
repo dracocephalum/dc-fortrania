@@ -22,9 +22,9 @@ internal
 #else
 public
 #endif
-sealed unsafe class BufferRegion
+sealed unsafe class StaticLayoutRegion
 {
-    internal BufferRegion(string project, long ownBytes, long reachBytes, string[] refersTo, LocalBufferPlacement placement, bool hasLargeBuffers)
+    internal StaticLayoutRegion(string project, long ownBytes, long reachBytes, string[] refersTo, LocalBufferPlacement placement, bool hasLargeBuffers)
     {
         Project = project;
         OwnBytes = ownBytes;

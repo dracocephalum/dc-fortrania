@@ -122,28 +122,28 @@ public unsafe class ProcedureArgumentBenchmarks : IDisposable
 
     private static double ForwardByContext(FortranContext context, double* a1)
     {
-        context.Arena.Push();
+        context.StaticLayoutArena.Push();
         try
         {
             return context.GetOrCreate<Library>().Half(a1);
         }
         finally
         {
-            context.Arena.Pop();
+            context.StaticLayoutArena.Pop();
         }
     }
 
     private static double ForwardByTarget(object target, double* a1)
     {
         Library library = Unsafe.As<Library>(target);
-        library.Context.Arena.Push();
+        library.Context.StaticLayoutArena.Push();
         try
         {
             return library.Half(a1);
         }
         finally
         {
-            library.Context.Arena.Pop();
+            library.Context.StaticLayoutArena.Pop();
         }
     }
 

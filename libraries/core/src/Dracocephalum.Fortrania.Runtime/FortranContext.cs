@@ -81,7 +81,7 @@ sealed partial class FortranContext : IDisposable
         Heap = new FortranHeapContext(heap);
         StateMemory = new StateMemory(Heap);
         SharedMemory = new FortranSharedMemoryContext(Heap);
-        Arena = new BufferArena(Heap, options.LocalBufferPlacement, options.CallbackDepth);
+        StaticLayoutArena = new StaticLayoutArena(Heap, options.LocalBufferPlacement, options.CallbackDepth);
         DynamicLayoutArena = new DynamicLayoutArena(Heap);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
@@ -140,7 +140,7 @@ sealed partial class FortranContext : IDisposable
 
     /// <summary>
     /// Gets the memory the context holds: what <see cref="StateMemory"/>
-    /// and <see cref="Arena"/> hand out is taken from it, and it says how
+    /// and <see cref="StaticLayoutArena"/> hand out is taken from it, and it says how
     /// much that is and of what.
     /// </summary>
     public FortranHeapContext Heap { get; }
@@ -152,7 +152,7 @@ sealed partial class FortranContext : IDisposable
     public FortranSharedMemoryContext SharedMemory { get; }
 
     /// <summary>Gets the arena the program's procedures keep their local buffers in when those are not on the stack.</summary>
-    public BufferArena Arena { get; }
+    public StaticLayoutArena StaticLayoutArena { get; }
 
     /// <summary>
     /// Gets the arena of frames: where a call takes its working buffers
@@ -352,7 +352,7 @@ sealed partial class FortranContext : IDisposable
         finally
         {
             StateMemory.Dispose();
-            Arena.Dispose();
+            StaticLayoutArena.Dispose();
             DynamicLayoutArena.Dispose();
             Heap.Dispose();
             Array.Clear(_libraries);
