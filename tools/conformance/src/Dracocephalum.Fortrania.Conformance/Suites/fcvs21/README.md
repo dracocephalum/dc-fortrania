@@ -28,7 +28,10 @@ name that ends in `.DAT` from its keyboard, where there is one.
   from 1997 to 2017. That address answers no longer.
 - **Taken from the copy the Internet Archive made of that address** on
   2005-12-17:
-  `https://web.archive.org/web/20051217164141/http://www.itl.nist.gov/div897/ctg/suites/fcvs21.tar.Z`.
+  `https://web.archive.org/web/20051217164141id_/http://www.itl.nist.gov/div897/ctg/suites/fcvs21.tar.Z`.
+  The `id_` after the date asks for the bytes as they were kept; the
+  address without it was seen to answer with a page of the archive's
+  own at times.
 - **SHA-256 of the archive**:
   `f3b75043df706b2d8f6af3bc0c57488103b51ce4cdaf28c35ded1acc9028905b`.
 
