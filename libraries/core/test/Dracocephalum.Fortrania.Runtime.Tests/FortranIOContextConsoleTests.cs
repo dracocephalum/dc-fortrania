@@ -144,7 +144,7 @@ public unsafe class FortranIOContextConsoleTests
         // Assert: the reference compiler would open a file named for the
         // unit here; this runtime refuses, and has since before the screen
         // was a file.
-        after.ShouldBe(5001);
+        after.ShouldBe(5005);
         screen.ToString().ShouldBe("before\n");
         provider.Disposed.ShouldBe(1);
     }

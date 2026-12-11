@@ -190,8 +190,8 @@ public unsafe class FortranIOContextTextTests
     [Theory]
     [InlineData(5, false, 5001)]
     [InlineData(6, true, 5001)]
-    [InlineData(19, false, 5001)]
-    [InlineData(19, true, 5001)]
+    [InlineData(19, false, 5005)]
+    [InlineData(19, true, 5005)]
     public void WriteFormatted_WhenTheUnitCannotBeUsedSo_ShouldGiveTheStatus(int unit, bool reads, int expected)
     {
         // Arrange

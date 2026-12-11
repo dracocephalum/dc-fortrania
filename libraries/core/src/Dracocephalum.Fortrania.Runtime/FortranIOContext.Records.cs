@@ -384,6 +384,47 @@ sealed unsafe partial class FortranIOContext
         return _status;
     }
 
+    // Makes the file of a unit the current one. A unit no OPEN connected
+    // is connected as a statement that reads or writes in sequence would
+    // connect it, where the context names such files, so that a statement
+    // with a record number then fails for that number, as the reference
+    // compiler's does. A failure to open the file is the statement's,
+    // with the status the OPEN would have given; with no name for such
+    // files the unit has none, and the status is the one for that. The
+    // screen and the keyboard are connected from the start, and no file
+    // is made for them.
+    private void ConnectCurrent(int unit, bool isFormatted)
+    {
+        _current = Find(unit);
+        if (_current is not null)
+        {
+            return;
+        }
+
+        int? failed = null;
+        if (CurrentProgramUnit is { } programUnit)
+        {
+            if (_standard.Contains(unit))
+            {
+                _current = FindStandard(programUnit, unit);
+                failed = _current is null ? null : 0;
+            }
+            else
+            {
+                failed = OpenImplicitly(programUnit, unit, isFormatted);
+            }
+        }
+
+        if (failed == 0)
+        {
+            _current ??= Find(unit);
+        }
+        else
+        {
+            _status = failed ?? Fail(NotConnected, $"Unit {unit} is not connected to a file.");
+        }
+    }
+
     private void Begin(int unit, int record)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -392,12 +433,12 @@ sealed unsafe partial class FortranIOContext
         _transfer = Transfer.UnformattedDirect;
         _recordPosition = 0;
         _recordLimit = 0;
-        _current = Find(unit);
+        ConnectCurrent(unit, isFormatted: false);
         _swaps = _current is { Swaps: true };
 
         if (_current is null)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+            // The status is set: the unit has no file.
         }
         else if (!_current.IsDirect || _current.IsFormatted)
         {
@@ -426,22 +467,12 @@ sealed unsafe partial class FortranIOContext
         _status = 0;
         _transfer = Transfer.UnformattedSequential;
         _recordPosition = 0;
-        _current = Find(unit);
-
-        // A failure to open the file of a unit no OPEN connected is the
-        // statement's, with the status the OPEN would have given.
-        int? failed = null;
-        if (_current is null && CurrentProgramUnit is { } programUnit)
-        {
-            failed = OpenImplicitly(programUnit, unit, isFormatted: false);
-            _current = failed == 0 ? Find(unit) : null;
-        }
-
+        ConnectCurrent(unit, isFormatted: false);
         _swaps = _current is { Swaps: true };
 
         if (_current is null)
         {
-            _status = failed is null or 0 ? Fail(OptionConflict, $"Unit {unit} is not connected to a file.") : failed.Value;
+            // The status is set: the unit has no file.
         }
         else if (_current.IsFormatted)
         {

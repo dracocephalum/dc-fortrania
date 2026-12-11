@@ -174,7 +174,7 @@ public unsafe class FortranIOContextDirectTextTests
         // Act & Assert
         Write(io, 1, "(A)", "X", unit: 11).ShouldBe(5001);
         Write(io, 1, "(A)", "X", unit: 12).ShouldBe(5001);
-        Write(io, 1, "(A)", "X", unit: 19).ShouldBe(5001);
+        Write(io, 1, "(A)", "X", unit: 19).ShouldBe(5005);
         Write(io, 1, "(A)", "X", unit: 13).ShouldBe(13);
         io.ReadFormatted(Caller, 12, "(I2)"u8, record: 1);
         io.EndRead().ShouldBe(5001);
