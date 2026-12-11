@@ -62,7 +62,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
 
     private readonly FortranHeapContext _heap;
     private readonly DynamicLayoutArena _frames;
-    private readonly LocalBufferPlacement _chosen;
+    private readonly BufferPlacement _chosen;
 
     // Where the arena of frames stood as each copy was opened, by the
     // depth of the copy, which closing the copy sets it back to: so a call
@@ -93,7 +93,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
     private int _depth;
     private bool _isDisposed;
 
-    internal StaticLayoutArena(FortranHeapContext heap, DynamicLayoutArena frames, LocalBufferPlacement chosen, int callbackDepth)
+    internal StaticLayoutArena(FortranHeapContext heap, DynamicLayoutArena frames, BufferPlacement chosen, int callbackDepth)
     {
         _heap = heap;
         _frames = frames;
@@ -139,14 +139,14 @@ sealed unsafe class StaticLayoutArena : IDisposable
     /// <param name="reachBytes">What a call into the library can need: what it needs of its region and the deepest chain of the projects it calls into.</param>
     /// <param name="refersTo">The names of the projects it calls into.</param>
     /// <param name="translatedFor">
-    /// What the project was translated for: <see cref="LocalBufferPlacement.Balanced"/>
+    /// What the project was translated for: <see cref="BufferPlacement.Balanced"/>
     /// when its procedures choose on entry, and otherwise the one place they
     /// know.
     /// </param>
     /// <param name="hasLargeBuffers">Whether a procedure of the project has a buffer too large for the stack, which lies in the region whatever is chosen for the others.</param>
     /// <returns>The region.</returns>
     /// <exception cref="InvalidOperationException">The context asks for one place and the project was translated for the other.</exception>
-    public StaticLayoutRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, LocalBufferPlacement translatedFor, bool hasLargeBuffers)
+    public StaticLayoutRegion Register(string project, long ownBytes, long reachBytes, ReadOnlySpan<string> refersTo, BufferPlacement translatedFor, bool hasLargeBuffers)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentOutOfRangeException.ThrowIfNegative(ownBytes);
@@ -171,7 +171,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
         var isNew = region is null;
         if (region is null)
         {
-            if (_chosen != LocalBufferPlacement.Balanced && translatedFor != LocalBufferPlacement.Balanced && _chosen != translatedFor)
+            if (_chosen != BufferPlacement.Balanced && translatedFor != BufferPlacement.Balanced && _chosen != translatedFor)
             {
                 throw new InvalidOperationException(
                     $"The context keeps local buffers in the {Name(_chosen)}, and {project} was translated for the {Name(translatedFor)} alone.");
@@ -179,7 +179,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
 
             // The context's choice where it made one, else the project's,
             // and the stack where neither did.
-            var place = _chosen != LocalBufferPlacement.Balanced ? _chosen : translatedFor;
+            var place = _chosen != BufferPlacement.Balanced ? _chosen : translatedFor;
             region = new StaticLayoutRegion(project, ownBytes, reachBytes, refersTo.ToArray(), place, hasLargeBuffers);
             _regions.Add(region);
         }
@@ -285,7 +285,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
         _bytes = 0;
     }
 
-    private static string Name(LocalBufferPlacement place) => place == LocalBufferPlacement.Arena ? "arena" : "stack";
+    private static string Name(BufferPlacement place) => place == BufferPlacement.Arena ? "arena" : "stack";
 
     // A copy is a block of the context's heap by itself: it is large, and
     // one that was replaced is given back before the context ends. What

@@ -20,12 +20,12 @@ public unsafe class IFortranHeapTests
         // Arrange
         var heap = new OwnHeap();
         using var io = TestFortran.CreateIO();
-        var sut = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, heap, io);
+        var sut = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, heap, io);
 
         // Act
         var state = sut.StateMemory.Allocate(64);
         state[63] = 7;
-        sut.StaticLayoutArena.Register("Library", 100, 100, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        sut.StaticLayoutArena.Register("Library", 100, 100, [], BufferPlacement.Balanced, hasLargeBuffers: false);
         sut.StaticLayoutArena.Push();
         sut.StaticLayoutArena.Pop();
         var held = heap.Live;

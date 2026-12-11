@@ -24,14 +24,14 @@ public
 #endif
 sealed unsafe class StaticLayoutRegion
 {
-    internal StaticLayoutRegion(string project, long ownBytes, long reachBytes, string[] refersTo, LocalBufferPlacement placement, bool hasLargeBuffers)
+    internal StaticLayoutRegion(string project, long ownBytes, long reachBytes, string[] refersTo, BufferPlacement placement, bool hasLargeBuffers)
     {
         Project = project;
         OwnBytes = ownBytes;
         ReachBytes = reachBytes;
         RefersTo = refersTo;
-        IsOnStack = placement != LocalBufferPlacement.Arena;
-        LargeSource = placement == LocalBufferPlacement.Stack ? BufferSource.Stack : BufferSource.Arena;
+        IsOnStack = placement != BufferPlacement.Arena;
+        LargeSource = placement == BufferPlacement.Stack ? BufferSource.Stack : BufferSource.Arena;
         SmallSource = IsOnStack ? BufferSource.Stack : BufferSource.Arena;
         HasLargeBuffers = hasLargeBuffers;
         CurrentSource = IsOnStack ? BufferSource.Stack : BufferSource.None;

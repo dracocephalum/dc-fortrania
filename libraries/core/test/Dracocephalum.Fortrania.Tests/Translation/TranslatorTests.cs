@@ -889,15 +889,15 @@ public sealed class TranslatorTests : IDisposable
 
             public static unsafe class Driver
             {
-                public static double RunOnStack() => Run(LocalBufferPlacement.Stack).Result;
+                public static double RunOnStack() => Run(BufferPlacement.Stack).Result;
 
-                public static double RunInArena() => Run(LocalBufferPlacement.Arena).Result;
+                public static double RunInArena() => Run(BufferPlacement.Arena).Result;
 
-                public static long BytesOnStack() => Run(LocalBufferPlacement.Stack).Bytes;
+                public static long BytesOnStack() => Run(BufferPlacement.Stack).Bytes;
 
-                public static long BytesInArena() => Run(LocalBufferPlacement.Arena).Bytes;
+                public static long BytesInArena() => Run(BufferPlacement.Arena).Bytes;
 
-                private static (double Result, long Bytes) Run(LocalBufferPlacement place)
+                private static (double Result, long Bytes) Run(BufferPlacement place)
                 {
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
@@ -935,7 +935,7 @@ public sealed class TranslatorTests : IDisposable
         runf.ShouldContain("double* w = (double*)_locals;");
         Text("out/Example.Toolkit/Generated/Core/SUMUP.g.cs").ShouldContain("byte* tag = _locals + 240;");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 496, 496, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);");
+            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 496, 496, [], BufferPlacement.Balanced, hasLargeBuffers: false);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -999,19 +999,19 @@ public sealed class TranslatorTests : IDisposable
 
             public static unsafe class Driver
             {
-                public static double RunOnStack() => Run(LocalBufferPlacement.Stack).Result;
+                public static double RunOnStack() => Run(BufferPlacement.Stack).Result;
 
-                public static double RunInArena() => Run(LocalBufferPlacement.Arena).Result;
+                public static double RunInArena() => Run(BufferPlacement.Arena).Result;
 
-                public static long BytesOnStack() => Run(LocalBufferPlacement.Stack).Bytes;
+                public static long BytesOnStack() => Run(BufferPlacement.Stack).Bytes;
 
-                public static long BytesInArena() => Run(LocalBufferPlacement.Arena).Bytes;
+                public static long BytesInArena() => Run(BufferPlacement.Arena).Bytes;
 
-                public static double RunBalanced() => Run(LocalBufferPlacement.Balanced).Result;
+                public static double RunBalanced() => Run(BufferPlacement.Balanced).Result;
 
-                public static long BytesBalanced() => Run(LocalBufferPlacement.Balanced).Bytes;
+                public static long BytesBalanced() => Run(BufferPlacement.Balanced).Bytes;
 
-                private static (double Result, long Bytes) Run(LocalBufferPlacement place)
+                private static (double Result, long Bytes) Run(BufferPlacement place)
                 {
                     using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = place }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double result = 0;
@@ -1059,7 +1059,7 @@ public sealed class TranslatorTests : IDisposable
         big.ShouldNotContain("_locals");
         big.ShouldNotContain("_stateMemory");
         Text("out/Example.Toolkit/Generated/Core/Core.g.cs")
-            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 12840, 12840, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);");
+            .ShouldContain("_region = context.StaticLayoutArena.Register(\"Example.Toolkit\", 12840, 12840, [], BufferPlacement.Balanced, hasLargeBuffers: true);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
@@ -1105,7 +1105,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static double Run()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int number = 7;
                     double result = 0;
                     context.GetOrCreate<Example.Toolkit.Core>().PING(&number, &result);
@@ -2176,7 +2176,7 @@ public sealed class TranslatorTests : IDisposable
                 // the caller is too, which makes the larger on its first call.
                 public static long[] Sizes()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     double x = 1;
                     context.GetOrCreate<Example.Kit.SmallLib>().SMALL(&x);
                     var small = context.StaticLayoutArena.Bytes;
@@ -2258,7 +2258,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 3;
                     context.GetOrCreate<Example.Toolkit.Core>().OUTER(&n);
                     return [n, context.StaticLayoutArena.Depth];
@@ -2303,7 +2303,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 1;
                     try
                     {
@@ -2358,7 +2358,7 @@ public sealed class TranslatorTests : IDisposable
             {
                 public static int[] RunInArena()
                 {
-                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = LocalBufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = BufferPlacement.Arena }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
                     int n = 5;
                     context.GetOrCreate<Example.Toolkit.FirstLib>().PLAIN(&n);
                     return [n, context.StaticLayoutArena.Depth];
