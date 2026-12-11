@@ -25,6 +25,12 @@ end with.
 It refers to the command and the runtime as projects, so what is checked
 is the translator and the runtime as they are in the tree.
 
+`verify` shows that a suite kept with the tool is what its publisher
+handed out. It fetches the archive that the suite's `source.json` names,
+as sources of a translation are fetched, hash and all, makes the one
+alteration a suite kept here may have, and sets each file against the
+one kept, byte for byte.
+
 ## Run it
 
     dotnet build Dracocephalum.Fortrania.Conformance.slnx --nologo -v:q
@@ -35,9 +41,10 @@ is the translator and the runtime as they are in the tree.
 For the suite kept with the tool:
 
     dotnet run --project src/Dracocephalum.Fortrania.Conformance -- suite --sources src/Dracocephalum.Fortrania.Conformance/Suites/fcvs21 --pattern "*.FOR" --work <folder>
+    dotnet run --project src/Dracocephalum.Fortrania.Conformance -- verify --suite src/Dracocephalum.Fortrania.Conformance/Suites/fcvs21 --work <folder>
 
-It needs the reference compiler, gfortran, on the path, or named with
-`--compiler`. The folder given as `--work` is emptied and filled again.
+`suite` needs the reference compiler, gfortran, on the path, or named
+with `--compiler`; `verify` needs the network. The folder given as `--work` is emptied and filled again.
 A run of the validation suite named below takes a few minutes.
 
 It ends with 0 where every program printed the same both ways, 1 where

@@ -5,4 +5,9 @@
     <Description>Fortrania, a FORTRAN 77 to C# translator: reads fixed-form sources and writes C# that runs on Dracocephalum.Fortrania.Runtime.</Description>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- The tool that sets a translation against a reference compiler fetches a suite's archive as sources are fetched. -->
+    <InternalsVisibleTo Include="Dracocephalum.Fortrania.Conformance" />
+  </ItemGroup>
+
 </Project>
