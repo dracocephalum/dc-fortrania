@@ -1262,6 +1262,59 @@ either; the deepest family touches 72 KB of stack with buffers on it and
 44 KB without. `PENDING.md`, *Local buffers: what is not built*, has
 what is left.
 
+**A call that needs buffers of its own takes a frame.** A procedure has
+its one place in the arena because it runs once at a time. One that may
+be running twice, since it calls itself or is come back to by what it
+calls, has no place, and neither has what is called from such a chain.
+For those the context has a second arena, `FrameArena`, `context.Frames`:
+a stack, as the thread's is, that each call takes a frame from as it is
+entered and sets back as it returns.
+
+- **It is of pieces that never move.** Frames are taken one after another
+  from a chunk of the context's heap, and a frame that does not fit what
+  is left begins the next chunk. Translated code holds addresses into
+  its buffers, so nothing that is in use may be moved to make room, as a
+  list that grows moves what it holds; a file kept in memory is of
+  pieces for the same reason. No frame lies in two chunks, so a procedure
+  sees ordinary memory.
+- **Chunks are powers of two, from 64 KB to 1 MB**, each twice the one
+  before. A frame larger than the largest has a chunk of its own size,
+  and is not made twice as large for a power of two.
+- **A chunk nothing is in is given back at once, but for one** kept above
+  the chunk in use. Without it a loop whose calls cross from one chunk
+  into the next would take a chunk and give it back at every turn.
+- **While no frame is taken the arena keeps its first chunk**, and one
+  that was never used holds nothing. A library says what its calls are
+  likely to need, and the first chunk is made that large, 1 MB at most;
+  where a library that needs more joins one that needed less, nothing is
+  taken or given back then, and the smaller first chunk is given back
+  when nothing is in it, for the next to be made larger.
+- **Nothing is asked of a host**: there is no call that trims, and no
+  setting yet. The two sizes are constants until they have been tried.
+
+**It was measured**, `FrameArenaBenchmarks`, a procedure three calls
+deep with a buffer for each call, against the thread's stack:
+
+| Buffer | The thread's stack | A frame | A frame, the arena told what its library needs | A block of the heap for each call |
+|---|--:|--:|--:|--:|
+| 8 KB | 35 ns | 1.1 to 1.3 times | 1.3 times | 17 to 19 times |
+| 128 KB | 180 ns | 2.9 times | a quarter | 7 times |
+
+A frame costs a nanosecond or three more than the stack for a call. A
+block of the heap for each call, which is the safe way and the reference
+compiler's for an array it learns the size of on entry, costs some 200
+ns a call. A large buffer on the stack is the slow one: the stack has to
+be touched page by page as it is taken, so three buffers of 128 KB cost
+four times what three frames do. An arena that keeps only the smallest
+chunk takes a second for those at every outermost call, which is the 2.9
+times, and is what a library's word on its needs is for.
+
+**The translator does not write for it yet.** A procedure with no place
+still keeps the stack for all its buffers, however large, so a routine
+that calls itself with a large local array can run the thread's stack
+out, as it can in the reference compiler's build. `PENDING.md`, *The
+arena of frames: what is left*.
+
 **A translation says how much stack each procedure can take.** The emitter
 counts what each method takes with `stackalloc` and which procedures it
 calls, passes and calls through an argument; the translator follows the
@@ -1741,11 +1794,13 @@ the stage of that language.
   `OPTIONAL`, which are of the next language whole, and a value given
   where a name that is no constant is declared.
 - **`RECURSIVE` before `SUBROUTINE`**, and the subroutine may call
-  itself. Nothing else is needed for it: what a call needs only while
-  it runs is taken as the call begins and given back as it ends,
-  *Where a method keeps its local buffers is the context's to say*, so
-  two calls of one routine that are both running have each their own, and what the
-  routine keeps between calls is one for both, as the language has it.
+  itself. A routine on a chain of calls that comes back to itself has
+  no place in the arena and keeps its buffers on the stack, *Where a
+  method keeps its local buffers is the context's to say*, so two calls
+  of it that are both running have each their own, and what the routine
+  keeps between calls is one for both, as the language has it. Large
+  buffers on the stack can run it out, and are to be frames: *A call
+  that needs buffers of its own takes a frame*.
   A subroutine that calls itself without the word is refused as
   before. A `RECURSIVE` function is not taken yet: it needs a name for
   its result that is not its own, `RESULT`.

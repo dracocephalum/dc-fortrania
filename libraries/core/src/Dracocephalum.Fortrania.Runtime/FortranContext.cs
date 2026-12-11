@@ -82,6 +82,7 @@ sealed partial class FortranContext : IDisposable
         StateMemory = new StateMemory(Heap);
         SharedMemory = new FortranSharedMemoryContext(Heap);
         Arena = new BufferArena(Heap, options.LocalBufferPlacement, options.CallbackDepth);
+        Frames = new FrameArena(Heap);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
@@ -152,6 +153,13 @@ sealed partial class FortranContext : IDisposable
 
     /// <summary>Gets the arena the program's procedures keep their local buffers in when those are not on the stack.</summary>
     public BufferArena Arena { get; }
+
+    /// <summary>
+    /// Gets the arena of frames: where a call takes its working buffers
+    /// when it needs buffers of its own, since its procedure may be
+    /// running twice at once.
+    /// </summary>
+    public FrameArena Frames { get; }
 
     /// <summary>
     /// Gets the operating system the program takes itself to be on, as its
@@ -345,6 +353,7 @@ sealed partial class FortranContext : IDisposable
         {
             StateMemory.Dispose();
             Arena.Dispose();
+            Frames.Dispose();
             Heap.Dispose();
             Array.Clear(_libraries);
         }

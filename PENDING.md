@@ -1119,6 +1119,72 @@ rewrite of arithmetic is checked against that compiler and not argued.
 The toolkit's translation is the measure of which are worth it: each is
 counted there before it is built, as the joined constants were.
 
+## The arena of frames: what is left
+
+Built: the arena itself, in the runtime, with its measurements:
+`DESIGN.md`, *A call that needs buffers of its own takes a frame*. Left,
+in this order:
+
+- **The translator writing for it.** A procedure that has no place in
+  the arena, one on a chain of calls that comes back to itself or
+  beneath one, takes a frame for its buffers that are too large for the
+  stack, where it keeps the stack for them today. The placements keep
+  their meaning:
+
+  | Buffers of | `Balanced` | `Stack` | `Arena` |
+  |---|---|---|---|
+  | a procedure that runs once at a time, small | the stack | the stack | its place |
+  | the same, large | its place | the stack | its place |
+  | a procedure that may run twice, small | the stack | the stack | a frame |
+  | the same, large | a frame | the stack | a frame |
+
+  No procedure has a `try` and a `finally` for its frame. A call that
+  finds the arena empty sets it back to empty however it ends, and so
+  lets go of what every call inside it left when one threw; a call that
+  finds a frame in it sets it back as it returns, and leaves a throw to
+  the one outside. What a host's method caught between the two is let
+  go of by the next call around it that returns.
+- **Call chains that mix every kind**, as tests: programs made for it
+  in which each call writes a number of its own over its buffers as it
+  begins and finds it there as it ends, through procedures with a place
+  and without, small buffers and large, two procedures that call each
+  other, calls through a procedure argument that come back into a
+  procedure that is running, units with `ENTRY`, and a `STOP` from deep
+  inside; each run under the three placements and against the reference
+  compiler.
+- **What a library says of its calls.** The translator knows the frame
+  of every procedure that takes one. A library is to carry how many of
+  them there are of each size, by powers of two, as a constant; a
+  context adds those of the libraries it has, which needs no more than
+  adding, and works out what to hold while the arena is empty: what
+  most of the frames are, nine in ten, a few calls deep. One procedure
+  that asks for 20 MB among forty that ask for 4 KB does not make every
+  context hold 20 MB: what is above the largest chunk is served as it
+  is asked for. The report of how much stack each procedure can take no
+  longer counts a buffer that is a frame.
+- **A local array sized by an argument**, of Fortran 90, takes a frame
+  of that size as the call begins, or the stack where it is small. It
+  is the same taking with a size that is worked out.
+- **Not built unless a measurement asks for it**: a procedure that may
+  run twice keeping its place in the arena for the first call and a
+  frame for the calls inside it. The test of whether it is running
+  costs what the frame does.
+- **A heap that keeps blocks ready**, under the context and unknown to
+  it, so that a chunk given back is not the system's to take and give
+  again, and contexts that take turns share what is warm. With it the
+  arena could keep nothing while empty. It serves the copies of the
+  other arena and the buffers of files as well.
+- **Settings**, when the rest has settled: the two sizes, and what is
+  held while empty.
+- **In a checked build**, a frame let go of filled with a pattern, and
+  a value between frames that a procedure which wrote past its buffer
+  has changed by the time it returns.
+- **One piece of code for what the three share.** This arena, the
+  copies of the other and a file kept in memory are each blocks of the
+  heap that never move, added to as more is needed. What they share is
+  to be found and written once, with no change to what any does, which
+  the tests of each then show.
+
 ## Local buffers: what is not built
 
 `DESIGN.md`, *Where a method keeps its local buffers is the context's to
@@ -1845,6 +1911,19 @@ each of these is reported as unsupported and never translated by guess:
   wants `RESULT`; a value given where a variable is declared, `INTEGER
   :: N = 0`, which keeps the variable between calls; and lines for the
   C preprocessor.
+- **`INTENT` is read and not used.** What a procedure reads and writes
+  through each argument is worked out and is in the summary a library
+  carries, `uses`, for every procedure, with the word or without; that
+  is where it belongs, and no attribute is put on a method for it.
+  Left, each when it is wanted:
+  - **A warning where the two differ**: an argument declared `IN` that
+    the procedure, or one it passes the argument to, stores to.
+  - **The intent as declared, kept in the summary**, for a procedure
+    whose source is not translated and so has nothing to be worked out
+    from. That comes with the interfaces of Fortran 90.
+  - **A managed layer choosing `in`, `out` or `ref`** from what was
+    worked out. `out` there means stored on every way out, which an
+    argument set on some ways only is not.
 - Tab-form source.
 - Smaller forms of what is otherwise translated: a `DATA` subscript or count that is not plain integer
   arithmetic; a character function whose length the unit that calls it
