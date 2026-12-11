@@ -247,10 +247,10 @@ internal sealed partial class UnitEmitter
                 // What it is given is the library that has the procedure,
                 // which whoever passed it saw to: nothing is checked.
                 new TreeStatement.Declare(owner, "library", new TreeExpression.Call($"Unsafe.As<{owner}>", [new TreeExpression.Local("target")])),
-                new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.Arena.Push", [])),
+                new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.StaticLayoutArena.Push", [])),
                 new TreeStatement.TryFinally(
                     [target.ResultType is null ? new TreeStatement.Evaluate(forwarded) : new TreeStatement.Return(forwarded)],
-                    [new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.Arena.Pop", []))]),
+                    [new TreeStatement.Evaluate(new TreeExpression.Call("library.Context.StaticLayoutArena.Pop", []))]),
             ])
         {
             IsPublic = false,

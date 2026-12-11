@@ -123,7 +123,7 @@ internal sealed class CSharpEmitter
         file.Line("private readonly FortranIOContext _io;");
         if (region is not null)
         {
-            file.Line($"private readonly BufferRegion {LocalBuffersPass.RegionField};");
+            file.Line($"private readonly StaticLayoutRegion {LocalBuffersPass.RegionField};");
         }
 
         foreach (var (unit, _) in choices)
@@ -199,7 +199,7 @@ internal sealed class CSharpEmitter
             var refersTo = string.Join(", ", region.RefersTo.Select(name => $"\"{name}\""));
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
-                $"{LocalBuffersPass.RegionField} = context.Arena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], LocalBufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
+                $"{LocalBuffersPass.RegionField} = context.StaticLayoutArena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], LocalBufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
         }
 
         // A common block is declared when the library is made and has no

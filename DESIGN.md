@@ -1473,7 +1473,7 @@ provider.
 
 **A context's memory comes from one heap.** Two parts of the runtime hold
 memory that never moves: `StateMemory`, what program units keep between
-calls, and `BufferArena`, the copies of the local buffers. Both take it
+calls, and `StaticLayoutArena`, the copies of the local buffers. Both take it
 from the context's `FortranHeapContext`, `context.Heap`, which takes it
 from an `IFortranHeap` that contexts may share. The names follow the rule
 of input and output: the plain one is shared and safe for several
@@ -1508,7 +1508,7 @@ caller at a time and takes no lock.
 - **It is counted by what it is for.** `GetBytes` says what is handed out
   as saved state and as local buffers, and `ReservedBytes` what is
   taken from the heap, chunks whole. `StateMemory.Allocated` and
-  `BufferArena.Bytes` say what they said.
+  `StaticLayoutArena.Bytes` say what they said.
 - **What the runtime asks of a heap is one call, `IFortranHeap.Rent`**,
   which gives a block that gives itself back, `IFortranHeapBlock`: an
   address, a length, a way to make it longer, and `Dispose`. A context, a
@@ -3270,10 +3270,10 @@ in every type. Three rules:
 | `StreamFileProvider` | streams a host mounts, each to be disposed or left open as the host says | nothing but the streams it was told to dispose | which streams are mounted |
 | `DiskFileProvider`, `ConsoleFileProvider`, `NullFileProvider` | nothing | nothing they keep | nothing |
 | `FortranIO` | its options, read once; a heap; its providers; what its rules' conditions name | what it holds of files in memory | nothing; what is kept in memory is let go through `FileEntries` |
-| `FortranContext` | its options, read once; a heap; a `FortranIO` | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `BufferArena`; each library, the first time it is asked for | nothing of its own |
+| `FortranContext` | its options, read once; a heap; a `FortranIO` | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `StaticLayoutArena`; each library, the first time it is asked for | nothing of its own |
 | `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
 | `FortranHeapContext` | the heap | every chunk and block it took | nothing |
-| `StateMemory`, `BufferArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
+| `StateMemory`, `StaticLayoutArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
 | A translated library | the context | nothing: its state is the context's memory | nothing |
 
 - **A context is fixed in everything but its files.** Its name, tag,
@@ -3297,7 +3297,7 @@ in every type. Three rules:
   nothing that is its own.
 - **What only a context makes, only a context can make.** A
   `FortranIOContext`, a `FortranHeapContext`, a `StateMemory` and a
-  `BufferArena` have no public constructor: a host has them of its
+  `StaticLayoutArena` have no public constructor: a host has them of its
   `FortranContext`, and one made by itself would be of no context, with
   nothing a translated library could be made over. They are public as
   types, since translated code and a host call them.

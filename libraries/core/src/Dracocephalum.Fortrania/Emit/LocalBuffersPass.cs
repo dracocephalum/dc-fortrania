@@ -281,10 +281,10 @@ internal static class LocalBuffersPass
         [],
         [
             new TreeStatement.Comment($"{method.Name} called from outside, with a copy of the arena open for it, closed however the call ends."),
-            new TreeStatement.Evaluate(new TreeExpression.Call("_context.Arena.Push", [])),
+            new TreeStatement.Evaluate(new TreeExpression.Call("_context.StaticLayoutArena.Push", [])),
             new TreeStatement.TryFinally(
                 method.ForwardTo(ToCoreName(method.Name), isLast: true),
-                [new TreeStatement.Evaluate(new TreeExpression.Call("_context.Arena.Pop", []))]),
+                [new TreeStatement.Evaluate(new TreeExpression.Call("_context.StaticLayoutArena.Pop", []))]),
         ])
     {
         IsPublic = false,

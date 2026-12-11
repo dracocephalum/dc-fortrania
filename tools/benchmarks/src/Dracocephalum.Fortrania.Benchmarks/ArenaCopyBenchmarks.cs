@@ -34,17 +34,17 @@ public unsafe class ArenaCopyBenchmarks : IDisposable
     {
         _io = new FortranIO(new FortranIOOptions(), FortranHeap.Native, []);
         _none = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _none.Arena.Register("Library", 73128, 73128, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
+        _none.StaticLayoutArena.Register("Library", 73128, 73128, [], LocalBufferPlacement.Balanced, hasLargeBuffers: false);
 
         _one = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _one.Arena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _one.StaticLayoutArena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
 
         // As a program made of three projects has them, each calling into
         // the next.
         _three = new FortranContext(new FortranContextOptions(), FortranHeap.Native, _io);
-        _three.Arena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
-        _three.Arena.Register("Utilities", 1547344, 1927528, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
-        _three.Arena.Register("Program", 8192, 1935720, ["Utilities"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _three.StaticLayoutArena.Register("Library", 380184, 380184, [], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _three.StaticLayoutArena.Register("Utilities", 1547344, 1927528, ["Library"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
+        _three.StaticLayoutArena.Register("Program", 8192, 1935720, ["Utilities"], LocalBufferPlacement.Balanced, hasLargeBuffers: true);
     }
 
     [GlobalCleanup]
@@ -86,14 +86,14 @@ public unsafe class ArenaCopyBenchmarks : IDisposable
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static double Forward(FortranContext context, double* a1)
     {
-        context.Arena.Push();
+        context.StaticLayoutArena.Push();
         try
         {
             return Half(a1);
         }
         finally
         {
-            context.Arena.Pop();
+            context.StaticLayoutArena.Pop();
         }
     }
 

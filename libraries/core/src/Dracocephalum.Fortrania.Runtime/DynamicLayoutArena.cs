@@ -15,7 +15,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// buffers from where a call needs buffers of its own: a procedure that
 /// may be running twice at once, one that calls itself or is come back to
 /// by those it calls, cannot have the one place in the
-/// <see cref="BufferArena"/> that others have. Each call takes a frame as
+/// <see cref="StaticLayoutArena"/> that others have. Each call takes a frame as
 /// it is entered and lets go of it as it returns.
 /// </summary>
 /// <remarks>
