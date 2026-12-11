@@ -1362,18 +1362,31 @@ such a routine ends by a fault as the translation did. So a call has
 4,096 bytes of the stack for its buffers in all.
 
 - **What has a size that is known** is given its part when translating,
-  in the order it is declared: a buffer that would take the procedure
-  past the page goes with those too large for the stack, to its place
-  in the arena or into its frame.
+  the smallest first: where a procedure has more than the page, it is
+  its largest that go with those too large for the stack, to its place
+  in the arena or into its frame, and none because of where it was
+  declared. The language says nothing of where one local lies to
+  another.
+- **A buffer of a known size of 64 bytes or less is not counted**, a
+  line of cache, and keeps the stack. It is what lies between a limit
+  for the call and a limit for each buffer: at none the page is all a
+  call takes, and the most a procedure of the reference toolkit takes
+  with it is a page and a half. One sized as the call begins is always
+  counted: how many of them a call takes is not known before it runs.
 - **What has a size the call works out** has what is left of the page,
   which the method counts down as it takes each: a local array sized by
   an argument that fits is on the stack, and the next that does not is
   a frame. Nothing records which was which: the stack gives its own
   back as the method returns, and the arena is set back to where it
   stood whatever was taken from it.
+- **Both numbers are the translation's**, and what is left of the page
+  is written into the code for the buffers sized as the call begins;
+  the context says only where it keeps buffers.
 - **A context that chose the stack for everything keeps it**, for all
   of them and however large, as it was asked. One that chose the arenas
-  has such arrays as frames, whatever their size.
+  has nothing but scalars on the stack: such arrays are frames whatever
+  their size, and so are the buffers that fit the stack of a procedure
+  that has no place, which the region says, `SmallSource`.
 
 **A translation says how much stack each procedure can take.** The emitter
 counts what each method takes with `stackalloc` and which procedures it

@@ -94,18 +94,32 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     internal LocalBufferPlacement Chosen { get; init; }
 
     /// <summary>
-    /// Tells whether a buffer whose size a call has just worked out is to
-    /// be taken from the thread's stack and not as a frame: any in a
-    /// context that chose the stack for everything, and otherwise one
-    /// that fits what the call has left of the stack it may take, unless
-    /// the context chose the arenas for everything.
+    /// Says whether a buffer whose size a call has just worked out is to
+    /// be taken from the thread's stack and not as a frame, and counts it
+    /// against what the call may still take. Any is, in a context that
+    /// chose the stack for everything, and none in one that chose the
+    /// arenas. Otherwise one that fits what is left is, and none is too
+    /// small to count: how many a call takes is not known before it runs.
     /// </summary>
     /// <param name="bytes">The bytes of the buffer.</param>
-    /// <param name="stackLeft">The bytes of the stack the call may still take for such buffers.</param>
+    /// <param name="stackLeft">The bytes of the stack the call may still take for such buffers, which is less by the buffer's afterwards where it was counted.</param>
     /// <returns>Whether it is to be taken from the stack.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool ShouldUseStack(long bytes, long stackLeft) =>
-        Chosen == LocalBufferPlacement.Stack || (Chosen == LocalBufferPlacement.Balanced && bytes <= stackLeft);
+    public bool TryTakeFromStack(long bytes, ref long stackLeft)
+    {
+        if (Chosen != LocalBufferPlacement.Balanced)
+        {
+            return Chosen == LocalBufferPlacement.Stack;
+        }
+
+        if (bytes > stackLeft)
+        {
+            return false;
+        }
+
+        stackLeft -= bytes;
+        return true;
+    }
 
     /// <summary>Gets a value indicating whether no frame is taken: no procedure that takes one is running.</summary>
     public bool IsEmpty => _current == 0 && _top == 0;

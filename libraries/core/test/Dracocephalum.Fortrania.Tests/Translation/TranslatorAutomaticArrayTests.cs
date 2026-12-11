@@ -205,18 +205,23 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
         // Assert: its core lets go of the frames its body takes.
         mix.ShouldContain("byte* _large = _region.Start + 24;");
         mix.ShouldContain("long dyn_bytes = Math.Max(0L, (*n * *n)) * 8;");
-        mix.ShouldContain("if (_context.DynamicLayoutArena.ShouldUseStack(dyn_bytes, _stackLeft))");
+        mix.ShouldContain("if (_context.DynamicLayoutArena.TryTakeFromStack(dyn_bytes, ref _stackLeft))");
         mix.ShouldContain("dyn = (double*)_context.DynamicLayoutArena.Take(dyn_bytes);");
 
-        // The stack it may still take is what its buffers of a known size left of a page.
-        mix.ShouldContain("long _stackLeft = 4072;");
+        // The stack it may still take is the whole page: its buffer of a
+        // known size that keeps the stack is too small to count.
+        mix.ShouldContain("long _stackLeft = 4096;");
         mix.ShouldContain("internal void _MIX_core(int* n, double* s)");
         mix.ShouldContain("_MIX_body(n, s);");
         mix.ShouldContain("_context.StaticLayoutArena.Push();");
         one.ShouldContain("long _stackLeft = 4096;");
         one.ShouldContain("byte* w_onStack = stackalloc byte[(int)w_bytes];");
         one.ShouldContain("_context.DynamicLayoutArena.Clear();");
-        one.ShouldNotContain("_region");
+
+        // It has no place, and asks the region only whether the context
+        // keeps everything on the stack, to go straight on then.
+        one.ShouldContain("if (_region.LargeSource == BufferSource.Stack)");
+        one.ShouldNotContain("StaticLayoutArena");
     }
 
     [Theory]
@@ -276,6 +281,98 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
         // small on the stack and in one that keeps nothing there.
         program.Run<double[]>("Run").ShouldBe([180300.0, 1.0, 180300.0, 1.0]);
         result.StackUse.Single(use => use.Procedure == "LOTS").OwnBytes.ShouldBeLessThanOrEqualTo(4096);
+    }
+
+    [Fact]
+    public void Run_WhenBuffersOfAKnownSizeAreMoreThanACallMayTakeOfTheStack_ShouldKeepTheSmallestThereAndNotCountTheSmallestOfAll()
+    {
+        // Arrange: the largest is declared first, and is the one to go. One
+        // of 16 bytes is not counted, so what is left for the array sized
+        // by the argument is the page less the 2,000.
+        const string Sized =
+            """
+                  SUBROUTINE SIZED ( N, S )
+                  INTEGER N
+                  CHARACTER*(*) S
+                  CHARACTER*3000 BIG
+                  CHARACTER*2000 MID
+                  CHARACTER*16 TINY
+                  DOUBLE PRECISION W ( N )
+                  BIG = S
+                  MID = BIG
+                  TINY = MID
+                  W ( N ) = 1.0D0
+                  S = TINY
+                  END
+
+            """;
+
+        // Act
+        Translate(Sized).Succeeded.ShouldBeTrue();
+        var sized = File.ReadAllText(Path.Combine(_root, "out/Example.Toolkit/Generated/Core/SIZED.g.cs"));
+
+        // Assert
+        sized.ShouldContain("byte* _onStack = stackalloc byte[2016];");
+        sized.ShouldContain("byte* _largeOnStack = stackalloc byte[3000];");
+        sized.ShouldContain("long _stackLeft = 2096;");
+        sized.ShouldContain("if (_context.DynamicLayoutArena.TryTakeFromStack(w_bytes, ref _stackLeft))");
+    }
+
+    [Fact]
+    public void Run_WhenARoutineThatCallsItselfHasBuffersThatFitTheStack_ShouldKeepThemInAFrameWhereTheContextKeepsNothingOnTheStack()
+    {
+        // Arrange
+        const string Down =
+            """
+                  RECURSIVE SUBROUTINE DOWN ( N, S )
+                  INTEGER N
+                  DOUBLE PRECISION S
+                  DOUBLE PRECISION W ( 10 )
+                  W ( 3 ) = N
+                  IF ( N .GT. 0 ) CALL DOWN ( N - 1, S )
+                  S = S + W ( 3 )
+                  END
+
+            """;
+        const string DownDriver =
+            """
+            using Dracocephalum.Fortrania.Runtime;
+
+            namespace Translated;
+
+            public static unsafe class Driver
+            {
+                public static double[] Run()
+                {
+                    var results = new System.Collections.Generic.List<double>();
+                    foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Arena, LocalBufferPlacement.Stack })
+                    {
+                        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                        var number = 100;
+                        double sum = 0;
+                        context.GetOrCreate<Example.Toolkit.Core>().DOWN(&number, &sum);
+                        results.Add(sum);
+                        results.Add(context.DynamicLayoutArena.IsEmpty ? 1 : 0);
+                        results.Add(context.DynamicLayoutArena.HeldBytes > 0 ? 1 : 0);
+                    }
+
+                    return [.. results];
+                }
+            }
+            """;
+
+        // Act
+        var result = Translate(Down);
+        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
+        var down = File.ReadAllText(Path.Combine(_root, "out/Example.Toolkit/Generated/Core/DOWN.g.cs"));
+        var program = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(DownDriver));
+
+        // Assert: frames are taken, which the blocks the arena holds
+        // afterwards show, only where the context chose the arenas.
+        down.ShouldContain("if (_region.SmallSource == BufferSource.Stack)");
+        down.ShouldContain("_locals = _context.DynamicLayoutArena.Take(80);");
+        program.Run<double[]>("Run").ShouldBe([5050.0, 1.0, 0.0, 5050.0, 1.0, 1.0, 5050.0, 1.0, 0.0]);
     }
 
     private TranslationResult Translate(string source)

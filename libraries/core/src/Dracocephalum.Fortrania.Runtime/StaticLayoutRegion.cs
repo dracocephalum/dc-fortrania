@@ -32,6 +32,7 @@ sealed unsafe class StaticLayoutRegion
         RefersTo = refersTo;
         IsOnStack = placement != LocalBufferPlacement.Arena;
         LargeSource = placement == LocalBufferPlacement.Stack ? BufferSource.Stack : BufferSource.Arena;
+        SmallSource = IsOnStack ? BufferSource.Stack : BufferSource.Arena;
         HasLargeBuffers = hasLargeBuffers;
         CurrentSource = IsOnStack ? BufferSource.Stack : BufferSource.None;
     }
@@ -47,6 +48,15 @@ sealed unsafe class StaticLayoutRegion
     /// change.
     /// </summary>
     public BufferSource LargeSource { get; }
+
+    /// <summary>
+    /// Gets where a procedure of the project that has no place in the
+    /// arena takes its buffers that fit the stack:
+    /// <see cref="BufferSource.Stack"/>, unless the context chose the
+    /// arenas for everything, and then <see cref="BufferSource.Arena"/>,
+    /// which is a frame for such a procedure. It does not change.
+    /// </summary>
+    public BufferSource SmallSource { get; }
 
     /// <summary>
     /// Gets where the project's buffers start in the copy of the arena now

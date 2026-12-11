@@ -1126,14 +1126,18 @@ counted there before it is built, as the joined constants were.
 Built: the arena, and the translator writing for it: `DESIGN.md`, *A
 call that needs buffers of its own takes a frame*. Left:
 
-- **The buffers that fit the stack keep it in a procedure that has no
-  place**, in a context that chose the arena for everything too, as
-  they did before there were frames: a page of them at most for a call,
-  *One call takes a page of the stack for its buffers and no more*.
-  They could be part of the frame there.
-- **The page is a constant**, with the other sizes, and is to be tried
-  at other values when settings are: the reference toolkit translated
-  again says how many of its procedures it moves a buffer of.
+- **The arena of frames is not told of the frames taken only where the
+  context keeps nothing on the stack**, those of the buffers that fit
+  the stack of a procedure without a place: what it keeps while empty
+  is sized for the others.
+- **A statement function's few bytes for a value on its way keep the
+  stack** in every context.
+- **The page and the 64 bytes are constants of the translator**, and
+  are to be tried at other values when settings are: the reference
+  toolkit translated again says how many of its procedures they move a
+  buffer of. Settings of the context for them were weighed and left:
+  the buffers of a known size are divided when translating, and one
+  rule for both kinds is worth more.
 
 - **Not built unless a measurement asks for it**: a procedure that may
   run twice keeping its place in the arena for the first call and a

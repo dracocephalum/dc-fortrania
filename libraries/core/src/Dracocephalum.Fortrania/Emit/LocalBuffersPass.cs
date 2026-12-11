@@ -90,13 +90,13 @@ internal static class LocalBuffersPass
             else if (CollectBuffers(method).Count > 0 && placeOf(procedure) is { } place)
             {
                 members.Add(MakeEnterMethod(method));
-                var core = BudgetFrames(Apply(method, place, hasCore), GetStackLeft(method));
+                var core = BudgetFrames(Apply(method, place, hasCore), GetStackSpent(method));
                 if (TakesFrames(method))
                 {
                     // A place for what has a size, and frames for what has
                     // none until the call begins: the core lets go of the
                     // frames its body takes.
-                    members.Add(MakeFrameEnterMethod(core, ToBodyName(method.Name), ToGuardName(method.Name), mayKeepStack: false));
+                    members.Add(MakeFrameEnterMethod(core, ToBodyName(method.Name), ToGuardName(method.Name), "LargeSource"));
                     members.Add(core with { Name = ToBodyName(method.Name), Comments = [new TreeStatement.Comment($"What {method.Name} does, reached from its core, which lets go of the frames it takes.")] });
                     members.Add(MakeFrameGuard(core, ToGuardName(method.Name), ToBodyName(method.Name)));
                 }
@@ -107,18 +107,15 @@ internal static class LocalBuffersPass
 
                 members.Add(MakeArenaOpener(method));
             }
-            else if (TakesFrames(method) || CollectBuffers(method).Any(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge))
+            else if (TakesFrames(method) || HasLarge(method) || whyOnStack(procedure) is not null)
             {
-                // No place, and buffers too large for the stack, or of a
-                // size the call learns as it begins: each call takes
-                // frames for them.
-                members.Add(MakeFrameEnterMethod(method, ToCoreName(method.Name), ToGuardName(method.Name), mayKeepStack: !TakesFrames(method)));
-                members.Add(BudgetFrames(ApplyFrame(method, whyOnStack(procedure) ?? []), GetStackLeft(method)));
+                // No place: each call takes frames for what is too large
+                // for the stack or of a size the call learns as it
+                // begins, and for the rest too in a context that keeps
+                // nothing on the stack.
+                members.Add(MakeFrameEnterMethod(method, ToCoreName(method.Name), ToGuardName(method.Name), TakesFrames(method) || HasLarge(method) ? "LargeSource" : "SmallSource"));
+                members.Add(BudgetFrames(ApplyFrame(method, whyOnStack(procedure) ?? []), GetStackSpent(method)));
                 members.Add(MakeFrameGuard(method, ToGuardName(method.Name), ToCoreName(method.Name)));
-            }
-            else if (whyOnStack(procedure) is { } lines)
-            {
-                members.Add(method with { Declarations = [.. lines.Select(line => new TreeStatement.Comment(line)), .. method.Declarations] });
             }
             else
             {
@@ -129,13 +126,18 @@ internal static class LocalBuffersPass
         return file with { Members = members };
     }
 
-    // What a call of a method may still take of the stack once its
-    // buffers of a known size that keep the stack have theirs.
-    private static long GetStackLeft(TreeMethod method) => Math.Max(
-        0,
-        UnitEmitter.StackBudget - PieceBytes(CollectBuffers(method)
-            .Where(buffer => !((TreeExpression.StackAllocation)buffer.Value).IsLarge)
-            .Sum(buffer => ElementBytes(buffer) * ((TreeExpression.StackAllocation)buffer.Value).Count)));
+    // What the buffers of a known size that keep the stack have taken of
+    // what one call may take of it, those too small to count left out:
+    // what is left is what its buffers sized as it begins may take.
+    private static long GetStackSpent(TreeMethod method) => CollectBuffers(method)
+        .Where(buffer => !((TreeExpression.StackAllocation)buffer.Value).IsLarge)
+        .Select(GetBufferBytes)
+        .Where(bytes => bytes > UnitEmitter.StackExemptBytes)
+        .Sum();
+
+    /// <summary>Gives the bytes of a buffer a method takes from the stack as it is written before the pass.</summary>
+    /// <param name="buffer">The declaration of the buffer.</param>
+    internal static long GetBufferBytes(TreeStatement.Declare buffer) => ElementBytes(buffer) * ((TreeExpression.StackAllocation)buffer.Value).Count;
 
     // Writes each buffer of a size the call works out as one that is on
     // the stack where the context and what the call has left of it say
@@ -144,14 +146,13 @@ internal static class LocalBuffersPass
     // local of the branch that takes it. Whichever is taken, the entry
     // sets the arena back as it does for any frame, and the stack gives
     // its own back as the method returns.
-    private static TreeMethod BudgetFrames(TreeMethod method, long stackLeft)
+    private static TreeMethod BudgetFrames(TreeMethod method, long stackSpent)
     {
         if (!TakesFrames(method))
         {
             return method;
         }
 
-        var left = new TreeExpression.Local(StackLeft);
         var declarations = new List<TreeStatement>();
         var isFirst = true;
         foreach (var declaration in method.Declarations)
@@ -164,7 +165,7 @@ internal static class LocalBuffersPass
 
             if (isFirst)
             {
-                declarations.Add(new TreeStatement.Declare("long", StackLeft, new TreeExpression.Integer(stackLeft)));
+                declarations.Add(new TreeStatement.Declare("long", StackLeft, new TreeExpression.Integer(Math.Max(0, UnitEmitter.StackBudget - stackSpent))));
                 isFirst = false;
             }
 
@@ -176,11 +177,10 @@ internal static class LocalBuffersPass
             declarations.Add(new TreeStatement.If(
             [
                 new TreeStatement.Branch(
-                    new TreeExpression.Call(FrameArena + ".ShouldUseStack", [bytes, left]),
+                    new TreeExpression.Call(FrameArena + ".TryTakeFromStack", [bytes, new TreeExpression.Local("ref " + StackLeft)]),
                     [
                         new TreeStatement.Declare("byte*", onStack, new TreeExpression.Local($"stackalloc byte[(int){bytes.Name}]")),
                         new TreeStatement.Assign(pointer, new TreeExpression.Converted(buffer.Type, new TreeExpression.Local(onStack))),
-                        new TreeStatement.Assign(left, new TreeExpression.Sum([new(left), new(bytes, IsSubtracted: true)])),
                     ]),
                 new TreeStatement.Branch(
                     null,
@@ -190,6 +190,8 @@ internal static class LocalBuffersPass
 
         return method with { Declarations = declarations };
     }
+
+    private static bool HasLarge(TreeMethod method) => CollectBuffers(method).Any(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge);
 
     // Whether a method takes a frame of a size it works out: a local
     // array whose size an argument gives.
@@ -251,7 +253,7 @@ internal static class LocalBuffersPass
     // arena of frames stands, calls the core, which takes the frame, and
     // sets the arena back: a throw is then the business of the call that
     // found the arena empty, which no procedure between has to see to.
-    private static TreeMethod MakeFrameEnterMethod(TreeMethod method, string body, string guard, bool mayKeepStack)
+    private static TreeMethod MakeFrameEnterMethod(TreeMethod method, string body, string guard, string source)
     {
         var mark = new TreeExpression.Local(Mark);
         var core = method.MakeCallOf(body);
@@ -260,19 +262,17 @@ internal static class LocalBuffersPass
             ? [new TreeStatement.Evaluate(core), release]
             : [new TreeStatement.Declare("var", Result, core), release, new TreeStatement.Return(new TreeExpression.Local(Result))];
 
-        // A frame of a size worked out is taken wherever the context keeps
-        // the rest, so only a method without one may go straight to its
-        // core in a context that chose the stack.
+        // Where the region says the stack of what the method would take a
+        // frame for, it takes none and goes straight on: the first to ask
+        // for the arenas among what it has, since a context that keeps
+        // those on the stack keeps the rest there.
         var statements = new List<TreeStatement>();
-        if (mayKeepStack)
-        {
-            statements.Add(new TreeStatement.If(
-            [
-                new TreeStatement.Branch(
-                    new TreeExpression.Local($"{RegionField}.LargeSource == BufferSource.Stack"),
-                    method.ForwardTo(body)),
-            ]));
-        }
+        statements.Add(new TreeStatement.If(
+        [
+            new TreeStatement.Branch(
+                new TreeExpression.Local($"{RegionField}.{source} == BufferSource.Stack"),
+                method.ForwardTo(body)),
+        ]));
 
         statements.Add(new TreeStatement.If(
         [
@@ -297,59 +297,64 @@ internal static class LocalBuffersPass
         };
     }
 
-    // The core of a procedure that has no place: its buffers that are too
+    // The core of a procedure that has no place. Its buffers that are too
     // large for the stack are one frame, taken as the call begins, or one
     // piece of the stack in a context that chose the stack for all. Those
-    // that fit the stack keep it, each by itself, as they were written.
+    // that fit the stack are one piece of it, and a frame in a context
+    // that chose the arenas for all, which is then kept to.
     private static TreeMethod ApplyFrame(TreeMethod method, IReadOnlyList<string> why)
     {
-        var large = CollectBuffers(method).Where(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge).ToList();
+        var buffers = CollectBuffers(method);
         var offsets = new Dictionary<TreeStatement.Declare, long>();
         long size = 0;
-        foreach (var buffer in large.OrderByDescending(ElementBytes))
+        long largeSize = 0;
+        foreach (var buffer in buffers.OrderByDescending(ElementBytes))
         {
-            offsets[buffer] = size;
-            size += ElementBytes(buffer) * ((TreeExpression.StackAllocation)buffer.Value).Count;
+            if (((TreeExpression.StackAllocation)buffer.Value).IsLarge)
+            {
+                offsets[buffer] = largeSize;
+                largeSize += GetBufferBytes(buffer);
+            }
+            else
+            {
+                offsets[buffer] = size;
+                size += GetBufferBytes(buffer);
+            }
         }
 
-        var piece = new TreeExpression.Local(LargePiece);
         var declarations = new List<TreeStatement>([.. why.Select(line => new TreeStatement.Comment(line))]);
         foreach (var declaration in method.Declarations)
         {
-            if (declaration is not TreeStatement.Declare { Value: TreeExpression.StackAllocation { IsLarge: true } taken } buffer)
+            if (declaration is not TreeStatement.Declare { Value: TreeExpression.StackAllocation taken } buffer)
             {
                 declarations.Add(declaration);
                 continue;
             }
 
-            if (buffer == large[0])
+            if (buffer == buffers[0])
             {
                 // A pointer may be given what is taken from the stack only
-                // where it is declared, so the frame is not taken in a
-                // context that chose the stack, and the stack is.
-                declarations.Add(new TreeStatement.Declare("byte*", LargePiece, new TreeExpression.Local("null")));
-                declarations.Add(new TreeStatement.If(
-                [
-                    new TreeStatement.Branch(
-                        new TreeExpression.Local($"{RegionField}.LargeSource == BufferSource.Stack"),
-                        [
-                            new TreeStatement.Declare("byte*", LargeOnStack, new TreeExpression.StackAllocation("byte", PieceBytes(size))),
-                            new TreeStatement.Assign(piece, new TreeExpression.Local(LargeOnStack)),
-                        ]),
-                    new TreeStatement.Branch(
-                        null,
-                        [new TreeStatement.Assign(piece, new TreeExpression.Call(FrameArena + ".Take", [new TreeExpression.Integer(PieceBytes(size))]))]),
-                ]));
+                // where it is declared, so the frame is not taken where
+                // the region says the stack, and the stack is.
+                if (size > 0)
+                {
+                    declarations.AddRange(TakeStackOrFrame(Piece, OnStack, "SmallSource", PieceBytes(size)));
+                }
+
+                if (largeSize > 0)
+                {
+                    declarations.AddRange(TakeStackOrFrame(LargePiece, LargeOnStack, "LargeSource", PieceBytes(largeSize)));
+                }
             }
 
-            var address = At(piece, offsets[buffer]);
+            var address = At(new TreeExpression.Local(taken.IsLarge ? LargePiece : Piece), offsets[buffer]);
             declarations.Add(buffer with
             {
                 Value = taken.Type == "byte" ? address : new TreeExpression.Converted(buffer.Type, Group(address)),
             });
 
-            // What was to be zero when taken is set so, since a frame is
-            // not.
+            // What was to be zero when taken is set so, since neither the
+            // piece nor a frame is.
             if (taken.IsZeroed)
             {
                 for (long element = 0; element < taken.Count; element++)
@@ -370,6 +375,25 @@ internal static class LocalBuffersPass
             Declarations = declarations,
         };
     }
+
+    // A piece of so many bytes: of the stack where the region says so of
+    // such buffers, and a frame otherwise.
+    private static TreeStatement[] TakeStackOrFrame(string piece, string onStack, string source, long bytes) =>
+    [
+        new TreeStatement.Declare("byte*", piece, new TreeExpression.Local("null")),
+        new TreeStatement.If(
+        [
+            new TreeStatement.Branch(
+                new TreeExpression.Local($"{RegionField}.{source} == BufferSource.Stack"),
+                [
+                    new TreeStatement.Declare("byte*", onStack, new TreeExpression.StackAllocation("byte", bytes)),
+                    new TreeStatement.Assign(new TreeExpression.Local(piece), new TreeExpression.Local(onStack)),
+                ]),
+            new TreeStatement.Branch(
+                null,
+                [new TreeStatement.Assign(new TreeExpression.Local(piece), new TreeExpression.Call(FrameArena + ".Take", [new TreeExpression.Integer(bytes)]))]),
+        ]),
+    ];
 
     private static TreeMethod Apply(TreeMethod method, long place, Func<string, bool> hasCore)
     {
