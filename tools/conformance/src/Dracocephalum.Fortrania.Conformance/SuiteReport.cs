@@ -19,6 +19,12 @@ internal static class SuiteReport
         {
             difference = (reference.HasTimedOut ? "the reference compiler's build" : "the translation") + " ran too long and was stopped";
         }
+        else if (IsFault(reference.ExitCode))
+        {
+            // A reference that ended by a fault says nothing to agree
+            // with, whatever the translation did: both may have failed.
+            difference = string.Create(CultureInfo.InvariantCulture, $"the reference compiler's build ended by a fault, {reference.ExitCode}, and the translation with {translated.ExitCode}");
+        }
         else if (!expected.SequenceEqual(actual, StringComparer.Ordinal))
         {
             var first = Enumerable.Range(0, Math.Max(expected.Length, actual.Length))
@@ -51,6 +57,11 @@ internal static class SuiteReport
 
     // The lines of what a program printed, whichever way its system ends
     // a line.
+    // Whether a program ended by a fault of the system and not by its own
+    // doing: a number no STOP gives, below none, or from 128, where the
+    // systems put a program that a signal ended.
+    private static bool IsFault(int exitCode) => exitCode is < 0 or >= 128;
+
     private static string[] SplitLines(string text) =>
         text.ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
 }

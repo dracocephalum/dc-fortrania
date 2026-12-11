@@ -36,6 +36,21 @@ public class SuiteReportTests
         outcome.Difference.ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData(-1073741571, -1073741571, "", "")]
+    [InlineData(-1073741571, 0, "", " one\n")]
+    [InlineData(139, 139, " one\n", " one\n")]
+    public void Compare_WhenTheReferenceCompilersBuildEndedByAFault_ShouldNotTakeTheTwoToAgreeWhateverTheTranslationDid(int status, int statusHere, string printed, string printedHere)
+    {
+        // Act: both run their stack out, say, and print nothing.
+        var outcome = SuiteReport.Compare(
+            "FM003", new ProcessOutcome(status, printed, string.Empty, false), new ProcessOutcome(statusHere, printedHere, string.Empty, false));
+
+        // Assert
+        outcome.IsSame.ShouldBeFalse();
+        outcome.Difference.ShouldBe($"the reference compiler's build ended by a fault, {status}, and the translation with {statusHere}");
+    }
+
     [Fact]
     public void Write_WhenSomeProgramsDiffer_ShouldNameThemAndCountTheRest()
     {

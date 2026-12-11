@@ -1128,17 +1128,13 @@ call that needs buffers of its own takes a frame*. Left:
 
 - **The buffers that fit the stack keep it in a procedure that has no
   place**, in a context that chose the arena for everything too, as
-  they did before there were frames. They could be part of the frame
-  there. A procedure with many of them, deep in a chain that comes back
-  to itself, takes that much stack at every call; where they are much
-  together they are to go into its frame.
-- **A local array sized by an argument takes a frame whatever its
-  size**, and wherever the context keeps the rest, the stack too. One
-  of a few bytes could keep the stack, and all of them in a context
-  that chose the stack: a pointer may be given what is taken from the
-  stack only where it is declared, so both are to be written and one
-  left empty, and what that costs is to be measured against the frame
-  it saves, which is a nanosecond or three.
+  they did before there were frames: a page of them at most for a call,
+  *One call takes a page of the stack for its buffers and no more*.
+  They could be part of the frame there.
+- **The page is a constant**, with the other sizes, and is to be tried
+  at other values when settings are: the reference toolkit translated
+  again says how many of its procedures it moves a buffer of.
+
 - **Not built unless a measurement asks for it**: a procedure that may
   run twice keeping its place in the arena for the first call and a
   frame for the calls inside it. The test of whether it is running

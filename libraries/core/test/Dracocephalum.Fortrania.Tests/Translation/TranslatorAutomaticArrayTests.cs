@@ -204,13 +204,78 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
 
         // Assert: its core lets go of the frames its body takes.
         mix.ShouldContain("byte* _large = _region.Start + 24;");
-        mix.ShouldContain("double* dyn = (double*)_context.DynamicLayoutArena.Take(Math.Max(0L, (*n * *n)) * 8);");
+        mix.ShouldContain("long dyn_bytes = Math.Max(0L, (*n * *n)) * 8;");
+        mix.ShouldContain("if (_context.DynamicLayoutArena.ShouldUseStack(dyn_bytes, _stackLeft))");
+        mix.ShouldContain("dyn = (double*)_context.DynamicLayoutArena.Take(dyn_bytes);");
+
+        // The stack it may still take is what its buffers of a known size left of a page.
+        mix.ShouldContain("long _stackLeft = 4072;");
         mix.ShouldContain("internal void _MIX_core(int* n, double* s)");
         mix.ShouldContain("_MIX_body(n, s);");
         mix.ShouldContain("_context.StaticLayoutArena.Push();");
-        one.ShouldContain("double* w = (double*)_context.DynamicLayoutArena.Take(Math.Max(0L, (*n)) * 8);");
+        one.ShouldContain("long _stackLeft = 4096;");
+        one.ShouldContain("byte* w_onStack = stackalloc byte[(int)w_bytes];");
         one.ShouldContain("_context.DynamicLayoutArena.Clear();");
         one.ShouldNotContain("_region");
+    }
+
+    [Theory]
+    [InlineData("DOUBLE PRECISION A{0:0000} ( 375 )", "A{0:0000} ( 375 )")]
+    [InlineData("DOUBLE PRECISION A{0:0000} ( N )", "A{0:0000} ( N )")]
+    public void Run_WhenARoutineHasHundredsOfArraysThatEachFitTheStack_ShouldTakeNoMoreOfTheStackThanOneCallMay(string declaration, string element)
+    {
+        // Arrange: six hundred arrays of 3 KB, of a size that is known or
+        // that an argument gives, which are 1.8 MB together and more than
+        // a thread's stack has. The reference compiler's build of the
+        // first runs its stack out.
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var lines = new List<string> { "      SUBROUTINE LOTS ( N, S )", "      INTEGER N", "      DOUBLE PRECISION S" };
+        lines.AddRange(Enumerable.Range(1, 600).Select(array => "      " + string.Format(invariant, declaration, array)));
+        lines.Add("      S = 0.0D0");
+        foreach (var array in Enumerable.Range(1, 600))
+        {
+            var name = string.Format(invariant, element, array);
+            lines.Add(string.Create(invariant, $"      {name} = {array}"));
+            lines.Add($"      S = S + {name}");
+        }
+
+        lines.Add("      END");
+        const string LotsDriver =
+            """
+            using Dracocephalum.Fortrania.Runtime;
+
+            namespace Translated;
+
+            public static unsafe class Driver
+            {
+                public static double[] Run()
+                {
+                    var results = new System.Collections.Generic.List<double>();
+                    foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Arena })
+                    {
+                        using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                        var number = 375;
+                        double sum = 0;
+                        context.GetOrCreate<Example.Toolkit.Core>().LOTS(&number, &sum);
+                        results.Add(sum);
+                        results.Add(context.DynamicLayoutArena.IsEmpty ? 1 : 0);
+                    }
+
+                    return [.. results];
+                }
+            }
+            """;
+
+        // Act
+        var result = Translate(string.Join((char)10, lines) + (char)10);
+        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
+        var program = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(LotsDriver));
+
+        // Assert: the sum of 1 to 600, in a context that keeps what is
+        // small on the stack and in one that keeps nothing there.
+        program.Run<double[]>("Run").ShouldBe([180300.0, 1.0, 180300.0, 1.0]);
+        result.StackUse.Single(use => use.Procedure == "LOTS").OwnBytes.ShouldBeLessThanOrEqualTo(4096);
     }
 
     private TranslationResult Translate(string source)

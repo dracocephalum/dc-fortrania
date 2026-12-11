@@ -16,6 +16,15 @@ internal sealed partial class UnitEmitter
     // A local array up to this many bytes is taken from the stack.
     private const int StackLimit = 4096;
 
+    /// <summary>
+    /// The bytes one call of a procedure takes from the stack for its
+    /// buffers at most, all of them together. A procedure with many
+    /// buffers that each fit the stack would otherwise take the sum of
+    /// them, which the stack does not have: two thousand of 3 KB are 6
+    /// MB. What is past this goes with what is too large for the stack.
+    /// </summary>
+    public const int StackBudget = 4096;
+
     private const string RuntimeClass = "Dracocephalum.Fortrania.Runtime.Fortran";
 
     // What a faithful translation raises: a statement that cannot be
@@ -565,12 +574,14 @@ internal sealed partial class UnitEmitter
 
     // Takes so many elements of a type for the method being written, for
     // as long as a call of it runs, and counts their bytes against it.
-    // What is too large for the stack is marked so: it lies in the
-    // context's arena whatever the context chose for the rest, and on the
-    // stack only in a method that has no place there.
+    // What is too large for the stack is marked so, and so is what would
+    // take the method past what one call may take of the stack in all:
+    // it lies in an arena of the context whatever the context chose for
+    // the rest.
     private TreeExpression.StackAllocation TakeFromStack(string type, long count, long bytes, bool isZeroed = false)
     {
-        var isLarge = bytes > StackLimit;
+        // Too large by itself, or with what the method took before it.
+        var isLarge = bytes > StackLimit || _stackBytes + bytes > StackBudget;
         if (isLarge)
         {
             _largeBytes += bytes;

@@ -1354,6 +1354,27 @@ arena of frames is empty and the program runs again the same. A routine
 four calls deep with 400 KB at each, which ran the stack out, runs.
 `PENDING.md`, *The arena of frames: what is left*.
 
+**One call takes a page of the stack for its buffers and no more.** A
+buffer of up to 4,096 bytes kept the stack, each by itself, and a
+procedure with many such took the sum: two thousand arrays of 3 KB are 6
+MB, which no thread's stack has, and the reference compiler's build of
+such a routine ends by a fault as the translation did. So a call has
+4,096 bytes of the stack for its buffers in all.
+
+- **What has a size that is known** is given its part when translating,
+  in the order it is declared: a buffer that would take the procedure
+  past the page goes with those too large for the stack, to its place
+  in the arena or into its frame.
+- **What has a size the call works out** has what is left of the page,
+  which the method counts down as it takes each: a local array sized by
+  an argument that fits is on the stack, and the next that does not is
+  a frame. Nothing records which was which: the stack gives its own
+  back as the method returns, and the arena is set back to where it
+  stood whatever was taken from it.
+- **A context that chose the stack for everything keeps it**, for all
+  of them and however large, as it was asked. One that chose the arenas
+  has such arrays as frames, whatever their size.
+
 **A translation says how much stack each procedure can take.** The emitter
 counts what each method takes with `stackalloc` and which procedures it
 calls, passes and calls through an argument; the translator follows the
@@ -1849,7 +1870,10 @@ the stage of that language.
   array, which FORTRAN 77 has only for dummy arguments. Its bounds are
   worked out as the call begins, and it is a frame of the context's
   arena of frames of that size, let go of as the call returns: *A call
-  that needs buffers of its own takes a frame*. A dimension whose upper
+  that needs buffers of its own takes a frame*. One that fits what the
+  call may still take of the stack is on the stack, and every one in a
+  context that chose the stack for everything: *One call takes a page
+  of the stack for its buffers and no more*. A dimension whose upper
   bound is below its lower has no elements, and then neither has the
   array. It is indexed as a dummy array with such bounds is, and passed
   on as any array. A procedure that has buffers of a known size beside
