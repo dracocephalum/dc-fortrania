@@ -20,7 +20,22 @@ internal abstract record Statement
     /// <summary>A type statement.</summary>
     /// <param name="Type">The type it gives its names.</param>
     /// <param name="Entities">The names declared.</param>
-    public sealed record TypeDeclaration(TypeSpecification Type, IReadOnlyList<DeclaredEntity> Entities) : Statement;
+    public sealed record TypeDeclaration(TypeSpecification Type, IReadOnlyList<DeclaredEntity> Entities) : Statement
+    {
+        /// <summary>
+        /// Gets a value indicating whether the names are procedures of the
+        /// program's own, as <c>EXTERNAL</c> says of them: the attribute
+        /// of that name, in the form of Fortran 90 that has attributes
+        /// after the type and two colons before the names.
+        /// </summary>
+        public bool IsExternal { get; init; }
+
+        /// <summary>Gets a value indicating whether the names are kept between calls, as <c>SAVE</c> says of them: the attribute of that name.</summary>
+        public bool IsSaved { get; init; }
+
+        /// <summary>Gets the values of the names, each a constant as <c>PARAMETER</c> makes one: where the attribute of that name is given, one for each name, in order.</summary>
+        public IReadOnlyList<NamedConstant> Constants { get; init; } = [];
+    }
 
     /// <summary><c>DIMENSION</c>.</summary>
     /// <param name="Entities">The arrays declared, each with its bounds.</param>
@@ -197,6 +212,9 @@ internal abstract record Statement
     /// <param name="Parameters">Its dummy arguments, in order.</param>
     public sealed record Subroutine(string Name, IReadOnlyList<string> Parameters) : Statement
     {
+        /// <summary>Gets a value indicating whether the subroutine may call itself: <c>RECURSIVE</c> before the keyword, which is Fortran 90's.</summary>
+        public bool IsRecursive { get; init; }
+
         /// <summary>Gets how many alternate returns the subroutine takes: the asterisks among its dummy arguments, which <see cref="Parameters"/> leaves out.</summary>
         public int AlternateReturns { get; init; }
     }

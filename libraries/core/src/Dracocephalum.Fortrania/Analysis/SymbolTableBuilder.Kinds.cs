@@ -117,9 +117,9 @@ internal static partial class SymbolTableBuilder
                 return SymbolKind.Variable;
             }
 
-            if (entry.CalledAt is { } called)
+            if (entry.CalledAt is { } called && !_isRecursive)
             {
-                throw called.Error($"{entry.Name} is an entry of this subroutine and is called inside it; FORTRAN 77 has no recursion.");
+                throw called.Error($"{entry.Name} is an entry of this subroutine and is called inside it; FORTRAN 77 has no recursion, and the subroutine is not declared RECURSIVE.");
             }
 
             if (entry.DeclaredType is not null)

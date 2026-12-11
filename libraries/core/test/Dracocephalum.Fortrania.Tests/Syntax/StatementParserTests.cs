@@ -27,6 +27,55 @@ public class StatementParserTests
     }
 
     [Theory]
+    [InlineData("INTEGER :: I, J", "Integer: I, J")]
+    [InlineData("DOUBLE PRECISION :: A ( LDA, * ), W ( 0:N )", "DoublePrecision: A(LDA, *), W(0:N)")]
+    [InlineData("INTEGER, INTENT ( IN ) :: K, LDA", "Integer: K, LDA")]
+    [InlineData("COMPLEX*16, INTENT ( IN OUT ) :: Z ( * )", "Complex*16: Z(*)")]
+    [InlineData("LOGICAL, INTENT(OUT) :: DONE", "Logical: DONE")]
+    [InlineData("REAL, EXTERNAL :: SLAMCH, SNRM2", "Real: SLAMCH, SNRM2 [external]")]
+    [InlineData("INTEGER, SAVE :: CALLS", "Integer: CALLS [saved]")]
+    [InlineData("REAL, DIMENSION ( 3, 3 ) :: R, S ( 2 ), T", "Real: R(3, 3), S(2), T(3, 3)")]
+    [InlineData("INTEGER, PARAMETER :: N = 6, M = N + 1", "Integer: N, M [N=6, M=(Add N 1)]")]
+    [InlineData("DOUBLE PRECISION, PARAMETER, DIMENSION ( 2 ) :: P = 1.0D0", "DoublePrecision: P(2) [P=1.0D0]")]
+    [InlineData("CHARACTER*8, INTENT ( IN ) :: NAME", "Character*8: NAME")]
+    [InlineData("CHARACTER ( LEN = * ), INTENT ( IN ) :: NAME", "Character*(*): NAME")]
+    [InlineData("CHARACTER :: UPLO, TAG*4", "Character: UPLO, TAG*4")]
+    [InlineData("EXTERNAL :: XERBLA, SGEMM", "EXTERNAL XERBLA, SGEMM")]
+    public void Parse_WhenADeclarationHasAttributesAndTwoColons_ShouldSayOfEachNameWhatAStatementWould(string text, string expected)
+    {
+        // Act
+        var statement = Parse(text);
+
+        // Assert
+        Render(statement).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("REAL, ALLOCATABLE :: X ( : )", "The attribute ALLOCATABLE of a declaration is not translated yet.")]
+    [InlineData("REAL, POINTER :: P", "The attribute POINTER of a declaration is not translated yet.")]
+    [InlineData("INTEGER, INTENT ( BOTH ) :: N", "IN, OUT or INOUT is expected after INTENT.")]
+    [InlineData("INTEGER :: N = 3", "N is given a value where it is declared, which is not translated yet unless it is a PARAMETER.")]
+    [InlineData("INTEGER, PARAMETER :: N", "N is declared a PARAMETER and is given no value.")]
+    public void Parse_WhenADeclarationWithTwoColonsCannotBeTaken_ShouldSayWhy(string text, string expected)
+    {
+        // Act & Assert
+        Should.Throw<FortranSyntaxException>(() => Parse(text)).Message.ShouldContain(expected);
+    }
+
+    [Theory]
+    [InlineData("RECURSIVE SUBROUTINE SPOTRF2 ( UPLO, N, A )", "RECURSIVE SUBROUTINE SPOTRF2(UPLO, N, A)")]
+    [InlineData("recursive subroutine walk", "RECURSIVE SUBROUTINE WALK()")]
+    [InlineData("SUBROUTINE RECURSIVE ( N )", "SUBROUTINE RECURSIVE(N)")]
+    public void Parse_WhenASubroutineIsDeclaredRecursive_ShouldSaySo(string text, string expected)
+    {
+        // Act
+        var statement = Parse(text);
+
+        // Assert
+        Render(statement).ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData("CHARACTER C", "Character: C")]
     [InlineData("CHARACTER*80 LINE", "Character*80: LINE")]
     [InlineData("CHARACTER*(*) NAME", "Character*(*): NAME")]

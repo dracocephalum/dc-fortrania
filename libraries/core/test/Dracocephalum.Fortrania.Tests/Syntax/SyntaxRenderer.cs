@@ -25,7 +25,10 @@ internal static class SyntaxRenderer
     public static string Render(Statement statement) => statement switch
     {
         Statement.TypeDeclaration declaration =>
-            $"{declaration.Type.Type}{Render(declaration.Type.Length)}: {string.Join(", ", declaration.Entities.Select(Render))}",
+            $"{declaration.Type.Type}{Render(declaration.Type.Length)}: {string.Join(", ", declaration.Entities.Select(Render))}"
+            + (declaration.IsExternal ? " [external]" : string.Empty)
+            + (declaration.IsSaved ? " [saved]" : string.Empty)
+            + (declaration.Constants.Count == 0 ? string.Empty : $" [{string.Join(", ", declaration.Constants.Select(constant => $"{constant.Name}={Render(constant.Value)}"))}]"),
         Statement.Dimension dimension => $"DIMENSION {string.Join(", ", dimension.Entities.Select(Render))}",
         Statement.Parameter parameter =>
             $"PARAMETER {string.Join(", ", parameter.Constants.Select(constant => $"{constant.Name}={Render(constant.Value)}"))}",
@@ -59,7 +62,7 @@ internal static class SyntaxRenderer
         Statement.Stop stop => $"STOP {Render(stop.Code)}".TrimEnd(),
         Statement.End => "END",
         Statement.Program program => $"PROGRAM {program.Name}",
-        Statement.Subroutine subroutine => $"SUBROUTINE {subroutine.Name}({string.Join(", ", subroutine.Parameters)})",
+        Statement.Subroutine subroutine => $"{(subroutine.IsRecursive ? "RECURSIVE " : string.Empty)}SUBROUTINE {subroutine.Name}({string.Join(", ", subroutine.Parameters)})",
         Statement.Function function =>
             $"{(function.ReturnType is null ? string.Empty : $"{function.ReturnType.Type}{Render(function.ReturnType.Length)} ")}FUNCTION {function.Name}({string.Join(", ", function.Parameters)})",
         Statement.Entry entry => $"ENTRY {entry.Name}({string.Join(", ", entry.Parameters)})",

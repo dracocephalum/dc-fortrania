@@ -921,7 +921,7 @@ refuses is counted with what the first does.
 | MINPACK | 23 | 0 | |
 | QUADPACK | 70 | 0 | |
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
-| LAPACK | 2,038 | 78 | Fortran 90: `RECURSIVE` in 36, `::` in a declaration in 14, an array constructor in 10, a section of an array in 8, `MAXLOC` in 6, a local array sized by an argument in 4 |
+| LAPACK | 2,038 | 34 | Fortran 90: a section of an array in 14, an array constructor in 10, `MAXLOC` in 6, a local array sized by an argument in 4 |
 
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
@@ -936,7 +936,9 @@ refuses is counted with what the first does.
   met; the warning says when one is.
 - **Of the next language**: everything LAPACK is refused for. The
   largest library was kept in FORTRAN 77 for most of its life, and its
-  newer routines are not. *FORTRAN 77 that Fortrania does not handle
+  newer routines are not. It was refused 78 files before `RECURSIVE`
+  and declarations with two colons were taken, which 50 of them wanted
+  and nothing else. *FORTRAN 77 that Fortrania does not handle
   yet* has the forms, under the small forms of Fortran 90.
 - **Not counted yet**: SLATEC, a collection in the older styles, and
   the standards of fundamental astronomy of the IAU in FORTRAN 77,
@@ -1837,10 +1839,12 @@ each of these is reported as unsupported and never translated by guess:
 - **More of the small forms of Fortran 90**, taken as `DESIGN.md`,
   *Small forms of later Fortran are taken where they are simple and
   change nothing*, says. Not taken, because they are not simple, and
-  left to the stage of that language: `RECURSIVE`, in 36 files of the
-  largest library; `INTENT` and `::` in declarations; a
-  section of an array, `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array
-  constructors; and lines for the C preprocessor.
+  left to the stage of that language: a section of an array,
+  `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array constructors; a
+  local array sized by an argument; a `RECURSIVE` function, which
+  wants `RESULT`; a value given where a variable is declared, `INTEGER
+  :: N = 0`, which keeps the variable between calls; and lines for the
+  C preprocessor.
 - Tab-form source.
 - Smaller forms of what is otherwise translated: a `DATA` subscript or count that is not plain integer
   arithmetic; a character function whose length the unit that calls it

@@ -115,6 +115,10 @@ internal static partial class SymbolTableBuilder
         private bool _executableSeen;
         private bool _isFunction;
 
+        // Whether the unit is a subroutine declared RECURSIVE, which may
+        // call itself.
+        private bool _isRecursive;
+
         public SymbolTable Build(ProgramUnit unit)
         {
             if (unit.Header is { } header)
@@ -123,6 +127,7 @@ internal static partial class SymbolTableBuilder
                 switch (header.Statement)
                 {
                     case Statement.Subroutine subroutine:
+                        _isRecursive = subroutine.IsRecursive;
                         AddEntryPoint(header, subroutine.Name, subroutine.Parameters, location);
                         break;
                     case Statement.Function function:
@@ -260,6 +265,20 @@ internal static partial class SymbolTableBuilder
                         SetType(entry, declaration.Type with { Length = entity.Length ?? declaration.Type.Length }, location);
                         SetDimensions(entry, entity.Dimensions, location);
                         Use(entry.DeclaredType?.Length?.Value, location);
+
+                        // The attributes of Fortran 90 say of each name
+                        // what a statement of FORTRAN 77 would.
+                        entry.IsExternal |= declaration.IsExternal;
+                        entry.IsSaved |= declaration.IsSaved;
+                        if (declaration.IsExternal || declaration.IsSaved)
+                        {
+                            Check(entry, location);
+                        }
+                    }
+
+                    foreach (var constant in declaration.Constants)
+                    {
+                        AddConstant(constant, location);
                     }
 
                     break;
@@ -273,15 +292,7 @@ internal static partial class SymbolTableBuilder
                 case Statement.Parameter parameter:
                     foreach (var constant in parameter.Constants)
                     {
-                        var entry = Get(constant.Name, location);
-                        if (entry.ConstantValue is not null)
-                        {
-                            throw location.Error($"{entry.Name} is given a value by PARAMETER twice.");
-                        }
-
-                        entry.ConstantValue = constant.Value;
-                        Use(constant.Value, location);
-                        Check(entry, location);
+                        AddConstant(constant, location);
                     }
 
                     break;
@@ -524,6 +535,21 @@ internal static partial class SymbolTableBuilder
                 ? new TypeSpecification(known, null)
                 : throw location.Error(
                     $"{name} is declared {keyword}*{size}, which is not supported: INTEGER*4, LOGICAL*4, REAL*4, REAL*8, COMPLEX*8 and COMPLEX*16 are.");
+        }
+
+        // A name made a constant, by PARAMETER or by the attribute of
+        // that name.
+        private void AddConstant(NamedConstant constant, SourceLocation location)
+        {
+            var entry = Get(constant.Name, location);
+            if (entry.ConstantValue is not null)
+            {
+                throw location.Error($"{entry.Name} is given a value by PARAMETER twice.");
+            }
+
+            entry.ConstantValue = constant.Value;
+            Use(constant.Value, location);
+            Check(entry, location);
         }
 
         private void SetDimensions(Draft entry, IReadOnlyList<DimensionBound> dimensions, SourceLocation location)

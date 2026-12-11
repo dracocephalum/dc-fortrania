@@ -1726,6 +1726,29 @@ the stage of that language.
   neither can be taken for the other.
 - **`END SUBROUTINE`, `END FUNCTION` and `END PROGRAM`**, with the
   unit's name or without, are `END`.
+- **Attributes after the type and two colons before the names**,
+  `INTEGER, INTENT(IN) :: K, LDA`. The two colons are what tells such a
+  declaration, and no statement of FORTRAN 77 has them outside
+  parentheses, so one is told before an equals sign in it is taken for
+  an assignment. Each attribute taken says what a statement of FORTRAN
+  77 says, and is given to the symbol table as that statement would be:
+  `DIMENSION`, for the names that give no bounds of their own;
+  `EXTERNAL`; `SAVE`; and `PARAMETER`, with a value after each name.
+  `INTENT` is read and not used: what a procedure reads and writes
+  through its arguments is worked out, and is not taken on a
+  declaration's word. `EXTERNAL`, `INTRINSIC` may have the two colons
+  with no type. Not taken: `ALLOCATABLE`, `POINTER`, `TARGET` and
+  `OPTIONAL`, which are of the next language whole, and a value given
+  where a name that is no constant is declared.
+- **`RECURSIVE` before `SUBROUTINE`**, and the subroutine may call
+  itself. Nothing else is needed for it: what a call needs only while
+  it runs is taken as the call begins and given back as it ends,
+  *Where a method keeps its local buffers is the context's to say*, so
+  two calls of one routine that are both running have each their own, and what the
+  routine keeps between calls is one for both, as the language has it.
+  A subroutine that calls itself without the word is refused as
+  before. A `RECURSIVE` function is not taken yet: it needs a name for
+  its result that is not its own, `RESULT`.
 - **An exclamation mark begins a comment** wherever it is the first
   thing on a line, but in column 6, and after a statement to the end of
   its line. Not in a character constant, and not among the characters
