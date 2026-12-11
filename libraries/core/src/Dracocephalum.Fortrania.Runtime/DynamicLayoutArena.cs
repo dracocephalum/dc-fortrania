@@ -51,7 +51,7 @@ internal
 #else
 public
 #endif
-sealed unsafe class FrameArena : IDisposable
+sealed unsafe class DynamicLayoutArena : IDisposable
 {
     /// <summary>The bytes of the smallest chunk, which is the first unless a frame asks for more.</summary>
     public const int SmallestChunkBytes = 64 * 1024;
@@ -80,7 +80,7 @@ sealed unsafe class FrameArena : IDisposable
     // keeps while no frame is taken.
     private long _heldWhenEmpty = SmallestChunkBytes;
 
-    internal FrameArena(FortranHeapContext heap) => _heap = heap;
+    internal DynamicLayoutArena(FortranHeapContext heap) => _heap = heap;
 
     /// <summary>Gets a value indicating whether no frame is taken: no procedure that takes one is running.</summary>
     public bool IsEmpty => _current == 0 && _top == 0;

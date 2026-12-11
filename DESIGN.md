@@ -1266,7 +1266,7 @@ what is left.
 its one place in the arena because it runs once at a time. One that may
 be running twice, since it calls itself or is come back to by what it
 calls, has no place, and neither has what is called from such a chain.
-For those the context has a second arena, `FrameArena`, `context.Frames`:
+For those the context has a second arena, `DynamicLayoutArena`, `context.DynamicLayoutArena`:
 a stack, as the thread's is, that each call takes a frame from as it is
 entered and sets back as it returns.
 
@@ -1292,7 +1292,7 @@ entered and sets back as it returns.
 - **Nothing is asked of a host**: there is no call that trims, and no
   setting yet. The two sizes are constants until they have been tried.
 
-**It was measured**, `FrameArenaBenchmarks`, a procedure three calls
+**It was measured**, `DynamicLayoutArenaBenchmarks`, a procedure three calls
 deep with a buffer for each call, against the thread's stack:
 
 | Buffer | The thread's stack | A frame | A frame, the arena told what its library needs | A block of the heap for each call |

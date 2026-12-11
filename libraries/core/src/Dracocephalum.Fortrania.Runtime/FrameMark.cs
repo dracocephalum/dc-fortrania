@@ -6,7 +6,7 @@
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// Where a <see cref="FrameArena"/> stood when a procedure was entered,
+/// Where a <see cref="DynamicLayoutArena"/> stood when a procedure was entered,
 /// which the procedure gives back as it returns to let go of the frames
 /// taken since.
 /// </summary>

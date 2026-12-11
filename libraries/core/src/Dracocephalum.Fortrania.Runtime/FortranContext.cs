@@ -82,7 +82,7 @@ sealed partial class FortranContext : IDisposable
         StateMemory = new StateMemory(Heap);
         SharedMemory = new FortranSharedMemoryContext(Heap);
         Arena = new BufferArena(Heap, options.LocalBufferPlacement, options.CallbackDepth);
-        Frames = new FrameArena(Heap);
+        DynamicLayoutArena = new DynamicLayoutArena(Heap);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);
         IO.RecordLengthUnit = options.RecordLengthUnit;
@@ -159,7 +159,7 @@ sealed partial class FortranContext : IDisposable
     /// when it needs buffers of its own, since its procedure may be
     /// running twice at once.
     /// </summary>
-    public FrameArena Frames { get; }
+    public DynamicLayoutArena DynamicLayoutArena { get; }
 
     /// <summary>
     /// Gets the operating system the program takes itself to be on, as its
@@ -353,7 +353,7 @@ sealed partial class FortranContext : IDisposable
         {
             StateMemory.Dispose();
             Arena.Dispose();
-            Frames.Dispose();
+            DynamicLayoutArena.Dispose();
             Heap.Dispose();
             Array.Clear(_libraries);
         }

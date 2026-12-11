@@ -2,14 +2,14 @@ using Shouldly;
 
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
-public unsafe class FrameArenaTests
+public unsafe class DynamicLayoutArenaTests
 {
     [Fact]
     public void Take_WhenNoFrameWasEverTaken_ShouldHoldNothingUntilTheFirst()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act & Assert
         arena.IsEmpty.ShouldBeTrue();
@@ -20,8 +20,8 @@ public unsafe class FrameArenaTests
 
         ((nint)frame % 64).ShouldBe(0);
         arena.IsEmpty.ShouldBeFalse();
-        arena.HeldBytes.ShouldBe(FrameArena.SmallestChunkBytes);
-        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(FrameArena.SmallestChunkBytes);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act: a call of 4 KB that returns, and then one of 5 KB.
         var mark = arena.GetMark();
@@ -47,7 +47,7 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act
         var outer = arena.Take(4096);
@@ -66,31 +66,31 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act: the first chunk is filled but for a little, three times over.
-        arena.Take(FrameArena.SmallestChunkBytes - 100);
+        arena.Take(DynamicLayoutArena.SmallestChunkBytes - 100);
         arena.Take(1000);
         var afterTwo = arena.HeldBytes;
-        arena.Take(2 * FrameArena.SmallestChunkBytes);
+        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
         var afterThree = arena.HeldBytes;
 
         // Assert
-        afterTwo.ShouldBe(3L * FrameArena.SmallestChunkBytes);
-        afterThree.ShouldBe(7L * FrameArena.SmallestChunkBytes);
+        afterTwo.ShouldBe(3L * DynamicLayoutArena.SmallestChunkBytes);
+        afterThree.ShouldBe(7L * DynamicLayoutArena.SmallestChunkBytes);
         arena.ChunkCount.ShouldBe(3);
     }
 
     [Theory]
-    [InlineData(FrameArena.LargestChunkBytes, FrameArena.LargestChunkBytes)]
-    [InlineData(FrameArena.LargestChunkBytes + 1, FrameArena.LargestChunkBytes + 64)]
+    [InlineData(DynamicLayoutArena.LargestChunkBytes, DynamicLayoutArena.LargestChunkBytes)]
+    [InlineData(DynamicLayoutArena.LargestChunkBytes + 1, DynamicLayoutArena.LargestChunkBytes + 64)]
     [InlineData(20_000_000, 20_000_000)]
     [InlineData(200_000, 262_144)]
     public void Take_WhenTheFirstFrameIsLarge_ShouldMakeAChunkOfAPowerOfTwoOrOfTheFramesOwnSize(int bytes, int expected)
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act
         var frame = arena.Take(bytes);
@@ -106,14 +106,14 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         var empty = arena.GetMark();
-        arena.Take(FrameArena.SmallestChunkBytes);
+        arena.Take(DynamicLayoutArena.SmallestChunkBytes);
         var inFirst = arena.GetMark();
-        arena.Take(2 * FrameArena.SmallestChunkBytes);
+        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
         var inSecond = arena.GetMark();
-        arena.Take(4 * FrameArena.SmallestChunkBytes);
-        arena.Take(8 * FrameArena.SmallestChunkBytes);
+        arena.Take(4 * DynamicLayoutArena.SmallestChunkBytes);
+        arena.Take(8 * DynamicLayoutArena.SmallestChunkBytes);
         arena.ChunkCount.ShouldBe(4);
 
         // Act & Assert: the chunk above the one gone back to is kept.
@@ -123,14 +123,14 @@ public unsafe class FrameArenaTests
         arena.ChunkCount.ShouldBe(2);
 
         // The chunk kept is used again, and not another made.
-        arena.Take(2 * FrameArena.SmallestChunkBytes);
+        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
         arena.ChunkCount.ShouldBe(2);
 
         arena.Release(empty);
         arena.IsEmpty.ShouldBeTrue();
         arena.ChunkCount.ShouldBe(1);
-        arena.HeldBytes.ShouldBe(FrameArena.SmallestChunkBytes);
-        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(FrameArena.SmallestChunkBytes);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         var empty = arena.GetMark();
         arena.Take(20_000_000);
 
@@ -148,7 +148,7 @@ public unsafe class FrameArenaTests
         // Assert
         arena.HeldBytes.ShouldBe(0);
         arena.Take(100);
-        arena.HeldBytes.ShouldBe(FrameArena.SmallestChunkBytes);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public unsafe class FrameArenaTests
     {
         // Arrange: a routine of 20 MB called in a loop by one that is running.
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         arena.Take(1000);
         var mark = arena.GetMark();
         var first = arena.Take(20_000_000);
@@ -171,15 +171,15 @@ public unsafe class FrameArenaTests
     }
 
     [Theory]
-    [InlineData(1, FrameArena.SmallestChunkBytes)]
+    [InlineData(1, DynamicLayoutArena.SmallestChunkBytes)]
     [InlineData(100_000, 131_072)]
     [InlineData(384_000, 524_288)]
-    [InlineData(50_000_000, FrameArena.LargestChunkBytes)]
+    [InlineData(50_000_000, DynamicLayoutArena.LargestChunkBytes)]
     public void Hold_WhenALibrarySaysWhatItsCallsNeed_ShouldMakeTheFirstChunkThatLargeAndKeepIt(long said, int expected)
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
 
         // Act: nothing is taken for what is said, only for a frame.
         arena.Hold(said);
@@ -200,7 +200,7 @@ public unsafe class FrameArenaTests
         // Arrange: a first library, and a call of it that is running when
         // the second is made.
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         var empty = arena.GetMark();
         var frame = arena.Take(1000);
         frame[0] = 7;
@@ -215,7 +215,7 @@ public unsafe class FrameArenaTests
         arena.Take(1000);
 
         // Assert: the chunk a call is in is never taken from under it.
-        whileRunning.ShouldBe(FrameArena.SmallestChunkBytes);
+        whileRunning.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
         stillThere.ShouldBe((byte)7);
         whenEmpty.ShouldBe(0);
         arena.HeldBytes.ShouldBe(524_288);
@@ -227,9 +227,9 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
-        arena.Take(FrameArena.SmallestChunkBytes);
-        arena.Take(FrameArena.LargestChunkBytes);
+        var arena = context.DynamicLayoutArena;
+        arena.Take(DynamicLayoutArena.SmallestChunkBytes);
+        arena.Take(DynamicLayoutArena.LargestChunkBytes);
         arena.Take(3_000_000);
 
         // Act
@@ -247,10 +247,10 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        context.Frames.Take(100);
+        context.DynamicLayoutArena.Take(100);
 
         // Act & Assert
-        Should.Throw<ArgumentOutOfRangeException>(() => context.Frames.Take(bytes));
+        Should.Throw<ArgumentOutOfRangeException>(() => context.DynamicLayoutArena.Take(bytes));
     }
 
     [Fact]
@@ -258,12 +258,12 @@ public unsafe class FrameArenaTests
     {
         // Arrange
         var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         arena.Take(100);
         context.Dispose();
 
         // Act & Assert
-        Should.Throw<ObjectDisposedException>(() => arena.Take(FrameArena.LargestChunkBytes));
+        Should.Throw<ObjectDisposedException>(() => arena.Take(DynamicLayoutArena.LargestChunkBytes));
     }
 
     [Theory]
@@ -279,7 +279,7 @@ public unsafe class FrameArenaTests
         // one that threw does. Sizes are a few bytes, most of a chunk, and
         // more than the largest chunk.
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
-        var arena = context.Frames;
+        var arena = context.DynamicLayoutArena;
         var random = new Random(seed);
         var running = new Stack<(FrameMark Mark, nint Frame, int Bytes, byte Stamp)>();
         var most = 0L;
@@ -332,10 +332,10 @@ public unsafe class FrameArenaTests
         }
 
         // Assert
-        most.ShouldBeGreaterThan(FrameArena.LargestChunkBytes);
+        most.ShouldBeGreaterThan(DynamicLayoutArena.LargestChunkBytes);
         arena.IsEmpty.ShouldBeTrue();
         arena.ChunkCount.ShouldBeLessThanOrEqualTo(1);
-        arena.HeldBytes.ShouldBeLessThanOrEqualTo(FrameArena.LargestChunkBytes);
+        arena.HeldBytes.ShouldBeLessThanOrEqualTo(DynamicLayoutArena.LargestChunkBytes);
         context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(arena.HeldBytes);
     }
 }

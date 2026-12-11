@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// <summary>
 /// Where a procedure that calls itself keeps a working buffer for each
 /// call: on the thread's stack, which is what such a procedure did; as a
-/// frame of the context's <see cref="FrameArena"/>; or as a block of the
+/// frame of the context's <see cref="DynamicLayoutArena"/>; or as a block of the
 /// heap taken as the call begins and given back as it ends, which is the
 /// safe way and what the reference compiler does for an array whose size
 /// it learns on entry.
@@ -22,13 +22,13 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// calls need keeps a chunk that holds them.
 /// </remarks>
 [SkipLocalsInit]
-public unsafe class FrameArenaBenchmarks : IDisposable
+public unsafe class DynamicLayoutArenaBenchmarks : IDisposable
 {
     private const int Depth = 3;
 
     private FortranHeapContext? _heap;
-    private FrameArena? _frames;
-    private FrameArena? _told;
+    private DynamicLayoutArena? _frames;
+    private DynamicLayoutArena? _told;
 
     [Params(8 * 1024, 128 * 1024)]
     public int BufferBytes { get; set; }
@@ -37,10 +37,10 @@ public unsafe class FrameArenaBenchmarks : IDisposable
     public void Open()
     {
         _heap = new FortranHeapContext(FortranHeap.Native);
-        _frames = new FrameArena(_heap);
+        _frames = new DynamicLayoutArena(_heap);
 
         // What a library whose calls take such buffers would say of them.
-        _told = new FrameArena(_heap);
+        _told = new DynamicLayoutArena(_heap);
         _told.Hold((long)Depth * BufferBytes);
     }
 
@@ -73,7 +73,7 @@ public unsafe class FrameArenaBenchmarks : IDisposable
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static long CallInFrame(FrameArena frames, int depth, int bytes)
+    private static long CallInFrame(DynamicLayoutArena frames, int depth, int bytes)
     {
         var mark = frames.GetMark();
         var buffer = frames.Take(bytes);
