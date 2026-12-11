@@ -34,6 +34,14 @@ internal sealed partial class UnitEmitter
     /// </summary>
     public const int StackExemptBytes = 64;
 
+    /// <summary>
+    /// The bytes one call takes from the stack for its buffers at most,
+    /// those too small to count among them: half as much again as
+    /// <see cref="StackBudget"/>. Without it a procedure with thousands
+    /// of buffers too small to count would take the sum of them.
+    /// </summary>
+    public const int StackCeiling = StackBudget * 3 / 2;
+
     private const string RuntimeClass = "Dracocephalum.Fortrania.Runtime.Fortran";
 
     // What a faithful translation raises: a statement that cannot be
@@ -585,8 +593,9 @@ internal sealed partial class UnitEmitter
     // each fit it, the smallest first, and marks those it does not reach
     // as too large for the stack. So where a method has more than a page
     // of them it is its largest that go to an arena, and none because of
-    // where it was declared. A buffer of a line of cache or less keeps
-    // the stack and is not counted.
+    // where it was declared. A buffer of a line of cache or less is not
+    // counted, and keeps the stack for as long as all of them together
+    // are under the ceiling.
     private List<TreeStatement> SpendStackBudget(List<TreeStatement> declarations)
     {
         var small = declarations
@@ -595,16 +604,13 @@ internal sealed partial class UnitEmitter
             .OrderBy(LocalBuffersPass.GetBufferBytes)
             .ToList();
         long spent = 0;
+        long total = 0;
         var moved = new HashSet<TreeStatement.Declare>(ReferenceEqualityComparer.Instance);
         foreach (var buffer in small)
         {
             var bytes = LocalBuffersPass.GetBufferBytes(buffer);
-            if (bytes <= StackExemptBytes)
-            {
-                continue;
-            }
-
-            if (spent + bytes > StackBudget)
+            var isCounted = bytes > StackExemptBytes;
+            if (total + bytes > StackCeiling || (isCounted && spent + bytes > StackBudget))
             {
                 moved.Add(buffer);
                 _stackBytes -= bytes;
@@ -612,7 +618,8 @@ internal sealed partial class UnitEmitter
             }
             else
             {
-                spent += bytes;
+                total += bytes;
+                spent += isCounted ? bytes : 0;
             }
         }
 

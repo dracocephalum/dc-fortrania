@@ -1372,8 +1372,14 @@ such a routine ends by a fault as the translation did. So a call has
   line of cache, and keeps the stack. It is what lies between a limit
   for the call and a limit for each buffer: at none the page is all a
   call takes, and the most a procedure of the reference toolkit takes
-  with it is a page and a half. One sized as the call begins is always
+  with it is 5,024 bytes. One sized as the call begins is always
   counted: how many of them a call takes is not known before it runs.
+- **A page and a half is the most a call takes, whatever its buffers
+  are.** Those too small to count keep the stack for as long as all the
+  buffers there are under 6,144 bytes together, and the rest of them go
+  where the large ones go: a procedure with thousands of them would
+  otherwise take the sum. What is left for the buffers sized as the
+  call begins is no more than what is under that either.
 - **What has a size the call works out** has what is left of the page,
   which the method counts down as it takes each: a local array sized by
   an argument that fits is on the stack, and the next that does not is

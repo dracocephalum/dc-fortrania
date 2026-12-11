@@ -90,7 +90,7 @@ internal static class LocalBuffersPass
             else if (CollectBuffers(method).Count > 0 && placeOf(procedure) is { } place)
             {
                 members.Add(MakeEnterMethod(method));
-                var core = BudgetFrames(Apply(method, place, hasCore), GetStackSpent(method));
+                var core = BudgetFrames(Apply(method, place, hasCore), GetStackLeft(method));
                 if (TakesFrames(method))
                 {
                     // A place for what has a size, and frames for what has
@@ -114,7 +114,7 @@ internal static class LocalBuffersPass
                 // begins, and for the rest too in a context that keeps
                 // nothing on the stack.
                 members.Add(MakeFrameEnterMethod(method, ToCoreName(method.Name), ToGuardName(method.Name), GetKeepsStackCondition(method)));
-                members.Add(BudgetFrames(ApplyFrame(method, whyOnStack(procedure) ?? []), GetStackSpent(method)));
+                members.Add(BudgetFrames(ApplyFrame(method, whyOnStack(procedure) ?? []), GetStackLeft(method)));
                 members.Add(MakeFrameGuard(method, ToGuardName(method.Name), ToCoreName(method.Name)));
             }
             else
@@ -126,14 +126,19 @@ internal static class LocalBuffersPass
         return file with { Members = members };
     }
 
-    // What the buffers of a known size that keep the stack have taken of
-    // what one call may take of it, those too small to count left out:
-    // what is left is what its buffers sized as it begins may take.
-    private static long GetStackSpent(TreeMethod method) => CollectBuffers(method)
-        .Where(buffer => !((TreeExpression.StackAllocation)buffer.Value).IsLarge)
-        .Select(GetBufferBytes)
-        .Where(bytes => bytes > UnitEmitter.StackExemptBytes)
-        .Sum();
+    // What the buffers of a known size that keep the stack leave of what
+    // one call may take of it, for its buffers sized as it begins: the
+    // budget less those that count, and no more than the ceiling less
+    // all of them.
+    private static long GetStackLeft(TreeMethod method)
+    {
+        var onStack = CollectBuffers(method)
+            .Where(buffer => !((TreeExpression.StackAllocation)buffer.Value).IsLarge)
+            .Select(GetBufferBytes)
+            .ToList();
+        var counted = onStack.Where(bytes => bytes > UnitEmitter.StackExemptBytes).Sum();
+        return Math.Max(0, Math.Min(UnitEmitter.StackBudget - counted, UnitEmitter.StackCeiling - onStack.Sum()));
+    }
 
     /// <summary>Gives the bytes of a buffer a method takes from the stack as it is written before the pass.</summary>
     /// <param name="buffer">The declaration of the buffer.</param>
@@ -146,7 +151,7 @@ internal static class LocalBuffersPass
     // local of the branch that takes it. Whichever is taken, the entry
     // sets the arena back as it does for any frame, and the stack gives
     // its own back as the method returns.
-    private static TreeMethod BudgetFrames(TreeMethod method, long stackSpent)
+    private static TreeMethod BudgetFrames(TreeMethod method, long stackLeft)
     {
         if (!TakesFrames(method))
         {
@@ -165,7 +170,7 @@ internal static class LocalBuffersPass
 
             if (isFirst)
             {
-                declarations.Add(new TreeStatement.Declare("long", StackLeft, new TreeExpression.Integer(Math.Max(0, UnitEmitter.StackBudget - stackSpent))));
+                declarations.Add(new TreeStatement.Declare("long", StackLeft, new TreeExpression.Integer(stackLeft)));
                 isFirst = false;
             }
 

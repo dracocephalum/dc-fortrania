@@ -319,6 +319,37 @@ public sealed class TranslatorAutomaticArrayTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenARoutineHasThousandsOfBuffersTooSmallToCount_ShouldKeepNoMoreOfThemOnTheStackThanTheCeiling()
+    {
+        // Arrange: 2,000 of 40 bytes are 80,000, none of them counted. The
+        // ceiling is a page and a half, 6,144 bytes, which 153 of them
+        // fit, and the 24 bytes under it are what is left for the array
+        // sized by the argument.
+        var lines = new List<string>
+        {
+            "      SUBROUTINE TINIES ( N, S )",
+            "      INTEGER N",
+            "      CHARACTER*(*) S",
+            "      DOUBLE PRECISION W ( N )",
+        };
+        lines.AddRange(Enumerable.Range(1, 2000).Select(index => $"      CHARACTER*40 T{index:0000}"));
+        lines.AddRange(Enumerable.Range(1, 2000).Select(index => $"      T{index:0000} = S"));
+        lines.Add("      W ( N ) = 1.0D0");
+        lines.Add("      S = T2000");
+        lines.Add("      END");
+
+        // Act
+        var result = Translate(string.Join((char)10, lines) + (char)10);
+        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
+        var tinies = File.ReadAllText(Path.Combine(_root, "out/Example.Toolkit/Generated/Core/TINIES.g.cs"));
+
+        // Assert
+        tinies.ShouldContain("byte* _onStack = stackalloc byte[6120];");
+        tinies.ShouldContain("long _stackLeft = 24;");
+        result.StackUse.Single(use => use.Procedure == "TINIES").OwnBytes.ShouldBeLessThanOrEqualTo(6144);
+    }
+
+    [Fact]
     public void Run_WhenARoutineThatCallsItselfHasBuffersThatFitTheStack_ShouldKeepThemInAFrameWhereTheContextKeepsNothingOnTheStack()
     {
         // Arrange
