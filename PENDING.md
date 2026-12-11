@@ -1176,11 +1176,16 @@ call that needs buffers of its own takes a frame*. Left:
 - **In a checked build**, a frame let go of filled with a pattern, and
   a value between frames that a procedure which wrote past its buffer
   has changed by the time it returns.
-- **One piece of code for what the three share.** This arena, the
-  copies of the other and a file kept in memory are each blocks of the
-  heap that never move, added to as more is needed. What they share is
-  to be found and written once, with no change to what any does, which
-  the tests of each then show.
+- **One piece of code for what the three share was looked for and is
+  not to be written.** This arena, the copies of the other and a file
+  kept in memory are each blocks of the heap that never move, with a
+  list of where they are. What the list is counted by differs in each,
+  the place on a stack of calls, the depth of calls through procedure
+  arguments, the position of a byte, and the rest follows from that:
+  whether a block's size is kept or worked out, whether the list gets
+  shorter or has gaps, and whether it is read while it grows. What is
+  left to share is a list of addresses, and each would keep its own
+  rules around it.
 
 ## Local buffers: what is not built
 
