@@ -37,7 +37,7 @@ internal sealed class SourceFetcher(TranslationRunOptions options)
         var format = DetectFormat(url);
         if (format is null)
         {
-            return $"The archive {url} is of a kind that cannot be expanded: a .zip, .tar, .tar.gz or .tgz can.";
+            return $"The archive {url} is of a kind that cannot be expanded: a .zip, .tar, .tar.gz, .tgz or .tar.Z can.";
         }
 
         if (Directory.Exists(folder) && !File.Exists(Path.Combine(folder, MarkerName)))
@@ -129,6 +129,13 @@ internal sealed class SourceFetcher(TranslationRunOptions options)
             return "tar.gz";
         }
 
+        // Upper case and lower are one here, so a .tar.z is taken for
+        // what the compress program wrote, as a .tar.Z is.
+        if (name.EndsWith(".TAR.Z", StringComparison.Ordinal))
+        {
+            return "tar.Z";
+        }
+
         return name.EndsWith(".TAR", StringComparison.Ordinal) ? "tar" : null;
     }
 
@@ -192,7 +199,12 @@ internal sealed class SourceFetcher(TranslationRunOptions options)
             return null;
         }
 
-        using var decompressed = format == "tar.gz" ? new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true) : stream;
+        using var decompressed = format switch
+        {
+            "tar.gz" => new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true),
+            "tar.Z" => ExpandCompressed(stream),
+            _ => stream,
+        };
         using var reader = new TarReader(decompressed, leaveOpen: true);
         while (reader.GetNextEntry() is { } entry)
         {
@@ -228,6 +240,17 @@ internal sealed class SourceFetcher(TranslationRunOptions options)
 
     // Where an entry of the archive goes: nowhere when stripping leaves
     // nothing of its path, and refused when its path would leave the folder.
+    // What the compress program wrote is expanded whole before the
+    // archive in it is read: its format has no way to be read a part at
+    // a time that the platform has, and an archive of sources is small.
+    private static MemoryStream ExpandCompressed(Stream stream)
+    {
+        var expanded = new MemoryStream();
+        UnixCompressDecoder.Decompress(stream, expanded);
+        expanded.Position = 0;
+        return expanded;
+    }
+
     private static string? ResolveTarget(string name, string folder, int strip, out string? target)
     {
         target = null;

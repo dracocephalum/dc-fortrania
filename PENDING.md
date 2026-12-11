@@ -588,9 +588,8 @@ the package. Left to do:
   translation that lies outside the project's folder is not seen by the
   editor until a build has written its inventory.
 - **Sources can be fetched**, as `DESIGN.md` describes under *A variable
-  can say where to download the folder it names*. Still to come: the
-  archive format of the toolkit's own packages, `.tar.Z`, which .NET does
-  not read.
+  can say where to download the folder it names*, the archive format of
+  the toolkit's own packages, `.tar.Z`, among them.
 - **FORTRAN files as items of a project, beside its C#.** A project
   translates what a settings file names, and the translation is a
   library of its own that the project holds. Wanted beside it: a file

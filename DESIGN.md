@@ -4144,8 +4144,17 @@ expanded beside the folder and moved into place at the end, so an
 interrupted fetch leaves no folder that looks whole; an entry whose path
 would leave the folder is refused, and links in it are passed over. A value
 given by the local settings file or the environment is somebody's own
-folder and is used as it is. The formats are those .NET reads by itself:
-zip, tar, and tar compressed with gzip.
+folder and is used as it is. The formats are those .NET reads by itself,
+zip, tar, and tar compressed with gzip, and one it does not: tar
+compressed by the `compress` program of Unix, a name ending in `.tar.Z`,
+which archives of FORTRAN from the years of the language are still
+handed out in. `UnixCompressDecoder` reads that one, some two hundred
+lines: a table of strings built as the data is read, with codes that
+widen from nine bits to sixteen, and what is left of eight codes passed
+over at each change of width, as the program wrote them. It is set
+against an archive the format's own writer made, which is a test, and
+was set against two real archives of several megabytes, which gave what
+another reader of the format gives, byte for byte.
 
 A run can be forced, and then writes every translated file again and lists
 it as written, whatever is on disk, for a rebuild that is to start from
