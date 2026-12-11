@@ -225,3 +225,29 @@ undecided adds it here rather than mentioning it once in a conversation.
       allowance for writing in line is used up. Close by: parting a
       method past a size into several, and the library taken once into
       a local.
+- [ ] **How the root documents are read, by a person new to them and by
+      an agent that fetches them, is to be looked at as one round**, after
+      the largest library translates whole. Nothing here keeps a reader
+      out: both were fetched without signing in. What stands in the way
+      is the host's rules for crawlers, which let a file be read and a
+      folder not be listed, so a file is found from the README or not at
+      all; and size, `DESIGN.md` near 290 KB and `PENDING.md` near 130 KB,
+      where a tool that fetches a page often cuts it short. Close by: the
+      round held, and what of it holds for every project proposed to the
+      toolkit. To weigh in it:
+  - **The README as the map**: each root document named with what it
+    holds.
+  - **A file of that map for agents**, `llms.txt`, which not every agent
+    looks for.
+  - **`DESIGN.md` in parts by area**, each short enough to be fetched
+    whole.
+  - **A `FEATURES.md`**: a table of the language's features by the
+    standard that brought each, then by area, with whether it is done as
+    the standard says, done with a variance, taken as an extension, not
+    yet or not planned; a link to `VARIANCES.md`, `DESIGN.md` or
+    `PENDING.md` where there is more to say; and the tests that cover
+    it, with a test that every row names one that exists. What
+    `PENDING.md` lists as not handled yet, and the small forms of later
+    Fortran that are taken, move into it. What `DESIGN.md` says of a
+    statement that only does what the language defines can then go; most
+    of that document is how things are built and stays.
