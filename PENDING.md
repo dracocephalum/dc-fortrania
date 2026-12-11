@@ -1142,8 +1142,31 @@ call that needs buffers of its own takes a frame*. Left:
   again, and contexts that take turns share what is warm. With it the
   arena could keep nothing while empty. It serves the copies of the
   other arena and the buffers of files as well.
-- **Settings**, when the rest has settled: the two sizes, and what is
+- **Settings**, when the rest has settled: the two sizes, what is held
+  while empty, and a way to have a context take less memory ahead of
+  need where memory is short: smaller chunks, a slower growth, nothing
   held while empty.
+- **How chunks grow, measured before it is changed.** A chunk is a
+  power of two and twice the one before, up to 1 MB. What that leaves
+  unused is bounded already: past 1 MB chunks no longer double, so no
+  more than a chunk is unused however deep the calls go; a library's
+  word on its frames sizes the first chunk for the calls it is likely
+  to have; and what is unused of a chunk is asked of the system and not
+  touched, so it is no memory in use. Three programs set against the
+  reference compiler and Intel's, with arrays of 0.4, 2 and 64 MB in
+  use at the deepest call, took what theirs took over what the platform
+  takes to start, some 20 MB in use and 5.5 MB asked for: 63.7 MB more
+  asked for from the smallest to the largest, in all three, and half a
+  megabyte more than theirs in the middle one, which is the rounding.
+  If a context is ever seen to hold much more than it uses, what the
+  allocators in wide use do is the next step: sizes in four steps to a
+  doubling, 64, 80, 96, 112, 128 KB, which leaves a fifth unused at
+  most where a power of two leaves half, and growth by half again in
+  place of twice. The ratio near 1.6 that growing arrays are given is
+  for one block that is taken anew and copied, so that what was given
+  back can be taken again; nothing here is given back as it grows.
+  First to be added: the bytes in use beside the bytes held, among
+  what a context counts, over a real run.
 - **In a checked build**, a frame let go of filled with a pattern, and
   a value between frames that a procedure which wrote past its buffer
   has changed by the time it returns.
