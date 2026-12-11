@@ -38,6 +38,7 @@ internal static class StatementClassifier
         ("DATA", StatementKind.Data),
         ("INCLUDE", StatementKind.Include),
         ("PROGRAM", StatementKind.Program),
+        ("RECURSIVESUBROUTINE", StatementKind.Subroutine),
         ("SUBROUTINE", StatementKind.Subroutine),
         (FunctionKeyword, StatementKind.Function),
         ("ENTRY", StatementKind.Entry),
@@ -78,10 +79,15 @@ internal static class StatementClassifier
             return StatementKind.Empty;
         }
 
+        // Two colons side by side outside every parenthesis are a
+        // declaration of Fortran 90, which may give a constant its value
+        // with an equals sign and is no assignment for that.
+        var isDeclaration = HasDoubleColon(statement);
+
         // An equals sign outside every parenthesis settles most statements:
         // only an assignment, a DO, and a logical IF that holds an assignment
         // can have one.
-        var assign = FindAtDepthZero(tokens, TokenKind.Assign, 0);
+        var assign = isDeclaration ? -1 : FindAtDepthZero(tokens, TokenKind.Assign, 0);
         if (assign >= 0)
         {
             if (StartsWithIfCondition(statement, out var afterCondition) && tokens[afterCondition].Kind is not (TokenKind.Assign or TokenKind.LeftParenthesis))
@@ -108,6 +114,34 @@ internal static class StatementClassifier
         }
 
         return ClassifyKeywordStatement(statement, startsProgramUnit);
+    }
+
+    /// <summary>
+    /// Tells whether a statement has two colons side by side outside
+    /// parentheses, which the declarations of Fortran 90 put before the
+    /// names they declare.
+    /// </summary>
+    /// <param name="statement">The statement.</param>
+    /// <returns>Whether it has.</returns>
+    public static bool HasDoubleColon(TokenizedStatement statement)
+    {
+        var depth = 0;
+        for (var index = 0; index + 1 < statement.Tokens.Count; index++)
+        {
+            switch (statement.Tokens[index].Kind)
+            {
+                case TokenKind.LeftParenthesis:
+                    depth++;
+                    break;
+                case TokenKind.RightParenthesis:
+                    depth--;
+                    break;
+                case TokenKind.Colon when depth == 0 && statement.Tokens[index + 1].Kind == TokenKind.Colon:
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private static StatementKind ClassifyKeywordStatement(TokenizedStatement statement, bool startsProgramUnit)
@@ -166,6 +200,13 @@ internal static class StatementClassifier
             {
                 return kind;
             }
+        }
+
+        // A function that calls itself needs a name for its result that
+        // is not its own, RESULT, which is not read yet.
+        if (startsProgramUnit && first.StartsWith("RECURSIVE", StringComparison.Ordinal) && first.Contains(FunctionKeyword, StringComparison.Ordinal))
+        {
+            throw new FortranSyntaxException(statement.Source.Line, "A RECURSIVE function is not translated yet; a RECURSIVE subroutine is.");
         }
 
         // DO WHILE has no equals sign, so it arrives here; a label may sit

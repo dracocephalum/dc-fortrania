@@ -10,6 +10,8 @@ namespace Dracocephalum.Fortrania.Syntax;
 internal static class StatementParser
 {
     private const string FunctionKeyword = "FUNCTION";
+    private const string RecursiveSubroutine = "RECURSIVESUBROUTINE";
+    private const string DoubleColonExpected = "Two colons are expected before the names of a declaration that has attributes.";
 
     // Longest first, so that DOUBLEPRECISION is not read as a name after DO.
     private static readonly (string Keyword, DataType Type)[] TypeKeywords =
@@ -40,8 +42,8 @@ internal static class StatementParser
             StatementKind.Implicit => ParseImplicit(statement),
             StatementKind.Save => ParseSave(statement),
             StatementKind.Common => ParseCommon(statement),
-            StatementKind.External => new Statement.External(ParseNameList(SplitKeyword(statement, "EXTERNAL"))),
-            StatementKind.Intrinsic => new Statement.Intrinsic(ParseNameList(SplitKeyword(statement, "INTRINSIC"))),
+            StatementKind.External => new Statement.External(ParseNameList(SkipDoubleColon(statement, SplitKeyword(statement, "EXTERNAL")))),
+            StatementKind.Intrinsic => new Statement.Intrinsic(ParseNameList(SkipDoubleColon(statement, SplitKeyword(statement, "INTRINSIC")))),
             StatementKind.Include => ParseInclude(statement),
             StatementKind.Data => ParseData(statement),
             StatementKind.Equivalence => ParseEquivalence(statement),
@@ -107,6 +109,11 @@ internal static class StatementParser
                 ? reader.TryParseLengthInParentheses() ?? reader.TryParseLength()
                 : reader.TryParseLength();
 
+            if (StatementClassifier.HasDoubleColon(statement))
+            {
+                return ParseAttributedDeclaration(reader, new TypeSpecification(type, length));
+            }
+
             // "CHARACTER*80, A" is allowed a comma after the length.
             if (length is not null)
             {
@@ -117,6 +124,91 @@ internal static class StatementParser
         }
 
         throw new FortranSyntaxException(statement.Source.Line, $"'{first}' does not start with a supported type.");
+    }
+
+    // "EXTERNAL :: F" says what "EXTERNAL F" says.
+    private static Reader SkipDoubleColon(TokenizedStatement statement, Reader reader)
+    {
+        if (StatementClassifier.HasDoubleColon(statement))
+        {
+            reader.Expect(TokenKind.Colon, DoubleColonExpected);
+            reader.Expect(TokenKind.Colon, DoubleColonExpected);
+        }
+
+        return reader;
+    }
+
+    // A declaration in the form of Fortran 90: attributes after the type,
+    // each after a comma, two colons, and the names. The attributes taken
+    // are those that say what a statement of FORTRAN 77 says, DIMENSION,
+    // EXTERNAL, SAVE and PARAMETER, and INTENT, which says what the
+    // translator works out for itself and is read and not used.
+    private static Statement.TypeDeclaration ParseAttributedDeclaration(Reader reader, TypeSpecification type)
+    {
+        List<DimensionBound>? dimensions = null;
+        var isExternal = false;
+        var isSaved = false;
+        var isConstant = false;
+        while (reader.TryRead(TokenKind.Comma))
+        {
+            var attribute = reader.ReadName("An attribute is expected after a comma in a declaration.");
+            switch (attribute)
+            {
+                case "INTENT":
+                    reader.Expect(TokenKind.LeftParenthesis, "An opening parenthesis is expected after INTENT.");
+                    if (reader.ReadName("IN, OUT or INOUT is expected after INTENT.") is not ("IN" or "OUT" or "INOUT"))
+                    {
+                        throw reader.Fail("IN, OUT or INOUT is expected after INTENT.");
+                    }
+
+                    reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after INTENT.");
+                    break;
+                case "DIMENSION":
+                    reader.Expect(TokenKind.LeftParenthesis, "An opening parenthesis is expected after DIMENSION.");
+                    dimensions = ParseDimensions(reader);
+                    break;
+                case "EXTERNAL":
+                    isExternal = true;
+                    break;
+                case "SAVE":
+                    isSaved = true;
+                    break;
+                case "PARAMETER":
+                    isConstant = true;
+                    break;
+                default:
+                    throw reader.Fail($"The attribute {attribute} of a declaration is not translated yet.");
+            }
+        }
+
+        reader.Expect(TokenKind.Colon, DoubleColonExpected);
+        reader.Expect(TokenKind.Colon, DoubleColonExpected);
+
+        var entities = new List<DeclaredEntity>();
+        var constants = new List<NamedConstant>();
+        do
+        {
+            var name = reader.ReadName("A name to declare is expected.");
+            var own = reader.TryRead(TokenKind.LeftParenthesis) ? ParseDimensions(reader) : null;
+            entities.Add(new DeclaredEntity(name, own ?? dimensions ?? [], reader.TryParseLength()));
+            if (reader.TryRead(TokenKind.Assign))
+            {
+                if (!isConstant)
+                {
+                    throw reader.Fail($"{name} is given a value where it is declared, which is not translated yet unless it is a PARAMETER.");
+                }
+
+                constants.Add(new NamedConstant(name, reader.ParseExpression()));
+            }
+            else if (isConstant)
+            {
+                throw reader.Fail($"{name} is declared a PARAMETER and is given no value.");
+            }
+        }
+        while (reader.TryRead(TokenKind.Comma));
+
+        reader.ExpectEnd();
+        return new Statement.TypeDeclaration(type, entities) { IsExternal = isExternal, IsSaved = isSaved, Constants = constants };
     }
 
     private static List<DeclaredEntity> ParseEntityList(Reader reader)
@@ -732,8 +824,11 @@ internal static class StatementParser
 
     private static Statement.Subroutine ParseSubroutine(TokenizedStatement statement)
     {
-        var (name, parameters, alternateReturns) = ParseProcedureHeader(statement, "SUBROUTINE");
-        return new Statement.Subroutine(name, parameters) { AlternateReturns = alternateReturns };
+        // RECURSIVE before the keyword is Fortran 90's, and says that the
+        // subroutine may call itself.
+        var isRecursive = statement.GetText(statement.Tokens[0]).StartsWith(RecursiveSubroutine, StringComparison.Ordinal);
+        var (name, parameters, alternateReturns) = ParseProcedureHeader(statement, isRecursive ? RecursiveSubroutine : "SUBROUTINE");
+        return new Statement.Subroutine(name, parameters) { AlternateReturns = alternateReturns, IsRecursive = isRecursive };
     }
 
     private static Statement.Entry ParseEntry(TokenizedStatement statement)
