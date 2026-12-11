@@ -1,0 +1,239 @@
+using Dracocephalum.Fortrania.Tests.Emit;
+using Dracocephalum.Fortrania.Translation;
+using Shouldly;
+
+namespace Dracocephalum.Fortrania.Tests.Translation;
+
+/// <summary>
+/// Local arrays whose size an argument gives, which are Fortran 90's: of
+/// one dimension and two, with lower bounds of their own, of no elements,
+/// large, of character values, in a routine that calls itself, and
+/// beside buffers of a size that is known. The expected lines are what
+/// the reference compiler's program printed.
+/// </summary>
+public sealed class TranslatorAutomaticArrayTests : IDisposable
+{
+    private const string Source =
+        """
+              SUBROUTINE AUTO
+              DOUBLE PRECISION S
+              INTEGER K
+              CALL ONE(5, S)
+              PRINT *, 'ONE', S
+              CALL TWO(3, 4, S)
+              PRINT *, 'TWO', S
+              CALL BIG(100000, S)
+              PRINT *, 'BIG', S
+              CALL TXT(6)
+              CALL NONE(0, S)
+              PRINT *, 'NONE', S
+              S = 0.0D0
+              CALL RECA(4, S)
+              PRINT *, 'RECA', S
+              CALL MIX(7, S)
+              PRINT *, 'MIX', S
+              DO 10 K = 1, 3
+                 CALL ONE(K * 1000, S)
+           10 CONTINUE
+              PRINT *, 'LOOP', S
+              END
+              SUBROUTINE ONE(N, S)
+              INTEGER N, I
+              DOUBLE PRECISION S, W(N)
+              DO 10 I = 1, N
+                 W(I) = I * 1.5D0
+           10 CONTINUE
+              S = 0.0D0
+              DO 20 I = 1, N
+                 S = S + W(I)
+           20 CONTINUE
+              END
+              SUBROUTINE TWO(M, N, S)
+              INTEGER M, N, I, J
+              DOUBLE PRECISION S, G(M, 2 * N), H(0:M, -1:N), T
+              DO 20 J = 1, 2 * N
+                 DO 10 I = 1, M
+                    G(I, J) = I * 10 + J
+           10    CONTINUE
+           20 CONTINUE
+              DO 40 J = -1, N
+                 DO 30 I = 0, M
+                    H(I, J) = I - J
+           30    CONTINUE
+           40 CONTINUE
+              CALL COLSUM(G, M, 2 * N, T)
+              S = T + H(0, -1) + H(M, N) + G(M, 2 * N)
+              END
+              SUBROUTINE COLSUM(A, LDA, N, T)
+              INTEGER LDA, N, I, J
+              DOUBLE PRECISION A(LDA, *), T
+              T = 0.0D0
+              DO 20 J = 1, N
+                 DO 10 I = 1, LDA
+                    T = T + A(I, J)
+           10    CONTINUE
+           20 CONTINUE
+              END
+              SUBROUTINE BIG(N, S)
+              INTEGER N, I
+              DOUBLE PRECISION S, W(N)
+              DO 10 I = 1, N
+                 W(I) = I
+           10 CONTINUE
+              S = W(1) + W(N / 2) + W(N)
+              END
+              SUBROUTINE TXT(N)
+              INTEGER N, I, IDX(MAX(N, 3))
+              CHARACTER*4 NAMES(N)
+              DO 10 I = 1, N
+                 NAMES(I) = 'AB'
+                 NAMES(I)(3:3) = CHAR(48 + I)
+                 IDX(I) = N + 1 - I
+           10 CONTINUE
+              PRINT '(6(A4,1X))', (NAMES(IDX(I)), I = 1, N)
+              END
+              SUBROUTINE NONE(N, S)
+              INTEGER N, I
+              DOUBLE PRECISION S, W(N)
+              S = 7.0D0
+              DO 10 I = 1, N
+                 W(I) = I
+                 S = S + W(I)
+           10 CONTINUE
+              END
+              RECURSIVE SUBROUTINE RECA(N, S)
+              INTEGER N, I
+              DOUBLE PRECISION S, W(N * 1000)
+              DO 10 I = 1, N * 1000
+                 W(I) = N
+           10 CONTINUE
+              IF (N .GT. 1) CALL RECA(N - 1, S)
+              S = S + W(1) + W(N * 1000)
+              END
+              SUBROUTINE MIX(N, S)
+              INTEGER N, I
+              DOUBLE PRECISION S, FIX(2000), DYN(N * N), SMALL(3)
+              DO 10 I = 1, 2000
+                 FIX(I) = I
+           10 CONTINUE
+              DO 20 I = 1, N * N
+                 DYN(I) = -I
+           20 CONTINUE
+              SMALL(1) = 1.0D0
+              SMALL(3) = 3.0D0
+              CALL ONE(N, S)
+              S = S + FIX(2000) + DYN(N * N) + SMALL(1) + SMALL(3)
+              END
+        """;
+
+    private static readonly string[] Expected =
+    [
+        " ONE   22.500000000000000     ",
+        " TWO   626.00000000000000     ",
+        " BIG   150001.00000000000     ",
+        "AB6  AB5  AB4  AB3  AB2  AB1 ",
+        " NONE   7.0000000000000000     ",
+        " RECA   20.000000000000000     ",
+        " MIX   1997.0000000000000     ",
+        " LOOP   6752250.0000000000     ",
+    ];
+
+    private const string Driver =
+        """
+        using Dracocephalum.Fortrania.Runtime;
+
+        namespace Translated;
+
+        public static unsafe class Driver
+        {
+            public static string[] Run()
+            {
+                var results = new System.Collections.Generic.List<string>();
+                foreach (var placement in new[] { LocalBufferPlacement.Balanced, LocalBufferPlacement.Stack, LocalBufferPlacement.Arena })
+                {
+                    using var output = new System.IO.StringWriter();
+                    using var context = new FortranContext(new FortranContextOptions { LocalBufferPlacement = placement }, FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()]));
+                    context.IO.Output = output;
+                    context.IO.NewLine = "~";
+                    var library = context.GetOrCreate<Example.Toolkit.Core>();
+                    library.AUTO();
+                    results.Add($"{placement}|{output}|{context.DynamicLayoutArena.IsEmpty}|{context.DynamicLayoutArena.HeldBytes}");
+                }
+
+                return [.. results];
+            }
+        }
+        """;
+
+    private readonly string _root = Path.Combine(AppContext.BaseDirectory, "automatic-" + Guid.NewGuid().ToString("N"));
+
+    public TranslatorAutomaticArrayTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void Run_WhenLocalArraysAreSizedByArguments_ShouldTakeEachAsAFrameAndPrintWhatTheReferenceCompilersProgramPrints()
+    {
+        // Arrange
+        var result = Translate(Source);
+        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
+        var program = TranslatedProgram.FromSources(
+            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
+
+        // Act
+        var runs = program.Run<string[]>("Run").Select(run => run.Split('|')).ToArray();
+
+        // Assert: the same wherever the context keeps the buffers whose
+        // size is known, and nothing left taken; an array of 800 KB is
+        // not kept once its call has returned.
+        foreach (var run in runs)
+        {
+            run[1].Split('~', StringSplitOptions.RemoveEmptyEntries).ShouldBe(Expected, run[0]);
+            run[2].ShouldBe("True", run[0]);
+            long.Parse(run[3], System.Globalization.CultureInfo.InvariantCulture).ShouldBeLessThanOrEqualTo(Dracocephalum.Fortrania.Runtime.DynamicLayoutArena.LargestBlockBytes, run[0]);
+        }
+    }
+
+    [Fact]
+    public void Run_WhenARoutineHasBuffersOfAKnownSizeAndOneSizedByAnArgument_ShouldKeepThePlaceOfTheFirstAndTakeAFrameForTheSecond()
+    {
+        // Act
+        Translate(Source).Succeeded.ShouldBeTrue();
+        var mix = File.ReadAllText(Path.Combine(_root, "out/Example.Toolkit/Generated/Core/MIX.g.cs"));
+        var one = File.ReadAllText(Path.Combine(_root, "out/Example.Toolkit/Generated/Core/ONE.g.cs"));
+
+        // Assert: its core lets go of the frames its body takes.
+        mix.ShouldContain("byte* _large = _region.Start + 24;");
+        mix.ShouldContain("double* dyn = (double*)_context.DynamicLayoutArena.Take(Math.Max(0L, (*n * *n)) * 8);");
+        mix.ShouldContain("internal void _MIX_core(int* n, double* s)");
+        mix.ShouldContain("_MIX_body(n, s);");
+        mix.ShouldContain("_context.StaticLayoutArena.Push();");
+        one.ShouldContain("double* w = (double*)_context.DynamicLayoutArena.Take(Math.Max(0L, (*n)) * 8);");
+        one.ShouldContain("_context.DynamicLayoutArena.Clear();");
+        one.ShouldNotContain("_region");
+    }
+
+    private TranslationResult Translate(string source)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "core"));
+        File.WriteAllText(Path.Combine(_root, "core", "auto.f"), source);
+        return Translator.Run(
+            [
+                new TranslationProject
+                {
+                    Name = "Example.Toolkit",
+                    Settings =
+                    [
+                        new TranslationOptions
+                        {
+                            Folder = _root,
+                            Output = "out/Example.Toolkit",
+                            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/*.f"] }] }],
+                        },
+                    ],
+                    Summary = Path.Combine(_root, "out", "Example.Toolkit", ProjectSummary.GetFileName("Example.Toolkit")),
+                },
+            ],
+            new TranslationRunOptions());
+    }
+}

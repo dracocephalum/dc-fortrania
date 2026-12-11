@@ -921,7 +921,7 @@ refuses is counted with what the first does.
 | MINPACK | 23 | 0 | |
 | QUADPACK | 70 | 0 | |
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
-| LAPACK | 2,038 | 34 | Fortran 90: a section of an array in 14, an array constructor in 10, `MAXLOC` in 6, a local array sized by an argument in 4 |
+| LAPACK | 2,038 | 30 | Fortran 90: a section of an array in 14, an array constructor in 10, `MAXLOC` in 6 |
 
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
@@ -936,9 +936,11 @@ refuses is counted with what the first does.
   met; the warning says when one is.
 - **Of the next language**: everything LAPACK is refused for. The
   largest library was kept in FORTRAN 77 for most of its life, and its
-  newer routines are not. It was refused 78 files before `RECURSIVE`
-  and declarations with two colons were taken, which 50 of them wanted
-  and nothing else. *FORTRAN 77 that Fortrania does not handle
+  newer routines are not. It was refused 78 files before `RECURSIVE`,
+  declarations with two colons and local arrays sized by an argument
+  were taken, which 48 of them wanted and nothing else. What is left
+  is all of the arrays of the next language, which are to be designed
+  before they are built. *FORTRAN 77 that Fortrania does not handle
   yet* has the forms, under the small forms of Fortran 90.
 - **Not counted yet**: SLATEC, a collection in the older styles, and
   the standards of fundamental astronomy of the IAU in FORTRAN 77,
@@ -1130,9 +1132,13 @@ call that needs buffers of its own takes a frame*. Left:
   there. A procedure with many of them, deep in a chain that comes back
   to itself, takes that much stack at every call; where they are much
   together they are to go into its frame.
-- **A local array sized by an argument**, of Fortran 90, takes a frame
-  of that size as the call begins, or the stack where it is small. It
-  is the same taking with a size that is worked out.
+- **A local array sized by an argument takes a frame whatever its
+  size**, and wherever the context keeps the rest, the stack too. One
+  of a few bytes could keep the stack, and all of them in a context
+  that chose the stack: a pointer may be given what is taken from the
+  stack only where it is declared, so both are to be written and one
+  left empty, and what that costs is to be measured against the frame
+  it saves, which is a nanosecond or three.
 - **Not built unless a measurement asks for it**: a procedure that may
   run twice keeping its place in the arena for the first call and a
   frame for the calls inside it. The test of whether it is running
@@ -1394,7 +1400,7 @@ discussion of 2026-12-11 came out, to start the design from.
 Free form is the least of the next language, a matter of how lines are
 read. The order proposed: the small forms the largest library counted
 is refused for, `RECURSIVE`, `::`, a local array sized by an argument,
-as extensions first; then free form, which opens the test programs of
+as extensions first, which are taken; then free form, which opens the test programs of
 others; then modules; then arrays, designed before they are built.
 
 ## The translator's own speed and shape, looked at as a round
@@ -1898,7 +1904,7 @@ each of these is reported as unsupported and never translated by guess:
   change nothing*, says. Not taken, because they are not simple, and
   left to the stage of that language: a section of an array,
   `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array constructors; a
-  local array sized by an argument; a `RECURSIVE` function, which
+  `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
   :: N = 0`, which keeps the variable between calls; and lines for the
   C preprocessor.

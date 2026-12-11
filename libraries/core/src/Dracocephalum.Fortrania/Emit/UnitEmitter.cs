@@ -463,6 +463,30 @@ internal sealed partial class UnitEmitter
                 continue;
             }
 
+            // An array whose size an argument gives is a frame, taken as
+            // the call begins and as large as the bounds then say.
+            if (symbol.Dimensions.Any(bound => ConstantExtent(bound) is null))
+            {
+                // A dimension whose upper bound is below its lower has no
+                // elements, and so has the array, whatever the others say.
+                var factors = new List<TreeExpression>();
+                if (isText)
+                {
+                    factors.Add(new TreeExpression.Integer(GetConstantLength(symbol)));
+                }
+
+                foreach (var bound in symbol.Dimensions)
+                {
+                    factors.Add(ConstantExtent(bound) is { } constant
+                        ? new TreeExpression.Integer(constant)
+                        : new TreeExpression.Call("Math.Max", [new TreeExpression.Local("0L"), Extent(bound)]));
+                }
+
+                var elements = factors.Count == 1 ? factors[0] : new TreeExpression.Product(factors);
+                file.Add(new TreeStatement.Declare(type + "*", name, new TreeExpression.FrameAllocation(type, elements, isText ? 1 : symbol.Type.Type.GetStorageSize())));
+                continue;
+            }
+
             // A character variable is so many bytes, and an array of them so
             // many times that, end to end.
             long count = isText ? GetConstantLength(symbol) : 1;

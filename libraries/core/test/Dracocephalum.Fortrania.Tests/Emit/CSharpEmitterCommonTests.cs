@@ -142,7 +142,7 @@ public class CSharpEmitterCommonTests
     [InlineData("      REAL W(2)|      COMMON /B/ X|      EQUIVALENCE ( X, W(2) )", "EQUIVALENCE puts a variable before the first of the common block B, and a block grows at its end alone.")]
     [InlineData("      COMMON /B/ X|      DATA X / 1.0 /", "a DATA statement for a variable of a common block, outside a block data subprogram")]
     [InlineData("      COMMON /B X", "A slash is expected after the name of a common block.")]
-    [InlineData("      COMMON /B/ X(*)", "a local array whose size is not constant")]
+    [InlineData("      COMMON /B/ X(*)", "an array whose size is not constant that is kept between calls")]
     public void Emit_WhenACommonStatementIsWrong_ShouldSayHow(string body, string expected)
     {
         // Act & Assert

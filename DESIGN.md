@@ -1844,6 +1844,20 @@ the stage of that language.
   A subroutine that calls itself without the word is refused as
   before. A `RECURSIVE` function is not taken yet: it needs a name for
   its result that is not its own, `RESULT`.
+- **A local array whose size an argument gives**, `DOUBLE PRECISION
+  W(N)` where `N` is a dummy argument and `W` is not: an automatic
+  array, which FORTRAN 77 has only for dummy arguments. Its bounds are
+  worked out as the call begins, and it is a frame of the context's
+  arena of frames of that size, let go of as the call returns: *A call
+  that needs buffers of its own takes a frame*. A dimension whose upper
+  bound is below its lower has no elements, and then neither has the
+  array. It is indexed as a dummy array with such bounds is, and passed
+  on as any array. A procedure that has buffers of a known size beside
+  it keeps its place in the arena for those: its entry, its core and
+  its opener are as they were, and the core lets go of the frames that
+  the body takes. One that is kept between calls, given a value by
+  `DATA`, in a common block or sharing storage is refused, as the
+  language refuses it.
 - **An exclamation mark begins a comment** wherever it is the first
   thing on a line, but in column 6, and after a statement to the end of
   its line. Not in a character constant, and not among the characters
