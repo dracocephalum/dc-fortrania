@@ -30,7 +30,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <para>
 /// A file a program makes has its memory from the provider's
 /// <see cref="Heap"/>, laid out as its <see cref="Layout"/> says, in
-/// pieces unless that is set. It is given back when the file is deleted
+/// blocks unless that is set. It is given back when the file is deleted
 /// and the last unit connected to it is closed, and never before.
 /// </para>
 /// <para>
@@ -93,7 +93,7 @@ sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
     public IFortranHeap Heap => _heap;
 
     /// <summary>
-    /// Gets how the memory of a file is laid out: in pieces, which it is
+    /// Gets how the memory of a file is laid out: in blocks, which it is
     /// unless set, or as one block.
     /// </summary>
     public MemoryFileLayout Layout { get; init; }
@@ -477,7 +477,7 @@ sealed partial class MemoryFileProvider : IFortranFileProvider, IDisposable
     // Memory of the host's, mounted under a name, read and written where
     // it lies. The memory is the file's room and does not change; the
     // file's length is its own, within it. A read takes the length and
-    // then the bytes, as with a file in pieces, and so goes without a
+    // then the bytes, as with a file in blocks, and so goes without a
     // lock: every byte below the length was where it is before the length
     // was made known. What makes the file longer is done under the gate,
     // the length the last of it. Nothing is given back, since nothing was

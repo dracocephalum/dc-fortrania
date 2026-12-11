@@ -25,6 +25,10 @@ internal static class CSharpExpressionWriter
                 return $"'{character.Value}'";
             case TreeExpression.StackAllocation taken:
                 return string.Create(CultureInfo.InvariantCulture, $"stackalloc {taken.Type}[{taken.Count}]") + (taken.IsZeroed ? " { 0 }" : string.Empty);
+            case TreeExpression.FrameAllocation taken:
+                return string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"({taken.Type}*)_context.DynamicLayoutArena.Take({WriteAt(taken.Count, Level.Multiplicative)} * {taken.ElementBytes})");
             case TreeExpression.Local local:
                 return local.Name;
             case TreeExpression.Utf8 text:

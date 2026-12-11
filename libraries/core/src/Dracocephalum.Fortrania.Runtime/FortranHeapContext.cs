@@ -18,13 +18,14 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <remarks>
 /// <para>
 /// Memory is handed out in two ways. What stays for as long as the context
-/// does, and is small, is carved one piece after another from chunks, so
-/// that a context of a thousand program units takes a few chunks from the
-/// heap and not a thousand blocks: <see cref="Allocate"/>. What is large,
+/// does, and is small, is carved one piece after another from blocks of
+/// one size, so that a context of a thousand program units takes a few
+/// blocks from the heap and not a thousand: <see cref="Allocate"/>. What is large,
 /// or is given back before the context ends, is a block of the heap's by
 /// itself: <see cref="AllocateBlock"/> and <see cref="FreeBlock"/>. A
-/// chunk holds pieces of one use and no other, so that the heap, which is
-/// told the use with every chunk, can give each use memory of its own.
+/// block that is carved holds pieces of one use and no other, so that the
+/// heap, which is told the use with every block, can give each use memory
+/// of its own.
 /// </para>
 /// <para>
 /// Nothing it hands out ever moves. Like the context it serves one caller
@@ -44,20 +45,20 @@ public
 #endif
 sealed unsafe class FortranHeapContext : IDisposable
 {
-    /// <summary>The bytes of a chunk, which pieces are carved from.</summary>
-    public const int ChunkBytes = 64 * 1024;
+    /// <summary>The bytes of a block that pieces are carved from.</summary>
+    public const int CarvedBlockBytes = 64 * 1024;
 
-    // A piece this large is not carved: it would leave most of a chunk
+    // A piece this large is not carved: it would leave most of a block
     // behind it unused, and is a block of its own.
-    private const int LargestPiece = ChunkBytes / 4;
+    private const int LargestPiece = CarvedBlockBytes / 4;
 
-    // A chunk begins on a line of cache, which is the most any piece asks.
-    private const nuint ChunkAlignment = 64;
+    // A block that is carved begins on a line of cache, which is the most any piece asks.
+    private const nuint CarvedBlockAlignment = 64;
 
     private static readonly int Usages = Enum.GetValues<FortranHeapUsage>().Length;
 
     private readonly IFortranHeap _heap;
-    private readonly List<IFortranHeapBlock> _chunks = [];
+    private readonly List<IFortranHeapBlock> _carvedBlocks = [];
 
     // Every block taken by itself that has not been given back, by its
     // address, with what it is for. A block is asked its address once,
@@ -66,9 +67,9 @@ sealed unsafe class FortranHeapContext : IDisposable
 
     private readonly long[] _bytesByUsage = new long[Usages];
 
-    // The chunk being carved for each use, and how much of it is taken:
+    // The block being carved for each use, and how much of it is taken:
     // all of it where there is none yet.
-    private readonly nint[] _chunk = new nint[Usages];
+    private readonly nint[] _carving = new nint[Usages];
     private readonly int[] _taken = new int[Usages];
     private bool _isDisposed;
 
@@ -78,12 +79,13 @@ sealed unsafe class FortranHeapContext : IDisposable
     {
         ArgumentNullException.ThrowIfNull(heap);
         _heap = heap;
-        Array.Fill(_taken, ChunkBytes);
+        Array.Fill(_taken, CarvedBlockBytes);
     }
 
     /// <summary>
-    /// Gets the bytes taken from the heap and not given back: every chunk
-    /// whole, whatever is carved from it so far, and every block held.
+    /// Gets the bytes taken from the heap and not given back: every block that
+    /// is carved whole, whatever is carved from it so far, and every block
+    /// taken by itself.
     /// </summary>
     public long ReservedBytes { get; private set; }
 
@@ -102,7 +104,7 @@ sealed unsafe class FortranHeapContext : IDisposable
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
-        if (!BitOperations.IsPow2(alignment) || alignment > (int)ChunkAlignment)
+        if (!BitOperations.IsPow2(alignment) || alignment > (int)CarvedBlockAlignment)
         {
             throw new ArgumentOutOfRangeException(nameof(alignment), alignment, "An alignment is a power of two, 64 at most.");
         }
@@ -114,16 +116,16 @@ sealed unsafe class FortranHeapContext : IDisposable
         }
 
         ref var taken = ref _taken[(int)usage];
-        ref var carved = ref _chunk[(int)usage];
+        ref var carved = ref _carving[(int)usage];
         var start = (taken + alignment - 1) & -alignment;
-        if (start + bytes > ChunkBytes)
+        if (start + bytes > CarvedBlockBytes)
         {
-            // What is left of the chunk before is left: under a quarter
+            // What is left of the block before is left: under a quarter
             // of it, since no piece is larger.
-            var chunk = _heap.Rent(usage, ChunkBytes, (int)ChunkAlignment, zeroed: true);
-            _chunks.Add(chunk);
-            carved = (nint)chunk.Address;
-            ReservedBytes += ChunkBytes;
+            var block = _heap.Rent(usage, CarvedBlockBytes, (int)CarvedBlockAlignment, zeroed: true);
+            _carvedBlocks.Add(block);
+            carved = (nint)block.Address;
+            ReservedBytes += CarvedBlockBytes;
             start = 0;
         }
 
@@ -181,9 +183,9 @@ sealed unsafe class FortranHeapContext : IDisposable
         }
 
         _isDisposed = true;
-        foreach (var chunk in _chunks)
+        foreach (var block in _carvedBlocks)
         {
-            chunk.Dispose();
+            block.Dispose();
         }
 
         foreach (var held in _blocks.Values)
@@ -191,10 +193,10 @@ sealed unsafe class FortranHeapContext : IDisposable
             held.Block.Dispose();
         }
 
-        _chunks.Clear();
+        _carvedBlocks.Clear();
         _blocks.Clear();
-        Array.Clear(_chunk);
-        Array.Fill(_taken, ChunkBytes);
+        Array.Clear(_carving);
+        Array.Fill(_taken, CarvedBlockBytes);
         ReservedBytes = 0;
         Array.Clear(_bytesByUsage);
     }

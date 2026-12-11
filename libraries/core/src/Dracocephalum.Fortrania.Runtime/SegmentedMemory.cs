@@ -12,23 +12,23 @@ using System.Threading;
 namespace Dracocephalum.Fortrania.Runtime;
 
 /// <summary>
-/// A run of bytes that grows, kept in pieces of a heap in the order of the
+/// A run of bytes that grows, kept in blocks of a heap in the order of the
 /// bytes they hold: read and written at any position, made longer by
-/// taking another piece, and never moved. It is what a file kept in memory
+/// taking another block, and never moved. It is what a file kept in memory
 /// is laid out in, and what is put after memory of a fixed length, a
 /// snapshot or a mapping, for a file that outgrows it.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The first piece is of 4 KB and each after it twice the one before, up
+/// The first block is of 4 KB and each after it twice the one before, up
 /// to 4 MB, the eleventh; from there on all are 4 MB. So a short run takes
 /// little, a long one is never asked for more than 4 MB at once, and which
-/// piece a position is in is worked out from the position.
+/// block a position is in is worked out from the position.
 /// </para>
 /// <para>
-/// A piece is never moved and never given back before the whole is
+/// A block is never moved and never given back before the whole is
 /// disposed, which is what lets a read go without a lock: it takes the
-/// length, then the pieces, and every byte below that length is in a piece
+/// length, then the blocks, and every byte below that length is in a block
 /// that was there before the length was. What makes the run longer is done
 /// under a lock of its own, and the length is the last of it to be made
 /// known. So one thread may read while another writes or makes the run
@@ -48,24 +48,24 @@ internal sealed unsafe class SegmentedMemory : IDisposable
     private readonly bool _tellsCollector;
     private readonly Lock _growing = new();
 
-    // The addresses of the pieces. One more is put after the last, and a
+    // The addresses of the blocks. One more is put after the last, and a
     // longer array takes the place of a full one; neither changes what a
     // reader that has the old array finds in it.
-    private nint[] _pieces = [];
+    private nint[] _addresses = [];
 
-    // The blocks the pieces are, in the same order, which are asked their
+    // The blocks the blocks are, in the same order, which are asked their
     // address once and are otherwise only given back. Changed under the
     // lock.
     private IFortranHeapBlock[] _blocks = [];
 
     // Changed under the lock.
-    private int _pieceCount;
+    private int _blockCount;
     private long _capacity;
     private long _length;
     private bool _isDisposed;
 
     /// <summary>Initializes a new instance of the <see cref="SegmentedMemory"/> class.</summary>
-    /// <param name="heap">Where the pieces come from.</param>
+    /// <param name="heap">Where the blocks come from.</param>
     /// <param name="isLeftToAFinalizer">
     /// Whether whoever holds this may leave it to a finalizer to dispose.
     /// The collector is then told of what is held, where the heap's memory
@@ -93,13 +93,13 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         }
 
         var count = (int)Math.Min(buffer.Length, length - offset);
-        var pieces = Volatile.Read(ref _pieces);
+        var blocks = Volatile.Read(ref _addresses);
 
-        // Mostly what is read lies in one piece, and is one copy.
+        // Mostly what is read lies in one block, and is one copy.
         var (index, within, size) = Locate(offset);
         if (count <= size - within)
         {
-            new ReadOnlySpan<byte>((byte*)pieces[index] + within, count).CopyTo(buffer);
+            new ReadOnlySpan<byte>((byte*)blocks[index] + within, count).CopyTo(buffer);
             return count;
         }
 
@@ -108,7 +108,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         {
             (index, within, size) = Locate(offset + done);
             var take = (int)Math.Min(count - done, size - within);
-            new ReadOnlySpan<byte>((byte*)pieces[index] + within, take).CopyTo(buffer[done..]);
+            new ReadOnlySpan<byte>((byte*)blocks[index] + within, take).CopyTo(buffer[done..]);
             done += take;
         }
 
@@ -148,7 +148,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         }
     }
 
-    /// <summary>Makes the run so long: shorter, keeping its pieces for what is written next, or longer, with zeros.</summary>
+    /// <summary>Makes the run so long: shorter, keeping its blocks for what is written next, or longer, with zeros.</summary>
     /// <param name="length">The bytes the run is to hold.</param>
     public void Truncate(long length)
     {
@@ -165,7 +165,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
         }
     }
 
-    /// <summary>Gives every piece back. Nobody may be reading.</summary>
+    /// <summary>Gives every block back. Nobody may be reading.</summary>
     public void Dispose()
     {
         lock (_growing)
@@ -177,7 +177,7 @@ internal sealed unsafe class SegmentedMemory : IDisposable
 
             _isDisposed = true;
             Volatile.Write(ref _length, 0);
-            for (var index = 0; index < _pieceCount; index++)
+            for (var index = 0; index < _blockCount; index++)
             {
                 _blocks[index].Dispose();
             }
@@ -187,18 +187,18 @@ internal sealed unsafe class SegmentedMemory : IDisposable
                 GC.RemoveMemoryPressure(_capacity);
             }
 
-            _pieceCount = 0;
+            _blockCount = 0;
             _capacity = 0;
             _blocks = [];
-            Volatile.Write(ref _pieces, []);
+            Volatile.Write(ref _addresses, []);
         }
     }
 
-    // The bytes of the piece of a number, counted from none.
-    private static long GetPieceSize(int index) => 1L << Math.Min(FirstShift + index, LargestShift);
+    // The bytes of the block of a number, counted from none.
+    private static long GetBlockSize(int index) => 1L << Math.Min(FirstShift + index, LargestShift);
 
-    // Which piece a position is in, how far into it, and how long the
-    // piece is.
+    // Which block a position is in, how far into it, and how long the
+    // block is.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static (int Index, long Within, long Size) Locate(long position)
     {
@@ -215,53 +215,53 @@ internal sealed unsafe class SegmentedMemory : IDisposable
 
     private void Copy(ReadOnlySpan<byte> buffer, long offset)
     {
-        var pieces = Volatile.Read(ref _pieces);
+        var blocks = Volatile.Read(ref _addresses);
         var done = 0;
         while (done < buffer.Length)
         {
             var (index, within, size) = Locate(offset + done);
             var take = (int)Math.Min(buffer.Length - done, size - within);
-            buffer.Slice(done, take).CopyTo(new Span<byte>((byte*)pieces[index] + within, take));
+            buffer.Slice(done, take).CopyTo(new Span<byte>((byte*)blocks[index] + within, take));
             done += take;
         }
     }
 
-    // Called under the lock, for a range within the pieces there are.
+    // Called under the lock, for a range within the blocks there are.
     private void Clear(long from, long to)
     {
         while (from < to)
         {
             var (index, within, size) = Locate(from);
             var take = Math.Min(to - from, size - within);
-            NativeMemory.Clear((byte*)_pieces[index] + within, (nuint)take);
+            NativeMemory.Clear((byte*)_addresses[index] + within, (nuint)take);
             from += take;
         }
     }
 
-    // Called under the lock. Takes pieces until the run can hold so many
+    // Called under the lock. Takes blocks until the run can hold so many
     // bytes.
     private void Reserve(long length)
     {
         while (_capacity < length)
         {
-            var size = GetPieceSize(_pieceCount);
+            var size = GetBlockSize(_blockCount);
             var block = _heap.Rent(FortranHeapUsage.Files, size, alignment: 64, zeroed: false);
-            var piece = (nint)block.Address;
-            if (_pieceCount == _pieces.Length)
+            var address = (nint)block.Address;
+            if (_blockCount == _addresses.Length)
             {
-                var longer = new nint[Math.Max(4, _pieces.Length * 2)];
-                _pieces.CopyTo(longer, 0);
-                longer[_pieceCount] = piece;
+                var longer = new nint[Math.Max(4, _addresses.Length * 2)];
+                _addresses.CopyTo(longer, 0);
+                longer[_blockCount] = address;
                 Array.Resize(ref _blocks, longer.Length);
-                Volatile.Write(ref _pieces, longer);
+                Volatile.Write(ref _addresses, longer);
             }
             else
             {
-                _pieces[_pieceCount] = piece;
+                _addresses[_blockCount] = address;
             }
 
-            _blocks[_pieceCount] = block;
-            _pieceCount++;
+            _blocks[_blockCount] = block;
+            _blockCount++;
             _capacity += size;
             if (_tellsCollector)
             {

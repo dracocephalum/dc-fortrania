@@ -17,14 +17,14 @@ public
 #endif
 readonly struct FrameMark
 {
-    internal FrameMark(int chunk, long top)
+    internal FrameMark(int block, long top)
     {
-        Chunk = chunk;
+        Block = block;
         Top = top;
     }
 
-    // Which chunk the arena was in, and how much of it was taken.
-    internal int Chunk { get; }
+    // Which block the arena was in, and how much of it was taken.
+    internal int Block { get; }
 
     internal long Top { get; }
 }

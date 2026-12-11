@@ -136,7 +136,7 @@ internal sealed partial class UnitEmitter
         long count = 1;
         foreach (var bound in symbol.Dimensions)
         {
-            count *= ConstantExtent(bound) ?? throw Unsupported("a local array whose size is not constant");
+            count *= ConstantExtent(bound) ?? throw Unsupported("an array whose size is not constant that is kept between calls, given a value by DATA, in a common block or sharing storage");
         }
 
         return count;
@@ -492,7 +492,7 @@ internal sealed partial class UnitEmitter
         for (var dimension = 0; dimension < reference.Arguments.Count; dimension++)
         {
             var bound = array.Dimensions[dimension];
-            var lower = ConstantBound(bound.Lower, 1) ?? throw Unsupported("a local array whose size is not constant");
+            var lower = ConstantBound(bound.Lower, 1) ?? throw Unsupported("an array whose size is not constant given a value by DATA");
             element += (Whole(reference.Arguments[dimension], loopVariables) - lower) * stride;
             stride *= ConstantExtent(bound) ?? 1;
         }

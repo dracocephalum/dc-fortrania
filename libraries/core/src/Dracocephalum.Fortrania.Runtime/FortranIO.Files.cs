@@ -252,7 +252,7 @@ sealed unsafe partial class FortranIO
 
     // A file as every unit on it has it: the file as it was when it was
     // opened, in memory of a fixed length, a snapshot or a mapping, and
-    // after that whatever was written past its end, in pieces that grow.
+    // after that whatever was written past its end, in blocks that grow.
     // A read or a write is sent to the one or the other by its position.
     // Nothing is moved to make room, so a read takes no lock, as with a
     // file kept in memory: it takes the length, then the memory, and every
@@ -275,7 +275,7 @@ sealed unsafe partial class FortranIO
     // in memory is read where it is until something is written, and a
     // snapshot taken of it then; a mapping is taken anew as one of the
     // program's own, where the system copies a page when it is first
-    // written; and a file the program makes is in pieces alone. Such a
+    // written; and a file the program makes is in blocks alone. Such a
     // file, written or made, is kept when its last unit is closed, for
     // whoever opens it next, where that is said.
     private sealed class SharedFile : IDisposable
@@ -335,7 +335,7 @@ sealed unsafe partial class FortranIO
             _fixed = FixedMemory.None;
             if (!isThere)
             {
-                // Made by the program, and in pieces alone.
+                // Made by the program, and in blocks alone.
                 _isWritable = true;
                 IsMade = true;
             }
@@ -394,7 +394,7 @@ sealed unsafe partial class FortranIO
         public int RuleIndex => _request.Treatment.RuleIndex;
 
         // What is held of it: nothing of a file the program made, which
-        // is in pieces alone.
+        // is in blocks alone.
         public FortranFileMemoryMode MemoryMode => IsMade ? FortranFileMemoryMode.None : _request.Treatment.MemoryMode;
 
         public FortranFileAccess Access => _request.Treatment.Access;

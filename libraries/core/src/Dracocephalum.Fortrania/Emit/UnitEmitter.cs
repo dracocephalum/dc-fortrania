@@ -16,6 +16,24 @@ internal sealed partial class UnitEmitter
     // A local array up to this many bytes is taken from the stack.
     private const int StackLimit = 4096;
 
+    /// <summary>
+    /// The bytes one call of a procedure takes from the stack for its
+    /// buffers at most, all of them together. A procedure with many
+    /// buffers that each fit the stack would otherwise take the sum of
+    /// them, which the stack does not have: two thousand of 3 KB are 6
+    /// MB. What is past this goes with what is too large for the stack.
+    /// </summary>
+    public const int StackBudget = 4096;
+
+    /// <summary>
+    /// The bytes up to which a buffer keeps the stack without being
+    /// counted against <see cref="StackBudget"/>: a line of cache. It is
+    /// what lies between a hard limit for a call, which is this at none,
+    /// and a limit for each buffer and no other, which the budget is when
+    /// this is as large as it.
+    /// </summary>
+    public const int StackExemptBytes = 64;
+
     private const string RuntimeClass = "Dracocephalum.Fortrania.Runtime.Fortran";
 
     // What a faithful translation raises: a statement that cannot be
@@ -220,7 +238,7 @@ internal sealed partial class UnitEmitter
         // out, since naming one records that the method uses it.
         var returns = _result is null ? (ReturnsAlternate ? "int" : "void") : ResultType(_result.Type!.Type);
         string[] signature = [.. Parameters(parameters, _result)];
-        var declarations = Declarations();
+        var declarations = SpendStackBudget(Declarations());
 
         // A variant's method is the class's own and is known by its own
         // name in the program's graph of calls, below the method of the
@@ -463,6 +481,30 @@ internal sealed partial class UnitEmitter
                 continue;
             }
 
+            // An array whose size an argument gives is a frame, taken as
+            // the call begins and as large as the bounds then say.
+            if (symbol.Dimensions.Any(bound => ConstantExtent(bound) is null))
+            {
+                // A dimension whose upper bound is below its lower has no
+                // elements, and so has the array, whatever the others say.
+                var factors = new List<TreeExpression>();
+                if (isText)
+                {
+                    factors.Add(new TreeExpression.Integer(GetConstantLength(symbol)));
+                }
+
+                foreach (var bound in symbol.Dimensions)
+                {
+                    factors.Add(ConstantExtent(bound) is { } constant
+                        ? new TreeExpression.Integer(constant)
+                        : new TreeExpression.Call("Math.Max", [new TreeExpression.Local("0L"), Extent(bound)]));
+                }
+
+                var elements = factors.Count == 1 ? factors[0] : new TreeExpression.Product(factors);
+                file.Add(new TreeStatement.Declare(type + "*", name, new TreeExpression.FrameAllocation(type, elements, isText ? 1 : symbol.Type.Type.GetStorageSize())));
+                continue;
+            }
+
             // A character variable is so many bytes, and an array of them so
             // many times that, end to end.
             long count = isText ? GetConstantLength(symbol) : 1;
@@ -539,11 +581,59 @@ internal sealed partial class UnitEmitter
         file.Add(new TreeStatement.Evaluate(new TreeExpression.MemberCall(whole, "Fill", [blank])));
     }
 
+    // Gives the stack one call may take to the buffers of a method that
+    // each fit it, the smallest first, and marks those it does not reach
+    // as too large for the stack. So where a method has more than a page
+    // of them it is its largest that go to an arena, and none because of
+    // where it was declared. A buffer of a line of cache or less keeps
+    // the stack and is not counted.
+    private List<TreeStatement> SpendStackBudget(List<TreeStatement> declarations)
+    {
+        var small = declarations
+            .OfType<TreeStatement.Declare>()
+            .Where(declared => declared.Value is TreeExpression.StackAllocation { IsLarge: false })
+            .OrderBy(LocalBuffersPass.GetBufferBytes)
+            .ToList();
+        long spent = 0;
+        var moved = new HashSet<TreeStatement.Declare>(ReferenceEqualityComparer.Instance);
+        foreach (var buffer in small)
+        {
+            var bytes = LocalBuffersPass.GetBufferBytes(buffer);
+            if (bytes <= StackExemptBytes)
+            {
+                continue;
+            }
+
+            if (spent + bytes > StackBudget)
+            {
+                moved.Add(buffer);
+                _stackBytes -= bytes;
+                _largeBytes += bytes;
+            }
+            else
+            {
+                spent += bytes;
+            }
+        }
+
+        if (moved.Count == 0)
+        {
+            return declarations;
+        }
+
+        return declarations
+            .Select(declared => declared is TreeStatement.Declare buffer && moved.Contains(buffer)
+                ? buffer with { Value = (TreeExpression.StackAllocation)buffer.Value with { IsLarge = true } }
+                : declared)
+            .ToList();
+    }
+
     // Takes so many elements of a type for the method being written, for
     // as long as a call of it runs, and counts their bytes against it.
-    // What is too large for the stack is marked so: it lies in the
-    // context's arena whatever the context chose for the rest, and on the
-    // stack only in a method that has no place there.
+    // What is too large for the stack is marked so: it lies in an arena
+    // of the context whatever the context chose for the rest. What one
+    // call may take of the stack in all is seen to once every buffer of
+    // the method is known, SpendStackBudget.
     private TreeExpression.StackAllocation TakeFromStack(string type, long count, long bytes, bool isZeroed = false)
     {
         var isLarge = bytes > StackLimit;

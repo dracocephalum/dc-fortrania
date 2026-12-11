@@ -17,9 +17,9 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// of its own that it stores to at both ends. The buffer is 8 KB or 128
 /// KB: three of the larger are most of what a thread's stack of 1 MB has,
 /// which is why the stack is no place for them. An arena that keeps the
-/// smallest chunk while it is empty takes a second for the larger buffers
+/// smallest block while it is empty takes a second for the larger buffers
 /// at every operation and gives it back; one that a library told what its
-/// calls need keeps a chunk that holds them.
+/// calls need keeps a block that holds them.
 /// </remarks>
 [SkipLocalsInit]
 public unsafe class DynamicLayoutArenaBenchmarks : IDisposable

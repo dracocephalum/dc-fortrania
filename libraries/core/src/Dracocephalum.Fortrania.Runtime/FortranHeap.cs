@@ -11,7 +11,7 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <summary>
 /// Where the memory of contexts comes from: blocks that never move, each
 /// taken and given back by itself. A context's
-/// <see cref="FortranHeapContext"/> takes its chunks and its large blocks
+/// <see cref="FortranHeapContext"/> takes the blocks it carves and its large blocks
 /// here, and several contexts may be given the same one.
 /// </summary>
 /// <remarks>

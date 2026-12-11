@@ -63,6 +63,14 @@ internal abstract record TreeExpression
     /// </summary>
     internal sealed record StackAllocation(string Type, long Count, bool IsZeroed = false, bool IsLarge = false) : TreeExpression;
 
+    /// <summary>
+    /// So many elements of a type taken as a frame of the context's
+    /// arena of frames for as long as the call runs, where how many is
+    /// worked out as the call begins: a local array whose size an
+    /// argument gives.
+    /// </summary>
+    internal sealed record FrameAllocation(string Type, TreeExpression Count, long ElementBytes) : TreeExpression;
+
     /// <summary>A local or a parameter of the method, a constant it declares, or a member of the framework named in full, by its name.</summary>
     internal sealed record Local(string Name) : TreeExpression;
 

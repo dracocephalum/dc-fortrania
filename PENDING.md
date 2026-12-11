@@ -191,10 +191,10 @@ it. Left of what was decided:
     data to 8 bytes, so a larger alignment is had by offsetting into it,
     and is zero unless `AllocateUninitializedArray` takes it. The heap
     holds the array for as long as an address into it may be used.
-  - *A pool of chunks*, shared between contexts in a few sizes as
-    `ArrayPool` buckets arrays: a context disposed gives its chunks back
+  - *A pool of blocks*, shared between contexts in a few sizes as
+    `ArrayPool` buckets arrays: a context disposed gives its blocks back
     and the next takes them, so that contexts made and dropped per request,
-    transient or scoped, cost no allocation once the pool is warm. A chunk
+    transient or scoped, cost no allocation once the pool is warm. A block
     taken again is cleared, where one new from the system often comes
     zero. Not `ArrayPool<byte>.Shared`, whose arrays are not pinned and
     would have to be pinned for a context's whole life, which fragments
@@ -243,11 +243,11 @@ it. Left of what was decided:
   when the heap is made: the state units keep from pinned memory, say, and
   the arena's copies from native. What it needs of the heap's calls is
   built: a heap is told the use with every block, a context keeps a run
-  of chunks for each use, and the runtime asks a heap through
+  of blocks for each use, and the runtime asks a heap through
   `IFortranHeap`, `DESIGN.md`, *A context's memory comes from one heap*.
   Left: the options, and a heap that chooses by them.
 - **Which is the default is measured** when there is more than one: a
-  chunk taken and given back, and a context made, used and disposed, over
+  block taken and given back, and a context made, used and disposed, over
   each kind.
 - **The buffers of input and output** are managed arrays of the context's
   still, a record's, a line's and what is read ahead for a unit. They are
@@ -721,7 +721,7 @@ nothing it does reaches the disk*. Left of it:
   part of it lies behind, were not measured.
 
 **A file written in memory may be of any length**, and is built:
-`DESIGN.md`, *A file kept in memory is pieces of the heap, and is never
+`DESIGN.md`, *A file kept in memory is blocks of the heap, and is never
 moved*. Nothing of two gigabytes or more was written in a test, on a
 machine that may not have them.
 
@@ -921,7 +921,7 @@ refuses is counted with what the first does.
 | MINPACK | 23 | 0 | |
 | QUADPACK | 70 | 0 | |
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
-| LAPACK | 2,038 | 34 | Fortran 90: a section of an array in 14, an array constructor in 10, `MAXLOC` in 6, a local array sized by an argument in 4 |
+| LAPACK | 2,038 | 30 | Fortran 90: a section of an array in 14, an array constructor in 10, `MAXLOC` in 6 |
 
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
@@ -936,9 +936,11 @@ refuses is counted with what the first does.
   met; the warning says when one is.
 - **Of the next language**: everything LAPACK is refused for. The
   largest library was kept in FORTRAN 77 for most of its life, and its
-  newer routines are not. It was refused 78 files before `RECURSIVE`
-  and declarations with two colons were taken, which 50 of them wanted
-  and nothing else. *FORTRAN 77 that Fortrania does not handle
+  newer routines are not. It was refused 78 files before `RECURSIVE`,
+  declarations with two colons and local arrays sized by an argument
+  were taken, which 48 of them wanted and nothing else. What is left
+  is all of the arrays of the next language, which are to be designed
+  before they are built. *FORTRAN 77 that Fortrania does not handle
   yet* has the forms, under the small forms of Fortran 90.
 - **Not counted yet**: SLATEC, a collection in the older styles, and
   the standards of fundamental astronomy of the IAU in FORTRAN 77,
@@ -1124,34 +1126,38 @@ counted there before it is built, as the joined constants were.
 Built: the arena, and the translator writing for it: `DESIGN.md`, *A
 call that needs buffers of its own takes a frame*. Left:
 
-- **The buffers that fit the stack keep it in a procedure that has no
-  place**, in a context that chose the arena for everything too, as
-  they did before there were frames. They could be part of the frame
-  there. A procedure with many of them, deep in a chain that comes back
-  to itself, takes that much stack at every call; where they are much
-  together they are to go into its frame.
-- **A local array sized by an argument**, of Fortran 90, takes a frame
-  of that size as the call begins, or the stack where it is small. It
-  is the same taking with a size that is worked out.
+- **The arena of frames is not told of the frames taken only where the
+  context keeps nothing on the stack**, those of the buffers that fit
+  the stack of a procedure without a place: what it keeps while empty
+  is sized for the others.
+- **A statement function's few bytes for a value on its way keep the
+  stack** in every context.
+- **The page and the 64 bytes are constants of the translator**, and
+  are to be tried at other values when settings are: the reference
+  toolkit translated again says how many of its procedures they move a
+  buffer of. Settings of the context for them were weighed and left:
+  the buffers of a known size are divided when translating, and one
+  rule for both kinds is worth more.
+
 - **Not built unless a measurement asks for it**: a procedure that may
   run twice keeping its place in the arena for the first call and a
   frame for the calls inside it. The test of whether it is running
   costs what the frame does.
 - **A heap that keeps blocks ready**, under the context and unknown to
-  it, so that a chunk given back is not the system's to take and give
+  it, so that a block given back is not the system's to take and give
   again, and contexts that take turns share what is warm. With it the
   arena could keep nothing while empty. It serves the copies of the
   other arena and the buffers of files as well.
 - **Settings**, when the rest has settled: the two sizes, what is held
   while empty, and a way to have a context take less memory ahead of
-  need where memory is short: smaller chunks, a slower growth, nothing
+  need where memory is short: smaller blocks, a slower growth, nothing
   held while empty.
-- **How chunks grow, measured before it is changed.** A chunk is a
+- **How blocks grow, measured before it is changed.** A block is a
   power of two and twice the one before, up to 1 MB. What that leaves
-  unused is bounded already: past 1 MB chunks no longer double, so no
-  more than a chunk is unused however deep the calls go; a library's
-  word on its frames sizes the first chunk for the calls it is likely
-  to have; and what is unused of a chunk is asked of the system and not
+  unused is bounded already: past 1 MB blocks no longer double, so no
+  more than a block is unused however deep the calls go; a library's
+  word on its frames sizes the first block for the calls it is likely
+  to have; and what is unused of a block is asked of the system and not
   touched, so it is no memory in use. Three programs set against the
   reference compiler and Intel's, with arrays of 0.4, 2 and 64 MB in
   use at the deepest call, took what theirs took over what the platform
@@ -1394,7 +1400,7 @@ discussion of 2026-12-11 came out, to start the design from.
 Free form is the least of the next language, a matter of how lines are
 read. The order proposed: the small forms the largest library counted
 is refused for, `RECURSIVE`, `::`, a local array sized by an argument,
-as extensions first; then free form, which opens the test programs of
+as extensions first, which are taken; then free form, which opens the test programs of
 others; then modules; then arrays, designed before they are built.
 
 ## The translator's own speed and shape, looked at as a round
@@ -1651,7 +1657,7 @@ checked. Neither decides the other.
 
 - **Addresses, unchecked.** What is built. Every value is behind an
   address, nothing checks a subscript, and the speed is what that buys.
-  Its memory need not be native for this: with a context's chunks taken
+  Its memory need not be native for this: with a context's blocks taken
   from the pinned object heap, under *A context's native memory comes
   from one heap*, all of it is the collector's, and still reached by
   address.
@@ -1898,7 +1904,7 @@ each of these is reported as unsupported and never translated by guess:
   change nothing*, says. Not taken, because they are not simple, and
   left to the stage of that language: a section of an array,
   `IWORK(1:4) = 0`; `MAXLOC`, `TRANSFER` and array constructors; a
-  local array sized by an argument; a `RECURSIVE` function, which
+  `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
   :: N = 0`, which keeps the variable between calls; and lines for the
   C preprocessor.

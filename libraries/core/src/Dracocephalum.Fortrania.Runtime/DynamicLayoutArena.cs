@@ -21,9 +21,9 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <remarks>
 /// <para>
 /// It is a stack, as the thread's is, and not of one piece. Frames are
-/// taken one after another from a chunk of the context's heap, and a
-/// frame that does not fit what is left of the chunk begins the next,
-/// which is taken from the heap then. A chunk never moves and no frame
+/// taken one after another from a block of the context's heap, and a
+/// frame that does not fit what is left of the block begins the next,
+/// which is taken from the heap then. A block never moves and no frame
 /// lies in two, so an address into a frame is good until the frame is
 /// let go of, and a procedure sees ordinary memory. Calls end in the
 /// reverse of the order they began in, so letting go is setting the
@@ -31,13 +31,13 @@ namespace Dracocephalum.Fortrania.Runtime;
 /// <see cref="Release"/> on the way out.
 /// </para>
 /// <para>
-/// Chunks are powers of two, from <see cref="SmallestChunkBytes"/> to
-/// <see cref="LargestChunkBytes"/>, each twice the one before. A frame
-/// larger than the largest has a chunk of its own size. A chunk that no
+/// Blocks are powers of two, from <see cref="SmallestBlockBytes"/> to
+/// <see cref="LargestBlockBytes"/>, each twice the one before. A frame
+/// larger than the largest has a block of its own size. A block that no
 /// frame is in any more is given back to the heap at once, but for one
-/// kept above the chunk in use: without it, a loop whose calls cross
-/// from one chunk into the next would take and give back a chunk at
-/// every turn. When no frame is left the arena keeps its first chunk
+/// kept above the block in use: without it, a loop whose calls cross
+/// from one block into the next would take and give back a block at
+/// every turn. When no frame is left the arena keeps its first block
 /// and nothing else, and one that was never used holds nothing.
 /// </para>
 /// <para>
@@ -53,11 +53,11 @@ public
 #endif
 sealed unsafe class DynamicLayoutArena : IDisposable
 {
-    /// <summary>The bytes of the smallest chunk, which is the first unless a frame asks for more.</summary>
-    public const int SmallestChunkBytes = 64 * 1024;
+    /// <summary>The bytes of the smallest block, which is the first unless a frame asks for more.</summary>
+    public const int SmallestBlockBytes = 64 * 1024;
 
-    /// <summary>The bytes of the largest chunk frames share; a frame larger than this has a chunk of its own.</summary>
-    public const int LargestChunkBytes = 1024 * 1024;
+    /// <summary>The bytes of the largest block frames share; a frame larger than this has a block of its own.</summary>
+    public const int LargestBlockBytes = 1024 * 1024;
 
     // Buffers hold numbers of every kind; a line of cache is the most any
     // of them, or a vector over them, asks for.
@@ -68,14 +68,14 @@ sealed unsafe class DynamicLayoutArena : IDisposable
 
     private readonly FortranHeapContext _heap;
 
-    // The chunks, the first at the bottom, each with its size.
-    private readonly List<(nint Address, long Bytes)> _chunks = [];
+    // The blocks, the first at the bottom, each with its size.
+    private readonly List<(nint Address, long Bytes)> _blocks = [];
 
     // How many procedures of the context's libraries take a frame of each
     // size, by the power of two that holds it.
     private readonly int[] _framesBySize = new int[64];
 
-    // The chunk frames are being taken from: which it is, where it lies,
+    // The block frames are being taken from: which it is, where it lies,
     // how large it is, and how much of it is taken.
     private int _current;
     private byte* _base;
@@ -83,26 +83,58 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     private long _top;
     private bool _isDisposed;
 
-    // The size the first chunk is made at least, which is what the arena
+    // The size the first block is made at least, which is what the arena
     // keeps while no frame is taken.
-    private long _heldWhenEmpty = SmallestChunkBytes;
+    private long _heldWhenEmpty = SmallestBlockBytes;
 
     internal DynamicLayoutArena(FortranHeapContext heap) => _heap = heap;
+
+    // Where the context keeps local buffers, which says of a buffer sized
+    // as a call begins whether it may be on the stack.
+    internal LocalBufferPlacement Chosen { get; init; }
+
+    /// <summary>
+    /// Says whether a buffer whose size a call has just worked out is to
+    /// be taken from the thread's stack and not as a frame, and counts it
+    /// against what the call may still take. Any is, in a context that
+    /// chose the stack for everything, and none in one that chose the
+    /// arenas. Otherwise one that fits what is left is, and none is too
+    /// small to count: how many a call takes is not known before it runs.
+    /// </summary>
+    /// <param name="bytes">The bytes of the buffer.</param>
+    /// <param name="stackLeft">The bytes of the stack the call may still take for such buffers, which is less by the buffer's afterwards where it was counted.</param>
+    /// <returns>Whether it is to be taken from the stack.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryTakeFromStack(long bytes, ref long stackLeft)
+    {
+        if (Chosen != LocalBufferPlacement.Balanced)
+        {
+            return Chosen == LocalBufferPlacement.Stack;
+        }
+
+        if (bytes > stackLeft)
+        {
+            return false;
+        }
+
+        stackLeft -= bytes;
+        return true;
+    }
 
     /// <summary>Gets a value indicating whether no frame is taken: no procedure that takes one is running.</summary>
     public bool IsEmpty => _current == 0 && _top == 0;
 
-    /// <summary>Gets the bytes of the chunks the arena holds, in use or kept.</summary>
+    /// <summary>Gets the bytes of the blocks the arena holds, in use or kept.</summary>
     public long HeldBytes { get; private set; }
 
-    /// <summary>Gets how many chunks the arena holds.</summary>
-    public int ChunkCount => _chunks.Count;
+    /// <summary>Gets how many blocks the arena holds.</summary>
+    public int BlockCount => _blocks.Count;
 
     /// <summary>
     /// Gets the bytes the arena keeps while no frame is taken, once one
-    /// was: the size of its first chunk. It is what the libraries of the
+    /// was: the size of its first block. It is what the libraries of the
     /// context said their calls need, a power of two from
-    /// <see cref="SmallestChunkBytes"/> to <see cref="LargestChunkBytes"/>.
+    /// <see cref="SmallestBlockBytes"/> to <see cref="LargestBlockBytes"/>.
     /// </summary>
     public long HeldWhenEmptyBytes => _heldWhenEmpty;
 
@@ -111,7 +143,7 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     /// its size, and works out again what the arena keeps while no frame
     /// is taken: what nine in ten of the frames of every library so far
     /// fit in, <see cref="LevelsHeld"/> calls deep, those larger than
-    /// <see cref="LargestChunkBytes"/> left out. A procedure that asks
+    /// <see cref="LargestBlockBytes"/> left out. A procedure that asks
     /// for far more than the others then decides nothing, and is served
     /// when it is called.
     /// </summary>
@@ -123,10 +155,10 @@ sealed unsafe class DynamicLayoutArena : IDisposable
             _framesBySize[BitOperations.Log2(BitOperations.RoundUpToPowerOf2((ulong)Math.Max(bytes, 1)))]++;
         }
 
-        // Those larger than chunks are have a chunk each when they are
+        // Those larger than blocks are have a block each when they are
         // called, and are set aside before the rest are counted: among a
         // few procedures, nine in ten would be all of them.
-        var largest = BitOperations.Log2(LargestChunkBytes);
+        var largest = BitOperations.Log2(LargestBlockBytes);
         var ordinary = 0;
         for (var size = 0; size <= largest; size++)
         {
@@ -153,12 +185,12 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     /// <summary>
     /// Raises what the arena keeps while no frame is taken, for a library
     /// whose calls need more than those before it. Nothing is taken or
-    /// given back for it then: a first chunk smaller than this is given
+    /// given back for it then: a first block smaller than this is given
     /// back when no frame is left in it, and the next is made this large.
     /// </summary>
-    /// <param name="bytes">What the calls of a library are likely to need together; more than <see cref="LargestChunkBytes"/> is taken for that.</param>
+    /// <param name="bytes">What the calls of a library are likely to need together; more than <see cref="LargestBlockBytes"/> is taken for that.</param>
     internal void Hold(long bytes) =>
-        _heldWhenEmpty = Math.Max(_heldWhenEmpty, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Clamp(bytes, SmallestChunkBytes, LargestChunkBytes)));
+        _heldWhenEmpty = Math.Max(_heldWhenEmpty, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Clamp(bytes, SmallestBlockBytes, LargestBlockBytes)));
 
     /// <summary>Says where the arena stands, for <see cref="Release"/> to set it back to.</summary>
     /// <returns>The mark.</returns>
@@ -173,7 +205,7 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     public byte* Take(long bytes)
     {
         // What is left is compared with what is asked, and not the end of
-        // the frame with the end of the chunk: a count too large to add
+        // the frame with the end of the block: a count too large to add
         // is then too large, and not a small number.
         var start = (_top + (Alignment - 1)) & -Alignment;
         if (bytes >= 0 && bytes <= _limit - start)
@@ -182,29 +214,29 @@ sealed unsafe class DynamicLayoutArena : IDisposable
             return _base + start;
         }
 
-        return TakeFromNextChunk(bytes);
+        return TakeFromNextBlock(bytes);
     }
 
-    /// <summary>Lets go of every frame taken since a mark, and gives back to the heap the chunks nothing is in any more, but for one.</summary>
+    /// <summary>Lets go of every frame taken since a mark, and gives back to the heap the blocks nothing is in any more, but for one.</summary>
     /// <param name="mark">Where the arena stood, as <see cref="GetMark"/> said.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Release(FrameMark mark)
     {
-        // Back to where no frame is left, the chunks kept are looked at
+        // Back to where no frame is left, the blocks kept are looked at
         // too, which is no part of a call that returns into another.
-        if (mark.Chunk == _current && mark.Top != 0)
+        if (mark.Block == _current && mark.Top != 0)
         {
             _top = mark.Top;
             return;
         }
 
-        ReleaseChunks(mark);
+        ReleaseBlocks(mark);
     }
 
     /// <summary>Lets go of every frame, as a call that found the arena empty does however it ends.</summary>
     public void Clear() => Release(default);
 
-    /// <summary>Gives every chunk back. No address into the arena may be used afterwards.</summary>
+    /// <summary>Gives every block back. No address into the arena may be used afterwards.</summary>
     public void Dispose()
     {
         if (_isDisposed)
@@ -217,24 +249,24 @@ sealed unsafe class DynamicLayoutArena : IDisposable
         Enter(0, 0);
     }
 
-    private byte* TakeFromNextChunk(long bytes)
+    private byte* TakeFromNextBlock(long bytes)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(bytes);
 
-        // The chunk kept above the one in use serves if the frame fits it.
-        // A first chunk no frame is in is the same case: nothing was taken
+        // The block kept above the one in use serves if the frame fits it.
+        // A first block no frame is in is the same case: nothing was taken
         // of it, and what does not fit it replaces it.
-        var next = _chunks.Count == 0 || (_current == 0 && _top == 0) ? 0 : _current + 1;
-        if (next < _chunks.Count && _chunks[next].Bytes < bytes)
+        var next = _blocks.Count == 0 || (_current == 0 && _top == 0) ? 0 : _current + 1;
+        if (next < _blocks.Count && _blocks[next].Bytes < bytes)
         {
             FreeFrom(next);
         }
 
-        if (next == _chunks.Count)
+        if (next == _blocks.Count)
         {
-            var size = ChooseChunkBytes(bytes, next == 0 ? _heldWhenEmpty / 2 : _chunks[next - 1].Bytes);
-            _chunks.Add(((nint)_heap.AllocateBlock(FortranHeapUsage.CallFrames, size, Alignment, zeroed: false), size));
+            var size = ChooseBlockBytes(bytes, next == 0 ? _heldWhenEmpty / 2 : _blocks[next - 1].Bytes);
+            _blocks.Add(((nint)_heap.AllocateBlock(FortranHeapUsage.CallFrames, size, Alignment, zeroed: false), size));
             HeldBytes += size;
         }
 
@@ -242,56 +274,56 @@ sealed unsafe class DynamicLayoutArena : IDisposable
         return _base;
     }
 
-    // A chunk for a frame: of the frame's own size where that is more than
-    // chunks are, and otherwise a power of two that holds it, twice the
-    // chunk before at least and the largest at most.
-    private static long ChooseChunkBytes(long bytes, long before)
+    // A block for a frame: of the frame's own size where that is more than
+    // blocks are, and otherwise a power of two that holds it, twice the
+    // block before at least and the largest at most.
+    private static long ChooseBlockBytes(long bytes, long before)
     {
-        if (bytes > LargestChunkBytes)
+        if (bytes > LargestBlockBytes)
         {
             return (bytes + (Alignment - 1)) & -Alignment;
         }
 
-        var doubled = Math.Min(Math.Max(before * 2, SmallestChunkBytes), LargestChunkBytes);
+        var doubled = Math.Min(Math.Max(before * 2, SmallestBlockBytes), LargestBlockBytes);
         return Math.Max(doubled, (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Max(bytes, 1)));
     }
 
-    private void ReleaseChunks(FrameMark mark)
+    private void ReleaseBlocks(FrameMark mark)
     {
-        // One chunk is kept above the one gone back to, while a frame is
-        // left; with none left the first chunk alone is kept, and not
-        // even that where it was made for one frame larger than chunks
+        // One block is kept above the one gone back to, while a frame is
+        // left; with none left the first block alone is kept, and not
+        // even that where it was made for one frame larger than blocks
         // are, or is smaller than what is to be kept now, so that the
         // next is made that large.
-        var isEmpty = mark.Chunk == 0 && mark.Top == 0;
-        var kept = isEmpty ? 1 : mark.Chunk + 2;
-        if (isEmpty && _chunks.Count > 0 && (_chunks[0].Bytes > LargestChunkBytes || _chunks[0].Bytes < _heldWhenEmpty))
+        var isEmpty = mark.Block == 0 && mark.Top == 0;
+        var kept = isEmpty ? 1 : mark.Block + 2;
+        if (isEmpty && _blocks.Count > 0 && (_blocks[0].Bytes > LargestBlockBytes || _blocks[0].Bytes < _heldWhenEmpty))
         {
             kept = 0;
         }
 
         FreeFrom(kept);
-        Enter(mark.Chunk, mark.Top);
+        Enter(mark.Block, mark.Top);
     }
 
     private void FreeFrom(int first)
     {
-        for (var index = _chunks.Count - 1; index >= first; index--)
+        for (var index = _blocks.Count - 1; index >= first; index--)
         {
-            HeldBytes -= _chunks[index].Bytes;
-            _heap.FreeBlock((byte*)_chunks[index].Address);
-            _chunks.RemoveAt(index);
+            HeldBytes -= _blocks[index].Bytes;
+            _heap.FreeBlock((byte*)_blocks[index].Address);
+            _blocks.RemoveAt(index);
         }
     }
 
-    private void Enter(int chunk, long top)
+    private void Enter(int block, long top)
     {
-        _current = chunk;
+        _current = block;
         _top = top;
-        if (chunk < _chunks.Count)
+        if (block < _blocks.Count)
         {
-            _base = (byte*)_chunks[chunk].Address;
-            _limit = _chunks[chunk].Bytes;
+            _base = (byte*)_blocks[block].Address;
+            _limit = _blocks[block].Bytes;
         }
         else
         {

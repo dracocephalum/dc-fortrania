@@ -81,7 +81,7 @@ sealed partial class FortranContext : IDisposable
         Heap = new FortranHeapContext(heap);
         StateMemory = new StateMemory(Heap);
         SharedMemory = new FortranSharedMemoryContext(Heap);
-        DynamicLayoutArena = new DynamicLayoutArena(Heap);
+        DynamicLayoutArena = new DynamicLayoutArena(Heap) { Chosen = options.LocalBufferPlacement };
         StaticLayoutArena = new StaticLayoutArena(Heap, DynamicLayoutArena, options.LocalBufferPlacement, options.CallbackDepth);
         Name = options.Name ?? string.Empty;
         Properties = options.Properties.ToFrozenDictionary(StringComparer.Ordinal);

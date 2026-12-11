@@ -8,7 +8,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// <summary>
 /// Whether a program runs at another speed for where its units' saved
 /// state lies: each unit's in a block of the system's own, zeroed by the
-/// system, which is how it was, against each carved from the chunks of a
+/// system, which is how it was, against each carved from the blocks of a
 /// context's heap, or a block of that heap for a large one, which is how
 /// it is. The code that uses the state is the same; only the addresses
 /// differ.
