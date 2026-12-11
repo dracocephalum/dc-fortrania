@@ -29,6 +29,6 @@ enum FortranHeapUsage
     /// <summary>The common blocks of a program: the storage of each <see cref="FortranCommonBlock"/>.</summary>
     CommonBlocks,
 
-    /// <summary>The working buffers of calls that need their own: the chunks of a <see cref="DynamicLayoutArena"/>.</summary>
+    /// <summary>The working buffers of calls that need their own: the blocks of a <see cref="DynamicLayoutArena"/>.</summary>
     CallFrames,
 }

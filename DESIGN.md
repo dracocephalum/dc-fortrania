@@ -1270,24 +1270,24 @@ For those the context has a second arena, `DynamicLayoutArena`, `context.Dynamic
 a stack, as the thread's is, that each call takes a frame from as it is
 entered and sets back as it returns.
 
-- **It is of pieces that never move.** Frames are taken one after another
-  from a chunk of the context's heap, and a frame that does not fit what
-  is left begins the next chunk. Translated code holds addresses into
+- **It is of blocks that never move.** Frames are taken one after another
+  from a block of the context's heap, and a frame that does not fit what
+  is left begins the next block. Translated code holds addresses into
   its buffers, so nothing that is in use may be moved to make room, as a
   list that grows moves what it holds; a file kept in memory is of
-  pieces for the same reason. No frame lies in two chunks, so a procedure
+  blocks for the same reason. No frame lies in two blocks, so a procedure
   sees ordinary memory.
-- **Chunks are powers of two, from 64 KB to 1 MB**, each twice the one
-  before. A frame larger than the largest has a chunk of its own size,
+- **Blocks are powers of two, from 64 KB to 1 MB**, each twice the one
+  before. A frame larger than the largest has a block of its own size,
   and is not made twice as large for a power of two.
-- **A chunk nothing is in is given back at once, but for one** kept above
-  the chunk in use. Without it a loop whose calls cross from one chunk
-  into the next would take a chunk and give it back at every turn.
-- **While no frame is taken the arena keeps its first chunk**, and one
+- **A block nothing is in is given back at once, but for one** kept above
+  the block in use. Without it a loop whose calls cross from one block
+  into the next would take a block and give it back at every turn.
+- **While no frame is taken the arena keeps its first block**, and one
   that was never used holds nothing. A library says what its calls are
-  likely to need, and the first chunk is made that large, 1 MB at most;
+  likely to need, and the first block is made that large, 1 MB at most;
   where a library that needs more joins one that needed less, nothing is
-  taken or given back then, and the smaller first chunk is given back
+  taken or given back then, and the smaller first block is given back
   when nothing is in it, for the next to be made larger.
 - **Nothing is asked of a host**: there is no call that trims, and no
   setting yet. The two sizes are constants until they have been tried.
@@ -1306,7 +1306,7 @@ compiler's for an array it learns the size of on entry, costs some 200
 ns a call. A large buffer on the stack is the slow one: the stack has to
 be touched page by page as it is taken, so three buffers of 128 KB cost
 four times what three frames do. An arena that keeps only the smallest
-chunk takes a second for those at every outermost call, which is the 2.9
+block takes a second for those at every outermost call, which is the 2.9
 times, and is what a library's word on its needs is for.
 
 **A procedure that has no place takes a frame for what is too large for
@@ -1337,9 +1337,9 @@ of each procedure that takes one, and the library tells the context's
 arena their sizes when it is made, `Declare`. The arena counts them by
 the power of two that holds each, which is all it needs to add those of
 another library, and keeps room for what nine in ten of them fit in,
-four calls deep, between 64 KB and 1 MB. Frames larger than a chunk are
+four calls deep, between 64 KB and 1 MB. Frames larger than a block are
 set aside before the count, so one procedure that asks for 20 MB among
-six that ask for a few kilobytes decides nothing; it has a chunk of its
+six that ask for a few kilobytes decides nothing; it has a block of its
 own when it is called.
 
 **Checked by chains of calls of every kind**, a test: procedures with a
@@ -1519,15 +1519,15 @@ of input and output: the plain one is shared and safe for several
 threads, and the one that ends in `Context` is one context's, serves one
 caller at a time and takes no lock.
 
-- **What stays as long as the context does is carved from chunks.** A
+- **What stays as long as the context does is carved from blocks.** A
   program unit's state is taken once and never given back, so the pieces
-  are cut one after another from chunks of 64 KB, each zero, and a
-  context of a thousand units takes a few chunks from the heap where it
-  took a thousand blocks. A piece larger than a quarter of a chunk is a
-  block of its own. What is left at the end of a chunk is left. A chunk
-  holds pieces of one use, so each use has a run of chunks of its own,
-  and the heap, told the use with every chunk, can give each its own
-  kind of memory.
+  are cut one after another from blocks of 64 KB, each zero, and a
+  context of a thousand units takes a few blocks from the heap where it
+  took a thousand. A piece larger than a quarter of such a block is a
+  block of its own. What is left at the end of a block is left. A block
+  that is carved holds pieces of one use, so each use has a run of them
+  of its own, and the heap, told the use with every block, can give each
+  its own kind of memory.
 - **What is large, or given back early, is a block of the heap's by
   itself.** A copy of the arena is both: it is replaced when a library
   that needs more is made, and the old one freed when the call that may
@@ -1546,7 +1546,7 @@ caller at a time and takes no lock.
   A heap a host derives is asked for the same.
 - **It is counted by what it is for.** `GetBytes` says what is handed out
   as saved state and as local buffers, and `ReservedBytes` what is
-  taken from the heap, chunks whole. `StateMemory.Allocated` and
+  taken from the heap, blocks whole. `StateMemory.Allocated` and
   `StaticLayoutArena.Bytes` say what they said.
 - **What the runtime asks of a heap is one call, `IFortranHeap.Rent`**,
   which gives a block that gives itself back, `IFortranHeapBlock`: an
@@ -1555,13 +1555,13 @@ caller at a time and takes no lock.
   and call nothing else of a heap, so a heap that is a host's own from
   the ground up implements those two and derives from nothing. It was
   not so at first: the runtime called a heap's own two calls for a bare
-  block where it kept count of the pieces itself, a context's chunks and
-  a file's pieces, which only a heap derived from the runtime's class
+  block where it kept count of the blocks itself, a context's and a
+  file's, which only a heap derived from the runtime's class
   could serve, and which let what a heap is made of show in three of its
   callers.
 - **A block is asked where it is once.** Whoever holds a block takes its
   address when it is rented or made longer, and keeps it: a context the
-  address of the chunk it carves, a file in pieces an array of its
+  address of the block it carves, a file in blocks an array of its
   pieces' addresses, a file in one block the block with its address as
   one object a reader takes whole. So nothing that reads or writes calls
   through the interface, and a record is read as it was. Measured,
@@ -1573,7 +1573,7 @@ caller at a time and takes no lock.
   is where blocks are taken: making a context's memory and carving 256
   units of it read 0.25 to 0.26 of taking a block of the system's for
   each, where it read 0.20 to 0.25, some ten nanoseconds a unit, once,
-  for the object a chunk now is and a use that is looked up.
+  for the object a block now is and a use that is looked up.
 - **A heap is told what the memory is for**, `FortranHeapUsage`, with
   every block and again when it is given back: saved state, working
   buffers, or what is held of a file. One that keeps the memory of each
@@ -1605,13 +1605,13 @@ caller at a time and takes no lock.
   its own memory. Told of other memory, it comes sooner, which is worth
   something where an object it has to come to holds that memory: a file
   kept in memory, dropped with its provider. Memory given back when its
-  holder is disposed is told to nobody, a context's chunks and a
+  holder is disposed is told to nobody, a context's blocks and a
   snapshot of a disk file: the collector could do nothing about it and
   would only run the more often. So the heap is not the one to tell, not
   knowing how its blocks go back; it says whose the memory is,
   `IsManaged`, and the holder tells of what is not the collector's.
-- **Disposing the context gives everything back at once**, chunks and
-  blocks. Dropped without that, a context keeps its native memory until
+- **Disposing the context gives everything back at once**, the blocks
+  it carves and those taken by themselves. Dropped without that, a context keeps its native memory until
   the process ends, as before.
 - **Memory that lives by itself is a `FortranHeapBlock`**, which
   `heap.Rent` gives: the address, the length and the heap, given back to
@@ -1630,7 +1630,7 @@ caller at a time and takes no lock.
 
 `HeapBenchmarks` takes the state of 256 program units, 16 to 2048 bytes
 each, writes a byte of each and gives it all back, which is a context's
-whole life as far as its memory goes. Carved from chunks it took 0.23 to
+whole life as far as its memory goes. Carved from blocks it took 0.23 to
 0.27 of the time a block of the system's for each unit took, three runs.
 None of it is on a computation path. A unit's state is aligned to 16
 bytes as the system's blocks were, and now lies beside its neighbours'
@@ -2207,8 +2207,8 @@ to. What it holds and how a request finds its way:
   writes files and reads them back finds each as it left it, and nothing
   reaches the disk. Contexts given one `FortranIO` that holds it share
   its files, and a context given a `FortranIO` of its own has files no
-  other sees. A file there is pieces of the heap and may be of any
-  length: *A file kept in memory is pieces of the heap, and is never
+  other sees. A file there is blocks of the heap and may be of any
+  length: *A file kept in memory is blocks of the heap, and is never
   moved*, below. A host mounts memory of its own there under a name,
   which a program reads and does not change: *A file a host mounts is
   the host's*, below.
@@ -2503,7 +2503,7 @@ says what a program may do to it, and the two are chosen apart:
   mapping it leaves is kept until the last unit is closed, since another
   unit may be in the middle of it; both are of the same file, so what is
   written through either is the file's.
-- **Either grows by pieces of the heap behind it.** A snapshot and a
+- **Either grows by blocks of the heap behind it.** A snapshot and a
   mapping are of a fixed length. What a program writes past that length
   goes to a `SegmentedMemory` behind it, and a read or a write is sent
   to the one or the other by its position. Nothing is moved to make
@@ -2540,9 +2540,9 @@ do, and for files that lie where nothing may be written.
   system copies a page when it is first written and reads the rest from
   the file: a record changed in a file of two gigabytes costs a page.
   From there the file grows and is made shorter as one written back
-  does, by pieces of the heap behind it and a length beside it.
+  does, by blocks of the heap behind it and a length beside it.
 - **A file the program makes, replaces or takes as scratch is in memory
-  alone**, in pieces, so that nothing at all is written where the files
+  alone**, in blocks, so that nothing at all is written where the files
   are.
 - **A file the program deletes is gone for the program and stays on the
   disk.** It is not found again, and may be made new.
@@ -2854,7 +2854,7 @@ a file on disk, one kept in memory, and a stream a host mounted.
   context that is disposed closes every unit before the first such
   exception is thrown.
 
-**A file kept in memory is pieces of the heap, and is never moved.**
+**A file kept in memory is blocks of the heap, and is never moved.**
 `MemoryFileProvider` held each file in one managed array, made longer by
 copying it into a larger one. Such a file stopped under two gigabytes,
 took twice its size while it grew, and gave a reader on another thread
@@ -2877,7 +2877,7 @@ whatever the array happened to be. It is now pieces from the provider's
   made known. So a context may read a file while another writes it or
   makes it longer, and gets what was there before or after, never memory
   that is not the file's.
-- **A file cut off keeps its pieces** for what is written next, and what
+- **A file cut off keeps its blocks** for what is written next, and what
   lay past the new end reads as zeros when the file grows over it again.
 - **The memory goes back when the file is deleted and the last unit
   connected to it is closed.** `Clear` deletes every file at once. A
@@ -3023,7 +3023,7 @@ in it:
 made of memory, on which programs make, write and delete files as on a
 disk, and which outlives every `FortranIO` it is given to. A host takes
 what programs left there afterwards, and has a file grow in one block
-there, `Layout`, where what a `FortranIO` holds grows in pieces.
+there, `Layout`, where what a `FortranIO` holds grows in blocks.
 
 **A file a host mounts is the host's.** `MemoryFileProvider.Mount` puts
 memory of the host's under a name, read and written where it lies and
@@ -3312,7 +3312,7 @@ in every type. Three rules:
 | `FortranIO` | its options, read once; a heap; its providers; what its rules' conditions name | what it holds of files in memory | nothing; what is kept in memory is let go through `FileEntries` |
 | `FortranContext` | its options, read once; a heap; a `FortranIO` | its `FortranIOContext`, `FortranHeapContext`, `StateMemory` and `StaticLayoutArena`; each library, the first time it is asked for | nothing of its own |
 | `FortranIOContext` | the `FortranIO`; a `FortranIO` of its own, `Local`; the writers and reader of the screen and keyboard | its units, and the file of each | all it is given but the first, each read at the next `OPEN` or the next statement |
-| `FortranHeapContext` | the heap | every chunk and block it took | nothing |
+| `FortranHeapContext` | the heap | every block it took | nothing |
 | `StateMemory`, `StaticLayoutArena` | the context's `FortranHeapContext` | nothing: their memory goes back with it | nothing |
 | A translated library | the context | nothing: its state is the context's memory | nothing |
 

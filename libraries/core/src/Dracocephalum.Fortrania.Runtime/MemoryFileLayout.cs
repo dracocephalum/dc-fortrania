@@ -20,11 +20,11 @@ public
 enum MemoryFileLayout
 {
     /// <summary>
-    /// In pieces, each twice the size of the one before up to four
+    /// In blocks, each twice the size of the one before up to four
     /// megabytes and of that size from there on. A file that grows takes
-    /// another piece and copies nothing, a small file takes little, and
+    /// another block and copies nothing, a small file takes little, and
     /// the heap is never asked for more than four megabytes at once. A
-    /// read finds the piece its bytes are in first.
+    /// read finds the block its bytes are in first.
     /// </summary>
     Segmented,
 

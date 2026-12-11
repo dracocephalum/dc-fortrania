@@ -3,16 +3,16 @@ using Shouldly;
 namespace Dracocephalum.Fortrania.Runtime.Tests;
 
 /// <summary>
-/// A run of bytes in pieces of a heap, by itself. What it does behind a
+/// A run of bytes in blocks of a heap, by itself. What it does behind a
 /// file kept in memory, and what several threads may do to it at once, the
 /// tests of that provider have.
 /// </summary>
 public class SegmentedMemoryTests
 {
     [Fact]
-    public void Write_WhenTheRunGrowsOverPieces_ShouldHoldEveryByteAndZerosWhereNothingWasWritten()
+    public void Write_WhenTheRunGrowsOverBlocks_ShouldHoldEveryByteAndZerosWhereNothingWasWritten()
     {
-        // Arrange: pieces of 4, 8 and 16 KB hold the first 28 KB.
+        // Arrange: blocks of 4, 8 and 16 KB hold the first 28 KB.
         var heap = new CountingHeap();
         using var sut = new SegmentedMemory(heap);
         var written = new byte[20_000];
@@ -34,7 +34,7 @@ public class SegmentedMemoryTests
     }
 
     [Fact]
-    public void Truncate_WhenTheRunIsCutOffAndGrowsAgain_ShouldKeepItsPiecesAndShowZeros()
+    public void Truncate_WhenTheRunIsCutOffAndGrowsAgain_ShouldKeepItsBlocksAndShowZeros()
     {
         // Arrange
         var heap = new CountingHeap();
@@ -57,9 +57,9 @@ public class SegmentedMemoryTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Dispose_WhenPiecesAreHeld_ShouldGiveEachBackWithItsLengthAndRefuseWhatComesAfter(bool isLeftToAFinalizer)
+    public void Dispose_WhenBlocksAreHeld_ShouldGiveEachBackWithItsLengthAndRefuseWhatComesAfter(bool isLeftToAFinalizer)
     {
-        // Arrange: a heap that refuses a piece given back with another
+        // Arrange: a heap that refuses a block given back with another
         // length than it was taken with.
         using var heap = new PoisoningHeap();
         var sut = new SegmentedMemory(heap, isLeftToAFinalizer);

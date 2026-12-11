@@ -317,7 +317,7 @@ public sealed class TranslatorCallChainTests : IDisposable
         }
 
         // Frames are taken in a context that does not keep everything on
-        // the stack, and the arena keeps a chunk for the next call; one
+        // the stack, and the arena keeps a block for the next call; one
         // that chose the stack never takes any.
         long.Parse(runs[0][5], System.Globalization.CultureInfo.InvariantCulture).ShouldBeGreaterThan(0);
         runs[1][5].ShouldBe("0");

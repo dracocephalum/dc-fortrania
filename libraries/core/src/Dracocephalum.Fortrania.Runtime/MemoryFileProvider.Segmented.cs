@@ -7,7 +7,7 @@ using System;
 
 namespace Dracocephalum.Fortrania.Runtime;
 
-/// <content>A file laid out in pieces, <see cref="MemoryFileLayout.Segmented"/>.</content>
+/// <content>A file laid out in blocks, <see cref="MemoryFileLayout.Segmented"/>.</content>
 #if FORTRANIA_RUNTIME_INTERNAL
 internal
 #else
@@ -15,7 +15,7 @@ public
 #endif
 sealed partial class MemoryFileProvider
 {
-    // What a file holds as pieces of the heap: a SegmentedMemory, which
+    // What a file holds as blocks of the heap: a SegmentedMemory, which
     // has how it is read without a lock while it grows. A file dropped
     // with its provider is left to a finalizer, so the collector is told
     // of what it holds.

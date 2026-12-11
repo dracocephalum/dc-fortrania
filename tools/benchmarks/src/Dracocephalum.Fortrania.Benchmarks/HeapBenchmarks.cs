@@ -7,7 +7,7 @@ namespace Dracocephalum.Fortrania.Benchmarks;
 /// <summary>
 /// What it costs a context to take and give back the memory its program
 /// units keep between calls: a block of the system's for each unit, which
-/// is how it was done, against pieces carved from chunks of a context's
+/// is how it was done, against pieces carved from blocks of a context's
 /// heap, which is how it is done.
 /// </summary>
 /// <remarks>

@@ -5,7 +5,7 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public unsafe class FortranHeapContextTests
 {
     [Fact]
-    public void Allocate_WhenPiecesAreSmall_ShouldCarveThemFromOneChunkZeroedAndAligned()
+    public void Allocate_WhenPiecesAreSmall_ShouldCarveThemFromOneBlockZeroedAndAligned()
     {
         // Arrange
         var heap = new CountingHeap();
@@ -19,7 +19,7 @@ public unsafe class FortranHeapContextTests
 
         // Assert
         heap.Allocated.ShouldBe(1);
-        sut.ReservedBytes.ShouldBe(FortranHeapContext.ChunkBytes);
+        sut.ReservedBytes.ShouldBe(FortranHeapContext.CarvedBlockBytes);
         sut.GetBytes(FortranHeapUsage.SavedState).ShouldBe(24 + 1 + 100 + 1);
         sut.GetBytes(FortranHeapUsage.LocalBuffers).ShouldBe(0);
         (second - first).ShouldBe(24);
@@ -30,7 +30,7 @@ public unsafe class FortranHeapContextTests
     }
 
     [Fact]
-    public void Allocate_WhenAChunkIsFull_ShouldTakeAnotherAndLeaveTheFirstWhereItIs()
+    public void Allocate_WhenABlockIsFull_ShouldTakeAnotherAndLeaveTheFirstWhereItIs()
     {
         // Arrange
         var heap = new CountingHeap();
@@ -46,7 +46,7 @@ public unsafe class FortranHeapContextTests
 
         // Assert
         heap.Allocated.ShouldBe(3);
-        sut.ReservedBytes.ShouldBe(3 * FortranHeapContext.ChunkBytes);
+        sut.ReservedBytes.ShouldBe(3 * FortranHeapContext.CarvedBlockBytes);
         (*(long*)first).ShouldBe(42);
     }
 
@@ -88,7 +88,7 @@ public unsafe class FortranHeapContextTests
     }
 
     [Fact]
-    public void Dispose_WhenChunksAndBlocksAreHeld_ShouldGiveEveryOneBack()
+    public void Dispose_WhenBlocksAndBlocksAreHeld_ShouldGiveEveryOneBack()
     {
         // Arrange
         var heap = new CountingHeap();
@@ -112,7 +112,7 @@ public unsafe class FortranHeapContextTests
     [InlineData(3)]
     [InlineData(0)]
     [InlineData(128)]
-    public void Allocate_WhenTheAlignmentIsNoPowerOfTwoUpToAChunks_ShouldRefuse(int alignment)
+    public void Allocate_WhenTheAlignmentIsNoPowerOfTwoUpToABlocks_ShouldRefuse(int alignment)
     {
         // Arrange
         using var sut = new FortranHeapContext(FortranHeap.Native);
@@ -143,7 +143,7 @@ public unsafe class FortranHeapContextTests
         state.ShouldBe(64);
         state.ShouldBe(context.StateMemory.Allocated);
         buffers.ShouldBe(4096);
-        reserved.ShouldBe(FortranHeapContext.ChunkBytes + 4096);
+        reserved.ShouldBe(FortranHeapContext.CarvedBlockBytes + 4096);
         heap.Allocated.ShouldBe(2);
         heap.Freed.ShouldBe(2);
     }

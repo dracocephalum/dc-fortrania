@@ -10,9 +10,9 @@ namespace Dracocephalum.Fortrania.Runtime.Tests;
 public class MemoryFileProviderHeapTests
 {
     [Fact]
-    public void Write_WhenAFileGrowsPastOnePieceAndAnother_ShouldKeepEveryByteAndCopyNone()
+    public void Write_WhenAFileGrowsPastOneBlockAndAnother_ShouldKeepEveryByteAndCopyNone()
     {
-        // Arrange: pieces of 4, 8 and 16 KB hold the first 28 KB.
+        // Arrange: blocks of 4, 8 and 16 KB hold the first 28 KB.
         var heap = new CountingHeap();
         var provider = new MemoryFileProvider(heap);
         using var file = provider.Open(Request("a.dat", FortranFileStatus.New));
@@ -20,7 +20,7 @@ public class MemoryFileProviderHeapTests
         Random.Shared.NextBytes(written);
         var read = new byte[20_000];
 
-        // Act: one write over three pieces, and a read that starts in the
+        // Act: one write over three blocks, and a read that starts in the
         // first and ends in the third.
         file.Write(1000, written);
         var afterOne = heap.Allocated;
@@ -37,10 +37,10 @@ public class MemoryFileProviderHeapTests
     }
 
     [Fact]
-    public void Write_WhenAFileIsLongerThanTheDoublingPieces_ShouldHoldItInPiecesOfOneSize()
+    public void Write_WhenAFileIsLongerThanTheDoublingBlocks_ShouldHoldItInBlocksOfOneSize()
     {
-        // Arrange: eleven pieces that double hold 8 MB less 4 KB, and
-        // every piece after them is of 4 MB.
+        // Arrange: eleven blocks that double hold 8 MB less 4 KB, and
+        // every block after them is of 4 MB.
         var heap = new CountingHeap();
         var provider = new MemoryFileProvider(heap);
         using var file = provider.Open(Request("large.dat", FortranFileStatus.New));

@@ -20,8 +20,8 @@ public unsafe class DynamicLayoutArenaTests
 
         ((nint)frame % 64).ShouldBe(0);
         arena.IsEmpty.ShouldBeFalse();
-        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
-        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
+        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public unsafe class DynamicLayoutArenaTests
 
         // Assert
         ((nint)second).ShouldBe((nint)first);
-        arena.ChunkCount.ShouldBe(1);
+        arena.BlockCount.ShouldBe(1);
     }
 
     [Fact]
@@ -62,31 +62,31 @@ public unsafe class DynamicLayoutArenaTests
     }
 
     [Fact]
-    public void Take_WhenAFrameDoesNotFitWhatIsLeft_ShouldBeginAChunkTwiceTheOneBefore()
+    public void Take_WhenAFrameDoesNotFitWhatIsLeft_ShouldBeginABlockTwiceTheOneBefore()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var arena = context.DynamicLayoutArena;
 
-        // Act: the first chunk is filled but for a little, three times over.
-        arena.Take(DynamicLayoutArena.SmallestChunkBytes - 100);
+        // Act: the first block is filled but for a little, three times over.
+        arena.Take(DynamicLayoutArena.SmallestBlockBytes - 100);
         arena.Take(1000);
         var afterTwo = arena.HeldBytes;
-        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
+        arena.Take(2 * DynamicLayoutArena.SmallestBlockBytes);
         var afterThree = arena.HeldBytes;
 
         // Assert
-        afterTwo.ShouldBe(3L * DynamicLayoutArena.SmallestChunkBytes);
-        afterThree.ShouldBe(7L * DynamicLayoutArena.SmallestChunkBytes);
-        arena.ChunkCount.ShouldBe(3);
+        afterTwo.ShouldBe(3L * DynamicLayoutArena.SmallestBlockBytes);
+        afterThree.ShouldBe(7L * DynamicLayoutArena.SmallestBlockBytes);
+        arena.BlockCount.ShouldBe(3);
     }
 
     [Theory]
-    [InlineData(DynamicLayoutArena.LargestChunkBytes, DynamicLayoutArena.LargestChunkBytes)]
-    [InlineData(DynamicLayoutArena.LargestChunkBytes + 1, DynamicLayoutArena.LargestChunkBytes + 64)]
+    [InlineData(DynamicLayoutArena.LargestBlockBytes, DynamicLayoutArena.LargestBlockBytes)]
+    [InlineData(DynamicLayoutArena.LargestBlockBytes + 1, DynamicLayoutArena.LargestBlockBytes + 64)]
     [InlineData(20_000_000, 20_000_000)]
     [InlineData(200_000, 262_144)]
-    public void Take_WhenTheFirstFrameIsLarge_ShouldMakeAChunkOfAPowerOfTwoOrOfTheFramesOwnSize(int bytes, int expected)
+    public void Take_WhenTheFirstFrameIsLarge_ShouldMakeABlockOfAPowerOfTwoOrOfTheFramesOwnSize(int bytes, int expected)
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
@@ -97,44 +97,44 @@ public unsafe class DynamicLayoutArenaTests
         frame[0] = 1;
         frame[bytes - 1] = 2;
 
-        // Assert: a frame larger than chunks are is not made twice its size.
+        // Assert: a frame larger than blocks are is not made twice its size.
         arena.HeldBytes.ShouldBe(expected);
     }
 
     [Fact]
-    public void Release_WhenChunksAreLeftEmpty_ShouldGiveThemBackButForOneAndAllButTheFirstWhenNoFrameIsLeft()
+    public void Release_WhenBlocksAreLeftEmpty_ShouldGiveThemBackButForOneAndAllButTheFirstWhenNoFrameIsLeft()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var arena = context.DynamicLayoutArena;
         var empty = arena.GetMark();
-        arena.Take(DynamicLayoutArena.SmallestChunkBytes);
+        arena.Take(DynamicLayoutArena.SmallestBlockBytes);
         var inFirst = arena.GetMark();
-        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
+        arena.Take(2 * DynamicLayoutArena.SmallestBlockBytes);
         var inSecond = arena.GetMark();
-        arena.Take(4 * DynamicLayoutArena.SmallestChunkBytes);
-        arena.Take(8 * DynamicLayoutArena.SmallestChunkBytes);
-        arena.ChunkCount.ShouldBe(4);
+        arena.Take(4 * DynamicLayoutArena.SmallestBlockBytes);
+        arena.Take(8 * DynamicLayoutArena.SmallestBlockBytes);
+        arena.BlockCount.ShouldBe(4);
 
-        // Act & Assert: the chunk above the one gone back to is kept.
+        // Act & Assert: the block above the one gone back to is kept.
         arena.Release(inSecond);
-        arena.ChunkCount.ShouldBe(3);
+        arena.BlockCount.ShouldBe(3);
         arena.Release(inFirst);
-        arena.ChunkCount.ShouldBe(2);
+        arena.BlockCount.ShouldBe(2);
 
-        // The chunk kept is used again, and not another made.
-        arena.Take(2 * DynamicLayoutArena.SmallestChunkBytes);
-        arena.ChunkCount.ShouldBe(2);
+        // The block kept is used again, and not another made.
+        arena.Take(2 * DynamicLayoutArena.SmallestBlockBytes);
+        arena.BlockCount.ShouldBe(2);
 
         arena.Release(empty);
         arena.IsEmpty.ShouldBeTrue();
-        arena.ChunkCount.ShouldBe(1);
-        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
-        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        arena.BlockCount.ShouldBe(1);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
+        context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
     }
 
     [Fact]
-    public void Release_WhenTheOnlyChunkWasMadeForOneLargeFrame_ShouldKeepNothing()
+    public void Release_WhenTheOnlyBlockWasMadeForOneLargeFrame_ShouldKeepNothing()
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
@@ -148,11 +148,11 @@ public unsafe class DynamicLayoutArenaTests
         // Assert
         arena.HeldBytes.ShouldBe(0);
         arena.Take(100);
-        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        arena.HeldBytes.ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
     }
 
     [Fact]
-    public void Take_WhenALargeFrameIsTakenAgainInsideOneCall_ShouldUseTheChunkKeptForIt()
+    public void Take_WhenALargeFrameIsTakenAgainInsideOneCall_ShouldUseTheBlockKeptForIt()
     {
         // Arrange: a routine of 20 MB called in a loop by one that is running.
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
@@ -167,15 +167,15 @@ public unsafe class DynamicLayoutArenaTests
 
         // Assert
         ((nint)second).ShouldBe((nint)first);
-        arena.ChunkCount.ShouldBe(2);
+        arena.BlockCount.ShouldBe(2);
     }
 
     [Theory]
-    [InlineData(1, DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(1, DynamicLayoutArena.SmallestBlockBytes)]
     [InlineData(100_000, 131_072)]
     [InlineData(384_000, 524_288)]
-    [InlineData(50_000_000, DynamicLayoutArena.LargestChunkBytes)]
-    public void Hold_WhenALibrarySaysWhatItsCallsNeed_ShouldMakeTheFirstChunkThatLargeAndKeepIt(long said, int expected)
+    [InlineData(50_000_000, DynamicLayoutArena.LargestBlockBytes)]
+    public void Hold_WhenALibrarySaysWhatItsCallsNeed_ShouldMakeTheFirstBlockThatLargeAndKeepIt(long said, int expected)
     {
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
@@ -195,7 +195,7 @@ public unsafe class DynamicLayoutArenaTests
     }
 
     [Fact]
-    public void Hold_WhenALibraryThatNeedsMoreJoinsOne_ShouldGiveTheSmallerFirstChunkBackWhenItIsEmptyAndNeverLowerWhatIsKept()
+    public void Hold_WhenALibraryThatNeedsMoreJoinsOne_ShouldGiveTheSmallerFirstBlockBackWhenItIsEmptyAndNeverLowerWhatIsKept()
     {
         // Arrange: a first library, and a call of it that is running when
         // the second is made.
@@ -214,8 +214,8 @@ public unsafe class DynamicLayoutArenaTests
         var whenEmpty = arena.HeldBytes;
         arena.Take(1000);
 
-        // Assert: the chunk a call is in is never taken from under it.
-        whileRunning.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        // Assert: the block a call is in is never taken from under it.
+        whileRunning.ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
         stillThere.ShouldBe((byte)7);
         whenEmpty.ShouldBe(0);
         arena.HeldBytes.ShouldBe(524_288);
@@ -223,12 +223,12 @@ public unsafe class DynamicLayoutArenaTests
     }
 
     [Theory]
-    [InlineData(new long[] { 512, 1024, 1024, 4096, 5120, 7168, 20_000_000 }, DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(new long[] { 512, 1024, 1024, 4096, 5120, 7168, 20_000_000 }, DynamicLayoutArena.SmallestBlockBytes)]
     [InlineData(new long[] { 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 900_000 }, 131_072)]
-    [InlineData(new long[] { 8000 }, DynamicLayoutArena.SmallestChunkBytes)]
-    [InlineData(new long[] { 400_000, 320_000, 240_000 }, DynamicLayoutArena.LargestChunkBytes)]
-    [InlineData(new long[] { 20_000_000 }, DynamicLayoutArena.SmallestChunkBytes)]
-    [InlineData(new long[0], DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(new long[] { 8000 }, DynamicLayoutArena.SmallestBlockBytes)]
+    [InlineData(new long[] { 400_000, 320_000, 240_000 }, DynamicLayoutArena.LargestBlockBytes)]
+    [InlineData(new long[] { 20_000_000 }, DynamicLayoutArena.SmallestBlockBytes)]
+    [InlineData(new long[0], DynamicLayoutArena.SmallestBlockBytes)]
     public void Declare_WhenALibrarySaysTheFramesItsProceduresTake_ShouldKeepRoomForMostOfThemAFewCallsDeep(long[] frames, int expected)
     {
         // Arrange
@@ -256,8 +256,8 @@ public unsafe class DynamicLayoutArenaTests
         arena.Declare([200_000, 200_000, 200_000, 200_000, 200_000, 200_000]);
 
         // Assert
-        first.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
-        arena.HeldWhenEmptyBytes.ShouldBe(DynamicLayoutArena.LargestChunkBytes);
+        first.ShouldBe(DynamicLayoutArena.SmallestBlockBytes);
+        arena.HeldWhenEmptyBytes.ShouldBe(DynamicLayoutArena.LargestBlockBytes);
     }
 
     [Fact]
@@ -281,7 +281,7 @@ public unsafe class DynamicLayoutArenaTests
         arena.Release(before);
         ((nint)again % 64).ShouldBe(0);
         arena.IsEmpty.ShouldBeFalse();
-        arena.ChunkCount.ShouldBeLessThanOrEqualTo(2);
+        arena.BlockCount.ShouldBeLessThanOrEqualTo(2);
     }
 
     [Fact]
@@ -290,8 +290,8 @@ public unsafe class DynamicLayoutArenaTests
         // Arrange
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var arena = context.DynamicLayoutArena;
-        arena.Take(DynamicLayoutArena.SmallestChunkBytes);
-        arena.Take(DynamicLayoutArena.LargestChunkBytes);
+        arena.Take(DynamicLayoutArena.SmallestBlockBytes);
+        arena.Take(DynamicLayoutArena.LargestBlockBytes);
         arena.Take(3_000_000);
 
         // Act
@@ -299,7 +299,7 @@ public unsafe class DynamicLayoutArenaTests
 
         // Assert
         arena.IsEmpty.ShouldBeTrue();
-        arena.ChunkCount.ShouldBe(1);
+        arena.BlockCount.ShouldBe(1);
     }
 
     [Theory]
@@ -325,7 +325,7 @@ public unsafe class DynamicLayoutArenaTests
         context.Dispose();
 
         // Act & Assert
-        Should.Throw<ObjectDisposedException>(() => arena.Take(DynamicLayoutArena.LargestChunkBytes));
+        Should.Throw<ObjectDisposedException>(() => arena.Take(DynamicLayoutArena.LargestBlockBytes));
     }
 
     [Theory]
@@ -338,8 +338,8 @@ public unsafe class DynamicLayoutArenaTests
         // Arrange: calls nested as calls are, each writing a number of its
         // own over its whole frame as it begins and finding it there as it
         // ends. A call ends alone, or with every call inside it at once, as
-        // one that threw does. Sizes are a few bytes, most of a chunk, and
-        // more than the largest chunk.
+        // one that threw does. Sizes are a few bytes, most of a block, and
+        // more than the largest block.
         using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
         var arena = context.DynamicLayoutArena;
         var random = new Random(seed);
@@ -385,7 +385,7 @@ public unsafe class DynamicLayoutArenaTests
             }
 
             arena.Release(ended.Mark);
-            arena.ChunkCount.ShouldBeLessThanOrEqualTo(ended.Mark.Chunk + 2);
+            arena.BlockCount.ShouldBeLessThanOrEqualTo(ended.Mark.Block + 2);
         }
 
         while (running.TryPop(out var last))
@@ -394,10 +394,10 @@ public unsafe class DynamicLayoutArenaTests
         }
 
         // Assert
-        most.ShouldBeGreaterThan(DynamicLayoutArena.LargestChunkBytes);
+        most.ShouldBeGreaterThan(DynamicLayoutArena.LargestBlockBytes);
         arena.IsEmpty.ShouldBeTrue();
-        arena.ChunkCount.ShouldBeLessThanOrEqualTo(1);
-        arena.HeldBytes.ShouldBeLessThanOrEqualTo(DynamicLayoutArena.LargestChunkBytes);
+        arena.BlockCount.ShouldBeLessThanOrEqualTo(1);
+        arena.HeldBytes.ShouldBeLessThanOrEqualTo(DynamicLayoutArena.LargestBlockBytes);
         context.Heap.GetBytes(FortranHeapUsage.CallFrames).ShouldBe(arena.HeldBytes);
     }
 }
