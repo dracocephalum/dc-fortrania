@@ -348,7 +348,7 @@ public unsafe class FortranIOContextTests
         items[0] = 99;
 
         // Act & Assert
-        Read(io, 19, 1, items, 8).ShouldBe(5001);
+        Read(io, 19, 1, items, 8).ShouldBe(5005);
         Read(io, 12, 1, items, 8).ShouldBe(5001);
         Read(io, 11, 0, items, 8).ShouldBe(5002);
         Read(io, 11, 3, items, 8).ShouldBe(5002);

@@ -601,7 +601,7 @@ sealed unsafe partial class FortranIOContext
                 // the status the OPEN would have given.
                 if (OpenImplicitly(programUnit, unit, isFormatted: true) is not 0 and var failed)
                 {
-                    _status = failed ?? Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+                    _status = failed ?? Fail(NotConnected, $"Unit {unit} is not connected to a file.");
                 }
                 else
                 {
@@ -633,11 +633,11 @@ sealed unsafe partial class FortranIOContext
         _transfer = transfer;
         _isList = false;
         _internal = null;
-        _current = Find(unit);
+        ConnectCurrent(unit, isFormatted: true);
 
         if (_current is null)
         {
-            _status = Fail(OptionConflict, $"Unit {unit} is not connected to a file.");
+            // The status is set: the unit has no file.
         }
         else if (!_current.IsDirect || !_current.IsFormatted)
         {
