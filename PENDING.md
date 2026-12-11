@@ -891,8 +891,8 @@ builds print*, has the result. Left:
   with it: more values of each type, and every format read as well as
   written.
 - **An exact referee**, for results that may differ from the reference
-  compiler's by a bit: *Arrays of the next language: what was talked
-  through* has what it is for.
+  compiler's by a bit: *Arrays of the next language: the design to
+  build from* has what it is for.
 - **The libraries' own test programs** run as the suite is. The suite
   tests what a compiler must take, one feature at a time, and little of
   what programs do with several at once; the libraries are the other
@@ -1337,32 +1337,112 @@ asks for and no change to a character of what is written:
 - **Every existing test of a field's characters is the check**, and the
   comparison of whole files with the reference compiler's.
 
-## Arrays of the next language: what was talked through
+## Arrays of the next language: the design to build from
 
-Not designed yet, and not of this stage. What follows is where a
-discussion of 2026-12-11 came out, to start the design from.
+Not built yet, and the next thing to be built: before free form and
+modules, since the largest library counted is refused for nothing else.
+What follows is where discussions of 2026-12-11 and 2026-12-12 came out.
+
+**What the largest library uses.** Its 30 files refused are eleven
+routines in their precisions. What they do with arrays is of six kinds,
+and none passes an array with its shape to another routine:
+
+| What | As written | Routines |
+|---|---|---|
+| A section set to one value | `WORK(1:7) = 0`, `Z(1:N*2, K+1:NS) = ZERO` | 2 |
+| A section set to an expression of sections | `Z(I:J, C) = Z(I:J, C) + Z(I:J, D)` | 1 |
+| A whole array set to a section of two dimensions | `H = B(I-1:I, I-2:I)` | 1 |
+| A column set to one element times a row | `A(K:L, M) = A(K, M) * Q(1, 1:N)` | 2 |
+| One value from all of a section | `MAXLOC(WORK(N+J:2*N), 1)`, `MAXVAL(S(I:J))` | 3 |
+| `TRANSFER` with an array constructor, as an argument | `TRANSFER(RWORK(1:2*N), (/ (ZERO, ZERO) /), N)` | 5 |
+
+Few as they are, they have most of what the rest stands on:
+
+- **Elements that do not lie together**, with no stride written: a row
+  of an array kept by columns.
+- **Two sides that overlap.** In the column set to an element times a
+  row, the element is the first of the column. The language has the
+  right side worked out before anything is stored.
+- **A temporary**: what `TRANSFER` gives is passed to a routine, so it
+  has to lie somewhere, and its size is known only as the call runs.
+- **Shapes to be worked out**: `H` is two by three, and so is the
+  section, whatever `I` is.
+
+### The translator
 
 - **What is fixed and what is not.** An array of Fortran 90 always has
   its type and its number of dimensions known when it is translated.
   What may be known only as it runs is its bounds, how far apart its
   elements lie where it is a section of another, and whether it is
   allocated at all.
+- **Every expression has a shape when it is translated**: how many
+  dimensions, and for each an expression for how many elements. A
+  single value has none.
+- **A statement over arrays is written as loops**, by one part of the
+  translator, and needs no object of the runtime. That part asks each
+  array in the statement for its element at a place in the loops, and
+  knows nothing else of it. An array of FORTRAN 77 answers from its
+  address and its bounds, a section from those of the array it is of,
+  and an array that brings its shape with it from its descriptor. So
+  what is added later is one more way to answer, and nothing about how
+  the loops are written changes.
+- **A single value in such a statement is read once, before the
+  loops**, which is what the language says and what the column set to
+  its own first element needs.
+- **A temporary is made only where the two sides may overlap**, and for
+  what a function gives. It is a buffer sized as the call begins, so
+  where it lies is what `AutomaticBufferPlacement` says, and it is
+  counted against what the call may take of the stack.
+- **One value from all of an array** is loops written the same way.
+  First `MAXLOC`, `MAXVAL`, `TRANSFER` and array constructors, which the
+  largest library has; `SUM`, `MINLOC`, `DOT_PRODUCT` and the rest come
+  the same way.
+- **A section passed to a routine of FORTRAN 77** is its address where
+  its elements lie together, and is copied in and out where they do
+  not.
+- **How a loop is written is decided in one place.** It writes the
+  plain loop. *Speed*, below, is what that place is for later.
+
+### The descriptor
+
 - **A descriptor for each number of dimensions**, one to seven, generic
   in the type of the element: the address of the data, and for each
   dimension a lower bound, an extent and a stride. It is passed by its
   address, as everything is. The data is not after it: a section is a
   descriptor of its own over memory another owns, and nothing is copied
   to make one.
+- **It is made only where an array has to bring its shape**: across a
+  call to a procedure that takes an array of assumed shape, and for an
+  allocatable array or a pointer. Inside a routine the translator knows
+  the shape and writes loops.
+- **It is designed with the loops and built after them**, so that the
+  question the loops ask is one a descriptor can answer.
+- **It can be given as the descriptor the standard of 2018 has for
+  working with C**: what it holds is laid out so that one is made from
+  the other without a search.
+- **A host is given a descriptor and does not write one**: made from a
+  span or an array of the platform, its extents are those of the
+  memory. A bare address says nothing of how much is behind it, now as
+  before.
 - **The arrays of FORTRAN 77 stay bare addresses**, as they are, with
   nothing of what is written for them changed. The two meet at a call:
   an old array passed where a descriptor is taken has one made for it
   where the call is, and a descriptor passed where an old array is
   taken gives its address where its data lies together, and is copied
   in and out where it does not.
-- **An expression of whole arrays is written as loops** by the
-  translator, and needs no object of the runtime. A temporary is made
-  only where the two sides of an assignment overlap, and for what a
-  function gives.
+
+### Shapes that do not agree
+
+- **Known when translating**, both of them: the translator refuses the
+  statement.
+- **Known only as the program runs**: looked at in a checked build, as
+  bounds are. The reference compiler does not look either unless asked.
+  Otherwise the loops run over what the left side has.
+- **What a host passes** cannot be looked at where it is a bare
+  address.
+
+### Memory
+
 - **Every array that owns memory is one block**, of any size the
   machine gives. A view may be over elements that do not lie together;
   nothing else is.
@@ -1376,37 +1456,108 @@ discussion of 2026-12-11 came out, to start the design from.
 - **The heap stays the native one** unless a host gives another. A heap
   of the collector's own arrays, pinned, with everything inside the
   managed world, is to be tried and measured, not assumed.
+- **A value of a derived type is a structure in native memory**, laid
+  out as the language says, and not an object of the collector. An
+  object moves, and everything here is passed by an address that does
+  not; a pointer of the language may point into the middle of a value,
+  which a field of an object cannot hold; and what the collector holds
+  is not counted for a context nor given back with it. Objects are for
+  what a host is handed, over the translated layer.
+- **Many small allocations** want a way of their own when a program has
+  them, ten thousand nodes of a list: sizes in classes, each carved
+  from blocks with a list of what was given back. To be measured first:
+  the system's allocator behind the heap is good at small sizes, and
+  what costs here is that a context keeps each block in a dictionary.
+- **Later standards change nothing in how memory is held.** What a
+  module keeps lies where kept variables and common blocks do. `BLOCK`
+  and `DO CONCURRENT` take frames. Coarrays are a group of contexts,
+  as `ROADMAP.md` says.
 - **Sizes of two gigabytes and more.** The heap takes them. A span does
   not hold more than two thousand million elements, so what is built on
   spans works through a larger array in parts, or by addresses. To be
   shown by a test that allocates past four gigabytes and reads both
   ends, run by hand.
-- **The platform's routines over whole arrays are used where they are
-  faster**, in parts for a large array, and what they give is set
-  against exact results:
-  - **Element by element**, sums, products, quotients, roots of single
-    elements: the same bits as a loop.
-  - **Over all elements**, a sum or a product of an array: not the same
-    bits, since the order of the additions changes; usually nearer the
-    exact result. The reference compiler keeps the order unless asked
-    not to. So a setting chooses, and a translation with the order kept
-    is what is set against the reference compiler bit for bit.
-  - **Exponentials, logarithms and the like** may differ in the last
-    bit from the ones used for single numbers.
-- **An exact referee** for those comparisons, in the conformance tool:
-  whole-number arithmetic of any size gives sums, products and dot
-  products exactly, each rounded once; quotients and roots with a
-  rounding step; and the rest wants a library of arbitrary precision,
-  which the tool may refer to and the runtime may not.
 - **Alignment.** A large array may ask the heap for the alignment the
   widest registers want. A number in a common block may lie off its
   own, which the layout of the language requires.
 
-Free form is the least of the next language, a matter of how lines are
-read. The order proposed: the small forms the largest library counted
-is refused for, `RECURSIVE`, `::`, a local array sized by an argument,
-as extensions first, which are taken; then free form, which opens the test programs of
-others; then modules; then arrays, designed before they are built.
+### Built in two steps
+
+1. **Shapes, loops and the six kinds above**, for arrays of FORTRAN 77
+   and sections of them. The largest library then translates whole, and
+   is the test with programs of our own set against the reference
+   compiler.
+2. **Descriptors**, with the least of the language that needs them: an
+   argument of assumed shape, the `INTERFACE` block that tells a caller
+   of it, and a local allocatable array. No library counted has these
+   in fixed form, so the tests are programs of our own set against the
+   reference compiler and the second, and the test programs of others
+   where their terms allow.
+
+### Speed, afterwards: the kernel
+
+Exactness comes first, with plain loops. The platform's compiler does
+not turn a loop over elements into one over several at once, and the
+reference compiler does, so there is speed to be had, in the round for
+speed that follows.
+
+- **The kernel is the part of the runtime written for the processor's
+  instructions over several elements at once.** Each of its routines
+  does one thing over arrays, add two into a third, sum one, and has a
+  plain counterpart that says what its result is.
+- **Its rules.** A routine of it takes addresses and lengths, holds
+  nothing and knows no context. Each is tested against its plain
+  counterpart, at every length around the width of a register, off its
+  alignment, with values that are not numbers and with zeros of both
+  signs. Nothing outside it uses the platform's hardware intrinsics.
+  What compares text and what copies and fills short lengths belong in
+  it by that, and are gathered there when it is made.
+- **It is our own, in the runtime, and nothing is referred to for it.**
+  The platform's routines over spans are permissively licensed and may
+  be drawn on, attributed. Ours take addresses and lengths of 64 bits,
+  follow the language where it says which of two equal elements
+  `MAXLOC` gives, and can take a stride.
+- **It is written with the platform's vector types that are the same
+  for every processor**, which the platform's compiler turns into what
+  the processor has, so a new processor is served by a new version of
+  the platform and not by us. Instructions of one processor are
+  written only where a measurement shows much to gain.
+- **What it gives against a plain loop:**
+  - **Element by element**, sums, products, quotients, roots of single
+    elements: the same bits.
+  - **Over all elements**, a sum or a product of an array: not the same
+    bits, since the order of the additions changes; usually nearer the
+    exact result. The reference compiler keeps the order unless asked
+    not to. So a setting of the context chooses, and a translation with
+    the order kept is what is set against the reference compiler bit
+    for bit. The sum is taken in a number of parts that is fixed,
+    whatever the processor's registers hold, so that it is the same
+    bits on every machine.
+  - **Exponentials, logarithms and the like** are worked out one element
+    at a time by the functions used for single numbers, and so are the
+    same bits. Routines for several at once are much work and may
+    differ in the last bit; they are not planned.
+- **A short statement stays a plain loop**: a call the compiler cannot
+  write in place costs more than three elements do. Where the line is,
+  is to be measured.
+- **Plain `DO` loops are served by it too.** The loops that take the
+  time in the libraries counted are those of their innermost routines,
+  written as FORTRAN 77 writes them. What sees that a loop is of the
+  kind the kernel has a routine for is the same, wherever the loop came
+  from.
+- **To be measured before any of it is built**: how far those innermost
+  routines are from the reference compiler's with its own loops over
+  several elements.
+- **An exact referee** for the comparisons, in the conformance tool:
+  whole-number arithmetic of any size gives sums, products and dot
+  products exactly, each rounded once; quotients and roots with a
+  rounding step; and the rest wants a library of arbitrary precision,
+  which the tool may refer to and the runtime may not.
+
+The order from here: arrays, in the two steps above; then free form,
+which opens the test programs of others; then modules. `RECURSIVE`,
+`::` and a local array sized by an argument were taken as extensions
+before.
 
 ## The translator's own speed and shape, looked at as a round
 

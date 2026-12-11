@@ -52,6 +52,9 @@ where the code leans on it. Why something is as it is belongs in
 | Summary | What one program unit shows to the others: how it is called, and what it calls. Units are checked against each other by summaries, never by syntax trees. |
 | Convention | The shape translated procedures present to their callers: how names are spelled, how a logical result comes back, where the length of a character argument goes. |
 | Runtime | The small hand-written library translated code calls for what FORTRAN has built in: character values, input and output, integer powers. |
+| Kernel | The part of the runtime written for the processor's instructions over several elements at once: routines that each do one thing over arrays and have a plain counterpart that says what the result is. Planned. Not a kernel of the SPICE Toolkit, which is a file of data. |
+| Descriptor | What an array that brings its shape with it is passed as: the address of its data and, for each dimension, a lower bound, an extent and a stride. Planned. |
+| Shape | Of an expression: how many dimensions it has and how many elements in each. A single value has none. |
 | Translated layer | The emitted classes as they are, every argument a pointer. Fast, faithful and not meant to be pleasant. |
 | Managed layer | The hand-written API over the translated layer, with .NET types, exceptions and safety. |
 | Source | In a translation's settings, one FORTRAN library: its files and the name of the class they become. |
