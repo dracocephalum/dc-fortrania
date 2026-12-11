@@ -1309,11 +1309,50 @@ four times what three frames do. An arena that keeps only the smallest
 chunk takes a second for those at every outermost call, which is the 2.9
 times, and is what a library's word on its needs is for.
 
-**The translator does not write for it yet.** A procedure with no place
-still keeps the stack for all its buffers, however large, so a routine
-that calls itself with a large local array can run the thread's stack
-out, as it can in the reference compiler's build. `PENDING.md`, *The
-arena of frames: what is left*.
+**A procedure that has no place takes a frame for what is too large for
+the stack.** Its buffers that fit the stack keep it, each by itself, as
+they did; those that do not are one frame, taken as the call begins.
+Three methods are written for it, as for a procedure that has a place:
+
+- **The entry**, by the procedure's name. In a context that chose the
+  stack for everything it calls the core and no more. Where no frame is
+  taken yet, this call is the first to take one, and it calls the core
+  through the guard. Otherwise it notes where the arena stands, calls
+  the core, and sets the arena back.
+- **The core**, which takes the frame, or a piece of the stack in a
+  context that chose the stack, and does the work. It has no exception
+  handling.
+- **The guard**, which calls the core and lets go of every frame however
+  the call ends. So a `STOP` or a failure nine calls down leaves nothing
+  taken, and no procedure between has a `try` and a `finally`: one call
+  has, the one that found the arena empty.
+
+A copy of the other arena that is closed, after a call through a
+procedure argument, sets the arena of frames back to where it stood when
+the copy was opened, so what a host's method caught inside such a call
+is let go of there.
+
+**A library says what its calls need.** The translator knows the frame
+of each procedure that takes one, and the library tells the context's
+arena their sizes when it is made, `Declare`. The arena counts them by
+the power of two that holds each, which is all it needs to add those of
+another library, and keeps room for what nine in ten of them fit in,
+four calls deep, between 64 KB and 1 MB. Frames larger than a chunk are
+set aside before the count, so one procedure that asks for 20 MB among
+six that ask for a few kilobytes decides nothing; it has a chunk of its
+own when it is called.
+
+**Checked by chains of calls of every kind**, a test: procedures with a
+place, procedures that call themselves or each other, one called from
+such a chain, calls through a procedure argument that come back into a
+procedure while it runs, and a unit with two entry points, 166 calls one
+inside another. Each writes a number of its own over its buffers as it
+begins and finds it there as it ends. It prints what the reference
+compiler's program prints wherever the context keeps buffers, the
+stack, the arenas or both, and after a `STOP` from deep inside it the
+arena of frames is empty and the program runs again the same. A routine
+four calls deep with 400 KB at each, which ran the stack out, runs.
+`PENDING.md`, *The arena of frames: what is left*.
 
 **A translation says how much stack each procedure can take.** The emitter
 counts what each method takes with `stackalloc` and which procedures it
@@ -1798,9 +1837,10 @@ the stage of that language.
   no place in the arena and keeps its buffers on the stack, *Where a
   method keeps its local buffers is the context's to say*, so two calls
   of it that are both running have each their own, and what the routine
-  keeps between calls is one for both, as the language has it. Large
-  buffers on the stack can run it out, and are to be frames: *A call
-  that needs buffers of its own takes a frame*.
+  keeps between calls is one for both, as the language has it. What is
+  too large for the stack is a frame each call takes: *A call that
+  needs buffers of its own takes a frame*. It may pass itself to a
+  procedure that calls it back.
   A subroutine that calls itself without the word is refused as
   before. A `RECURSIVE` function is not taken yet: it needs a name for
   its result that is not its own, `RESULT`.

@@ -1121,47 +1121,15 @@ counted there before it is built, as the joined constants were.
 
 ## The arena of frames: what is left
 
-Built: the arena itself, in the runtime, with its measurements:
-`DESIGN.md`, *A call that needs buffers of its own takes a frame*. Left,
-in this order:
+Built: the arena, and the translator writing for it: `DESIGN.md`, *A
+call that needs buffers of its own takes a frame*. Left:
 
-- **The translator writing for it.** A procedure that has no place in
-  the arena, one on a chain of calls that comes back to itself or
-  beneath one, takes a frame for its buffers that are too large for the
-  stack, where it keeps the stack for them today. The placements keep
-  their meaning:
-
-  | Buffers of | `Balanced` | `Stack` | `Arena` |
-  |---|---|---|---|
-  | a procedure that runs once at a time, small | the stack | the stack | its place |
-  | the same, large | its place | the stack | its place |
-  | a procedure that may run twice, small | the stack | the stack | a frame |
-  | the same, large | a frame | the stack | a frame |
-
-  No procedure has a `try` and a `finally` for its frame. A call that
-  finds the arena empty sets it back to empty however it ends, and so
-  lets go of what every call inside it left when one threw; a call that
-  finds a frame in it sets it back as it returns, and leaves a throw to
-  the one outside. What a host's method caught between the two is let
-  go of by the next call around it that returns.
-- **Call chains that mix every kind**, as tests: programs made for it
-  in which each call writes a number of its own over its buffers as it
-  begins and finds it there as it ends, through procedures with a place
-  and without, small buffers and large, two procedures that call each
-  other, calls through a procedure argument that come back into a
-  procedure that is running, units with `ENTRY`, and a `STOP` from deep
-  inside; each run under the three placements and against the reference
-  compiler.
-- **What a library says of its calls.** The translator knows the frame
-  of every procedure that takes one. A library is to carry how many of
-  them there are of each size, by powers of two, as a constant; a
-  context adds those of the libraries it has, which needs no more than
-  adding, and works out what to hold while the arena is empty: what
-  most of the frames are, nine in ten, a few calls deep. One procedure
-  that asks for 20 MB among forty that ask for 4 KB does not make every
-  context hold 20 MB: what is above the largest chunk is served as it
-  is asked for. The report of how much stack each procedure can take no
-  longer counts a buffer that is a frame.
+- **The buffers that fit the stack keep it in a procedure that has no
+  place**, in a context that chose the arena for everything too, as
+  they did before there were frames. They could be part of the frame
+  there. A procedure with many of them, deep in a chain that comes back
+  to itself, takes that much stack at every call; where they are much
+  together they are to go into its frame.
 - **A local array sized by an argument**, of Fortran 90, takes a frame
   of that size as the call begins, or the stack where it is small. It
   is the same taking with a size that is worked out.

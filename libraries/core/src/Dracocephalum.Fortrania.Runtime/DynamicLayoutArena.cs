@@ -63,10 +63,17 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     // of them, or a vector over them, asks for.
     private const int Alignment = 64;
 
+    /// <summary>How many calls deep the frames of most procedures are kept room for while the arena is empty.</summary>
+    public const int LevelsHeld = 4;
+
     private readonly FortranHeapContext _heap;
 
     // The chunks, the first at the bottom, each with its size.
     private readonly List<(nint Address, long Bytes)> _chunks = [];
+
+    // How many procedures of the context's libraries take a frame of each
+    // size, by the power of two that holds it.
+    private readonly int[] _framesBySize = new int[64];
 
     // The chunk frames are being taken from: which it is, where it lies,
     // how large it is, and how much of it is taken.
@@ -98,6 +105,50 @@ sealed unsafe class DynamicLayoutArena : IDisposable
     /// <see cref="SmallestChunkBytes"/> to <see cref="LargestChunkBytes"/>.
     /// </summary>
     public long HeldWhenEmptyBytes => _heldWhenEmpty;
+
+    /// <summary>
+    /// Takes note of the frames the procedures of a library take, each by
+    /// its size, and works out again what the arena keeps while no frame
+    /// is taken: what nine in ten of the frames of every library so far
+    /// fit in, <see cref="LevelsHeld"/> calls deep, those larger than
+    /// <see cref="LargestChunkBytes"/> left out. A procedure that asks
+    /// for far more than the others then decides nothing, and is served
+    /// when it is called.
+    /// </summary>
+    /// <param name="frameBytes">The bytes of the frame of each procedure of the library that takes one.</param>
+    public void Declare(ReadOnlySpan<long> frameBytes)
+    {
+        foreach (var bytes in frameBytes)
+        {
+            _framesBySize[BitOperations.Log2(BitOperations.RoundUpToPowerOf2((ulong)Math.Max(bytes, 1)))]++;
+        }
+
+        // Those larger than chunks are have a chunk each when they are
+        // called, and are set aside before the rest are counted: among a
+        // few procedures, nine in ten would be all of them.
+        var largest = BitOperations.Log2(LargestChunkBytes);
+        var ordinary = 0;
+        for (var size = 0; size <= largest; size++)
+        {
+            ordinary += _framesBySize[size];
+        }
+
+        if (ordinary == 0)
+        {
+            return;
+        }
+
+        // The smallest size that nine in ten of the rest are no larger
+        // than.
+        var wanted = ((ordinary * 9) + 9) / 10;
+        var most = 0;
+        for (var seen = _framesBySize[0]; seen < wanted; seen += _framesBySize[most])
+        {
+            most++;
+        }
+
+        Hold((1L << most) * LevelsHeld);
+    }
 
     /// <summary>
     /// Raises what the arena keeps while no frame is taken, for a library

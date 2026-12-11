@@ -128,7 +128,15 @@ internal static partial class SymbolTableBuilder
             }
 
             Reject(entry, entry.ReferencedAt, "used as a function", SymbolKind.Subroutine);
-            Reject(entry, entry.UsedAsValueAt, "used as a value", SymbolKind.Subroutine);
+
+            // A subroutine that may call itself may pass itself to a
+            // procedure that calls it back, which is its name with no
+            // arguments where a value stands.
+            if (!_isRecursive)
+            {
+                Reject(entry, entry.UsedAsValueAt, "used as a value", SymbolKind.Subroutine);
+            }
+
             return SymbolKind.Subroutine;
         }
 

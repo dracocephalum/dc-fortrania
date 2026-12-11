@@ -1405,7 +1405,10 @@ public static partial class Translator
                         own,
                         reach,
                         [.. _references.GetValueOrDefault(source.Project, []).Select(project => project.Name)],
-                        region.HasLargeBuffers),
+                        region.HasLargeBuffers)
+                    {
+                        Frames = GetFrames(source),
+                    },
                     GetChoices(source),
                     CSharpEmitter.GatherCommonBlocks(source.Emitted.Values));
 

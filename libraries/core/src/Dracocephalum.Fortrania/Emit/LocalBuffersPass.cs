@@ -47,6 +47,9 @@ internal static class LocalBuffersPass
     private const string LargePiece = "_large";
     private const string OnStack = "_onStack";
     private const string LargeOnStack = "_largeOnStack";
+    private const string Mark = "_mark";
+    private const string Result = "_result";
+    private const string FrameArena = "_context.DynamicLayoutArena";
 
     /// <summary>Gives the bytes a method's piece takes: what its buffers take together, up to a multiple of 8.</summary>
     /// <param name="stackBytes">What the method takes from the stack as it is written before the pass.</param>
@@ -89,6 +92,14 @@ internal static class LocalBuffersPass
                 members.Add(Apply(method, place, hasCore));
                 members.Add(MakeArenaOpener(method));
             }
+            else if (CollectBuffers(method).Any(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge))
+            {
+                // No place, and buffers too large for the stack: each call
+                // takes a frame for them.
+                members.Add(MakeFrameEnterMethod(method));
+                members.Add(ApplyFrame(method, whyOnStack(procedure) ?? []));
+                members.Add(MakeFrameGuard(method));
+            }
             else if (whyOnStack(procedure) is { } lines)
             {
                 members.Add(method with { Declarations = [.. lines.Select(line => new TreeStatement.Comment(line)), .. method.Declarations] });
@@ -117,6 +128,8 @@ internal static class LocalBuffersPass
 
     private static string ToOpenerName(string name) => $"{Underscored(name)}_with_arena";
 
+    private static string ToGuardName(string name) => $"{Underscored(name)}_with_frames";
+
     private static string Underscored(string name) => name.StartsWith('_') ? name : "_" + name;
 
     // The procedure as the program calls it: where no copy of the arena is
@@ -144,6 +157,126 @@ internal static class LocalBuffersPass
         IsPublic = method.IsPublic,
         IsInternal = method.IsInternal,
     };
+
+    // The entry of a procedure that has no place and takes a frame. In a
+    // context that chose the stack for everything it calls the core and
+    // no more. Where no frame is taken yet, this call is the first to
+    // take one, and it calls the core through the guard, which lets go of
+    // every frame however the call ends. Otherwise it notes where the
+    // arena of frames stands, calls the core, which takes the frame, and
+    // sets the arena back: a throw is then the business of the call that
+    // found the arena empty, which no procedure between has to see to.
+    private static TreeMethod MakeFrameEnterMethod(TreeMethod method)
+    {
+        var mark = new TreeExpression.Local(Mark);
+        var core = method.MakeCallOf(ToCoreName(method.Name));
+        var release = new TreeStatement.Evaluate(new TreeExpression.Call(FrameArena + ".Release", [mark]));
+        List<TreeStatement> framed = method.ReturnType == "void"
+            ? [new TreeStatement.Evaluate(core), release]
+            : [new TreeStatement.Declare("var", Result, core), release, new TreeStatement.Return(new TreeExpression.Local(Result))];
+
+        return new(
+            method.Comments,
+            method.ReturnType,
+            method.Name,
+            method.Parameters,
+            [],
+            [],
+            [
+                new TreeStatement.If(
+                [
+                    new TreeStatement.Branch(
+                        new TreeExpression.Local($"{RegionField}.LargeSource == BufferSource.Stack"),
+                        method.ForwardTo(ToCoreName(method.Name))),
+                ]),
+                new TreeStatement.If(
+                [
+                    new TreeStatement.Branch(
+                        new TreeExpression.Local(FrameArena + ".IsEmpty"),
+                        method.ForwardTo(ToGuardName(method.Name))),
+                ]),
+                new TreeStatement.Declare("var", Mark, new TreeExpression.Call(FrameArena + ".GetMark", [])),
+                .. framed,
+            ])
+        {
+            IsPublic = method.IsPublic,
+            IsInternal = method.IsInternal,
+        };
+    }
+
+    // The core of a procedure that has no place: its buffers that are too
+    // large for the stack are one frame, taken as the call begins, or one
+    // piece of the stack in a context that chose the stack for all. Those
+    // that fit the stack keep it, each by itself, as they were written.
+    private static TreeMethod ApplyFrame(TreeMethod method, IReadOnlyList<string> why)
+    {
+        var large = CollectBuffers(method).Where(buffer => ((TreeExpression.StackAllocation)buffer.Value).IsLarge).ToList();
+        var offsets = new Dictionary<TreeStatement.Declare, long>();
+        long size = 0;
+        foreach (var buffer in large.OrderByDescending(ElementBytes))
+        {
+            offsets[buffer] = size;
+            size += ElementBytes(buffer) * ((TreeExpression.StackAllocation)buffer.Value).Count;
+        }
+
+        var piece = new TreeExpression.Local(LargePiece);
+        var declarations = new List<TreeStatement>([.. why.Select(line => new TreeStatement.Comment(line))]);
+        foreach (var declaration in method.Declarations)
+        {
+            if (declaration is not TreeStatement.Declare { Value: TreeExpression.StackAllocation { IsLarge: true } taken } buffer)
+            {
+                declarations.Add(declaration);
+                continue;
+            }
+
+            if (buffer == large[0])
+            {
+                // A pointer may be given what is taken from the stack only
+                // where it is declared, so the frame is not taken in a
+                // context that chose the stack, and the stack is.
+                declarations.Add(new TreeStatement.Declare("byte*", LargePiece, new TreeExpression.Local("null")));
+                declarations.Add(new TreeStatement.If(
+                [
+                    new TreeStatement.Branch(
+                        new TreeExpression.Local($"{RegionField}.LargeSource == BufferSource.Stack"),
+                        [
+                            new TreeStatement.Declare("byte*", LargeOnStack, new TreeExpression.StackAllocation("byte", PieceBytes(size))),
+                            new TreeStatement.Assign(piece, new TreeExpression.Local(LargeOnStack)),
+                        ]),
+                    new TreeStatement.Branch(
+                        null,
+                        [new TreeStatement.Assign(piece, new TreeExpression.Call(FrameArena + ".Take", [new TreeExpression.Integer(PieceBytes(size))]))]),
+                ]));
+            }
+
+            var address = At(piece, offsets[buffer]);
+            declarations.Add(buffer with
+            {
+                Value = taken.Type == "byte" ? address : new TreeExpression.Converted(buffer.Type, Group(address)),
+            });
+
+            // What was to be zero when taken is set so, since a frame is
+            // not.
+            if (taken.IsZeroed)
+            {
+                for (long element = 0; element < taken.Count; element++)
+                {
+                    declarations.Add(new TreeStatement.Assign(
+                        new TreeExpression.Indexed(new TreeExpression.Local(buffer.Name), new TreeExpression.Integer(element)),
+                        new TreeExpression.Integer(0)));
+                }
+            }
+        }
+
+        return method with
+        {
+            Comments = [new TreeStatement.Comment($"What {method.Name} does, reached from its entry, which lets go of the frame it takes.")],
+            Name = ToCoreName(method.Name),
+            IsPublic = false,
+            IsInternal = true,
+            Declarations = declarations,
+        };
+    }
 
     private static TreeMethod Apply(TreeMethod method, long place, Func<string, bool> hasCore)
     {
@@ -285,6 +418,26 @@ internal static class LocalBuffersPass
             new TreeStatement.TryFinally(
                 method.ForwardTo(ToCoreName(method.Name), isLast: true),
                 [new TreeStatement.Evaluate(new TreeExpression.Call("_context.StaticLayoutArena.Pop", []))]),
+        ])
+    {
+        IsPublic = false,
+    };
+
+    // The method beside the entry of a procedure that takes a frame, for
+    // the call that finds no frame taken: it calls the core, and lets go
+    // of every frame however the call ends.
+    private static TreeMethod MakeFrameGuard(TreeMethod method) => new(
+        [],
+        method.ReturnType,
+        ToGuardName(method.Name),
+        method.Parameters,
+        [],
+        [],
+        [
+            new TreeStatement.Comment($"{method.Name} called while no frame is taken: every frame taken beneath it is let go of however the call ends."),
+            new TreeStatement.TryFinally(
+                method.ForwardTo(ToCoreName(method.Name), isLast: true),
+                [new TreeStatement.Evaluate(new TreeExpression.Call(FrameArena + ".Clear", []))]),
         ])
     {
         IsPublic = false,

@@ -71,7 +71,7 @@ internal sealed record TreeMethod(
     /// <param name="isLast">Whether nothing follows the call in this method.</param>
     public List<TreeStatement> ForwardTo(string name, bool isLast = false)
     {
-        var call = new TreeExpression.Call(name, [.. Parameters.Select(ToArgument)]);
+        var call = MakeCallOf(name);
         if (ReturnType != "void")
         {
             return [new TreeStatement.Return(call)];
@@ -79,6 +79,11 @@ internal sealed record TreeMethod(
 
         return isLast ? [new TreeStatement.Evaluate(call)] : [new TreeStatement.Evaluate(call), new TreeStatement.Return(null)];
     }
+
+    /// <summary>Makes a call of another method with this one's parameters, passed on as they came.</summary>
+    /// <param name="name">The method called.</param>
+    /// <returns>The call.</returns>
+    public TreeExpression.Call MakeCallOf(string name) => new(name, [.. Parameters.Select(ToArgument)]);
 
     // What passes a parameter on: its name, after the word that says how it
     // is passed where there is one.

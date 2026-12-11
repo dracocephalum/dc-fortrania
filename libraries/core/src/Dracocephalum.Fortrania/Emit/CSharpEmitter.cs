@@ -200,6 +200,12 @@ internal sealed class CSharpEmitter
             file.Line(string.Create(
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"{LocalBuffersPass.RegionField} = context.StaticLayoutArena.Register(\"{region.Project}\", {region.OwnBytes}, {region.ReachBytes}, [{refersTo}], LocalBufferPlacement.Balanced, hasLargeBuffers: {(region.HasLargeBuffers ? "true" : "false")});"));
+            if (region.Frames.Count > 0)
+            {
+                // What its calls that take a frame need, for the context to
+                // work out what its arena of frames keeps ready.
+                file.Line($"context.DynamicLayoutArena.Declare([{string.Join(", ", region.Frames.Select(bytes => bytes.ToString(System.Globalization.CultureInfo.InvariantCulture)))}]);");
+            }
         }
 
         // A common block is declared when the library is made and has no

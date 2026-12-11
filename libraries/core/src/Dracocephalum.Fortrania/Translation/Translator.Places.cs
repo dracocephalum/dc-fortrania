@@ -66,11 +66,24 @@ public static partial class Translator
         }
 
         // Whether a procedure of a project has a buffer too large for the
-        // stack and a place for it, so that the project's region is used
-        // whatever its context chooses.
+        // stack, so that the project's region is used whatever its context
+        // chooses: for the place of such a buffer, or, where its procedure
+        // has no place, to say whether a copy of the arena is open and
+        // whether the context chose the stack for everything.
         private bool HasLargeBuffers(Project project) => _sources
             .Where(source => source.Project == project)
-            .Any(source => source.Methods.Any(method => method.Value.Method.LargeBytes > 0 && _places.ContainsKey((source, method.Key))));
+            .Any(source => source.Methods.Any(method => method.Value.Method.LargeBytes > 0));
+
+        // The frame of each procedure of a library that takes one: those
+        // that have no place and a buffer too large for the stack, in the
+        // order of their names.
+        private List<long> GetFrames(Source source) =>
+        [
+            .. source.Methods
+                .Where(method => method.Value.Method.LargeBytes > 0 && !_places.ContainsKey((source, method.Key)))
+                .OrderBy(method => method.Key, StringComparer.Ordinal)
+                .Select(method => LocalBuffersPass.PieceBytes(method.Value.Method.LargeBytes)),
+        ];
 
         // A procedure starts where the buffers of its deepest caller in its
         // own project end. FORTRAN 77 has no recursion, so the calls form a
@@ -188,8 +201,8 @@ public static partial class Translator
                 return
                 [
                     $"{procedure.Name} lies on a chain of calls that comes back to itself, {string.Join(" → ", cycle)},",
-                    "so its buffers are on the stack whatever the context chooses and however large",
-                    "they are: a place in the arena could not serve two calls of it running at once.",
+                    "so it has no place in the arena, which could not serve two calls of it running at once:",
+                    "its buffers are on the stack, and those too large for it are a frame each call takes.",
                 ];
             }
 
@@ -200,7 +213,8 @@ public static partial class Translator
                     return
                     [
                         $"{procedure.Name} is called from a chain of calls that comes back to itself, {string.Join(" → ", around)},",
-                        "so its buffers are on the stack whatever the context chooses, as that chain's are.",
+                        "so it has no place in the arena, as that chain has none: its buffers are on the stack,",
+                        "and those too large for it are a frame each call takes.",
                     ];
                 }
             }
