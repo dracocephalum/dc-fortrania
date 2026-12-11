@@ -1076,7 +1076,7 @@ public sealed class TranslatorTests : IDisposable
     }
 
     [Fact]
-    public void Run_WhenAProcedureOnAChainThatComesBackToItselfHasALargeBuffer_ShouldTakeItFromTheStack()
+    public void Run_WhenAProcedureOnAChainThatComesBackToItselfHasALargeBuffer_ShouldTakeAFrameForItAtEachCall()
     {
         // Arrange: PING and PONG call each other by name, though never
         // when run, so neither has a place in the arena.
@@ -1119,12 +1119,19 @@ public sealed class TranslatorTests : IDisposable
 
         // Assert
         result.Succeeded.ShouldBeTrue();
-        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 0, 0)]);
-        result.StackUse.Single(use => use.Procedure == "PING").OwnBytes.ShouldBe(8000);
+
+        // The project has a region for what it says of the context, and
+        // nothing of it is laid out; the buffer is no part of the stack.
+        result.LocalBufferRegions.ShouldBe([new LocalBufferRegion("Example.Toolkit", 0, 0) { HasLargeBuffers = true }]);
+        result.StackUse.Single(use => use.Procedure == "PING").OwnBytes.ShouldBe(0);
         var ping = Text("out/Example.Toolkit/Generated/Core/PING.g.cs");
-        ping.ShouldContain("double* a = stackalloc double[1000];");
-        ping.ShouldContain("however large");
+        ping.ShouldContain("_large = _context.DynamicLayoutArena.Take(8000);");
+        ping.ShouldContain("byte* _largeOnStack = stackalloc byte[8000];");
+        ping.ShouldContain("double* a = (double*)_large;");
+        ping.ShouldContain("a frame each call takes");
+        ping.ShouldContain("_context.DynamicLayoutArena.Release(_mark);");
         ping.ShouldNotContain("_stateMemory");
+        Text("out/Example.Toolkit/Generated/Core/Core.g.cs").ShouldContain("context.DynamicLayoutArena.Declare([8000]);");
 
         var compiled = TranslatedProgram.FromSources(
             Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));

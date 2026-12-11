@@ -116,14 +116,10 @@ public static partial class Translator
         }
 
         // What a procedure takes from the stack where its context keeps
-        // local buffers there: all but what is too large for it, which
-        // lies in the arena, and that too in a procedure that has no place
-        // in the arena.
-        private long GetStackBytes(Source source, string name)
-        {
-            var method = source.Methods[name].Method;
-            return method.StackBytes + (_places.ContainsKey((source, name)) ? 0 : method.LargeBytes);
-        }
+        // local buffers there: all but what is too large for it, which is
+        // in an arena, at the procedure's place or in a frame, unless the
+        // context chose the stack for all.
+        private static long GetStackBytes(Source source, string name) => source.Methods[name].Method.StackBytes;
 
         // How deep beneath a procedure one it was passed can be called: at
         // its own level where it calls one, and beneath a callee it passes

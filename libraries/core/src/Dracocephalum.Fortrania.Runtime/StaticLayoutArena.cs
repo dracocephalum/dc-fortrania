@@ -61,7 +61,13 @@ sealed unsafe class StaticLayoutArena : IDisposable
     private const int Alignment = 64;
 
     private readonly FortranHeapContext _heap;
+    private readonly DynamicLayoutArena _frames;
     private readonly LocalBufferPlacement _chosen;
+
+    // Where the arena of frames stood as each copy was opened, by the
+    // depth of the copy, which closing the copy sets it back to: so a call
+    // that ends by a throw lets go of the frames taken beneath it.
+    private readonly List<FrameMark> _marks = [];
     private readonly int _depthLimit;
     private readonly List<StaticLayoutRegion> _regions = [];
 
@@ -87,9 +93,10 @@ sealed unsafe class StaticLayoutArena : IDisposable
     private int _depth;
     private bool _isDisposed;
 
-    internal StaticLayoutArena(FortranHeapContext heap, LocalBufferPlacement chosen, int callbackDepth)
+    internal StaticLayoutArena(FortranHeapContext heap, DynamicLayoutArena frames, LocalBufferPlacement chosen, int callbackDepth)
     {
         _heap = heap;
+        _frames = frames;
         _chosen = chosen;
 
         // The outermost call opens a copy, and each call through a procedure
@@ -225,6 +232,7 @@ sealed unsafe class StaticLayoutArena : IDisposable
         // Made before anything changes, so that a failure leaves the arena
         // as it was.
         MakeCopy(_depth + 1);
+        _marks.Add(_frames.GetMark());
         _depth++;
         Point();
     }
@@ -251,6 +259,11 @@ sealed unsafe class StaticLayoutArena : IDisposable
 
         _depth--;
         Point();
+
+        // The frames taken while the copy was open are let go of with it,
+        // whether the calls that took them returned or a throw ended them.
+        _frames.Release(_marks[_depth]);
+        _marks.RemoveAt(_depth);
     }
 
     /// <summary>

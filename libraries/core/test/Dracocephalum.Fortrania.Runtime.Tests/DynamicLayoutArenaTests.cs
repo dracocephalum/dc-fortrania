@@ -222,6 +222,68 @@ public unsafe class DynamicLayoutArenaTests
         arena.HeldWhenEmptyBytes.ShouldBe(524_288);
     }
 
+    [Theory]
+    [InlineData(new long[] { 512, 1024, 1024, 4096, 5120, 7168, 20_000_000 }, DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(new long[] { 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 30_000, 900_000 }, 131_072)]
+    [InlineData(new long[] { 8000 }, DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(new long[] { 400_000, 320_000, 240_000 }, DynamicLayoutArena.LargestChunkBytes)]
+    [InlineData(new long[] { 20_000_000 }, DynamicLayoutArena.SmallestChunkBytes)]
+    [InlineData(new long[0], DynamicLayoutArena.SmallestChunkBytes)]
+    public void Declare_WhenALibrarySaysTheFramesItsProceduresTake_ShouldKeepRoomForMostOfThemAFewCallsDeep(long[] frames, int expected)
+    {
+        // Arrange
+        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
+
+        // Act
+        context.DynamicLayoutArena.Declare(frames);
+
+        // Assert: one procedure that asks for 20 MB among six that ask
+        // for a few kilobytes decides nothing.
+        context.DynamicLayoutArena.HeldWhenEmptyBytes.ShouldBe(expected);
+        context.DynamicLayoutArena.HeldBytes.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Declare_WhenASecondLibraryJoins_ShouldWorkOutWhatIsKeptFromTheFramesOfBoth()
+    {
+        // Arrange
+        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
+        var arena = context.DynamicLayoutArena;
+
+        // Act
+        arena.Declare([1000, 2000, 3000]);
+        var first = arena.HeldWhenEmptyBytes;
+        arena.Declare([200_000, 200_000, 200_000, 200_000, 200_000, 200_000]);
+
+        // Assert
+        first.ShouldBe(DynamicLayoutArena.SmallestChunkBytes);
+        arena.HeldWhenEmptyBytes.ShouldBe(DynamicLayoutArena.LargestChunkBytes);
+    }
+
+    [Fact]
+    public void Pop_WhenACopyOfTheOtherArenaIsClosed_ShouldLetGoOfTheFramesTakenWhileItWasOpen()
+    {
+        // Arrange: a call through a procedure argument, which opens a
+        // copy, and frames taken beneath it by calls that a throw ended.
+        using var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, TestFortran.CreateIO());
+        var arena = context.DynamicLayoutArena;
+        arena.Take(1000);
+        var before = arena.GetMark();
+
+        // Act
+        context.StaticLayoutArena.Push();
+        arena.Take(2000);
+        arena.Take(300_000);
+        context.StaticLayoutArena.Pop();
+        var again = arena.Take(10);
+
+        // Assert: the frame of the call around it is left as it was.
+        arena.Release(before);
+        ((nint)again % 64).ShouldBe(0);
+        arena.IsEmpty.ShouldBeFalse();
+        arena.ChunkCount.ShouldBeLessThanOrEqualTo(2);
+    }
+
     [Fact]
     public void Clear_WhenFramesWereLeftByACallThatThrew_ShouldLetGoOfAllOfThem()
     {
