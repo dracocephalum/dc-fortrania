@@ -26,10 +26,11 @@ writes runs on
 
 ## What it does not do yet
 
-It translates the FORTRAN 77 that the sources it was written for use.
-`GO TO` and statement labels, `COMMON` and `COMPLEX` are among what it
-does not translate yet, and it refuses a program unit that uses any of
-them, naming the construct and the line.
+It translates fixed-form FORTRAN 77, and a few forms of Fortran 90 that
+its libraries came to use. Free-form source, modules, the arrays of
+Fortran 90 and recursion are among what it does not translate, and a few
+small forms of FORTRAN 77 itself; it refuses a program unit that uses
+any of them, naming the construct and the line.
 
 ## What it writes
 

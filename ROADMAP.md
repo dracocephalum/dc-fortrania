@@ -42,11 +42,12 @@ changes is changed here first, and `PENDING.md` follows.
 
 ## All of FORTRAN 77
 
-Fortrania translates the FORTRAN 77 that its reference sources use, and
-reports the rest as unsupported. This stage makes it a translator for the
-language, which is what the libraries written in it need: most of the
-numerical libraries of that time lean on the first two items below, which
-the reference sources happen never to use.
+Fortrania began as a translator of the FORTRAN 77 that its reference
+sources use. This stage makes it a translator for the language, which is
+what the libraries written in it need: most of the numerical libraries
+of that time lean on jumps and common blocks, which the reference
+sources happen never to use. Much of it is built, and each line below
+says of itself whether it is.
 
 - **Jumps are built**: `GO TO` in its three forms, the arithmetic `IF`,
   `ASSIGN`, `ERR=` and `END=`, alternate returns, statement labels and a
@@ -55,15 +56,14 @@ the reference sources happen never to use.
   source counted has either: a jump into a block, and a jump from one
   entry point's statements into another's. `DESIGN.md`, *A jump is
   written as a jump, and a label as a label*, and `PENDING.md`, *Jumps:
-  what FORTRAN 77 allows is what the target language allows*.
+  what is left*.
 - **Common blocks across projects.** `COMMON` and `BLOCK DATA` are built
   for the libraries of one project: `DESIGN.md`, *A common block is
   storage of the context, declared by each library and taken on its
   first use*. `PENDING.md`, *Common blocks: what is left*, has the rest.
 - **`COMPLEX`, measured on Linux and FreeBSD.** On Windows it is the
   reference compiler's to the bit, near the largest and the smallest
-  numbers too. `PENDING.md`, *`COMPLEX`: two reals side by side, and
-  the reference compiler's arithmetic*.
+  numbers too. `PENDING.md`, *`COMPLEX`: what is left*.
 - **Input and output is built**, statements and formats, and what a
   format writes and reads is set against the reference compiler by
   cases that are made: `DESIGN.md`, *Formats are set against the
@@ -78,23 +78,22 @@ the reference sources happen never to use.
 - **The functions compilers add to the language's own**, surveyed and
   ported in one round, and with them the sizes of integer and logical
   the platform has a type for. After what the libraries need.
-- **Conformance tests against a reference compiler**, so that the
-  language is covered by tests of its own and not by one library's.
-  The validation suite of the language's own time, 192 programs, was
-  translated and run by hand, and prints what the reference compiler's
-  builds print; it is to be a tool that runs it again.
+- **The language is covered by tests of its own**, and not by one
+  library's: the validation suite of the language's own time, 192
+  programs, is kept with a tool that runs it, and prints what the
+  reference compiler's builds print. `DESIGN.md`, *The validation suite
+  of the language prints what the reference compiler's builds print*.
 
 **Where the libraries stand**, each counted through both stages of a
-translation on 2026-12-11: five of the eight translate whole, and the
-other three want one thing each that is of this stage, or of the next.
-`PENDING.md`, *What the libraries still need, counted*, has the table.
+translation: seven of the eight translate whole, and the eighth wants
+what is of the next language. `PENDING.md`, *What the libraries still
+need, counted*, has the table.
 
 It needs: nothing of the stages here, and the first release waits for
-it. `PENDING.md`, *FORTRAN 77 that Fortrania does not handle yet*, *Jumps:
-what FORTRAN 77 allows is what the target language allows*,
-*Storage of two gigabytes or more in a program unit*, *Conformance tests
-against a reference compiler* and *A tree between the analysis and the
-writers*.
+it. `PENDING.md`, *FORTRAN 77 that Fortrania does not handle yet*,
+*Jumps: what is left*, *Storage of two gigabytes or more in a program
+unit*, *Conformance against a reference compiler: what is left* and *A
+tree between the analysis and the writers*.
 
 ## A first release
 
@@ -132,7 +131,9 @@ translation:
 - **A `DO` loop runs at least once**, where FORTRAN 77's may run not at
   all.
 - **Text is kept in numbers**, by Hollerith constants in `DATA` and in
-  calls, since the language has no `CHARACTER` type.
+  calls, since the language has no `CHARACTER` type. Built already:
+  `DESIGN.md`, *A Hollerith constant is a character constant that a
+  number may take*.
 - **The extensions of the compilers of the time** that a program at hand
   turns out to need, each added when one does.
 
@@ -218,7 +219,8 @@ it needs.
   native memory comes from one heap* and *A context's environment
   variables*.
 - **Input and output a host shares between contexts and chooses stores
-  for.** `PENDING.md`, *Input and output as a whole: what is decided*.
+  for.** `PENDING.md`, *What a `FortranIO` and its providers do not do
+  yet*.
 - **A pool of contexts** for a host that serves many callers.
   `PENDING.md`, *One caller at a time, and a pool of contexts*.
 - **The runtime handed out as source.** `PENDING.md`, *The runtime can
