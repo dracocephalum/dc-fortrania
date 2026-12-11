@@ -49,6 +49,7 @@ internal sealed class ExpressionTyper
         Expression.Unary unary => ResolveUnaryType(unary, at),
         Expression.Binary binary => ResolveBinaryType(binary, at),
         Expression.Parenthesized parenthesized => ResolveType(parenthesized.Inner, at),
+        Expression.Range => throw at.Error("A section of an array stands where it is not handled yet."),
         _ => throw new ArgumentOutOfRangeException(nameof(expression)),
     };
 

@@ -52,6 +52,18 @@ internal abstract record Expression
     /// <param name="Last">The position of the last character, or <see langword="null"/> when omitted.</param>
     public sealed record Substring(Expression Target, Expression? First, Expression? Last) : Expression;
 
+    /// <summary>
+    /// A run of subscripts in place of one, <c>2:N</c> or <c>:</c> or
+    /// <c>1:N:2</c>, which makes of an array a section of it. It stands
+    /// only among the arguments of a <see cref="Reference"/>, and only
+    /// until the statements over arrays are written as loops: nothing
+    /// after that meets one.
+    /// </summary>
+    /// <param name="First">The first subscript, or <see langword="null"/> when omitted: the lower bound.</param>
+    /// <param name="Last">The last subscript, or <see langword="null"/> when omitted: the upper bound.</param>
+    /// <param name="Step">How far one subscript is from the next, or <see langword="null"/> when omitted: one.</param>
+    public sealed record Range(Expression? First, Expression? Last, Expression? Step) : Expression;
+
     /// <summary>An operator applied to one operand.</summary>
     /// <param name="Operator">The operator.</param>
     /// <param name="Operand">Its operand.</param>

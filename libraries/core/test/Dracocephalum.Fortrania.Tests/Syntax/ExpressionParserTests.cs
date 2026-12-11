@@ -87,6 +87,13 @@ public class ExpressionParserTests
     [InlineData("NAMES(I)(2:LEN)", "NAMES[I]<2:LEN>")]
     [InlineData("NAMES(I)(:RTRIM(S))", "NAMES[I]<:RTRIM[S]>")]
     [InlineData("A(I) * B(J)(1:1)", "(Multiply A[I] B[J]<1:1>)")]
+    [InlineData("Z(1:N, K)", "Z[1:N, K]")]
+    [InlineData("Z(I, :)", "Z[I, :]")]
+    [InlineData("Z(:, J+1:)", "Z[:, (Add J 1):]")]
+    [InlineData("Z(1:N*2, K+1:NS)", "Z[1:(Multiply N 2), (Add K 1):NS]")]
+    [InlineData("V(1:N:2)", "V[1:N:2]")]
+    [InlineData("V(::2)", "V[::2]")]
+    [InlineData("V(N:1:-1)", "V[N:1:(Minus 1)]")]
     public void Parse_WhenNameHasParentheses_ShouldReturnReferenceOrSubstring(string text, string expected)
     {
         // Act

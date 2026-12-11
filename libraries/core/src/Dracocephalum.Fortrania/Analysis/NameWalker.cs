@@ -48,6 +48,7 @@ internal static class NameWalker
         Expression.Name name => [name.Identifier],
         Expression.Reference reference => NamesIn(reference.Arguments).Prepend(reference.Identifier),
         Expression.Substring substring => NamesIn([substring.Target, substring.First, substring.Last]),
+        Expression.Range range => NamesIn([range.First, range.Last, range.Step]),
         Expression.Unary unary => NamesIn(unary.Operand),
         Expression.Binary binary => NamesIn(binary.Left).Concat(NamesIn(binary.Right)),
         Expression.Parenthesized parenthesized => NamesIn(parenthesized.Inner),

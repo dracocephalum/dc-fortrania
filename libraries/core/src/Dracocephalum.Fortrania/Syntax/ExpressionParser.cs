@@ -215,26 +215,12 @@ internal static class ExpressionParser
             }
 
             Position++;
-            if (TryParseSubstringRange(null, out var first, out var last))
-            {
-                return new Expression.Substring(new Expression.Name(identifier), first, last);
-            }
-
             var arguments = new List<Expression>();
             if (Current != TokenKind.RightParenthesis)
             {
                 while (true)
                 {
-                    var argument = ParseExpression(0);
-
-                    // A colon after the first item means the list was a
-                    // substring range all along.
-                    if (arguments.Count == 0 && TryParseSubstringRange(argument, out first, out last))
-                    {
-                        return new Expression.Substring(new Expression.Name(identifier), first, last);
-                    }
-
-                    arguments.Add(argument);
+                    arguments.Add(ParseArgumentOrRange());
                     if (Current != TokenKind.Comma)
                     {
                         break;
@@ -245,6 +231,17 @@ internal static class ExpressionParser
             }
 
             Expect(TokenKind.RightParenthesis, "A closing parenthesis or a comma is expected.");
+
+            // One range by itself is written the same for a substring of
+            // a character variable and for a section of an array of one
+            // dimension, and only what the name stands for tells them
+            // apart. It is kept as a substring, as FORTRAN 77 has it, and
+            // read as a section where the name is an array's.
+            if (arguments is [Expression.Range { Step: null } only])
+            {
+                return new Expression.Substring(new Expression.Name(identifier), only.First, only.Last);
+            }
+
             var reference = new Expression.Reference(identifier, arguments);
 
             if (Current != TokenKind.LeftParenthesis)
@@ -254,12 +251,35 @@ internal static class ExpressionParser
 
             Position++;
             var start = Current == TokenKind.Colon ? null : ParseExpression(0);
-            if (!TryParseSubstringRange(start, out first, out last))
+            if (!TryParseSubstringRange(start, out var first, out var last))
             {
                 throw Fail("A substring range is expected after an array element.");
             }
 
             return new Expression.Substring(reference, first, last);
+        }
+
+        // One item of a list in parentheses after a name: an expression,
+        // or a range of subscripts, whose first, last and step may each be
+        // left out.
+        private Expression ParseArgumentOrRange()
+        {
+            var first = Current == TokenKind.Colon ? null : ParseExpression(0);
+            if (Current != TokenKind.Colon)
+            {
+                return first ?? throw Fail("An expression is expected.");
+            }
+
+            Position++;
+            var last = Current is TokenKind.Colon or TokenKind.Comma or TokenKind.RightParenthesis ? null : ParseExpression(0);
+            Expression? step = null;
+            if (Current == TokenKind.Colon)
+            {
+                Position++;
+                step = ParseExpression(0);
+            }
+
+            return new Expression.Range(first, last, step);
         }
 
         // Called just inside an opening parenthesis, or after the first
