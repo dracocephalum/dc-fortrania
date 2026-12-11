@@ -20,21 +20,24 @@ where the code leans on it. Why something is as it is belongs in
 | Reference sources | The FORTRAN 77 sources of the SPICE toolkit that are translated. They are never committed. |
 | SPICE Toolkit | NASA's library for the geometry of space missions, named for what its kernels hold: spacecraft, planets, instruments, orientation and events. "NASA's SPICE Toolkit" in prose; the legal origin, Caltech under a contract with NASA, only where a licence is stated. |
 | NAIF | NASA's Navigation and Ancillary Information Facility, the group at JPL that maintains and publishes the toolkit: the subject wherever its rules, its server or its support are meant. Never "the owner". |
-| Main library | The library of the reference sources that everything else of them is built on; its routines are what a user of the toolkit calls. |
+| Main library | The library of the reference sources that everything else of them is built on; its routines are what a user of those sources calls. |
+| Validation suite | The 192 programs by which the United States' standards institute tested a compiler of FORTRAN 77, kept with the tool that runs them against the reference compiler. |
+| Second compiler | Another FORTRAN compiler, asked where the reference compiler's behaviour looks like an accident of its own: what two compilers do, a program may count on. |
+| Hollerith constant | A count, an `H` and so many characters, `4HABCD`: text as FORTRAN had it before it had a character type, kept in numbers. |
 | Reference compiler | The FORTRAN compiler whose behaviour the translation follows wherever the language leaves a choice. It settles questions by experiment. |
 
 ## The translation
 
 | Word | Meaning |
 |---|---|
-| Translator | The library that reads FORTRAN and writes C#: source form, lexer, parser, analysis and emitter. |
+| Translator | The library that reads FORTRAN and writes C#: source form, lexer, parser, analysis, emitter, passes and writer. |
 | Emitter | The stage of the translator that decides how each program unit is done and makes its program tree. |
 | Stack use | What a call of a procedure can take from the stack: its own method's `stackalloc` bytes and those of the deepest chain of calls beneath it, the just-in-time compiler's frames left out. |
 | Local buffers | What one call of a unit's procedure needs only while it runs: the unit's local arrays and character variables that it does not keep, sets that share storage, and the places where values are made. A setting of the context's places them, `LocalBufferPlacement`. Local scalars are not among them, and are ordinary locals. As against saved state and context state. |
 | Saved state | What one program unit keeps between calls, its kept variables, in a state block of its own for each library. No other unit sees it. As against local buffers and context state. |
 | Implicit open | The connecting of a unit by the first statement that reads or writes it, where no `OPEN` did: as an `OPEN` would, to a file the context names from a template, `fort.{unit}`. Off unless the context is given the template. |
-| Preconnected | Of a unit: connected before the program starts, with no `OPEN`, which is the language's word. Units 5, 6 and 0 are, the keyboard and the screen. As against a unit opened implicitly, at its first use. |
-| Context state | What a context holds for all its libraries, which is what FORTRAN has the units of a program share: files and their units, the screen and keyboard, and the common blocks. As against saved state, which is one unit's. |
+| Preconnected | Of a unit: connected before the program starts, with no `OPEN`, which is the language's word. The standard units are. As against a unit opened implicitly, at its first use. |
+| Context state | What a context holds for all its libraries, which is what FORTRAN has the units of a program share: its units, the screen and keyboard, and the common blocks. As against saved state, which is one unit's. |
 | Common block | Storage the units of a program share by the block's name, each laying it out with its own variables: FORTRAN's `COMMON`. Here a piece of context state, an object of the context that every library naming the block holds, with storage taken on its first use. |
 | Shared memory | What a context holds that is shared by name: its common blocks, and in time what a coarray is. The context's `SharedMemory` says which block a name stands for to a library. As against saved state, which no other unit sees. |
 | Arena | Memory a context holds for local buffers, each at a place laid out at translation, as against the stack. A setting of the context's says which of the two holds what. |
@@ -58,11 +61,12 @@ where the code leans on it. Why something is as it is belongs in
 
 | Word | Meaning |
 |---|---|
-| Context | One running FORTRAN program: its units and files, its screen and keyboard, the memory its libraries keep variables in, and one instance of each of its libraries, made when first asked for. It serves one caller at a time. Two contexts share nothing. |
+| Context | One running FORTRAN program: its units and files, its screen and keyboard, the memory its libraries keep variables in, and one instance of each of its libraries, made when first asked for. It serves one caller at a time. Two contexts share nothing but what their host gives both, a `FortranIO` and its files say. |
+| Heap | Where a context's memory comes from, a block at a time: native memory unless a host gives another. A context's own part of it is its `FortranHeapContext`. |
 | Handle | A number that stands for a context where an object cannot be passed, in code that is not .NET above all. |
 | Library | A translated class, and an instance of it: one FORTRAN library as one context has it. It computes, and is handed everything else by its context. |
 | State block | The run of bytes in a context's memory where one program unit's kept variables lie. |
-| Unit | A number by which a FORTRAN program refers to an open file. Units belong to the context, so every library of a program sees the same file under the same number. |
+| Unit | A number by which a FORTRAN program refers to an open file. Units belong to the context, so every library of a program sees the same file under the same number. Not a program unit, which is the other thing FORTRAN calls a unit and is written in full where the two could be taken for each other. |
 | Standard units | Units 6, 0 and 5: the screen, the error output and the keyboard, until a file is opened on them. |
 | Record | What one input or output statement transfers: a line of text, or a run of bytes of fixed length. |
 | Direct access | Reading and writing records by their number, in any order. |
@@ -70,6 +74,8 @@ where the code leans on it. Why something is as it is belongs in
 | Formatted | Transfer as text, by a format or list-directed. Unformatted transfer copies a value's bytes as they are. |
 | Format | A character value that says how the items of a statement are laid out in records. |
 | List-directed | Formatted transfer with no format, where each item's type says how it is written or read. |
-| File provider | What decides what a file name stands for: a path on disk, a stream or bytes registered under the name, or anything else that holds bytes. |
-| Test family | One routine of the toolkit's test program, named `F_` and what it tests, holding the test cases of one routine or a few. The program runs 400 of them. |
+| File provider | A source of bytes for a name: a disk, memory, streams a host mounts, the console. It says whether a file is there, opens it and deletes it, and decides nothing of how the file is treated. |
+| `FortranIO` | What a host sets up once for input and output and may give to several contexts: the providers by name, and the rules. A context's own part, its units and the statement that is open, is its `FortranIOContext`. |
+| Rule | Of a `FortranIO`: a condition on a file's name or on who asks, the provider the file is from, and how it is treated: held in memory as a snapshot or mapped, kept from changes, kept after it is closed. |
+| Test family | One routine of the reference sources' test program, named `F_` and what it tests, holding the test cases of one routine or a few. The program runs 400 of them. |
 | Status | The number an input or output statement gives: zero for success, negative at the end of a file, positive for a failure. `IOSTAT` receives it. |

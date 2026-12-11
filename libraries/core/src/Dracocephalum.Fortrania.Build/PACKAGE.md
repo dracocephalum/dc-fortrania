@@ -39,10 +39,11 @@ addresses, as FORTRAN does, which is why the project allows unsafe code.
 
 ## What it does not do yet
 
-It translates the FORTRAN 77 that the sources it was written for use.
-`GO TO` and statement labels, `COMMON` and `COMPLEX` are among what it
-does not translate yet; a program unit that uses any of them fails the
-build with the construct and the line. A warning is shown by the build
+It translates fixed-form FORTRAN 77, and a few forms of Fortran 90 that
+its libraries came to use. Free-form source, modules, the arrays of
+Fortran 90 and recursion are among what it does not translate, and a few
+small forms of FORTRAN 77 itself; a program unit that uses any of them
+fails the build with the construct and the line. A warning is shown by the build
 that translates and by every later one, from the file that run wrote of
 it, until what it is about is mended.
 

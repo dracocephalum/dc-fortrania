@@ -23,7 +23,10 @@ system. Left to do:
   is. Its length is then its bytes and not its characters, where the
   reference compiler counts whatever the encoding of its source file
   makes of it; that is a variance, to be written down when this is
-  built.
+  built. A Hollerith constant is the same, and one cut to the size of a
+  number may then be cut inside a character: it would be cut by bytes,
+  the warning would say so, and the comment beside it would give the
+  bytes that are left.
 - **Text the runtime stores to a field is cut where the field ends**, the
   command line and what else a context supplies from .NET strings:
   inside a character of several bytes as readily as between two. It is
@@ -509,33 +512,15 @@ one a file that gives none gets. Left to do:
 
 A run's errors and warnings are lines of text today, each a file, a line
 and what is wrong, in the form compilers use, so that a build shows them
-against the FORTRAN source. Two things are to be built with the text as
-it is, and a third follows when it has been designed with care; none
-waits for another.
+against the FORTRAN source. What is left is the codes.
 
-**A run writes what it reported to a file**, in SARIF, the format the
-tools around a build read: the C# compiler writes it, an editor shows it,
-and a host of repositories shows its results on the lines of a pull
-request. The command takes where to write it, `--diagnostics`, as it takes
-where the inventory goes. Each result has its level, the source file and
-line, and the text. Built: `DESIGN.md`, *The command is `fortrania`, and
-its first word what to do*.
-
-**The build package says them again where it does not translate.** A
-project is translated only where something it was made from changed, and
-on every other build nothing runs to report anything, so a warning is
-seen once and then not again. The package has the command say the file
-of the last run again, as warnings of the build. Built: `DESIGN.md`, *A
-build that does not translate says the last run's warnings again*.
-
-**What a run finds beyond messages is in the file too:** the arguments a
-call passes as one storage, the arguments passed as another type than
-the procedure declares, and the variables that lie off their alignment,
-which only the translator's caller can ask for today. Each is a result
-of its own kind there, a note where it is no warning. How much stack
-each procedure can take is a table and not a finding, and goes to a file
-of its own if it is wanted. Built, each under a rule named for what it
-is, which a code takes the place of when the codes below are designed.
+**Built**: a run writes what it reported to a file, in SARIF, with what
+it found beyond messages, each under a rule named for what it is; and
+the build package says the last run's warnings again where it does not
+translate. `DESIGN.md`, *The command is `fortrania`, and its first word
+what to do* and *A build that does not translate says the last run's
+warnings again*. A code takes the place of a rule's name when the codes
+below are designed.
 
 **Each kind of message is to have a code, errors and warnings alike.**
 Not before the set has been designed as a whole: a code is a promise,
@@ -565,8 +550,8 @@ which holds a result without a code as readily as with one.
   statement hands back stays the reference compiler's, as `DESIGN.md`
   has it.
 
-The file and the build package's part belong to `ROADMAP.md`, *A first
-release*. The codes come when their design is done, before or after it.
+The codes come when their design is done, before the first release or
+after it.
 
 ## Translating as a step of the build
 
@@ -587,9 +572,6 @@ the package. Left to do:
 - **An editor's build of a project's design** runs no translation, and a
   translation that lies outside the project's folder is not seen by the
   editor until a build has written its inventory.
-- **Sources can be fetched**, as `DESIGN.md` describes under *A variable
-  can say where to download the folder it names*, the archive format of
-  the toolkit's own packages, `.tar.Z`, among them.
 - **FORTRAN files as items of a project, beside its C#.** A project
   translates what a settings file names, and the translation is a
   library of its own that the project holds. Wanted beside it: a file
@@ -608,55 +590,14 @@ the package. Left to do:
 
 ## Input and output still to build
 
-`DESIGN.md` has what exists, and it is all the main library of the
-reference sources uses: 256 statements in 69 program units. Left for the
-rest of the reference sources and for other programs:
+`DESIGN.md` has what exists, which is the input and output of FORTRAN
+77. Left:
 
-- `END=` and `ERR=`, which are jumps and come with them: *Jumps: what
-  FORTRAN 77 allows is what the target language allows*.
 - A unit given otherwise than by an integer, and an `INQUIRE` that names
   both a file and a unit.
 - In formats: `G0` and the other descriptors of later Fortran, among
   them those for the rounding and for a decimal comma. The runtime
   gives a format error for each.
-- **The cases set against three**: the reference compiler, the second
-  compiler and the runtime, side by side for every case, and far more
-  cases, numbers next to every limit among them. Where the two
-  compilers differ a third opinion is in the source of another
-  compiler's runtime, which is read and not run. What two of three
-  agree on, against the reference compiler, is a candidate for the
-  default, with the reference compiler's behaviour as a setting.
-- **A number written as its value asks, where the reference compiler's
-  library does not.** `G` at one of its limits and `EN` within a bit of
-  a power of ten are written as that library writes them, which is not
-  always the number rounded: `DESIGN.md` has both. It was measured on
-  2026-12-10 over 27,931 cases, numbers on each limit and two bits to
-  either side, against the rule of the standard followed in exact
-  arithmetic on the number's exact value:
-  - **The runtime writes what the reference compiler writes in every
-    case.**
-  - **`EN`, 13,144 cases**: the reference compiler departs from the
-    rule in 30 that are no tie, and the second compiler in none.
-  - **`G`, 14,787 cases**: the reference compiler departs in 68 that
-    are no tie, each a number within a bit of a limit. The second
-    compiler departs in 430, and not by accident: it takes the limits
-    of FORTRAN 77, which have no half unit of the last digit taken off
-    them, so a number that rounds up to the next power of ten is
-    written with a digit more, `100.` where the later rule has
-    `.10E+03`.
-  - **A third compiler's library**, read and not run, rounds the exact
-    value to the digits and takes the form from where the point then
-    falls, for `G` and for `EN`: the rule itself, which is also what
-    this runtime did for each before it was set against the cases.
-  - **At a tie**, 168 cases, the second compiler rounds some away from
-    zero where the rule as followed here rounds to the even digit.
-
-  So the rule in exact arithmetic is what two of the three other than
-  the reference compiler do for `EN`, and one for `G`, and it is what
-  the runtime does now: the count above is of the runtime as it was,
-  following the reference compiler. Following the rule it writes what
-  the rule gives in every one of the cases, the ties among them, and
-  differs from the reference compiler in 101.
 - **The reference compiler's `G` and `EN` as a setting.** What that
   compiler writes for a number within a bit of a limit was built and
   then taken out: the limits of `G` worked out in the number's own
@@ -673,14 +614,12 @@ rest of the reference sources and for other programs:
   here**: a `WRITE` after it with no `BACKSPACE` or `REWIND` between,
   which writes on from the end, and a second `ENDFILE` on a unit that
   is after its end, which does nothing.
-- **More of the formats checked by cases that are made**, as `DESIGN.md`,
-  *Formats are set against the reference compiler by cases that are
-  made*, has it for `G`, `ES` and a scale factor with `F`. To come: the
-  program that makes a file of cases from its lists, which is kept
-  outside the repository so far, as a tool here; cases that read; and
-  lists for the letters built before there were any, `I`, `F`, `E`, `D`,
-  `L` and `A`, fields too narrow and formats that are wrong among them.
-  Each new edit descriptor comes with its lists.
+- **More of the formats checked by cases that are made**: lists for the
+  letters built before there were any, `I`, `F`, `E`, `D`, `L` and `A`,
+  fields too narrow and formats that are wrong among them, and each new
+  edit descriptor with its lists. The tool that makes them, and a third
+  compiler beside the two: *Conformance against a reference compiler:
+  what is left*.
 
 **The screen and keyboard are files**, built, `DESIGN.md`, *The screen and
 the keyboard are units 6, 0 and 5 until a file is opened on them, and are
@@ -713,17 +652,6 @@ messages above all. Three things about files are decided and not built:
 - A stream a host mounts is not read or written by the host while it is
   mounted. Built: `DESIGN.md`, *A stream a host mounts is the host's
   too*.
-- What a disk file costs per record, read and written with one system call
-  each and no buffer, against a buffered or memory-mapped file, is for the
-  benchmark project. A first measurement, of the toolkit's tests that
-  handle many kernel files, found a record's read at some 15 µs and its
-  write at 20 µs, on a slowed machine, and both small beside what opening
-  files cost there, where a scanner looks at each file that was written
-  when it is next opened. A buffer has since been built as a provider's
-  setting and measured, `DESIGN.md`, *A disk file may be given a buffer,
-  and is given none unless asked*: a record read from disk costs several
-  microseconds and one from a buffer a quarter of one, which is what the
-  two ways of having a file in memory, built since, are for.
 
 **A file read from memory, as a snapshot or mapped**, is built:
 `DESIGN.md`, *A file on disk may be held in memory while it is read, as
@@ -797,456 +725,65 @@ nothing it does reaches the disk*. Left of it:
 moved*. Nothing of two gigabytes or more was written in a test, on a
 machine that may not have them.
 
-## One policy for a `FortranIO`, over providers that only give bytes
+## What a `FortranIO` and its providers do not do yet
 
-Decided in the main, and not built. It is the answer to how the runtime's
-objects come by one another as far as input and output goes, which
-`TODO.md` asks, and it takes apart what `DiskFileProvider` became.
+Built: one `FortranIO` that says how each file is treated, by rules,
+over providers that only give bytes. `DESIGN.md` has it, from *A file
+name goes to the provider a rule names, and a stream can be given a
+name* on. Left, each built when a host wants it:
 
-**How a file is treated is the shared `FortranIO`'s to say, and where its
-bytes come from is a provider's.** `DiskFileProvider` is two things
-today: a source of bytes, a path on a disk, and a policy, how a file is
-read, what may be done to it, how long it is kept, by which rules, with
-one copy for every unit and a table of what is kept. The policy has
-nothing of a disk in it. It was built there because the disk came first,
-and `OverlayFileProvider` and `MemoryFileProvider` each have a part of
-it again: three providers list, give out and let go of files they keep,
-by three sets of the same three methods, each with a heap of its own.
-What is shared between contexts is a `FortranIO`, so the policy is the
-`FortranIO`'s, one for all its files:
-
-| A `FortranIO` has | |
-|---|---|
-| providers, by name | each gives bytes for a name and no more |
-| rules, and what holds where none takes a file | a condition, and how the files it takes are treated |
-| the table of files | one entry for a file as it is treated, while a unit is connected to it or it is kept |
-| a heap | where the memory of every file held comes from |
-
-- **A provider is a source of bytes.** It says whether a file is there
-  and what makes it one file, opens it and deletes it. One a host writes
-  for an archive or a store elsewhere has snapshots, files changed in
-  memory alone, rules and one copy for every unit without writing any of
-  it.
-- **A file is one file across providers**, by the provider's name and
-  what the provider says makes it one, so that no two of them keep the
-  same file twice.
-- **A file treated in two ways is two entries.** Two rules may take the
-  same file, one as a snapshot and one mapped say, and each is held as
-  its rule has it, by the units that came by that rule. A file changed
-  in memory alone is its rule's: two rules that take a file so have a
-  copy each, and one rule has one copy for every context it takes.
-  Built: `DESIGN.md`, *A file is held for the rule that took it*.
-- **What two entries of one file do to it is the system's to order.**
-  Nothing is refused and nothing looked for: a snapshot written back
-  over what a mapped unit wrote is the last write holding, as it is for
-  two streams on one file in any program. What is kept whatever is done
-  is that nothing is unsafe. A host that wants no such thing gives each
-  group a `FortranIO` of its own, which share nothing.
-- **What is fast stays as it is.** A file with nothing held in memory
-  that is read and written is the provider's own file handed to the
-  unit, with nothing put around it; one held in memory is read by what
-  reads it today. The policy is asked when a file is opened and when it
-  is closed.
-
-**What there is becomes this:**
-
-| Today | Becomes |
-|---|---|
-| `DiskFileProvider` | a provider of a disk's files: a handle opened, a file found, deleted, told from another |
-| its `MemoryMode`, `Access`, `MemoryRetention`, `Rules`, the files it shares and keeps | the policy of a `FortranIO` |
-| `OverlayFileProvider` | nothing: it is `CopyOnWrite` over any provider. Built |
-| `MemoryFileProvider` | a provider of memory, as the disk's is of a disk; a `FortranIO` with no provider behind its files is `CopyOnWrite` over `NullFileProvider`. Built |
-| `GetNames`, `TryOpenRead`, `Clear`, three times | twice: the `FortranIO`'s `FileEntries` for what it holds, and the memory provider's own for what is on it, as a disk is listed by itself |
-| a heap for each provider | the `FortranIO`'s for what it holds, and the memory provider's for its files |
-| `ConsoleFileProvider` | a provider still; the units a program starts with are its by a rule that is always there |
-
-**A provider is a medium, and what is on it at the start is the
-medium's.** A disk, memory, streams: each provider says where bytes
-lie, and the `FortranIO` what is done with them. Built: `DESIGN.md`, *A
-`FortranIO` can have no files but those its programs make*.
-
-- **What is there before a program runs is put there by whoever made
-  the provider.** A disk's files are there already. Memory and streams
-  are filled by the host in code, `Mount` on the provider, when it starts
-  or while programs run; where a provider is made from settings, a
-  folder or an archive named there, that is the hosting package's, which
-  makes a provider from a section of a host's settings by a name of its
-  type. Nothing that fills a medium is the `FortranIO`'s.
-- **The policy says whether what is there is the file or where it
-  starts.** Under `ReadWrite` a program writes the medium, where it can
-  be written; under `CopyOnWrite` what is there is where each
-  `FortranIO` starts, and the host's bytes are never changed; under
-  `Read` they are as they were.
-- **Memory a host has, mounted where it lies.** A host's
-  `ReadOnlyMemory<byte>` is a file only read, and its `Memory<byte>` a
-  file of a fixed size that is full past it; a program changes which
-  files there are of neither, and a call that copied bytes in went,
-  since a file to start from is mounted and copied on write. Built:
-  `DESIGN.md`, *A file a host mounts is the host's*. An array of numbers
-  or native memory would be mounted through a `MemoryManager` that reads
-  it as bytes, built when a host wants it.
+- **The hosting package's two calls.** `AddFortranIO` registers a
+  `FortranIO` as its options say, and `AddSharedFortranIO` the same with
+  `IsSynchronized` set. A context is never shared, and is a host's to
+  register for a scope or for each use. A container that disposes the
+  `FortranIO` it made gives back the memory of what it keeps, where a
+  finalizer does today. With the hosting package, when it is begun.
 - **A provider that refuses every file**, for a rule that keeps a
-  program from some files, `{ "Path": "secrets/**", "Provider": ... }`,
-  and for a host's tests of what fails. Four calls, built when a host
-  wants either.
+  program from some files, and for a host's tests of what fails. Four
+  calls.
+- **An array of numbers or native memory mounted as a file**, through a
+  `MemoryManager` that reads it as bytes.
+- **A name that says where to connect**, `tcp://host:port`: a provider
+  of its own, and a change to how rules read a name, since a pattern
+  takes `/` for a folder's. The platform's `Uri` reads such a name as
+  it stands.
+- **What the things are called** is open still: a provider or a source,
+  the options or the settings.
 
-**A provider has a name, and a rule names the provider it means.** The
-name is the provider's type's unless the provider says another, and is
-one of a kind in a `FortranIO`, which is refused where two have the
-same. One provider may be the default, the one the options name, and
-takes every file no rule gives to another; which was given first says
-nothing.
-Nothing asks each provider in turn whether a file is its own. Built:
-`DESIGN.md`, *A file name goes to the provider a rule names*.
+## Input and output as a whole: what is left of what was decided
 
-**What a `FortranIO` is told is one object that a host's settings can
-fill.** `FortranIOOptions` holds nothing but text, numbers and names of
-values, so that it binds from a settings file as it stands:
-
-    "FortranIO": {
-      "DefaultProvider": "DiskFileProvider",
-      "IsSynchronized": false,
-      "Rules": [
-        { "Path": "data/**", "MemoryMode": "Mapped", "Access": "CopyOnWrite", "MemoryRetention": "UntilCleared" },
-        { "Status": "Scratch", "Provider": "MemoryFileProvider" },
-        { "Condition": "LoaderOnly", "MemoryMode": "Snapshot", "Access": "Read" },
-        { "Tags": [ "sandbox" ], "Path": "work/**", "Access": "CopyOnWrite" },
-        { "Path": "ledger.dat", "Share": "None" }
-      ]
-    }
-
-- **A rule says which files by what can be written down**: a pattern of
-  the path, the status, the program unit's name, the unit number, the
-  access and the form. Each is left out or has to hold. A pattern has
-  `*` and `**`, matched by a few lines of the runtime's own, which
-  refers to no package.
-- **A context has a tag, and a rule may say which tags it is for.**
-  `FortranContextOptions.Tag` is text a host gives a context when it
-  makes it, and a rule's `Tags` the tags of the contexts it takes; a
-  rule with none takes every context. It groups contexts over one
-  `FortranIO`, which still holds a large file once for all of them. The
-  tag is given once, so the rules a tag leaves are found once for each
-  tag and an `OPEN` goes through those alone. A request and a file's
-  closing say the tag, for a condition or a handler to use. Built:
-  `DESIGN.md`, *A context has a tag, and a rule may say which tags it is
-  for*.
-- **What cannot be written down has a name too.** A rule's `Condition`
-  names a function a host gives in code under that name, as a rule's
-  `Provider` names a provider. So nothing a function can decide today is
-  lost, and a settings file still holds every rule.
-- **A rule then says how its files are treated**: the provider, where it
-  is not the default, how a file is read, what may be done to it, how
-  long it is kept, a buffer and a byte order.
-- **And who else may have the file meanwhile**, `Share`: anyone, which
-  is what holds unless said, only who reads, or nobody. It is asked of
-  the table when a file is opened, and handed to the operating system
-  for a file read from the disk with nothing held, where it holds
-  against other programs too. FORTRAN 77 has a file connected to one
-  unit at a time; `None` is that. Built: `DESIGN.md`, *Who else may have
-  a file is a setting, `Share`*.
-- **What does not fit is refused when the `FortranIO` is made**, and not
-  at the first `OPEN` hours into a run: a name of a provider or a
-  condition that is not there, and a file to be mapped from a provider
-  that cannot map.
-
-**The settings are no longer the disk's, and are named for a file.**
-`FortranFileMemoryMode`, `FortranFileAccess` and
-`FortranFileMemoryRetention` are so named already, `DESIGN.md`, *What a
-file's settings are called*, and a rule is a `FortranFileRule`, which
-takes files by what FORTRAN's `ACCESS=` says as its `AccessMethod`, and
-who else may have a file is a `FortranFileShare`, beside
-`FortranFileAccess` as the platform's `FileShare` is beside its
-`FileAccess`.
-
-**It has one constructor**, which is what a host's container of
-services wants, with the options first and the services after them:
-
-    public FortranIO(
-        FortranIOOptions options,
-        FortranHeap heap,
-        IEnumerable<IFortranFileProvider> providers,
-        IReadOnlyDictionary<string, FortranFileRequestPredicate>? ruleConditions = null)
-
-A context's is in the same order, `FortranContext(options, heap, io)`.
-Neither leaves anything to a default but the conditions, which are code
-and no settings hold: `DESIGN.md`, *A constructor of theirs leaves
-nothing to a default*. Built.
-The runtime refers to no package, the platform's for settings
-and for services among them, so the options are a plain object; what
-binds them from a host's settings and registers the rest is the hosting
-package's, which is where the pool of contexts is to be.
-
-**A `FortranIO` is safe for several threads as it is, and
-`IsSynchronized` is for the one thing that is not exact.** `DESIGN.md`,
-*What several threads may do at once is one boundary*, has what holds
-without it: nothing is unsafe, and a read is exact while nobody writes
-that file. With it a read while another context writes the file gives
-the file as some write left it, and two writes to the same bytes come
-one after the other. That is said of one entry of the table, a file as
-one rule treats it: a file two rules treat in two ways is opened with
-it as without, and what the two do to the file is still the system's
-to order. For a file held in memory that is a count beside
-the file, which a reader looks at before and after and reads again where
-it changed; a file read from the disk is the operating system's to
-order. It is off unless set, and what it costs a read is measured before
-it is built. Built, for every file of the `FortranIO` and not only those
-held in memory, and of one file whatever rule took it: `DESIGN.md`, *A
-`FortranIO` that is synchronized makes the third rule exact*.
-
-- **`AddFortranIO`** registers a `FortranIO` as its options say, and
-  **`AddSharedFortranIO`** does the same with `IsSynchronized` set,
-  which is what its name promises. A host that wants another lifetime
-  registers the type itself.
-- **A context is never shared**, and is a host's to register for a
-  scope or for each use.
-- **`FortranIO` is disposed**, since it holds the memory of what it
-  keeps: a container that disposes what it made gives that memory back,
-  where a finalizer does today.
-
-**Streams a host has are a provider's, by name.** `StreamFileProvider`
-holds names and, for each, a stream or what makes one, and a rule sends
-files to it as to any provider. Built: `DESIGN.md`, *A stream a host
-mounts is the host's too*.
-
-    var streams = new StreamFileProvider();
-    streams.Mount("kernels/planets.bsp", () => OpenFromTheStore());
-    var io = new FortranIO(options, FortranHeap.Native, [new DiskFileProvider(), streams]);
-
-- **Its files are the host's**, as a mounted file is: a program reads
-  and writes a stream where it can be, and makes, replaces and deletes
-  none. What it holds may change while contexts run: a `FortranIO` is
-  fixed in its rules and in which providers it has, and what a provider
-  holds is the provider's. A name unmounted is not found at the next
-  `OPEN`; a file that is open keeps its stream.
-- **It keeps to the boundary of threads.** Its names are looked up with
-  no lock. What makes a stream gives each `OPEN` one of its own. One
-  stream given as it is has one position, so each read and write of it
-  is a move and a transfer under that stream's lock: exact, and slow
-  where several contexts want it, which a rule that holds it as a
-  snapshot ends. One that cannot seek has a lock for each way, so that
-  a read that waits on a socket holds up no write.
-- **A stream that cannot be moved in is given as it is**, a file that
-  takes bytes in order, as the console's is, and read whole where a rule
-  holds it as a snapshot.
-- **Whether the provider disposes a stream** is said when it is mounted.
-- **A name that says where to connect**, `tcp://host:port`, is a
-  provider of its own and a change to how rules read a name, since a
-  pattern takes `/` for a folder's: the platform's `Uri` reads such a
-  name as it stands, a scheme, a host and a port. Built when a host
-  wants it.
-
-**A context may have a `FortranIO` of its own, asked before the shared
-one.** It is a plain property of the context's input and output, none
-unless set, which a host sets and sets back between calls into a
-program:
-
-    var streams = new StreamFileProvider();
-    context.IO.Local = new FortranIO(options, FortranHeap.Native, [streams]);
-    streams.Mount("input.txt", stream);
-
-- **It is asked first, and takes what its rules give a provider.** One
-  with no default provider leaves the rest to the shared `FortranIO`,
-  and one with a default takes every file; a rule with a condition that
-  asks whether a stream is mounted takes what is mounted. Built:
-  `DESIGN.md`, *A context may have a `FortranIO` of its own, asked
-  before the shared one*.
-- **A unit keeps the `FortranIO` that opened its file**, as it keeps the
-  provider, so a unit opened from the context's own is read, written,
-  closed and deleted through it after the property is set to another or
-  to none, and keeps it from the collector until then. Setting it says
-  where the next `OPEN` goes, and nothing more.
-- **Whoever sets it owns it**, and the context never disposes it. One
-  disposed under a unit that still has a file of it fails that unit's
-  statements with a status, and never reads memory that is gone.
-- **Two files of one name** can then be open at once, one from each;
-  that is said, not refused.
-- **It is what `Register` became.** Everything a context's `Register`
-  did, a provider of streams or of memory in a context's own `FortranIO`
-  does too, with snapshots, `CopyOnWrite`, `Share` and `FileClosing`
-  besides, so `Register` is gone. Built.
-
-**Three things follow, and are meant:**
-
-- **A `FortranIO` is as it was made.** Its providers and its rules are
-  given once, where today both lists can be changed while contexts run.
-  It is then safe for several threads with nothing to guard, and what
-  does not fit can be refused at the start. A host that wants other
-  rules makes another.
-- **A provider is not asked whether it can take a file.** The rules say
-  which provider a file is from, so `CanProvide` is gone, and a provider
-  a host writes is four calls. The units a program starts with are the
-  one provider's the options name for the console, which no rule takes.
-- **Mapping is the one thing not every provider can do.** A snapshot is
-  taken of any provider's file by reading it, and written back by
-  writing it. A mapping wants a file of the operating system's, so a
-  provider that has one says so, `IFortranFileHandleProvider`, and the
-  disk's does. Built: `DESIGN.md`, *What is held of a file is the
-  `FortranIO`'s, whatever provider the file is from*.
-
-**Open, with what is leaned to:**
-
-- *Whether a file to be mapped from a provider that cannot map is
-  refused or held as a snapshot.* Refused, when the `FortranIO` is made:
-  a host that asked for a mapping wanted what a mapping is.
-- *Whether what a context is given by `Register` stays once there is a
-  provider of streams.* It does not: a context's own `FortranIO` names a
-  stream or bytes for it, and `Register` is gone.
-- *Whether what a `FortranIO` keeps is kept until its last unit is
-  closed for every file*, where a file made in memory with no provider
-  behind it has nowhere else to be. Decided: as the settings say, for
-  that file as for any, and a host that wants it kept says so. Built.
-- *What the things are called*: a provider or a source; the options or
-  the settings.
-
-**In this order**, each a change that leaves everything working:
-
-1. The policy moved from `DiskFileProvider` to `FortranIO`, in three
-   parts:
-   1. Built: the options, the rules that can be written down, providers
-      and conditions by name, and the one constructor, over providers
-      as they are, with `CanProvide` gone; `DiskFileProvider` does what
-      the `FortranIO` worked out for each file.
-   2. Built: what is held and kept, the table of files and the heap,
-      moved to `FortranIO`, which is then disposed; `DiskFileProvider`
-      is what gives a disk's files, and says that it can map.
-   3. Built: `Share`, and the `FortranIO`'s `FileEntries` over the table of
-      every file open, `DESIGN.md`, *A `FortranIO` knows every file a
-      unit has open through it*.
-   4. Built: tags, and a file held for the rule that took it, so that a
-      file kept from changes is its rule's.
-2. Built: `NullFileProvider`, `OverlayFileProvider` gone into
-   `CopyOnWrite`, and `MemoryFileProvider` kept as a provider of memory.
-3. Built: `StreamFileProvider`, and a context's own `FortranIO`.
-4. Built: `IsSynchronized`, measured.
-5. The hosting package's two calls, when that package is begun.
-
-The repository of the reference sources was moved to the package as it
-was before the first of these, and found a block to be zero written
-over where the system gives it zero, which is mended.
-
-## Input and output as a whole: what is decided
-
-Decided, and built in part. The aim is that a developer controls where each
-file is and how it is reached, and that what they get without asking is
-the fastest that is safe. `DESIGN.md` has what exists today, from *An
-input or output statement is calls on the program's `FortranIOContext`*
-on. All four of the names below are in the code.
-
-**What changed the emitted calls came first, and is built.** The code a
-translation emits calls the runtime by name, so a change to those calls
-changes every translated file. A translation is made again by a build
-and never edited, so a later change is a large diff and not a breakage,
-and what was built first spares that diff: *What a translation emits is
-as it is to stay*, below. The rest is behind calls a translation already
-makes. In two profiles
-of the toolkit's tests the runtime's input and output took about one
-percent of the processor's time, with the files in memory; what it costs
-with files on disk is still to be measured.
-
-**Two names for each thing: what is shared, and what is a context's.**
-`Fortran<Thing>` is a description, or a service a host sets up once and
-may give to several contexts, safe for several threads.
-`Fortran<Thing>Context` is that thing's state for one context: it changes
-as the program runs, serves one caller at a time and takes no lock.
-
-| Shared, set up by the host | A context's |
-|---|---|
-| `FortranIO`: what a file name is, the providers | `FortranIOContext`, `context.IO`: the units, the statement that is open, the buffers of a record and a line, the streams and bytes registered under a name |
-| `FortranHeap`: where memory comes from, a block at a time | `FortranHeapContext`, `context.Heap`: what a context holds, carved from chunks or a block by itself, and counted |
-
-- **`FortranIOContext` is built, by a rename**: it is what the runtime
-  called `FortranIO`, and a translated class declares its field by the
-  new name and calls it as before. The shared service that takes the old
-  name is built too: `DESIGN.md`, *A file name goes to the first
-  provider that takes it, and a stream can be given a name*.
-- **A unit number is one program's**, so two contexts each have a unit 10
-  and the units are never shared. What is worth sharing is below them: a
-  store is read at an offset, which is safe for several readers, so two
-  contexts that open one kernel can read one copy of it.
-- **Both of a context's are sealed classes with no interface.** A
-  translation calls them for every value, and
-  [`docs/rules/performance.md`](docs/rules/performance.md) keeps a call
-  through an interface off that path. What a host writes is a provider or
-  a store, called once for a file or a record.
-- **A context is given its `FortranIO`**, and makes none of its own:
-  the host that made one disposes it, after the contexts. Built.
-- **A stream or bytes for one context are mounted in a `FortranIO` of
-  its own**, asked before the shared one. A stream has one position and
-  so is one context's, and what a host gives one program it need not
-  give all. The screen and keyboard are to follow the same rule: the
-  context's own first, then the shared providers.
-- **The runtime decides nothing by who asked.** It is to serve any
-  program. What it is told of a statement's origin it hands to the host's
-  code and does not read.
-
-**What a translation emits is as it is to stay.** What changed the calls
-a translation makes is built, and `DESIGN.md` has each: *A statement that
-names a unit or a file says which program unit it is in*, *The call that
-begins a transfer is named for whether it has a format, and takes its
-record by name*, and *An unformatted item says in what size its bytes
-would be turned round*. What is left adds to those calls and changes
-none:
-
-- **All four kinds of transfer are built**, each a form of one of two
-  calls:
-
-  | Statement | Call that begins it | |
-  |---|---|---|
-  | `READ (u, fmt)` | `ReadFormatted(unit, u, fmt)` | built |
-  | `READ (u, fmt, REC=n)` | `ReadFormatted(unit, u, fmt, record: n)` | built |
-  | `READ (u)` | `ReadUnformatted(unit, u)` | built |
-  | `READ (u, REC=n)` | `ReadUnformatted(unit, u, record: n)` | built |
-
-  `WRITE` has the same four.
-- **`COMPLEX` gives half its size** as the size its bytes are turned
-  round in, since its two parts are turned round each by itself. Built.
-- **The rest keeps its shape.**
-  - `END=` and `ERR=` are tests of the status a statement already gives,
-    each followed by a jump, and come with statement labels.
-  - A format stays a character value passed as bytes, and a `FORMAT`
-    statement becomes a constant passed the same way. Formats once read
-    could later be kept for a program unit, behind its descriptor, with
-    no call changing; that is not designed.
-  - The values of `STATUS`, `ACCESS` and `FORM` stay bytes, since each
-    may be a character variable. `IOSTAT` and `Require` stay as they are.
-  - What *Input and output still to build* lists besides adds an argument
-    or a behaviour and changes no call.
-
-**An unformatted sequential record has its length before and after it**,
-and is built: `DESIGN.md`, *A record in sequence has its length before it
-and after it*. Left of it:
+Decided and built: `DESIGN.md`, from *An input or output statement is
+calls on the program's `FortranIOContext`* on, has the calls a
+translation makes, the two names for each thing, what is shared and
+what is a context's, and what a host's code sees of a statement. Left:
 
 - **A record of two gigabytes or more** is written by the reference
   compiler in pieces, a negative count marking one that goes on or one
-  that went before. The runtime refuses to write one and to read one, and
-  it is built when a record that size is wanted.
-- **The count and the record are two calls to the file** when a record is
-  read. One call that takes the count and what is likely the record with
-  it, by the length of the record before, would halve what a small record
-  costs from a disk file with no buffer, some 6 to 8 µs a call. A disk
-  file given a buffer has both from memory already. To be measured when a
-  program with such files is at hand.
+  that went before. The runtime refuses to write one and to read one,
+  until a record that size is wanted.
 - **A long record is held whole in memory** until its statement ends,
-  written or read in parts, and a machine may not have that much to give.
-  It is to go through a buffer of a fixed size instead: written, what
-  the buffer holds goes to the file each time it fills, and the count
-  before the record is put right when the statement ends, which every
-  such file allows, since none is opened that cannot seek; read, the
-  buffer holds the part of the record the items are at. An item that is
-  the whole record is read straight to where it goes already. What it
-  costs is that a statement that fails has then written part of its
-  record. It comes with records in pieces, which need it, and the size
-  from which a record is passed through is to be a setting.
-- **No other width of the count is offered.**
-
-**An unformatted file of the other byte order can be read and written**,
-and is built: `DESIGN.md`, *An unformatted file of the other byte order
-is read and written*. Left of it:
-
+  and a machine may not have that much to give. It is to go through a
+  buffer of a fixed size: written, what the buffer holds goes to the
+  file each time it fills, and the count before the record is put right
+  when the statement ends, which every such file allows, since none is
+  opened that cannot seek; read, the buffer holds the part of the
+  record the items are at. What it costs is that a statement that fails
+  has then written part of its record. It comes with records in pieces,
+  which need it, and the size from which a record is passed through is
+  to be a setting.
+- **The count and the record are two calls to the file** when a record
+  is read. One call that takes the count and what is likely the record
+  with it, by the length of the record before, would halve what a small
+  record costs from a disk file with no buffer, some 6 to 8 µs a call.
+  To be measured when a program with such files is at hand.
+- **No other width of a record's count is offered.**
 - **`CONVERT=` in `INQUIRE`**, which the reference compiler answers.
-
-- **What a unit in the machine's order pays for the test** is to be
-  measured when the benchmark tool can set one build against another.
+- **What a unit in the machine's byte order pays for the test of it** is
+  to be measured when the benchmark tool can set one build against
+  another.
+- **The screen and keyboard are to follow the rule for a context's own
+  files**: the context's own `FortranIO` first, then the shared
+  providers.
 
 **An extension of a compiler is taken where two agree and nothing
 changes.** `CONVERT=` is outside FORTRAN 77. One is taken where the
@@ -1254,81 +791,14 @@ reference compiler and another compiler in wide use give it the same
 meaning and it adds to a call without changing one, and then when a
 program at hand needs it and not before.
 
-**What a host's code sees, and what it does not.**
-
-| Level | What the runtime does | What a host's code is called for |
-|---|---|---|
-| A statement that names a file: `OPEN`, `INQUIRE` by file, `CLOSE` that deletes | finds or makes the unit | the provider, with the name, what the statement said and the `FortranProgramUnit` |
-| The call that begins a `READ` or a `WRITE` | finds the unit and the record's place | nothing |
-| An item | copies or converts between a variable and the context's buffer | nothing |
-| The store | reads or writes bytes at an offset | once for a record that is unformatted; once for a block read or a line written that is formatted |
-
-- **Nothing a host writes is called for an item.** An item touches the
-  context's own buffer and no object of the system's, so there is nothing
-  outside the context to hand it to. An item may be when the store is
-  called, the first of an unformatted record or one past the end of a
-  block, and the read is still the open statement's.
-- **A statement that names a file hands the provider one request:** the
-  context that asks, the program unit, the file's name and what the
-  statement said of it. It is a value passed by reference, so an `OPEN`
-  allocates nothing for it. The program unit is the same for every
-  context, so which program is running is the context's to say, and a
-  context has a name, and what else a host gives it to be told apart
-  by, from its options.
-- **A `READ` and a `WRITE` hand over nothing.** The store is called with
-  bytes and an offset, and learns more in one of two ways: it keeps what
-  the request said when it was made, or it asks what statement is open.
-- **A store can ask what statement is open:** its program unit, its unit
-  number and its record number, `CurrentProgramUnit`, `CurrentUnit` and
-  `CurrentRecord` of `FortranIOContext`. A host's trace then says which
-  routine read which record of which file, and no call for a value
-  carries more.
-- **What a provider gives is one opening's own.** Bytes that two contexts
-  share are behind two of these, each of which knows its context, so that
-  who is asking always has an answer and what is shared stays the
-  provider's business.
-- **The provider answers with a store and what is true of it:** whether
-  it may only be read, which FORTRAN 77's `OPEN` cannot say and the
-  fastest stores need to know, and its byte order, which is built.
-- **A scratch file has no name**, so what tells two apart is the program
-  unit that opened each. A failed `OPEN` with `IOSTAT` throws nothing and
-  so has no stack, and the program unit is what a host's log has of it.
-- **A program's routines are its own business.** The names a host sees
-  are the translated library's, some of them private to it and changed
-  from one version to the next. They are for a log and for the odd case,
-  and a host that chooses a store by them is tied to that version.
-
-**Whose memory a buffer and a file are.** The buffers of a record and a
-line are small and end with the context, so they are its
-`FortranHeapContext`'s. What a file written in memory holds is large, is
-freed by itself, and outlives a context where two share the store, so it
-is the heap's of the provider that keeps it, and no context's.
-
-**What of this is built** is in `DESIGN.md` from *A file name goes to the
-first provider that takes it, and a stream can be given a name* on: the
-shared `FortranIO` and its providers, the request, a context's name, one
-opening's own file, wrapping, conditions, a buffer for a disk file, the
-screen and keyboard as files, and the unit and record a statement notes.
-
-**Still to be built or settled.** None of it changes what a translation
-emits:
-
-- A store whose bytes are in memory handing out a span over them in place
-  of a copy, as an ability a store may or may not have: *Input and output
-  still to build*.
-
-- Settings read from a host's configuration, and how providers are set up
-  where a host registers its services.
-
 **What later standards add fits what is there**, and none of it is
 planned. An encoding named on `OPEN` is a conversion in the context,
-between characters and the bytes of a line, and a member of the request,
-which has one already. A file reached as a stream of bytes is what a
-`FortranFile` is. A `FLUSH` statement calls the `Flush` a file has, as the call of that
-name from a compiler's library does already. A
-unit number the runtime chooses is negative, which the table of units
-does not take yet. The larger work is the translator's: a second kind of
-character changes how every character value is written.
+between characters and the bytes of a line, and a member of the request.
+A file reached as a stream of bytes is what a `FortranFile` is. A
+`FLUSH` statement calls the `Flush` a file has. A unit number the
+runtime chooses is negative, which the table of units does not take
+yet. The larger work is the translator's: a second kind of character
+changes how every character value is written.
 
 ## A setting for each variance from the reference compiler
 
@@ -1404,94 +874,43 @@ and ship. What is known before starting:
 - .NET's `char` is 16 bits on every platform, and `wchar_t` is 32 bits
   outside Windows, so this serves no `wchar_t` caller there.
 
-**Characters outside ASCII in a constant, in the ordinary variant**, are
-refused today, in a character constant and in a Hollerith one. A thought
-and no plan: text is written into a translation as bytes of UTF-8
-already, so a constant could hold any character. What is not settled is
-the count. The count of a Hollerith constant, and the length of a
-character one, are of characters as written, and what a number or a
-variable holds is bytes; with such a character the two differ, and a
-constant cut to the size of a number may be cut inside a character. It
-would be cut by bytes, the warning would say so, and the comment beside
-it would give the bytes that are left.
+## Conformance against a reference compiler: what is left
 
-## Conformance tests against a reference compiler
+Built: `tools/conformance`, which sets a translation of a suite of
+programs against the reference compiler's builds of them, and the
+validation suite of FORTRAN 77 kept with it. `DESIGN.md`, *The
+validation suite of the language prints what the reference compiler's
+builds print*, has the result. Left:
 
-The reference sources do not use all of FORTRAN 77, so their regression
-tests cannot show that the translator handles the rest. For that, and to pin
-down behaviour the standard leaves to the compiler, the translator is to be
-tested against gfortran, one small program at a time:
-
-1. A FORTRAN program written for the test, exercising one construct and
-   printing what it computes.
-2. The output gfortran's build of it prints, committed beside it as the
-   expected output.
-3. A test that translates the program, compiles and runs the translation,
-   and compares what it prints with the expected output.
-
-The expected output is committed, so running the tests needs no FORTRAN
-compiler; only writing a new program, or regenerating the outputs, does, and
-then the compiler is found on the `PATH`. The programs are written for this
-repository and are its own, unlike the reference sources, so they are
-committed. Each construct in *FORTRAN 77 that Fortrania does not handle yet*
-is added with its programs.
-
-The same arrangement serves the runtime: how a number is formatted, what
-list-directed output looks like and how an unformatted record is laid out
-are each a program and its output.
-
-It needs the emitter and enough of the runtime to print, which exist; it
-is the last part of `ROADMAP.md`, *All of FORTRAN 77*. Until then the
-compiler is used by hand to settle single questions, and what it settles
-is recorded where the answer is used.
-
-**The validation suite of the language's own time prints what the
-reference compiler's builds print.** It is 192 programs that test a
-compiler of FORTRAN 77 statement by statement and say of each test
-whether it passed. On 2026-12-10 all of them were translated as one
-library, 271 program units, and each run as a program on its own beside
-the reference compiler's build of it, with the data the suite gives nine
-of them on the keyboard: every one printed the same, 10,464 lines, and
-ended with the same status. Four of the suite's tests fail under the
-reference compiler, in three programs, and the same four fail here.
-
-- **It is run by a tool, by hand**: `tools/conformance`, whose `suite`
-  command is given the suite as a folder, builds both sides and
-  compares. The suite is not committed. Not by the pipeline that
-  builds every change, which is to stay quick: the tool needs the
-  reference compiler and takes minutes. Left of it:
-  - **The suite fetched by the tool**, from an address and with a hash
-    it holds, as a translation's settings fetch sources. The copy at
-    hand is a `.tar.bz2` from a server of files, neither of which the
-    fetcher takes; an address that serves it as one of the archives it
-    does take is to be found.
-  - **The institute's own copy of the suite is kept with the tool**,
-    under `Suites/fcvs21` in its project, with a README that has where
-    it is from, the institute's statement on its use and what was
-    altered: two lines taken off 40 of its programs, which no compiler
-    takes as they were archived. The tool's `verify` fetches the archive it came
-    from and shows that the copy kept is that archive and the one
-    alteration.
-  - **A workflow started by hand**, for the systems other than the one
-    it was run on, and not one that runs for every change.
-  - **The cases of formats made by the tool**: a second command, for
-    what scripts outside the repository do now, from lists kept in the
-    tool's project, with the second compiler beside the first.
-  - **The libraries' own test programs** run the same way.
-- **It is not the whole of the language.** The suite tests what a
-  compiler must take, one feature at a time, and little of what
-  programs do with several at once. The libraries are the other half:
-  what each still needs is to be counted again, with what the second
-  stage of a translation refuses and not the first alone.
+- **A workflow started by hand**, for the systems other than the one it
+  was run on, and not one that runs for every change: the tool needs
+  the reference compiler and takes minutes.
+- **The cases of formats made by the tool**: a command for what scripts
+  outside the repository do now, from lists kept in the tool's project,
+  with the second compiler beside the first, and a third. More cases
+  with it: more values of each type, and every format read as well as
+  written.
+- **An exact referee**, for results that may differ from the reference
+  compiler's by a bit: *Arrays of the next language: what was talked
+  through* has what it is for.
+- **The libraries' own test programs** run as the suite is. The suite
+  tests what a compiler must take, one feature at a time, and little of
+  what programs do with several at once; the libraries are the other
+  half. BLAS and LINPACK were run against the reference compiler's
+  builds, by a program that is not kept, and agreed; the others
+  translate and are not run.
+- **Small programs of this repository's own, one for a construct**, are
+  tests of the emitter today, each with what the reference compiler's
+  build printed. They are written as a construct is built, and not as a
+  set of their own.
 
 ## What the libraries still need, counted
 
 Eight libraries of the language's time stand for what a translator of
-FORTRAN 77 is for, beside the reference sources. On 2026-12-11 each was
-translated, the files refused set aside, and the rest translated again,
-until nothing was refused: so that what the second stage of a
-translation refuses is counted with what the first does. An earlier
-count stopped at the first.
+FORTRAN 77 is for, beside the reference sources. Each was translated,
+the files refused set aside, and the rest translated again, until
+nothing was refused: so that what the second stage of a translation
+refuses is counted with what the first does.
 
 | Library | Files | Refused | For what |
 |---|---|---|---|
@@ -1504,11 +923,6 @@ count stopped at the first.
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
 | LAPACK | 2,038 | 78 | Fortran 90: `RECURSIVE` in 36, `::` in a declaration in 14, an array constructor in 10, a section of an array in 8, `MAXLOC` in 6, a local array sized by an argument in 4 |
 
-- **QUADPACK was refused 18 files** when first counted, 17 for a
-  Hollerith constant passed to its error routine and one for a carriage
-  return on its own inside a comment. Both are read now: `DESIGN.md`,
-  *A Hollerith constant is a character constant that a number may take*
-  and *How a file ends its lines is told from the file*.
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
   other under the same names, twelve of them. Each set is translated
@@ -1522,11 +936,14 @@ count stopped at the first.
   met; the warning says when one is.
 - **Of the next language**: everything LAPACK is refused for. The
   largest library was kept in FORTRAN 77 for most of its life, and its
-  newer routines are not.
-- **Translating is not running.** BLAS and LINPACK were run against the
-  reference compiler's builds and agreed; the others translate, and are
-  to be run by the tool that runs the validation suite, each with the
-  test programs it comes with.
+  newer routines are not. *FORTRAN 77 that Fortrania does not handle
+  yet* has the forms, under the small forms of Fortran 90.
+- **Not counted yet**: SLATEC, a collection in the older styles, and
+  the standards of fundamental astronomy of the IAU in FORTRAN 77,
+  which come with a test program and the values expected, and whose
+  terms say how what is derived from them may be named. Each one's
+  terms are to be read before a translation of it is kept or handed
+  out.
 
 ## Before Fortrania is published
 
@@ -1541,13 +958,9 @@ readiness.
 compiler's build, the round for speed, and the command with its build
 package. Two things of that order are decided here:
 
-- **The cleanup round comes after the round for speed**, so that what it
-  tidies is the code that stays. A published type is a promise, so what
-  is `public` is decided type by type in it, the translation settings
-  above all.
-- **Which runtime a translation runs on** is built: one version number
-  for the translator and the runtime, `DESIGN.md`, *A package's version
-  is in the code, and the build says what kind it is*.
+- **What is `public` is decided type by type before the first release**,
+  the translation settings above all: a published type is a promise. The
+  cleanup round against the rules is done.
 
 **Development packages come before all of that.** The translated library
 is built in a repository of its own and takes the translator and the
@@ -1983,11 +1396,6 @@ this list, for `DESIGN.md` where the answer shaped the code.
   profile. Left: the same on Linux and macOS, and what many contexts made
   and disposed one after another pay, which *A context's native memory
   comes from one heap* is about.
-- **Records.** A record read by number is one system call, and one copy
-  unless the item is the whole record. Kernel reading is made of these, so
-  what a buffer of several records, or a mapped file, would save is the
-  first thing to measure with the files on disk, as part of *Input and
-  output as a whole: what is decided*.
 - **Callbacks from native code.** What the two transitions cost when a C
   program passes one of the library's own exports as a callback, against
   the direct managed call, in a search that calls it per step.
@@ -2459,241 +1867,58 @@ each of these is reported as unsupported and never translated by guess:
   of the eight libraries counted has an `ENTRY` at all, and the four
   units of the validation suite that have one have no jump.
 
-## Jumps: what FORTRAN 77 allows is what the target language allows
+## Jumps: what is left
 
-Begun, and the first part of `ROADMAP.md`, *All of FORTRAN 77*. `GO TO`
-in its three forms, the arithmetic `IF`, `ASSIGN`, the labels they go to
-and a `DO` that ends at a labelled statement are built:
-`DESIGN.md`, *A jump is written as a jump, and a label as a label*. What
-follows is the ground the rest starts from, written from the language's
-standard, and below it what a count of nine bodies of source found.
+Built, every form the language has: `DESIGN.md`, *A jump is written as
+a jump, and a label as a label*. Left:
 
-**Most of it is a jump in the target language too.** FORTRAN 77 does not
-let control pass into the range of a `DO` loop or into a block `IF` from
-outside it: a jump stays in its block or leaves for one that encloses it.
-C# has the same rule for `goto` and a label. A `goto` is a branch in the
-compiled code, and the just-in-time compiler finds loops from where
-control goes and not from how the source spells them, so a jump written
-as a jump costs nothing. No rewriting into loops is needed for the code to
-be right or fast.
-
-**The forms are few, and each has one way to be written.**
-
-| FORTRAN 77 | Written as |
-|---|---|
-| `GO TO 10` | `goto L10;` |
-| computed, `GO TO (10, 20, 30), I` | `I` worked out once and tested against each place in turn, each test a jump; a value outside the list goes on to the next statement |
-| arithmetic `IF (X) 10, 20, 30` | a test of the sign and three jumps |
-| assigned, `ASSIGN 10 TO K` and `GO TO K` | `K` holds the label's number, and the jump tests it against each label the statement lists or the unit assigns to `K` |
-| `DO 10 I = 1, N` ... `10 CONTINUE` | a loop; a jump to `10` from inside it is the loop's `continue` |
-| `ERR=10`, `END=10` on a statement of input or output | a test of what the statement handed back, and a jump |
-| an alternate return, `CALL X(*10, *20)` with `RETURN 2` | the method gives back a number, and the caller tests it against each label's place |
-
-**Where a jump lands decides whether more is needed.** Crossed with the
-forms above, these are all the cases there are:
-
-| The label is | Needs |
-|---|---|
-| in the same block, or one that encloses the jump | nothing more |
-| the last statement of the loop the jump is in | `continue`, or a label at the loop's end |
-| the last statement of several nested loops at once, `DO 10` twice over one `10 CONTINUE` | a label for each loop's end, and the jump given the one of the loop it stands in |
-| among another entry point's statements | one body for the unit with a selector that says where to start, and a thin method for each entry, as *FORTRAN 77 that Fortrania does not handle yet* has it |
-| inside a block the jump is outside of | see below |
-
-**A jump into a block is not FORTRAN 77, and is met in older code.**
-FORTRAN 66 let control leave a `DO` loop and come back into it, and
-compilers have let more through. The target language refuses it. Such a
-unit can always be written as one loop around a `switch` on a variable
-that says which piece runs next; that is slower and reads badly, so it is
-for the units that need it and no others, and the translator says which
-those are. Whether to take such code at all, or refuse it and name the
-line, is decided when the count says how much of it there is.
-
-**What else has to hold.**
-
-- **The passes take a jump.** A scalar kept in a local is stored and read
-  around calls and returns, which a jump does not change. A loop that is
-  rewritten whole, a copy, a fill, a search, is one that no jump enters
-  or leaves but by its own statements, and is to be checked for that.
-- **A label nothing jumps to is not written**, and one that only a `DO`
-  names is the loop's end and no label at all.
-- **A label is followed by a statement** in the target language, an
-  empty one where the FORTRAN has `CONTINUE`.
 - **A computed `GO TO` as a `switch`**, where a measurement shows it is
   worth it. It is a chain of tests today, which costs a comparison for
   each label before the one taken; a `switch` over the places would let
-  the compiler jump by a table. Whether the just-in-time compiler already
-  makes one of such a chain is not known, so the first step is a
-  benchmark of a long list both ways, by the rule for a change made for
-  speed. Built, it is a node of the program tree of its own, and every
-  pass that walks statements, the one that keeps scalars in locals above
-  all, has to read its selector and its cases, or what it holds in a
-  local is read from memory there.
+  the compiler jump by a table. Whether the just-in-time compiler
+  already makes one of such a chain is not known, so the first step is
+  a benchmark of a long list both ways. Built, it is a node of the
+  program tree of its own, and every pass that walks statements, the
+  one that keeps scalars in locals above all, has to read its selector
+  and its cases.
 - **Output that reads as loops** where a jump is plainly one, the last
-  statement of a loop jumping to its first, is an option for later.
-  Decompilers and compilers to stack machines have published ways of
-  doing it; none is needed for the translation to be right.
+  statement of a loop jumping to its first. Decompilers and compilers
+  to stack machines have published ways of doing it; none is needed for
+  the translation to be right.
+- **A jump from the statements of one entry point into those of
+  another** stays refused. It wants the unit written as one method that
+  every entry point enters by a number, which costs every other unit
+  with `ENTRY` its shape. Nothing counted has one: the libraries have
+  no `ENTRY`, and the validation suite's units that have one do not
+  jump.
 
-**What a count found.** Eight libraries, some 2,770 program units, and
-the validation suite of the language, 318 more, were read for each form
-of jump and for where it lands. It was a script over the text and not the
-parser, tried on a file made to hold each case, so its figures are near
-and not exact.
+## `COMPLEX`: what is left
 
-| Sources | `DO` at a label | `GO TO` | computed | arithmetic `IF` | assigned | `ERR=`, `END=`, alternate return | into a block |
-|---|--:|--:|--:|--:|--:|--:|--:|
-| MINPACK | 161 | 178 | 0 | 0 | 0 | 0 | 0 |
-| QUADPACK | 210 | 444 | 6 | 0 | 0 | 0 | 0 |
-| BLAS | 1,726 | 0 | 0 | 0 | 0 | 0 | 0 |
-| LAPACK | 8,658 | 2,797 | 27 | 0 | 0 | 0 | 0 |
-| EISPACK | 647 | 850 | 8 | some 7 | 0 | 0 | 0 |
-| LINPACK | 886 | 2,024 | 12 | 0 | 0 | 0 | 0 |
-| FFTPACK | 272 | 128 | 0 | some 16 | 0 | 0 | 0 |
-| ODEPACK | 1,186 | 3,662 | 112 | some 10 | 2 | 0 | 0 |
-| the validation suite | 206 | 4,922 | 41 | some 8,000 | 14 | 76 | 0 |
+Built, and checked on Windows near the largest and the smallest numbers
+too: `DESIGN.md`, *A complex value is one of two types of the
+runtime's*, and `VARIANCES.md`, *Where a result is one of several*.
+Left:
 
-- **No jump goes into a block**, in any of them, the oldest among them.
-  So a unit written as one loop around a `switch` is not built, and such
-  a jump is refused where it stands.
-- **A loop that ends at a label is in all of them**, and nothing
-  translates without it; it came first, with the unconditional `GO TO`.
-- **Loop ends that several loops share, and loop ends that are not
-  `CONTINUE`**, are in the older three by the hundred, and are built.
-- **The order of the rest**: the computed `GO TO`, which five of the
-  libraries have, the arithmetic `IF`, and the assigned `GO TO` with
-  `ASSIGN`, all built, and `ERR=` and `END=`, which only the validation
-  suite has, with alternate returns. A jump between entry points is
-  left, and nothing counted has one: the libraries have no `ENTRY`, and
-  the suite's units that have one do not jump. It stays refused.
-- **What stopped the other libraries was no jump.** `COMPLEX` in BLAS,
-  LINPACK and one routine of FFTPACK, and in QUADPACK a Hollerith
-  constant passed to its error routine, each a part of *All of FORTRAN
-  77* of its own, and each built since.
-- **The count is not kept as a tool.** It decided the order, and the
-  parser now reads what it read.
-
-**What to translate and check against.** Each has tests of its own or
-values to compare; what is listed is from memory, and each one's terms
-are to be read before a translation of it is kept or handed out.
-
-| Sources | What they are | Why |
-|---|---|---|
-| NIST's FORTRAN 77 validation suite | some two hundred programs, each testing part of the language and saying whether it passed | every form of jump, among everything else; it is the language's own test |
-| BLAS and LAPACK | linear algebra | large test suites of their own |
-| MINPACK | least squares and systems of equations | small, dense with jumps, with programs that test it |
-| QUADPACK | integration | dense with jumps |
-| ODEPACK | differential equations | computed jumps throughout |
-| FFTPACK, EISPACK, LINPACK, SLATEC | transforms, eigenvalues, linear systems, and a collection | older styles, the arithmetic `IF` among them |
-| the IAU's SOFA, in FORTRAN 77 | the standards of fundamental astronomy | a test program with the values expected; its terms say how what is derived from it may be named |
-
-FORTRAN 77 has no `DO WHILE`, no `EXIT` and no `CYCLE`, so a loop that
-does not count, a loop left early and a turn skipped are each a jump in
-code that keeps to the standard: nearly every library of the time is full
-of them. The reference sources are the exception, by extensions their
-compilers all took and a rule of their authors' own.
-
-## `COMPLEX`: two reals side by side, and the reference compiler's arithmetic
-
-The five steps below are built: `DESIGN.md`, *A complex value is one of
-two types of the runtime's*. What is left is a check, an idea to be
-measured, and one smaller form.
-
-**Checked near the largest and the smallest numbers**, on Windows, and
-nothing is left of it there: `DESIGN.md`, *A complex value is one of
-two types of the runtime's*, has what the check changed, and
-`VARIANCES.md`, *Where a result is one of several*, the counts.
-
-- **Checked on two libraries, by hand.** BLAS and LINPACK translate
-  whole, 321 program units, with the eight routines of BLAS that are
-  Fortran 90 written again in FORTRAN 77 for the purpose. A program
-  that calls some 50 of their routines on complex matrices, in both
-  precisions and through all three levels of BLAS, the factorizations
-  and the singular values, printed 432 lines, each the reference
-  compiler's to the last digit. It found one fault no test had: local
-  arrays of complex values of double precision were laid out as if an
-  element took eight bytes. The program is not in the repository; the
-  libraries' own test programs are to take its place, and need `FORMAT`
-  statements first.
-- **Still to be measured: Linux and FreeBSD.** There the functions of a
-  real value are other libraries', and so is the reference compiler's
+- **Linux and FreeBSD are not measured.** There the functions of a real
+  value are other libraries', and so is the reference compiler's
   library for complex values, which need not work as Windows' does. The
   same comparison says what differs.
-- **Still to be measured: a power whose exponent is no integer**, near
-  those numbers. It is made of `EXP` and `LOG`, which are checked; the
-  product between them is not.
+- **A power whose exponent is no integer**, near the largest and the
+  smallest numbers. It is made of `EXP` and `LOG`, which are checked;
+  the product between them is not.
 - **Results better than the reference compiler's are the aim after its
   digits.** The check found places where its library is not the best
   answer: e to a real number too large for the type gets an infinite
   imaginary part, and e to a value whose cosine would bring it back
-  into range is infinite all the same. This gives what it gives. A
-  setting that chooses the better answer belongs with *A setting for
-  each variance from the reference compiler*, and with the comparison
-  against its optimized builds, where no bit can be promised anyway.
-
-**Not built**: arithmetic on complex values in a constant expression,
-above.
-
-**A complex value is a type of the runtime's, one for each precision.**
-`FortranComplex` is two `float`s and `FortranDoubleComplex` two `double`s,
-the real part first, and nothing else: the language has a complex value
-take the storage of two reals (ANSI X3.9-1978, 17.1.1), and the libraries
-lean on it, a complex array passed where a real one of twice the length
-is expected. Each has the operators, written to be inlined, so that the
-two parts are kept in registers and no call is made.
-
-- **Not the platform's `Complex`.** It has the double precision alone,
-  and plain `COMPLEX` is as common in the libraries as `COMPLEX*16`. Its
-  `Abs` also gives other last digits than the reference compiler's
-  program does, below.
-- **The arithmetic is the reference compiler's, to the bit.** It works
-  multiplication out as the four products and two sums, and division by
-  scaling with the larger part of the divisor first, both in line and
-  with no call. The same in C# gave its bits for 4,000 pairs of operands
-  spread over forty binary orders of magnitude, in both precisions, with
-  and without optimization.
-- **`ABS` is what its C library gives**, which on Windows is the square
-  root of the sum of the squares, for single precision worked out in
-  double and rounded: none of the 4,000 differed. A scaled and correctly
-  rounded hypotenuse, which the platform has, is the better answer and
-  differed in 361; `VARIANCES.md`, *Where a result is one of several*,
-  has it. Where a square would overflow, or be too small to keep its
-  bits, the library still gives the same: the parts scaled by a power of
-  two, the root taken, and the result scaled back gave its bits for
-  6,000 values over the whole range. Not measured: any system but
-  Windows.
-
-**In this order**, each with a program of its own set against the
-reference compiler's:
-
-1. **The types, complex constants, and the four operations**, with
-   assignment and comparison for equality, which is all a complex value
-   may be compared for. Built: `DESIGN.md`, *A complex value is one of
-   two types of the runtime's*.
-2. **What makes one and takes one apart**: `CMPLX` and `DCMPLX`, `REAL`
-   and `DBLE`, `AIMAG` and `DIMAG`, `CONJG` and `DCONJG`, and `ABS`, with
-   the specific names `CABS`, `CDABS` and `ZABS`. They are nearly all the
-   libraries use. Built, with `DREAL` and `INT` of a complex value:
-   `DESIGN.md`, *A complex value is one of two types of the runtime's*.
-3. **A complex value with a real or an integer one** in one expression,
-   and a complex value raised to an integer power. Built.
-4. **The functions**, `SQRT`, `EXP`, `LOG`, `SIN` and `COS` of a complex
-   value, which the libraries have in a handful of places. The reference
-   compiler calls its C library for each and the platform has no door to
-   that, so these are written from the real functions. Built, with a
-   power whose exponent is no integer. They were expected to differ in
-   the last digit and on Windows do not: `DESIGN.md`, *A complex value
-   is one of two types of the runtime's*, and `VARIANCES.md`, *Where a
-   result is one of several*. Not measured: values near the largest and
-   the smallest numbers, where the C library takes care these formulas
-   do not, and any other system.
-5. **Input and output of a complex value**, two numbers to a value, and
-   `DATA` and `EQUIVALENCE` with one. Built.
-
-**To be measured before it is changed**: a complex value of double
-precision kept as one vector of two, where addition is one instruction
-and multiplication a few, and a complex expression written out by the
-translator as its real and imaginary parts. Each should give the same
-bits; neither is worth its weight until a benchmark says so.
+  into range is infinite all the same. A setting that chooses the
+  better answer belongs with *A setting for each variance from the
+  reference compiler*.
+- **To be measured before it is changed**: a complex value of double
+  precision kept as one vector of two, where addition is one
+  instruction and multiplication a few, and a complex expression
+  written out by the translator as its real and imaginary parts. Each
+  should give the same bits; neither is worth its weight until a
+  benchmark says so.
 
 ## Storage of two gigabytes or more in a program unit
 

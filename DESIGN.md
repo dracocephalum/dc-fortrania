@@ -452,8 +452,7 @@ written as those of any other number are, with the type's name where
   variable is the two reals it is**, which is what programs use it
   for; it is aligned as one of its parts is. Written unformatted to a
   file of the other byte order, each part is turned round by itself.
-- **What is left**: `PENDING.md`, *`COMPLEX`: two reals side by side,
-  and the reference compiler's arithmetic*.
+- **What is left**: `PENDING.md`, *`COMPLEX`: what is left*.
 
 **A loop that ends at a labelled statement is the same loop.** `DO 10 I =
 1, N` runs up to and with the statement labelled 10, on every turn, so
@@ -1285,7 +1284,7 @@ counting only what the translation takes itself:
 - The main library's deepest procedures are the geometry finders,
   `GFPOSC`, `GFSNTC` and `GFSUBC`, at some 76 KB and 53 calls deep; the
   everyday entry points take 55 to 70 KB, and time conversion about 6 KB.
-- What makes the deepest chains deep is the toolkit's dynamic frames,
+- What makes the deepest chains deep is the main library's dynamic frames,
   whose routines come in copies, `ZZSPKEZ0` and `ZZSPKEZ1` among them,
   that stand in for recursion.
 - No procedure is reached again beneath itself, no variable lies off its
@@ -1852,7 +1851,7 @@ What the class is, and what was left out:
   FORTRAN's, and it lets its holder call the method.
 
 **It costs a read nothing that can be measured.** `ProgramUnitBenchmarks`
-reads a kernel's record of 1024 bytes whole from a file in memory, the
+reads a record of 1024 bytes whole from a file in memory, the
 shortest path a read has, 60 to 160 ns on the machine it was run on. The
 runtime has no read without the program unit to set against it, so the
 same work is done once more: the store alone gave a ratio of 1.00 to
@@ -3771,6 +3770,45 @@ unit where it names none, which the reference compiler takes and Intel's
 does not; a unit that is not connected is left. A procedure of the program that has
 one of these names is the program's own and is called as any other.
 
+## The validation suite of the language prints what the reference compiler's builds print
+
+The reference sources do not use all of FORTRAN 77, and their tests
+cannot show that the rest is translated rightly. What does is a suite
+made to test a compiler of the language, and a tool that runs it both
+ways.
+
+**`tools/conformance` sets a translation against the reference
+compiler.** Its `suite` command translates every program of a folder as
+one library, with the command, as a user would; builds it; builds each
+program with the reference compiler too; runs both, each in a folder of
+its own with the program's data on the keyboard; and compares what they
+print line for line, and what they end with. It is run by hand: it needs
+that compiler and takes minutes, and the pipeline that builds every
+change is to stay quick.
+
+**The suite is the validation suite of FORTRAN 77 of the United States'
+standards institute**, version 2.1: 192 programs that test a compiler
+statement by statement and say of each test whether it passed, and nine
+files of data. Translated as one library, 271 program units, every
+program prints what the reference compiler's build of it prints, 10,464
+lines, and ends with the same status. Four of the suite's tests fail
+under the reference compiler, in three programs, and the same four fail
+here.
+
+**It is kept with the tool**, under `Suites/fcvs21` in the tool's
+project, byte for byte as the institute published it but for two lines
+taken off 40 of its programs, which no compiler takes as they were
+archived. The README beside it has where it is from, the institute's
+statement on its use, and the alteration; `NOTICE` says that it is not
+this repository's work. The tool's `verify` command fetches the archive
+it came from, as sources are fetched, and shows that the copy kept is
+that archive and the one alteration.
+
+**A construct is tested as it is built**, by a small program of this
+repository's own in the emitter's tests, with what the reference
+compiler's build of it printed beside it. Running those needs no
+FORTRAN compiler; writing one does.
+
 ## A project is translated apart by the summaries of those it calls into
 
 What a unit shows another is its summary, above; what a project shows
@@ -3798,7 +3836,7 @@ against it, reading none of its sources.
   passed is left out.
 - **Translated one project at a time, a translation gives the same files
   as all at once**, byte for byte. Verified on the reference sources: the
-  test program translated against the toolkit's summary, with the
+  test program translated against the main library's summary, with the
   toolkit's sources gone, gave the same 593 files and the same stack use
   as the two translated together, in 44 seconds where the two take 2
   minutes 46.

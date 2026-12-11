@@ -6,8 +6,9 @@ Everywhere else the aim is the same behaviour, and a difference not listed
 here is a fault.
 
 The list is the whole of them. A change that makes another adds its row in
-the same change. The last section is of another kind: where a result is
-one of several that are all right, and which is used. [`PENDING.md`](PENDING.md), *A setting for each variance
+the same change. The last two sections are of another kind: what a second compiler
+was seen to do in the same places, and where a result is one of several
+that are all right, and which is used. [`PENDING.md`](PENDING.md), *A setting for each variance
 from the reference compiler*, has what is to become of the rows below: each
 is to get a setting that turns the reference's behaviour back on, when a
 program is met that needs it.
@@ -20,18 +21,23 @@ program is met that needs it.
 | The variables of a common block | puts each on a multiple of its size, leaving bytes unused before a number of eight bytes that follows one of four, and warns | puts each straight after the one before, as the language has it | a unit that lays the block out with other variables, an array of words over two numbers, must find them where the language says; the reference compiler does the same when told not to align |
 | Two libraries that name one common block | share it, being one program | share it where they are of one project, and each have their own where they are of two | libraries by many hands meet in a name by chance, and would write over each other; `PENDING.md`, *Common blocks: what is left*, has how a wider sharing is to be said |
 | `PAUSE` | writes `PAUSE` and what follows it on the error unit, then waits for a line from the keyboard: `go` goes on, and anything else, the end of the input too, ends the program with status 0 | tells whoever listens for the context's `Pausing`, and goes on only where the answer is to; with nobody told it ends the program, and asks at the keyboard as the reference compiler does only where the context uses the console | a library has no keyboard to ask at and must not hold its host; a host that listens is the operator the statement was written for |
+| `IARGC` and `GETARG` | give the command line of the process | give the command line the context was told, none unless it was told one | the process's command line is its host's, not the library's |
+
+## The source as it is written
+
+| Where | The reference compiler | Here | Why |
+|---|---|---|---|
 | A carriage return on its own in a line of source | takes it out wherever it stands, so that a file whose lines end with them alone is one line and is refused | takes it out where the file has more line feeds than such carriage returns, with a warning, and ends a line at each otherwise | files of the systems that ended lines so are still met; `DESIGN.md`, *How a file ends its lines is told from the file* |
 | A statement that goes on past column 72 | says nothing unless asked, and reads nothing past the column | reads nothing past it either, and warns, unless most lines of the file have something in columns 73 to 80, as a deck of numbered cards has | a statement cut there means something else, and nothing else tells of it |
 | A Hollerith constant with more characters than the number that takes it holds | drops the rest and says nothing | drops the rest and warns | characters lost without a word are a name that is no longer the name written |
 | A Hollerith constant passed where `CHARACTER*(*)` is taken | passes its address and no length, so that `LEN` there is whatever lay in memory, 19 for a constant of six characters | passes its count as its length | the count is known, and a routine that asks for the length is given it |
 | A Hollerith constant passed as numbers, with fewer characters than the procedure reads | has blanks read up to a whole number of four bytes, and past that whatever follows the constant in memory, zeros where it was tried | has blanks read, up to a whole number of eight bytes | a number of eight bytes is read whole too; nothing past that is promised by either |
-| `IARGC` and `GETARG` | give the command line of the process | give the command line the context was told, none unless it was told one | the process's command line is its host's, not the library's |
 
 ## Input and output
 
 | Where | The reference compiler | Here | Why |
 |---|---|---|---|
-| A `READ`, `WRITE` or `ENDFILE` on a unit that is not connected | connects the unit to a file it names itself, `fort.` and the unit number, in the working directory | gives status 5001, unless the context's `ImplicitOpenFileNameTemplate` names such files, `fort.{unit}` for the reference compiler's name; a program run on its own has that name | a library must not leave files where its host happens to run, unasked |
+| A `READ`, `WRITE` or `ENDFILE` on a unit that is not connected | connects the unit to a file it names itself, `fort.` and the unit number, in the working directory | gives status 5001, 5005 for `ENDFILE`, unless the context's `ImplicitOpenFileNameTemplate` names such files, `fort.{unit}` for the reference compiler's name; a program run on its own has that name | a library must not leave files where its host happens to run, unasked |
 | A statement after one that failed | was seen to refuse a good `READ` of a record after a `WRITE` that overran another | is not affected by the earlier failure | it looks like an accident of that library and not like something to rely on |
 | A `WRITE` to a file that may only be read | not measured | gives status 13, the operating system's number for it | a number had to be chosen; it is to be replaced by the measured one |
 | A carriage return with no line feed after it, in text that is read | is part of the record | ends the record | a file made on any system is to be read on any other |
@@ -50,7 +56,7 @@ program is met that needs it.
 | A number written with `L` editing | writes it, with the option for old programs: `F` for a number whose bits are all zero and `T` for any other | gives a format error | the language has no such thing, and a number where a logical value was meant is a mistake worth hearing of |
 | A number within a bit of a limit of `G`, a power of ten less half a unit of the last digit written | works the limit out in floating point, and may write the number on the other side of it: `1.0000` for the number of double precision nearest 0.999995, which is below it | writes what the rule gives for the number's exact value, `0.99999` | the rule is the language's; 68 of 14,787 numbers on and beside the limits differ |
 | A number within a bit of a power of ten under `EN` | settles how many digits to work out before it rounds, and writes a digit less, zeros where digits ran out, or the last digit cut off: `9.999999E-06` for the single-precision number nearest 0.00001 under `EN15.6` | rounds the exact value, `10.000000E-06` | the number rounded is what the descriptor asks for; 30 of 13,144 numbers on and beside the powers of ten differ |
-| `TL` where a character variable is read and the position has passed its last character that is no blank | counts back from that character, the blanks after it not counted as part of the record | counts back from where the position is | the record is the variable, as long as it is declared; the second compiler counts as here |
+| `TL` where a character variable is read and the position has passed its last character that is no blank | counts back from that character, the blanks after it not counted as part of the record | counts back from where the position is | the record is the variable, as long as it is declared |
 | A file that is open by one path and asked about by another path to it, a hard link say | takes the two for one file: an `INQUIRE` by the other says it is open, and on which unit | takes them for two files, as it tells a file on disk by its full path | the system's own number for a file is a native call for each system, where the runtime has none, and costs as much to ask as the file to open; `TODO.md` has the option that would give it |
 
 ## Set against a second compiler

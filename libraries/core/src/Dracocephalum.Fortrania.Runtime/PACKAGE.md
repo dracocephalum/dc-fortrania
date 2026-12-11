@@ -16,8 +16,9 @@ compiler's library:
   disk, files in memory or streams a host gives.
 - **A context**, `FortranContext`, which holds everything one running
   program keeps: its libraries, what their routines keep between calls,
-  its open files. Two contexts share nothing, so two programs, or two
-  copies of one, run side by side in a process.
+  its open files. Two contexts share nothing but what their host gives
+  both, so two programs, or two copies of one, run side by side in a
+  process.
 
 A translated library is reached through a context, which is given where
 its memory comes from and what decides what a file name stands for, here
@@ -35,10 +36,11 @@ made it.
 
 ## What it does not do yet
 
-It has what the sources Fortrania was written for use, and not all of
-FORTRAN 77: `ENDFILE`, formatted input and output by record number and
-unformatted input and output in sequence are among what is missing, and
-the translator refuses a program that needs them.
+It has what FORTRAN 77 needs, its input and output whole, and what the
+translator takes of Fortran 90. A record of two gigabytes or more, and
+the functions that compilers add to the language's own beyond the common
+ones, are among what is missing, and the translator refuses a program
+that needs them.
 
 ## Terms
 

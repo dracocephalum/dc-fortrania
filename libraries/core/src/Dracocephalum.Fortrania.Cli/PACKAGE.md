@@ -34,13 +34,12 @@ To translate as a project builds, with no tool installed, use
 
 ## What it does not do yet
 
-It translates fixed-form FORTRAN 77 as far as the sources it was written
-for use it: subroutines and functions with their entry points, kept and
-initialized variables, character values, formatted and unformatted input
-and output, procedures passed as arguments. `GO TO` and statement labels,
-`COMMON` and `COMPLEX` are among what it does not translate yet. It
-refuses a program unit that uses any of them, naming the construct and
-the line, and never writes part of one.
+It translates fixed-form FORTRAN 77, and a few forms of Fortran 90 that
+its libraries came to use. Free-form source, modules, the arrays of
+Fortran 90 and recursion are among what it does not translate, and a few
+small forms of FORTRAN 77 itself. It refuses a program unit that uses
+any of them, naming the construct and the line, and never writes part
+of one.
 
 ## What it writes
 
