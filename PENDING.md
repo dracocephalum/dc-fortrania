@@ -1132,8 +1132,8 @@ call that needs buffers of its own takes a frame*. Left:
   is sized for the others.
 - **A statement function's few bytes for a value on its way keep the
   stack** in every context.
-- **The page and the 64 bytes are constants of the translator**, and
-  are to be tried at other values when settings are: the reference
+- **The page, the 64 bytes and the page and a half are constants of the
+  translator**, and are to be tried at other values when settings are: the reference
   toolkit translated again says how many of its procedures they move a
   buffer of. Settings of the context for them were weighed and left:
   the buffers of a known size are divided when translating, and one
