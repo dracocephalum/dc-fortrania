@@ -251,3 +251,24 @@ undecided adds it here rather than mentioning it once in a conversation.
     Fortran that are taken, move into it. What `DESIGN.md` says of a
     statement that only does what the language defines can then go; most
     of that document is how things are built and stays.
+- [ ] **What was taken in part is to be finished in one round**, once the
+      largest library runs whole. Each change of the arrays, of free form
+      and of what followed took what a library at hand wanted and
+      refused the rest by name, and each such refusal is an entry of
+      `PENDING.md` or a line of `DESIGN.md` under *Not taken yet*. A
+      feature that is whole needs neither. Close by: the round held,
+      over a list made then of every such refusal, each either built or
+      said to stay out with its reason, and the entries it answers
+      taken out. To start the list from:
+  - **Arrays**: a section given to a procedure; a statement over arrays
+    that a labelled `DO` ends at; an array as a subscript; text in a
+    temporary array and text read from the array stored to; `MAXVAL`
+    and its like over more than one dimension, of an expression of
+    arrays or with a mask; `SUM`, `PRODUCT`, `DOT_PRODUCT` and the
+    rest; `TRANSFER` with no size or of a single value; an array worked
+    out as an argument of a function.
+  - **Free form**: a blank that counts, with a lexer of its own.
+  - **Kinds**: `KIND` of an expression; an argument given by name other
+    than the kind of a conversion.
+  - **`SELECT CASE`**: text that a function gives as the value.
+  - **Modules**: what the design has beyond a module of constants.
