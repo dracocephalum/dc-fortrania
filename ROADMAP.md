@@ -164,9 +164,11 @@ optional and keyword arguments; generic interfaces and defined operators;
 and some seventy more procedures of the language. Fortran 95 adds little
 to that: `FORALL`, and procedures declared `PURE` or `ELEMENTAL`.
 
-Arrays come first of it, in two steps, before free form and modules: the
-largest library counted is refused for nothing else. `PENDING.md`,
-*Arrays of the next language: the design to build from*, has the design.
+Arrays came first of it, and their first step is built. Free form and
+what the largest library counted wants of modules are next, and then the
+second step of the arrays. `PENDING.md` has the designs: *Arrays of the
+next language: the design to build from* and *Free form and modules: the
+design to build from*.
 
 It needs: *All of FORTRAN 77*, and the tree one step higher than it is, with an
 element of an array and an argument passed by reference still seen as
