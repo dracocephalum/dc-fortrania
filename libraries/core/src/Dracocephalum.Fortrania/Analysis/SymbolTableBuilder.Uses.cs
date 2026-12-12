@@ -53,6 +53,17 @@ internal static partial class SymbolTableBuilder
                 case Statement.DoWhile loop:
                     Use(loop.Condition, location);
                     break;
+                case Statement.SelectCase select:
+                    Use(select.Selector, location);
+                    break;
+                case Statement.Case chosen:
+                    foreach (var range in chosen.Ranges)
+                    {
+                        Use(range.Low, location);
+                        Use(range.High, location);
+                    }
+
+                    break;
                 case Statement.TakeTemporary take:
                     Get(take.Name, location).AssignedAt ??= location;
                     Use(take.Count, location);

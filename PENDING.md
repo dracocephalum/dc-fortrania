@@ -1113,6 +1113,19 @@ with its measurement, as `docs/rules/performance.md` asks. A number is the
 same only if it is the same bits the reference compiler gives, so a
 rewrite of arithmetic is checked against that compiler and not argued.
 
+- **A `SELECT CASE` of many cases as the target language's own
+  statement for choosing.** It is a block `IF` now, each case tried in
+  turn. Where every case is a whole number or a run of them known when
+  translating, and they are many, the statement of the target language
+  reaches the case in one step. To be measured first: none of the
+  libraries counted has more than four cases.
+- **What a constant was worked out from, said beside it.** A named
+  constant given by an expression is written as its value, `const
+  double tsml = 1.49E-154`, and so is what `KIND` gives; the expression
+  is gone. A note beside the value is to say it, as a place in the text
+  block has its text beside it. It wants what the translator has not:
+  an expression written out again as the language writes it, which the
+  messages could use as well.
 - **A character value compared with another.** Done for equality,
   against a constant or a variable; `DESIGN.md` has it under *Equality
   of character values is tested as equality*. An ordering, `NAME .LT.
@@ -1739,7 +1752,8 @@ each whether others may see it.
    it names, before the names of the unit are gathered*. The library of
    vector and matrix routines translates whole with it, its 8 files in
    free form among its 155 units.
-3. **`SELECT CASE`**, which the target language has a statement for.
+3. **`SELECT CASE`**. Built, as a block `IF`: `DESIGN.md`, *A `SELECT
+   CASE` is written as the block `IF` it stands for*.
 4. **A module of constants, and `USE`**: the first of the design above.
    It needs the scopes, the summary and the order of reading at their
    least, and nothing of storage or procedures. The language's own

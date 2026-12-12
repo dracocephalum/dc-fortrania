@@ -57,6 +57,8 @@ internal static class SyntaxRewriter
             Statement.Return { Alternate: { } alternate } leave => leave with { Alternate = rewrite(alternate) },
             Statement.Do loop => loop with { First = rewrite(loop.First), Last = rewrite(loop.Last), Step = Optional(loop.Step) },
             Statement.DoWhile loop => loop with { Condition = rewrite(loop.Condition) },
+            Statement.SelectCase select => select with { Selector = rewrite(select.Selector) },
+            Statement.Case chosen => chosen with { Ranges = [.. chosen.Ranges.Select(range => range with { Low = Optional(range.Low), High = Optional(range.High) })] },
             Statement.TakeTemporary take => take with { Count = rewrite(take.Count) },
             Statement.TransferStorage transfer => transfer with
             {

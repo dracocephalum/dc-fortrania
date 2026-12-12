@@ -139,6 +139,24 @@ internal abstract record Statement
     public sealed record EndDo : Statement;
 
     /// <summary>
+    /// <c>SELECT CASE ( WHTSVD )</c>, of Fortran 90: the opening of cases
+    /// among which a value chooses one.
+    /// </summary>
+    /// <param name="Selector">The value that chooses.</param>
+    public sealed record SelectCase(Expression Selector) : Statement;
+
+    /// <summary><c>CASE ( 1, 4:6 )</c> or <c>CASE DEFAULT</c>: one case of a <c>SELECT CASE</c>.</summary>
+    /// <param name="Ranges">The values the case is for; none for <c>CASE DEFAULT</c>, which is for every value no other case is for.</param>
+    public sealed record Case(IReadOnlyList<CaseRange> Ranges) : Statement
+    {
+        /// <summary>Gets a value indicating whether this is <c>CASE DEFAULT</c>.</summary>
+        public bool IsDefault => Ranges.Count == 0;
+    }
+
+    /// <summary><c>END SELECT</c>.</summary>
+    public sealed record EndSelect : Statement;
+
+    /// <summary>
     /// Memory taken for a temporary array, for as long as the statement
     /// it was made for takes. No program writes this: it is made where a
     /// statement over arrays needs somewhere to keep values, and the

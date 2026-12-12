@@ -84,6 +84,15 @@ internal enum StatementKind
     /// <summary><c>END DO</c>.</summary>
     EndDo,
 
+    /// <summary><c>SELECT CASE</c>, which chooses among cases by a value. Not FORTRAN 77's.</summary>
+    SelectCase,
+
+    /// <summary><c>CASE</c>, one of the cases of a <c>SELECT CASE</c>.</summary>
+    Case,
+
+    /// <summary><c>END SELECT</c>.</summary>
+    EndSelect,
+
     /// <summary><c>CONTINUE</c>.</summary>
     Continue,
 

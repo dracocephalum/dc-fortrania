@@ -158,6 +158,14 @@ internal static class StatementClassifier
                 return StatementKind.EndIf;
             case "ENDDO":
                 return StatementKind.EndDo;
+            case "ENDSELECT":
+                return StatementKind.EndSelect;
+            case "CASEDEFAULT":
+                return StatementKind.Case;
+            case "SELECTCASE" when second == TokenKind.LeftParenthesis:
+                return StatementKind.SelectCase;
+            case "CASE" when second == TokenKind.LeftParenthesis:
+                return StatementKind.Case;
             case "ELSE":
                 return StatementKind.Else;
             case "CONTINUE":

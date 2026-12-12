@@ -30,6 +30,8 @@ internal static class NameWalker
         Statement.AssignedGoTo jump => [jump.Variable],
         Statement.Do loop => NamesIn([loop.First, loop.Last, loop.Step]).Prepend(loop.Variable),
         Statement.DoWhile loop => NamesIn(loop.Condition),
+        Statement.SelectCase select => NamesIn(select.Selector),
+        Statement.Case chosen => NamesIn(chosen.Ranges.SelectMany(range => new[] { range.Low, range.High })),
         Statement.TakeTemporary take => NamesIn(take.Count).Prepend(take.Name),
         Statement.ReleaseTemporary release => [release.Name],
         Statement.TransferStorage transfer => NamesIn([transfer.Target, transfer.TargetCount, transfer.Source, transfer.SourceCount]),

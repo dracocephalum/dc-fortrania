@@ -60,6 +60,9 @@ internal static class StatementParser
             StatementKind.Else => ExpectAlone(statement, new Statement.Else()),
             StatementKind.EndIf => ExpectAlone(statement, new Statement.EndIf()),
             StatementKind.EndDo => ExpectAlone(statement, new Statement.EndDo()),
+            StatementKind.SelectCase => ParseSelectCase(statement),
+            StatementKind.Case => ParseCase(statement),
+            StatementKind.EndSelect => ExpectAlone(statement, new Statement.EndSelect()),
             StatementKind.Continue => ExpectAlone(statement, new Statement.Continue()),
             StatementKind.Exit => ExpectAlone(statement, new Statement.Exit()),
             StatementKind.Cycle => ExpectAlone(statement, new Statement.Cycle()),
@@ -562,6 +565,52 @@ internal static class StatementParser
     }
 
     // "IF ( condition ) THEN" and "ELSE IF ( condition ) THEN".
+    private static Statement.SelectCase ParseSelectCase(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "SELECTCASE");
+        reader.Expect(TokenKind.LeftParenthesis, "An opening parenthesis is expected after SELECT CASE.");
+        var selector = reader.ParseExpression();
+        reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the value of a SELECT CASE.");
+        reader.ExpectEnd();
+        return new Statement.SelectCase(selector);
+    }
+
+    private static Statement.Case ParseCase(TokenizedStatement statement)
+    {
+        if (statement.GetText(statement.Tokens[0]) is "CASEDEFAULT")
+        {
+            return ExpectAlone(statement, new Statement.Case([]));
+        }
+
+        var reader = SplitKeyword(statement, "CASE");
+        reader.Expect(TokenKind.LeftParenthesis, "An opening parenthesis is expected after CASE.");
+        var ranges = new List<CaseRange>();
+        do
+        {
+            // A value, or a run of them with a colon, either end of which
+            // may be left out.
+            var low = reader.IsAt(TokenKind.Colon) ? null : reader.ParseExpression();
+            if (!reader.TryRead(TokenKind.Colon))
+            {
+                ranges.Add(new CaseRange(low, null, IsRange: false));
+                continue;
+            }
+
+            var high = reader.IsAt(TokenKind.Comma) || reader.IsAt(TokenKind.RightParenthesis) ? null : reader.ParseExpression();
+            if (low is null && high is null)
+            {
+                throw reader.Fail("A run of values in a CASE has a least or a greatest value.");
+            }
+
+            ranges.Add(new CaseRange(low, high, IsRange: true));
+        }
+        while (reader.TryRead(TokenKind.Comma));
+
+        reader.Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the values of a CASE.");
+        reader.ExpectEnd();
+        return new Statement.Case(ranges);
+    }
+
     private static Expression ParseConditionThenWord(TokenizedStatement statement, string keyword)
     {
         var reader = SplitKeyword(statement, keyword);
@@ -994,6 +1043,8 @@ internal static class StatementParser
     private sealed class Reader(TokenizedStatement statement, int position)
     {
         public bool IsAtEnd => position >= statement.Tokens.Count;
+
+        public bool IsAt(TokenKind kind) => Current == kind;
 
         private TokenKind? Current => IsAtEnd ? null : statement.Tokens[position].Kind;
 
