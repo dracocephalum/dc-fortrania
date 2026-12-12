@@ -138,7 +138,8 @@ public class ConstantEvaluatorTests
             "      INTEGER N, LB, FIXED ( 3 ), K",
             "      PARAMETER ( LB = -5 )",
             "      DOUBLE PRECISION A ( LB : N ), B ( LB : 2 * 4 ),",
-            "     .                 C ( FIXED ( 1 ) ), D ( MAX ( 1, 2 ) )",
+            "     .                 C ( FIXED ( 1 ) ), D ( MOD ( 7, 4 ) ),",
+            "     .                 E ( MAX ( 1, 2 ) + INT ( 2.9 ) )",
             "      CHARACTER*( 10 - LB ) NAME",
             "      END",
         ];
@@ -155,7 +156,11 @@ public class ConstantEvaluatorTests
         Bound("A", upper: true).ShouldBeNull();
         Bound("B", upper: true).ShouldBe(new Constant.Integer(8));
         Bound("C", upper: true).ShouldBeNull();
+
+        // Of the functions of the language, those whose value a compiler
+        // works out are constants over constants, and the others not.
         Bound("D", upper: true).ShouldBeNull();
+        Bound("E", upper: true).ShouldBe(new Constant.Integer(4));
         evaluator.TryEvaluate(table.Find("NAME").ShouldNotBeNull().Type.ShouldNotBeNull().Length.ShouldNotBeNull().Value.ShouldNotBeNull(), 6)
             .ShouldBe(new Constant.Integer(15));
         evaluator.TryEvaluate(new Expression.Substring(new Expression.Literal(DataType.Character, "'ABC'"), null, null), 1).ShouldBeNull();
@@ -172,7 +177,7 @@ public class ConstantEvaluatorTests
     [InlineData("INTEGER BAD", "BAD = 0 ** (-1)")]
     [InlineData("INTEGER BAD", "BAD = 3.D10")]
     [InlineData("INTEGER BAD", "BAD = VAR + 1")]
-    [InlineData("INTEGER BAD", "BAD = MAX ( 1, 2 )")]
+    [InlineData("INTEGER BAD", "BAD = MOD ( 7, 4 )")]
     [InlineData("INTEGER BAD", "BAD = BAD + 1")]
     [InlineData("INTEGER BAD, WORSE", "BAD = WORSE, WORSE = BAD")]
     [InlineData("REAL BAD", "BAD = 1.0 / 0.0")]

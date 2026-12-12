@@ -179,8 +179,15 @@ internal static class ExpressionParser
             }
         }
 
-        private Expression.Literal ReadLiteral(DataType type) =>
-            new(type, statement.GetText(statement.Tokens[Position++]).ToString());
+        // A number may have a kind after an underscore, which a character
+        // constant, whose underscores are characters, has not.
+        private Expression.Literal ReadLiteral(DataType type)
+        {
+            var text = statement.GetText(statement.Tokens[Position++]).ToString();
+            return type is DataType.Integer or DataType.Real or DataType.DoublePrecision && text.IndexOf('_', StringComparison.Ordinal) is > 0 and var underscore
+                ? new Expression.Literal(type, text[..underscore]) { Kind = text[(underscore + 1)..] }
+                : new Expression.Literal(type, text);
+        }
 
         private Expression ParseParenthesized()
         {
@@ -300,6 +307,15 @@ internal static class ExpressionParser
         // left out.
         private Expression ParseArgumentOrRange()
         {
+            // A name and an equals sign before an argument say what the
+            // argument is for.
+            if (Current == TokenKind.Name && Position + 1 < statement.Tokens.Count && statement.Tokens[Position + 1].Kind == TokenKind.Assign)
+            {
+                var keyword = statement.GetText(statement.Tokens[Position]).ToString();
+                Position += 2;
+                return new Expression.NamedArgument(keyword, ParseExpression(0));
+            }
+
             var first = Current == TokenKind.Colon ? null : ParseExpression(0);
             if (Current != TokenKind.Colon)
             {

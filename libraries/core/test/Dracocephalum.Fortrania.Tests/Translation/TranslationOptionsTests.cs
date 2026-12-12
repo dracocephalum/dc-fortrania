@@ -122,6 +122,7 @@ public class TranslationOptionsTests
     [InlineData("""{ "output": ".", "kind": "executable" }""")]
     [InlineData("""{ "output": ".", "entry": "MAIN" }""")]
     [InlineData("""{ "sources": [ { "name": "S", "files": [ { "paths": [ "a.f" ], "processArchitecture": "pdp11" } ] } ] }""")]
+    [InlineData("""{ "sources": [ { "name": "S", "files": [ { "paths": [ "a.f" ], "form": "sideways" } ] } ] }""")]
     [InlineData("""{ "sources": [ { "name": "S", "files": [ { "paths": [ "a.f" ] } ], "variants": [] } ] }""")]
     [InlineData("""{ "output": ".", "framework": "net10.0" }""")]
     [InlineData("""{ "output": ".", "runtime": { "package": "1.2.3" } }""")]

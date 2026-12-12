@@ -57,6 +57,7 @@ where the code leans on it. Why something is as it is belongs in
 | Temporary array | An array the translator makes for a statement over arrays that needs somewhere to keep values: a copy where two sides overlap, an array written out, what `TRANSFER` gives. Its memory is a frame taken where the statement is and given back after it. |
 | Module | A program unit of Fortran 90 that is never called: a place with a name that holds constants, variables, types and procedures, which other units bring in by `USE`. Planned: a class nested in its library's. |
 | Free form | Source as Fortran 90 writes it, with no meaning in the column a character stands in; fixed form is what FORTRAN 77 has. |
+| Kind | A whole number that says how wide a number of Fortran 90 is, where FORTRAN 77 has a type for each width: here the bytes of one number, as the reference compiler has it. |
 | Shape | Of an expression: how many dimensions it has and how many elements in each. A single value has none. |
 | Translated layer | The emitted classes as they are, every argument a pointer. Fast, faithful and not meant to be pleasant. |
 | Managed layer | The hand-written API over the translated layer, with .NET types, exceptions and safety. |

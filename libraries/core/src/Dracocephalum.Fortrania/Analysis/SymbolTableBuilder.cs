@@ -30,7 +30,10 @@ internal static partial class SymbolTableBuilder
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(resolveInclude);
 
-        var table = new Builder(resolveInclude).Build(unit);
+        // Kinds are written as the types they name before the names of
+        // the unit are gathered, since what type a name has is among what
+        // is gathered.
+        var table = new Builder(resolveInclude).Build(KindLowering.Lower(unit));
 
         // A unit with statements over arrays is read again as the loops
         // they stand for, with the variables made for them declared.

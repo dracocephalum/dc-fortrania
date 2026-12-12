@@ -271,15 +271,19 @@ internal static class StatementClassifier
 
         rest = rest[type.Length..];
 
-        // With a length, "REAL*8 FUNCTION F" lexes as REAL, *, 8, FUNCTIONF.
+        // With a length, "REAL*8 FUNCTION F" lexes as REAL, *, 8, FUNCTIONF;
+        // with a kind, "REAL(WP) FUNCTION F", as REAL, the kind in its
+        // parentheses, FUNCTIONF.
         if (rest.IsEmpty)
         {
-            if (tokens.Count < 4 || tokens[1].Kind != TokenKind.Star)
+            if (tokens.Count < 4 || tokens[1].Kind is not (TokenKind.Star or TokenKind.LeftParenthesis))
             {
                 return false;
             }
 
-            nameIndex = tokens[2].Kind == TokenKind.LeftParenthesis ? FindClosingParenthesis(tokens, 2) + 1 : 3;
+            nameIndex = tokens[1].Kind == TokenKind.LeftParenthesis
+                ? FindClosingParenthesis(tokens, 1) + 1
+                : tokens[2].Kind == TokenKind.LeftParenthesis ? FindClosingParenthesis(tokens, 2) + 1 : 3;
             if (nameIndex <= 0 || nameIndex >= tokens.Count || tokens[nameIndex].Kind != TokenKind.Name)
             {
                 return false;

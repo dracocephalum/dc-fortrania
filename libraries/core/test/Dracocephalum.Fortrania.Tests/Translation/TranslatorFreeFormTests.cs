@@ -1,4 +1,3 @@
-using Dracocephalum.Fortrania.Tests.Emit;
 using Dracocephalum.Fortrania.Translation;
 using Shouldly;
 
@@ -67,38 +66,9 @@ public sealed class TranslatorFreeFormTests : IDisposable
         "loops    7 T",
     ];
 
-    private const string Driver =
-        """
-        using Dracocephalum.Fortrania.Runtime;
+    private readonly LoggedTranslation _translation = new();
 
-        namespace Translated;
-
-        public static unsafe class Driver
-        {
-            public static string Run()
-            {
-                var path = System.IO.Path.Combine(System.AppContext.BaseDirectory, System.Guid.NewGuid().ToString("N") + ".txt");
-                var log = System.Text.Encoding.UTF8.GetBytes(path);
-                using (var context = new FortranContext(new FortranContextOptions(), FortranHeap.Native, new FortranIO(new FortranIOOptions { DefaultProvider = nameof(DiskFileProvider) }, FortranHeap.Native, [new DiskFileProvider()])))
-                {
-                    fixed (byte* report = log)
-                    {
-                        context.GetOrCreate<Example.Toolkit.Core>().FREEF(report, log.Length);
-                    }
-                }
-
-                var text = System.IO.File.ReadAllText(path);
-                System.IO.File.Delete(path);
-                return text;
-            }
-        }
-        """;
-
-    private readonly string _root = Path.Combine(AppContext.BaseDirectory, "free-" + Guid.NewGuid().ToString("N"));
-
-    public TranslatorFreeFormTests() => Directory.CreateDirectory(_root);
-
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => _translation.Dispose();
 
     [Theory]
     [InlineData("free.f90", null)]
@@ -106,14 +76,8 @@ public sealed class TranslatorFreeFormTests : IDisposable
     [InlineData("free.f", SourceForm.Free)]
     public void Run_WhenAFileIsInFreeFormByItsNameOrByItsSetting_ShouldWriteWhatTheReferenceCompilersProgramWrites(string file, SourceForm? form)
     {
-        // Arrange
-        var result = Translate(file, form);
-        result.Messages.Where(message => message.IsError).ShouldBeEmpty();
-        var program = TranslatedProgram.FromSources(
-            Directory.GetFiles(Path.Combine(_root, "out"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).Append(Driver));
-
         // Act
-        var lines = program.Run<string>("Run").ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        var lines = _translation.Run(file, Source, "FREEF", form);
 
         // Assert
         lines.ShouldBe(Expected);
@@ -123,33 +87,9 @@ public sealed class TranslatorFreeFormTests : IDisposable
     public void Run_WhenAFileOfFreeFormIsReadAsFixedForm_ShouldRefuseIt()
     {
         // Act
-        var result = Translate("free.f90", SourceForm.Fixed);
+        var result = _translation.Translate("free.f90", Source, SourceForm.Fixed);
 
         // Assert
         result.Messages.Where(message => message.IsError).ShouldNotBeEmpty();
-    }
-
-    private TranslationResult Translate(string file, SourceForm? form)
-    {
-        Directory.CreateDirectory(Path.Combine(_root, "core"));
-        File.WriteAllText(Path.Combine(_root, "core", file), Source);
-        return Translator.Run(
-            [
-                new TranslationProject
-                {
-                    Name = "Example.Toolkit",
-                    Settings =
-                    [
-                        new TranslationOptions
-                        {
-                            Folder = _root,
-                            Output = "out/Example.Toolkit",
-                            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/" + file], Form = form }] }],
-                        },
-                    ],
-                    Summary = Path.Combine(_root, "out", "Example.Toolkit", ProjectSummary.GetFileName("Example.Toolkit")),
-                },
-            ],
-            new TranslationRunOptions());
     }
 }

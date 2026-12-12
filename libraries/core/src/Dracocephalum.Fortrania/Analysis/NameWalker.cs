@@ -54,6 +54,7 @@ internal static class NameWalker
         Expression.Range range => NamesIn([range.First, range.Last, range.Step]),
         Expression.ArrayConstructor constructor => NamesIn(constructor.Items),
         Expression.ComplexLiteral complex => NamesIn(complex.Real).Concat(NamesIn(complex.Imaginary)),
+        Expression.NamedArgument named => NamesIn(named.Value),
         Expression.Unary unary => NamesIn(unary.Operand),
         Expression.Binary binary => NamesIn(binary.Left).Concat(NamesIn(binary.Right)),
         Expression.Parenthesized parenthesized => NamesIn(parenthesized.Inner),

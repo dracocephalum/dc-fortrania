@@ -30,6 +30,14 @@ internal abstract record Expression
         /// lie in memory.
         /// </summary>
         public bool IsHollerith { get; init; }
+
+        /// <summary>
+        /// Gets the kind written after a number and an underscore,
+        /// <c>0.5_WP</c> or <c>1_4</c>: a name or digits, in upper case;
+        /// nothing where none is written. It stands only until kinds
+        /// are written as the types they name.
+        /// </summary>
+        public string? Kind { get; init; }
     }
 
     /// <summary>A complex constant: two numbers in parentheses, <c>(1.0, -2.0)</c>.</summary>
@@ -71,6 +79,15 @@ internal abstract record Expression
     /// </summary>
     /// <param name="Items">The values, in order.</param>
     public sealed record ArrayConstructor(IReadOnlyList<Expression> Items) : Expression;
+
+    /// <summary>
+    /// An argument given by the name of what it is for,
+    /// <c>CMPLX ( X, Y, KIND=WP )</c>. It stands only among the arguments
+    /// of a <see cref="Reference"/>.
+    /// </summary>
+    /// <param name="Keyword">The name, in upper case.</param>
+    /// <param name="Value">The argument.</param>
+    public sealed record NamedArgument(string Keyword, Expression Value) : Expression;
 
     /// <summary>An operator applied to one operand.</summary>
     /// <param name="Operator">The operator.</param>

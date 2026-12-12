@@ -41,6 +41,7 @@ internal sealed class ExpressionTyper
 
     internal DataType ResolveType(Expression expression, SourceLocation at) => expression switch
     {
+        Expression.Literal { Kind: { } kind } => throw at.Error($"A number of the kind {kind} stands where a kind is not handled yet."),
         Expression.Literal literal => literal.Type,
         Expression.ComplexLiteral complex => ResolveComplexLiteralType(complex, at),
         Expression.Name name => ResolveNameType(name, at),
@@ -49,6 +50,7 @@ internal sealed class ExpressionTyper
         Expression.Unary unary => ResolveUnaryType(unary, at),
         Expression.Binary binary => ResolveBinaryType(binary, at),
         Expression.Parenthesized parenthesized => ResolveType(parenthesized.Inner, at),
+        Expression.NamedArgument named => throw at.Error($"An argument given by name, {named.Keyword}=, is not handled yet, but for the kind of a conversion."),
         Expression.Range => throw at.Error("A section of an array stands where it is not handled yet."),
         Expression.ArrayConstructor => throw at.Error("An array constructor stands where it is not handled yet; it is taken in an assignment over arrays and as an argument of a CALL."),
         _ => throw new ArgumentOutOfRangeException(nameof(expression)),
