@@ -157,6 +157,15 @@ internal sealed class ExpressionTyper
             throw at.Error($"{intrinsic.Name} is given {Describe(first)}, which it cannot take.");
         }
 
+        // A function over a section has the section's first element,
+        // and after it two whole numbers that say where the rest lie.
+        if (Intrinsics.IsOverArray(intrinsic.Name))
+        {
+            Expect(reference.Arguments[1], DataType.Integer, $"The number of elements {intrinsic.Name} looks at", at);
+            Expect(reference.Arguments[2], DataType.Integer, $"The distance between the elements {intrinsic.Name} looks at", at);
+            return intrinsic.Result ?? first;
+        }
+
         for (var index = 1; index < count; index++)
         {
             var next = ResolveType(reference.Arguments[index], at);

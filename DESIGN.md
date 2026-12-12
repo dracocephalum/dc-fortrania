@@ -1994,11 +1994,30 @@ language: the design to build from*, has the whole and what is left.
 - **A logical `IF` that holds such a statement becomes a block**, since
   the loops are several statements. A label on the statement is on the
   first of what it became.
+- **The largest and the smallest of a section, and where they stand**,
+  `MAXVAL`, `MINVAL`, `MAXLOC` and `MINLOC`, are functions of the
+  runtime, wherever an expression may stand. The section is given as
+  FORTRAN 77 gives part of an array to a procedure: its first element,
+  how many it has, and how many elements of the array lie from one to
+  the next, which is the leading dimension for a row and below nothing
+  for a section that runs backwards. So the call is written where the
+  function stood, in a condition as well, and nothing is read
+  beforehand. What the runtime gives where the language leaves a choice
+  is what the reference compiler's gives, measured: the first of
+  several; the place none and the least number of the type for a
+  section of no elements; and a value that is no number passed over
+  unless all are. They are taken of an array or a section with one
+  dimension that runs, `MAXLOC` and `MINLOC` with the dimension given,
+  which makes the place a single number.
+- **A section in a list that is read or written** is the implied `DO`
+  over its elements that FORTRAN 77 writes.
 - **Not taken yet**, and refused by name: a statement over arrays that
   a labelled `DO` ends at; a section given to a function of the
   program's; an array as a subscript; text read from the array stored
-  to; and a whole array whose last dimension has no upper bound, which
-  no statement can mean.
+  to; a whole array whose last dimension has no upper bound, which no
+  statement can mean; the functions above over more than one dimension,
+  of an expression of arrays, or with a mask; and an expression of
+  arrays in a list that is read or written.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as

@@ -90,8 +90,15 @@ internal sealed class ArrayStatementLowering
     private List<Construct> LowerBody(IReadOnlyList<Construct> body)
     {
         var lowered = new List<Construct>();
-        foreach (var construct in body)
+        foreach (var written in body)
         {
+            var construct = written switch
+            {
+                Construct.Simple simple => simple with { Statement = LowerFunctions(simple.Statement) },
+                Construct.If block => block with { Branches = [.. block.Branches.Select(branch => branch with { Header = LowerFunctions(branch.Header) })] },
+                Construct.Loop loop => loop with { Header = LowerFunctions(loop.Header) },
+                _ => written,
+            };
             switch (construct)
             {
                 case Construct.Simple { Statement: { Statement: Statement.Assignment assignment } parsed } when IsArray(assignment.Target):
@@ -105,6 +112,9 @@ internal sealed class ArrayStatementLowering
                         [new IfBranch(new ParsedStatement(new Statement.BlockIf(test.Condition), parsed.Source), LowerAssignment(guarded, plain, plain))],
                         new ParsedStatement(new Statement.EndIf(), plain)));
                     break;
+                case Construct.Simple { Statement: { Statement: Statement.Read or Statement.Write or Statement.Print } transfer }:
+                    lowered.Add(new Construct.Simple(LowerItems(transfer)));
+                    break;
                 case Construct.If block:
                     lowered.Add(block with { Branches = [.. block.Branches.Select(branch => branch with { Body = LowerBody(branch.Body) })] });
                     break;
@@ -115,7 +125,11 @@ internal sealed class ArrayStatementLowering
                             "A statement over arrays is the labelled statement a DO loop ends at, which is not handled yet; end the loop with END DO or a CONTINUE.");
                     }
 
-                    lowered.Add(loop with { Body = LowerBody(loop.Body) });
+                    // A loop that ends at a labelled statement has that
+                    // statement as its last and as its end, and the two
+                    // are to stay one.
+                    var turned = LowerBody(loop.Body);
+                    lowered.Add(loop with { Body = turned, End = loop.EndsAtLabel ? GetLast(turned) ?? loop.End : loop.End });
                     break;
                 default:
                     lowered.Add(construct);
@@ -125,6 +139,151 @@ internal sealed class ArrayStatementLowering
 
         return lowered;
     }
+
+    private static ParsedStatement? GetLast(List<Construct> body) => body switch
+    {
+        [.., Construct.Simple simple] => simple.Statement,
+        [.., Construct.Loop { EndsAtLabel: true } inner] => inner.End,
+        _ => null,
+    };
+
+    // A statement that reads or writes, with each section in its list
+    // as the implied DO over its elements that FORTRAN 77 writes.
+    private ParsedStatement LowerItems(ParsedStatement parsed)
+    {
+        var at = new SourceLocation(parsed.Source.Line, null);
+        bool IsSection(IOItem item) => item switch
+        {
+            IOItem.Value value => value.Expression is not Expression.Name && HasArray(value.Expression),
+            IOItem.ImpliedDo loop => loop.Items.Any(IsSection),
+            _ => false,
+        };
+
+        IReadOnlyList<IOItem> Lower(IReadOnlyList<IOItem> items) =>
+        [
+            .. items.Select(IOItem (item) => item switch
+            {
+                IOItem.Value value when IsSection(value) => LowerItem(
+                    GetOperand(value.Expression, at) ?? throw at.Error("An expression of arrays in a list that is read or written is not handled yet; a section by itself is."),
+                    at),
+                IOItem.ImpliedDo loop => loop with { Items = Lower(loop.Items) },
+                _ => item,
+            }),
+        ];
+
+        return parsed.Statement switch
+        {
+            Statement.Read read when read.Items.Any(IsSection) => parsed with { Statement = read with { Items = Lower(read.Items) } },
+            Statement.Write write when write.Items.Any(IsSection) => parsed with { Statement = write with { Items = Lower(write.Items) } },
+            Statement.Print print when print.Items.Any(IsSection) => parsed with { Statement = print with { Items = Lower(print.Items) } },
+            _ => parsed,
+        };
+    }
+
+    // The elements of a section in the order they lie, the first
+    // dimension innermost.
+    private IOItem LowerItem(ArrayOperand operand, SourceLocation at)
+    {
+        _hasLowered = true;
+        var loops = new List<(string Variable, Subscript Axis)>();
+        var subscripts = new List<Expression>();
+        foreach (var subscript in operand.Subscripts)
+        {
+            if (subscript.IsAxis)
+            {
+                loops.Add((MakeName("I", DataType.Integer), subscript));
+                subscripts.Add(new Expression.Name(loops[^1].Variable));
+            }
+            else
+            {
+                subscripts.Add(LowerFunctions(subscript.First, at));
+            }
+        }
+
+        IOItem item = new IOItem.Value(new Expression.Reference(operand.Symbol.Name, subscripts));
+        foreach (var (variable, axis) in loops)
+        {
+            item = new IOItem.ImpliedDo([item], variable, axis.First, axis.Last, axis.Step);
+        }
+
+        return item;
+    }
+
+    // A statement with each function over a section in it given as the
+    // runtime takes one: the first element, how many, and how far apart
+    // they lie in the array.
+    private ParsedStatement LowerFunctions(ParsedStatement parsed)
+    {
+        // A statement that names no such function is left the object
+        // it is: what was noted of it by that stays true.
+        if (!NameWalker.NamesIn(parsed.Statement).Any(Intrinsics.IsOverArray))
+        {
+            return parsed;
+        }
+
+        var at = new SourceLocation(parsed.Source.Line, null);
+        return parsed with { Statement = SyntaxRewriter.Rewrite(parsed.Statement, expression => LowerFunctions(expression, at)) };
+    }
+
+    private Expression LowerFunctions(Expression expression, SourceLocation at) =>
+        SyntaxRewriter.Rewrite(expression, part => part is Expression.Reference call && Intrinsics.IsOverArray(call.Identifier) && IsIntrinsic(call.Identifier)
+            ? LowerFunction(call, at)
+            : null);
+
+    private Expression.Reference LowerFunction(Expression.Reference call, SourceLocation at)
+    {
+        _hasLowered = true;
+        var name = call.Identifier;
+        var isPlace = name is "MAXLOC" or "MINLOC";
+        if (isPlace && call.Arguments.Count == 1)
+        {
+            throw at.Error($"{name} with no dimension gives an array of places, which is not handled yet; {name} ( X, 1 ) gives the place in an array of one dimension.");
+        }
+
+        if (call.Arguments.Count != (isPlace ? 2 : 1) || (isPlace && ToLinear(call.Arguments[1], at) is not { IsConstant: true, Constant: 1 }))
+        {
+            throw at.Error($"{name} is taken over one dimension with nothing left out; a dimension other than the first, or a mask, is not handled yet.");
+        }
+
+        var operand = GetOperand(call.Arguments[0], at) ?? throw at.Error(HasArray(call.Arguments[0])
+            ? $"{name} of an expression of arrays is not handled yet; it is taken of an array or a section of one."
+            : $"{name} is taken of an array or a section of one.");
+        if (operand.Subscripts.Count(subscript => subscript.IsAxis) != 1)
+        {
+            throw at.Error($"{name} over more than one dimension is not handled yet.");
+        }
+
+        // What lies between one element of the section and the next: its
+        // step, times the elements of every dimension before the one
+        // that runs.
+        var running = operand.Subscripts.Single(subscript => subscript.IsAxis);
+        var stride = running.Step ?? One;
+        foreach (var (bound, subscript) in operand.Symbol.Dimensions.Zip(operand.Subscripts))
+        {
+            if (subscript.IsAxis)
+            {
+                break;
+            }
+
+            var extent = bound.Lower is null ? bound.Upper! : Add(Subtract(bound.Upper!, bound.Lower), One);
+            stride = new Expression.Binary(BinaryOperator.Multiply, stride, extent);
+        }
+
+        var count = running.Step is not null
+            ? new Expression.Binary(BinaryOperator.Divide, Add(Subtract(running.Last, running.First), running.Step), running.Step)
+            : ToLinear(running.First, at) is { IsConstant: true, Constant: 1 }
+                ? running.Last
+                : Add(Subtract(running.Last, running.First), One);
+        var first = new Expression.Reference(operand.Symbol.Name, [.. operand.Subscripts.Select(subscript => LowerFunctions(subscript.First, at))]);
+        return call with { Arguments = [first, Fold(LowerFunctions(count, at), at), Fold(LowerFunctions(stride, at), at)] };
+    }
+
+    // A whole-number expression as the number it is, where it is one
+    // whatever the variables in it are.
+    private Expression Fold(Expression expression, SourceLocation at) =>
+        ToLinear(expression, at) is { IsConstant: true, Constant: >= 0 } known
+            ? new Expression.Literal(DataType.Integer, known.Constant.ToString(CultureInfo.InvariantCulture))
+            : expression;
 
     // The loops of one assignment, with what is read before them. The
     // first statement written carries the label and the comments of the
@@ -442,7 +601,8 @@ internal sealed class ArrayStatementLowering
     // Whether an expression has an array or a section in it that makes
     // it one value for each turn of the loops. A whole array given to a
     // function of the program's is passed as FORTRAN 77 passes one, and
-    // is not such.
+    // is not such; nor is one given to a function that asks about its
+    // argument, its length or its type, and gives one answer.
     private bool HasArray(Expression? expression) => expression switch
     {
         null or Expression.Literal or Expression.ComplexLiteral => false,
@@ -453,6 +613,7 @@ internal sealed class ArrayStatementLowering
         Expression.Binary binary => HasArray(binary.Left) || HasArray(binary.Right),
         Expression.Parenthesized parenthesized => HasArray(parenthesized.Inner),
         Expression.Substring substring => HasArray(substring.Target) || HasArray(substring.First) || HasArray(substring.Last),
+        Expression.Reference reference when IsIntrinsic(reference.Identifier) && (reference.Identifier == "LEN" || NumericInquiry.Contains(reference.Identifier)) => false,
         Expression.Reference reference when IsIntrinsic(reference.Identifier) || _table.Find(reference.Identifier) is { IsArray: true } =>
             reference.Arguments.Any(HasArray),
         Expression.Reference reference => reference.Arguments.Any(argument => argument is not Expression.Name && HasArray(argument)),

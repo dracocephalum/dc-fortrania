@@ -226,6 +226,26 @@ internal sealed partial class UnitEmitter
             return new Code(Group(length), DataType.Integer);
         }
 
+        // A function over a section is given where the section's first
+        // element lies, and not its value.
+        if (Intrinsics.IsOverArray(reference.Identifier))
+        {
+            var element = Value(reference.Arguments[0]);
+            var method = reference.Identifier switch
+            {
+                "MAXLOC" => "MaxLocation",
+                "MINLOC" => "MinLocation",
+                "MAXVAL" => "MaxValue",
+                _ => "MinValue",
+            };
+            return Called(
+                Runtime(method),
+                reference.Identifier is "MAXLOC" or "MINLOC" ? DataType.Integer : element.Type,
+                new TreeExpression.AddressOf(element.Node),
+                Value(reference.Arguments[1]).Node,
+                Value(reference.Arguments[2]).Node);
+        }
+
         // A function that asks about a type is its answer, and its
         // argument, which may be a whole array, is not evaluated.
         if (NumericInquiry.Contains(reference.Identifier))
