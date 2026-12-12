@@ -16,6 +16,21 @@ undecided adds it here rather than mentioning it once in a conversation.
       reference sources. The rules have been reworded, and `DESIGN.md` for
       the most part. Close by: each section reworded as it is next
       touched, or moved to `DESIGN.md` when it is built.
+- [ ] **Types that say what an address points at: a logical, and an
+      array.** A logical is written as an integer and an array as the
+      address of its first element, so a method cannot tell either from
+      an integer or from one value, and two procedures of one generic
+      name that differ by that alone are not given the name in their
+      module's class. Thought of: a structure of one integer for a
+      logical, used wherever one is stored, which also tells a host what
+      an argument is; and a structure of one element for an array, which
+      marks the type of an address and costs nothing as the program
+      runs, used only in the methods written under a generic name, since
+      anywhere else a host would have to cast at every call. A wrapper
+      over managed memory needs neither: it takes a span, a truth value
+      or a reference, which C# tells apart already. Close by: choosing in
+      the round that finishes what is built in part, the logical with a
+      timing beside it since it changes every routine that has one.
 - [ ] **Whether a chain of calls that returns to a unit is reported when
       translating.** What a routine called again while it runs meets is
       decided, `PENDING.md`, *Local buffers: what is not built*, and
