@@ -37,7 +37,11 @@ internal static class Intrinsics
         "ZSIN", "CDSIN", "ZCOS", "CDCOS",
         "IOR", "IAND", "IEOR", "NOT", "ISHFT", "ISHFTC", "IBITS", "BTEST", "IBSET", "IBCLR",
         "LEN_TRIM", "CEILING", "FLOOR", "EXPONENT", "HUGE", "TINY", "EPSILON", "RADIX", "DIGITS", "MINEXPONENT", "MAXEXPONENT",
+        "MAXLOC", "MINLOC", "MAXVAL", "MINVAL",
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    // The functions that give one value from all of an array.
+    private static readonly FrozenSet<string> OverArrays = new[] { "MAXLOC", "MINLOC", "MAXVAL", "MINVAL" }.ToFrozenSet(StringComparer.Ordinal);
 
     // Name, fewest and most arguments, the types the arguments may have, and
     // the result; a null result is the type of the arguments.
@@ -47,6 +51,15 @@ internal static class Intrinsics
         // REAL of a complex value of double precision is of double
         // precision, which ResolveType knows.
         new("INT", 1, 1, Numeric, DataType.Integer),
+
+        // One value from all of a section. They are listed as they
+        // stand once statements over arrays are written as loops: the
+        // first element of the section, how many it has, and how many
+        // elements of the array lie from one to the next.
+        new("MAXLOC", 3, 3, IRD, DataType.Integer),
+        new("MINLOC", 3, 3, IRD, DataType.Integer),
+        new("MAXVAL", 3, 3, IRD, null),
+        new("MINVAL", 3, 3, IRD, null),
         new("IFIX", 1, 1, R, DataType.Integer),
         new("IDINT", 1, 1, D, DataType.Integer),
         new("REAL", 1, 1, Numeric, DataType.Real),
@@ -188,4 +201,8 @@ internal static class Intrinsics
 
     /// <summary>Tells whether a name is a function here and none of FORTRAN 77.</summary>
     public static bool IsLaterThanFortran77(string name) => Later.Contains(name);
+
+    /// <summary>Tells whether a name is a function that gives one value from all of an array, <c>MAXLOC</c> and its like.</summary>
+    /// <param name="name">The name, in upper case.</param>
+    public static bool IsOverArray(string name) => OverArrays.Contains(name);
 }

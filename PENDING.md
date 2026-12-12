@@ -921,7 +921,7 @@ refuses is counted with what the first does.
 | MINPACK | 23 | 0 | |
 | QUADPACK | 70 | 0 | |
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
-| LAPACK | 2,038 | 20 | Fortran 90: an array constructor in 10, `MAXLOC` in 8, `MAXVAL` in 2 |
+| LAPACK | 2,038 | 10 | Fortran 90: `TRANSFER` with an array constructor |
 
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
@@ -939,7 +939,8 @@ refuses is counted with what the first does.
   newer routines are not. It was refused 78 files before `RECURSIVE`,
   declarations with two colons and local arrays sized by an argument
   were taken, which 48 of them wanted and nothing else, and 30 before
-  assignments over arrays were, which 10 wanted. What is left is the
+  assignments over arrays were, which 10 wanted, and 20 before `MAXLOC`
+  and `MAXVAL` were. What is left is the
   rest of the arrays of the next language: *Arrays of the next
   language: the design to build from*. *FORTRAN 77 that Fortrania does not handle
   yet* has the forms, under the small forms of Fortran 90.
@@ -1487,18 +1488,21 @@ Few as they are, they have most of what the rest stands on:
 1. **Shapes, loops and the six kinds above**, for arrays of FORTRAN 77
    and sections of them. The largest library then translates whole, and
    is the test with programs of our own set against the reference
-   compiler. Built of it: assignments, the first four kinds,
-   `DESIGN.md`, *A statement over arrays is written as the loops it
-   stands for, before anything else looks at the unit*; 20 of the 30
-   files are still refused. Left of it:
-   - **One value from all of a section**, `MAXLOC` and `MAXVAL`.
+   compiler. Built of it: assignments and one value from all of a
+   section, the first five kinds, `DESIGN.md`, *A statement over arrays
+   is written as the loops it stands for, before anything else looks at
+   the unit*; 10 of the 30 files are still refused. Left of it:
    - **`TRANSFER` with an array constructor as an argument**, which
      wants the first temporary.
    - **A copy first where the two sides may overlap**, which wants the
      same temporary, taken and let go of around the statement.
-   - **What the assignments refuse by name**: one that a labelled `DO`
+   - **What is refused by name**: an assignment that a labelled `DO`
      ends at, a section given to a function of the program's, an array
-     as a subscript, and text read from the array stored to.
+     as a subscript, text read from the array stored to, and `MAXVAL`
+     and its like over more than one dimension, of an expression of
+     arrays or with a mask.
+   - **`SUM`, `PRODUCT`, `DOT_PRODUCT` and the rest** of the functions
+     over arrays, which come as `MAXVAL` did.
 2. **Descriptors**, with the least of the language that needs them: an
    argument of assumed shape, the `INTERFACE` block that tells a caller
    of it, and a local allocatable array. No library counted has these
@@ -2070,8 +2074,8 @@ each of these is reported as unsupported and never translated by guess:
 - **More of the small forms of Fortran 90**, taken as `DESIGN.md`,
   *Small forms of later Fortran are taken where they are simple and
   change nothing*, says. Not taken, because they are not simple, and
-  left to the stage of that language: `MAXLOC`, `MAXVAL`, `TRANSFER`
-  and array constructors, which are being built; a
+  left to the stage of that language: `TRANSFER` and array
+  constructors, which are being built; a
   `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
   :: N = 0`, which keeps the variable between calls; and lines for the
