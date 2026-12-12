@@ -120,6 +120,11 @@ internal static partial class SymbolTableBuilder
                     Use(substring.First, location);
                     Use(substring.Last, location);
                     break;
+                case Expression.Range range:
+                    Use(range.First, location);
+                    Use(range.Last, location);
+                    Use(range.Step, location);
+                    break;
                 case Expression.Unary unary:
                     Use(unary.Operand, location);
                     break;

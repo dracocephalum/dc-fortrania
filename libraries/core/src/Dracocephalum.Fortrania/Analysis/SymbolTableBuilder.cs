@@ -30,8 +30,13 @@ internal static partial class SymbolTableBuilder
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(resolveInclude);
 
-        var builder = new Builder(resolveInclude);
-        return builder.Build(unit);
+        var table = new Builder(resolveInclude).Build(unit);
+
+        // A unit with statements over arrays is read again as the loops
+        // they stand for, with the variables made for them declared.
+        return ArrayStatementLowering.TryLower(table) is { } lowered
+            ? new Builder(resolveInclude).Build(lowered)
+            : table;
     }
 
     private sealed class Draft(string name, SourceLocation firstSeenAt)

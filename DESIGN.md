@@ -1943,6 +1943,63 @@ the stage of that language.
   precision complex among them. A name declared as an array or a
   variable was never in question.
 
+**A statement over arrays is written as the loops it stands for, before
+anything else looks at the unit.** `Z(I:J, C) = Z(I:J, C) + Z(I:J, D)`
+is a `DO` over the elements, with a variable made for it. It is done on
+the unit as it was parsed, once its names are known, and the unit is
+then read again: so what checks a unit, summarizes it and writes it
+meets only what FORTRAN 77 has, and nothing after had to learn a new
+statement. The loops are those a programmer of FORTRAN 77 would have
+written, and what is done for such loops is done for these, a long fill
+or copy handed to the runtime among it. This is the first part of
+arrays as Fortran 90 has them; `PENDING.md`, *Arrays of the next
+language: the design to build from*, has the whole and what is left.
+
+- **What is taken**: an assignment whose left side is a whole array or
+  a section of one, with subscripts that run by any step, backwards
+  too. On the right, arrays and sections of as many dimensions, single
+  values, operators, and the functions of the language that take one
+  value and give one, each applied element by element.
+- **One question is asked of each array**, its element at a turn of the
+  loops, and nothing else is known of it. An array answers from its
+  bounds and a section from the subscripts it was written with. What
+  brings its shape with it, later, is one more way to answer.
+- **The loops run over the subscripts of what is stored to**, the first
+  dimension innermost, as the elements lie. A subscript on the right is
+  the loop's variable where the two sections begin alike, and the
+  variable and a number where they begin a known distance apart, so
+  that the common statement reads as the loop it is.
+- **A section of one dimension is written as a substring is**, `S(1:N)`.
+  It is parsed as a substring, as FORTRAN 77 has it, and read as a
+  section where the name is an array's.
+- **A single value is read once, before the loops**, unless it is
+  plainly the same at every turn: an element, or what a function gives,
+  goes into a variable made for it. The language has the right side
+  worked out before anything is stored, and `A(K:L, M) = A(K, M) *
+  Q(1, 1:N)` stores to the element it multiplies by at its first turn.
+  A function is called once, as it is written once.
+- **The array stored to may stand on the right where no turn reads what
+  an earlier turn stored.** That is so where a single subscript of the
+  two is known to differ; where every dimension that runs is written as
+  the stored one's; and where one dimension runs, by ones, from no
+  earlier than the stored one does. Anything else wants a copy first,
+  which is not written yet, and the statement is refused, as is one
+  between two arrays that share storage by `EQUIVALENCE`.
+- **Shapes are set against each other when translating**, where they
+  can be: two sections with as many elements whatever a variable in
+  their subscripts is, `B(I-1:I, I-2:I)` being two by three, are seen
+  to have them, and two that differ by a known number are refused.
+  What cannot be told is left to the program, which is right or wrong
+  as it is with the reference compiler.
+- **A logical `IF` that holds such a statement becomes a block**, since
+  the loops are several statements. A label on the statement is on the
+  first of what it became.
+- **Not taken yet**, and refused by name: a statement over arrays that
+  a labelled `DO` ends at; a section given to a function of the
+  program's; an array as a subscript; text read from the array stored
+  to; and a whole array whose last dimension has no upper bound, which
+  no statement can mean.
+
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as
 `WRITE (6, '( F10.5 )') X` would be: the runtime is handed the format as
