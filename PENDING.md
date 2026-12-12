@@ -1921,7 +1921,10 @@ project**, and **modules are read first**, which is built.
       module passed as an argument, and the module's procedures in the
       summary a project is referred to by.
    3. **One name for several procedures**, chosen by the types of the
-      arguments.
+      arguments. Built, for a block in a module that names procedures
+      of the module; `DESIGN.md` has how. Left: a block without a name,
+      which describes procedures of other units; an argument given
+      under a name; and such a name passed on as an argument.
    4. **A procedure inside another** that names none of that one's
       variables; one that does is refused until the chain of scopes
       has variables.

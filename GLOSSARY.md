@@ -56,6 +56,7 @@ where the code leans on it. Why something is as it is belongs in
 | Descriptor | What an array that brings its shape with it is passed as: the address of its data and, for each dimension, a lower bound, an extent and a stride. Planned. |
 | Temporary array | An array the translator makes for a statement over arrays that needs somewhere to keep values: a copy where two sides overlap, an array written out, what `TRANSFER` gives. Its memory is a frame taken where the statement is and given back after it. |
 | Module | A program unit of Fortran 90 that is never called: a place with a name that holds constants, variables, types and procedures, which other units bring in by `USE`. It is a class nested in its library's: static for a module of constants, and one made with the library for a module that has procedures. |
+| Generic name | A name of Fortran 90 that stands for several procedures, given in an `INTERFACE` block. A reference means the one whose arguments it suits by number, type and dimensions; the translator settles which, and writes a call of that one. |
 | Free form | Source as Fortran 90 writes it, with no meaning in the column a character stands in; fixed form is what FORTRAN 77 has. |
 | Kind | A whole number that says how wide a number of Fortran 90 is, where FORTRAN 77 has a type for each width: here the bytes of one number, as the reference compiler has it. |
 | Shape | Of an expression: how many dimensions it has and how many elements in each. A single value has none. |

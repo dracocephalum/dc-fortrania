@@ -41,6 +41,12 @@ internal sealed record ModuleExports(string Name, string? Owner, IReadOnlyList<M
     /// </summary>
     public IReadOnlyList<ModuleProcedure> Procedures { get; init; } = [];
 
+    /// <summary>
+    /// Gets the names the module shows that stand for several procedures
+    /// each: its own, and those it uses of other modules.
+    /// </summary>
+    public IReadOnlyList<ModuleGeneric> Generics { get; init; } = [];
+
     /// <summary>Gives a module of the language's own by its name, or nothing where the language has none of that name that is known here.</summary>
     /// <param name="name">The module's name, in upper case.</param>
     public static ModuleExports? FindIntrinsic(string name) => Intrinsic.GetValueOrDefault(name);

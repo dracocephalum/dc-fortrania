@@ -840,12 +840,6 @@ public static partial class Translator
                 var table = SymbolTableBuilder.Build(unit, included => Include(source, file, included), FindModule);
                 TypeChecker.Check(table);
                 var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source), FindModule);
-                if (unit.Contained.Count == 0)
-                {
-                    _modules[name] = (file, exports);
-                    source.Modules.Add(exports);
-                    return;
-                }
 
                 if (unit.Contained.FirstOrDefault(procedure => procedure.Contained.Count > 0) is { } nesting)
                 {
@@ -867,7 +861,39 @@ public static partial class Translator
                         new ModuleProcedure(entry.Name, new ModuleOrigin(name, entry.Name, exports.Owner), entry)));
                 }
 
-                exports = exports with { Procedures = shown };
+                // A name the module gives several of its procedures, with
+                // those it took from other modules: each of the procedures
+                // is one the module has, and all are functions or none is.
+                var generics = exports.Generics.ToList();
+                foreach (var construct in unit.Body)
+                {
+                    if (construct is not Construct.Simple { Statement: { Statement: Statement.Interface { Name: { } generic } named } block })
+                    {
+                        continue;
+                    }
+
+                    var specifics = new List<ModuleProcedure>();
+                    foreach (var specific in named.Procedures)
+                    {
+                        if (shown.FirstOrDefault(procedure => procedure.Name == specific) is not { } found)
+                        {
+                            Error($"The INTERFACE {generic} names {specific}, and the module {name} has no procedure of that name.", file, block.Source.Line);
+                            return;
+                        }
+
+                        specifics.Add(found);
+                    }
+
+                    if (specifics.Select(specific => specific.Interface.IsFunction).Distinct().Count() > 1)
+                    {
+                        Error($"The INTERFACE {generic} names functions and subroutines; the procedures of one name are all of one kind.", file, block.Source.Line);
+                        return;
+                    }
+
+                    generics.Add(new ModuleGeneric(generic, specifics));
+                }
+
+                exports = exports with { Procedures = shown, Generics = generics };
                 _modules[name] = (file, exports);
                 source.Modules.Add(exports);
                 foreach (var procedure in unit.Contained)

@@ -164,6 +164,15 @@ internal static class StatementClassifier
                 return StatementKind.EndSelect;
             case "CONTAINS" when tokens.Count == 1:
                 return StatementKind.Contains;
+            case var _ when tokens.Count == 1 && first.StartsWith("ENDINTERFACE", StringComparison.Ordinal):
+                return StatementKind.EndInterface;
+            case var _ when tokens.Count == 1 && !startsProgramUnit && first.StartsWith("INTERFACE", StringComparison.Ordinal):
+                return StatementKind.Interface;
+
+            // Within a unit only: where a unit may start, the words open
+            // a module, whatever its name.
+            case var _ when !startsProgramUnit && first.StartsWith("MODULEPROCEDURE", StringComparison.Ordinal) && second is null or TokenKind.Comma or TokenKind.Colon:
+                return StatementKind.ModuleProcedure;
             case "CASEDEFAULT":
                 return StatementKind.Case;
             case "SELECTCASE" when second == TokenKind.LeftParenthesis:

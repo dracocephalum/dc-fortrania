@@ -148,6 +148,36 @@ internal abstract record Statement
     /// <summary><c>CONTAINS</c>, of Fortran 90: what follows it in a unit are procedures of the unit's own.</summary>
     public sealed record Contains : Statement;
 
+    /// <summary>
+    /// <c>INTERFACE LA_ISNAN</c>, of Fortran 90: the opening of a block
+    /// that gives several procedures one name, of which a reference takes
+    /// the one its arguments suit. A unit has the whole block as this one
+    /// statement, with the procedures the block names.
+    /// </summary>
+    /// <param name="Name">The name given, in upper case; nothing for a block that describes procedures of other units.</param>
+    public sealed record Interface(string? Name) : Statement
+    {
+        /// <summary>Gets the procedures the block names, each in upper case, in the order written.</summary>
+        public IReadOnlyList<string> Procedures { get; init; } = [];
+    }
+
+    /// <summary><c>MODULE PROCEDURE SISNAN, DISNAN</c>, of Fortran 90, in an interface block.</summary>
+    /// <param name="Names">The procedures named, in upper case.</param>
+    public sealed record ModuleProcedure(IReadOnlyList<string> Names) : Statement;
+
+    /// <summary><c>END INTERFACE</c>, of Fortran 90, with the name of the block or without.</summary>
+    /// <param name="Name">The name written after it, in upper case; nothing where none is.</param>
+    public sealed record EndInterface(string? Name) : Statement;
+
+    /// <summary>
+    /// What a <c>USE</c> is written as for a name that stands for several
+    /// procedures: the name, and the names under which the unit has each
+    /// of them, which no program can write. No source has it.
+    /// </summary>
+    /// <param name="Name">The name the unit refers to them by, in upper case.</param>
+    /// <param name="Specifics">The name the unit has each procedure under.</param>
+    public sealed record Generic(string Name, IReadOnlyList<string> Specifics) : Statement;
+
     /// <summary><c>MODULE LA_CONSTANTS</c>, of Fortran 90: the opening of a module.</summary>
     /// <param name="Name">The module's name, in upper case.</param>
     public sealed record Module(string Name) : Statement;

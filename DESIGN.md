@@ -2225,6 +2225,33 @@ library's, with the constants in it as before; it is static no longer.
   passed as an argument or one passed from within a module, and a
   procedure of a module that has procedures of its own.
 
+**A name that stands for several procedures is written, at each
+reference, as the one the arguments suit.** A module gives the name in an
+`INTERFACE` block that lists procedures of its own by `MODULE PROCEDURE`.
+Which is meant is settled when translating, so what is written is a call
+of one procedure, and nothing is chosen as the program runs.
+
+- **The block is one statement of the module**, gathered as it is read:
+  the name, and the procedures listed. Each is to be a procedure the
+  module has, and all functions or all subroutines.
+- **A `USE` brings the name in with its procedures**, each under a name
+  no program can write, and the name itself as a list of those. `ONLY`,
+  another name by `=>`, and a module that shows what it took hold for it
+  as for a procedure. A procedure of the module sees the name without a
+  `USE`.
+- **A procedure suits** where it takes as many arguments as are given
+  and each is of the type and of the number of dimensions it declares:
+  an array given whole has its dimensions, anything else none. The
+  language sees to it that at most one suits; none, or more than one, is
+  an error that names the reference.
+- **It is done before anything else asks for types**, as a pass over the
+  parsed unit like those for `SELECT CASE` and for statements over
+  arrays, and from the arguments outwards, since a reference may stand
+  among the arguments of another.
+- **Refused by name for now**: a block without a name, a block outside a
+  module, anything in a block but `MODULE PROCEDURE`, an argument given
+  under a name, and the name used without arguments.
+
 **The conditions of the C preprocessor say which lines of a file are
 read.** A library holds several builds in one file by them, with threads
 and without, with one way of asking whether a number is one and with
