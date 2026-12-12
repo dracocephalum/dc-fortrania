@@ -57,9 +57,20 @@ internal static class SourceParser
     {
         private readonly List<ProgramUnit> _units = [];
         private readonly Stack<Block> _open = new();
+
+        // The units that hold the one being read, innermost on top, each
+        // as far as it was read when its CONTAINS came, with the
+        // procedures it holds so far.
+        private readonly Stack<(ParsedStatement? Header, List<Construct> Body, List<ProgramUnit> Contained)> _outer = new();
         private List<Construct> _body = [];
         private ParsedStatement? _header;
         private bool _unitIsOpen;
+
+        // The procedures the unit being read holds so far, and whether
+        // it has had its CONTAINS, after which only procedures stand in
+        // it.
+        private List<ProgramUnit> _contained = [];
+        private bool _hasContains;
         private int _lastLine;
 
         // Where the next construct goes: the innermost open block, or the
@@ -84,7 +95,7 @@ internal static class SourceParser
             }
 
             var tokens = Lexer.Tokenize(source);
-            var kind = StatementClassifier.Classify(tokens, startsProgramUnit: !isInclude && !_unitIsOpen);
+            var kind = StatementClassifier.Classify(tokens, startsProgramUnit: !isInclude && (!_unitIsOpen || _hasContains));
             var parsed = new ParsedStatement(StatementParser.Parse(tokens, kind), source);
 
             switch (parsed.Statement)
@@ -95,6 +106,20 @@ internal static class SourceParser
                 case Statement.End:
                     CloseUnit(parsed);
                     return;
+                case Statement.Contains:
+                    if (!_unitIsOpen || _hasContains || isInclude)
+                    {
+                        throw new FortranSyntaxException(source.Line, "CONTAINS stands once in a program unit, after its statements.");
+                    }
+
+                    CheckNothingIsOpen(source.Line, "CONTAINS stands");
+                    _hasContains = true;
+                    return;
+            }
+
+            if (_hasContains)
+            {
+                throw new FortranSyntaxException(source.Line, "Only procedures stand after CONTAINS, each from its heading to its END.");
             }
 
             _unitIsOpen = true;
@@ -219,7 +244,16 @@ internal static class SourceParser
                 throw new FortranSyntaxException(header.Source.Line, "An include file cannot start a program unit.");
             }
 
-            if (_unitIsOpen)
+            // After CONTAINS a unit holds procedures of its own, and the
+            // one being read waits for each to end.
+            if (_unitIsOpen && _hasContains)
+            {
+                _outer.Push((_header, _body, _contained));
+                _body = [];
+                _contained = [];
+                _hasContains = false;
+            }
+            else if (_unitIsOpen)
             {
                 throw new FortranSyntaxException(header.Source.Line, "A program unit starts before the END of the one before it.");
             }
@@ -236,10 +270,24 @@ internal static class SourceParser
             }
 
             CheckNothingIsOpen(end.Source.Line, "The program unit ends");
-            _units.Add(new ProgramUnit(_header, _body, end));
+            var unit = new ProgramUnit(_header, _body, end) { Contained = _contained };
+
+            // A procedure that stood inside another unit is one of that
+            // unit's, which goes on being read where it was left.
+            if (_outer.TryPop(out var outer))
+            {
+                outer.Contained.Add(unit);
+                (_header, _body, _contained) = outer;
+                _hasContains = true;
+                return;
+            }
+
+            _units.Add(unit);
             _body = [];
+            _contained = [];
             _header = null;
             _unitIsOpen = false;
+            _hasContains = false;
         }
 
         private void CheckNothingIsOpen(int line, string what)

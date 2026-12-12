@@ -75,6 +75,7 @@ internal static class StatementParser
             StatementKind.Function => ParseFunction(statement),
             StatementKind.Entry => ParseEntry(statement),
             StatementKind.BlockData => ParseBlockData(statement),
+            StatementKind.Contains => ExpectAlone(statement, new Statement.Contains()),
             StatementKind.Module => ParseModule(statement),
             StatementKind.Use => ParseUse(statement),
             StatementKind.Read => ParseRead(statement),

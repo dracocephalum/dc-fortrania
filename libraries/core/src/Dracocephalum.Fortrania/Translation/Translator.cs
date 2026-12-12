@@ -814,6 +814,12 @@ public static partial class Translator
                     return;
                 }
 
+                if (unit.Contained.Count > 0)
+                {
+                    Error($"The module {name} has procedures of its own after CONTAINS, which is not handled yet: a module of constants is.", file, unit.Header.Source.Line);
+                    return;
+                }
+
                 if (_modules.TryGetValue(name, out var before))
                 {
                     Error($"The module {name} is defined here and in {before.File}; a translation has one module of a name.", file, unit.Header.Source.Line);
@@ -957,6 +963,12 @@ public static partial class Translator
         {
             try
             {
+                if (unit.Contained.Count > 0)
+                {
+                    Error("The program unit has procedures of its own after CONTAINS, which is not handled yet.", file, (unit.Header ?? unit.End).Source.Line);
+                    return;
+                }
+
                 var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name), FindModule);
                 TypeChecker.Check(table);
                 var summary = UnitSummarizer.Summarize(table);

@@ -24,6 +24,9 @@ internal enum StatementKind
     /// <summary><c>BLOCK DATA</c>.</summary>
     BlockData,
 
+    /// <summary><c>CONTAINS</c>, after which a unit's own procedures stand. Not FORTRAN 77's.</summary>
+    Contains,
+
     /// <summary><c>MODULE</c>, which opens a module. Not FORTRAN 77's.</summary>
     Module,
 
