@@ -1724,23 +1724,64 @@ each whether others may see it.
 - **Procedures flattened into the library's class under longer names
   were weighed and left**: no character is free to join two names of
   the language, and types and what is private would have nowhere to
-  be.
+  be. Weighed again on 2026-12-12 as the code in the library's class
+  with the module's class a face over it, which would spare the
+  translator learning of two classes, and left again: what it would
+  spare is what the features after this one need.
 
-### What it stands on
+### What it stands on: containers
 
-1. **Scopes.** The names of a unit are one flat table. There is to be
-   a table above, of what the unit is in, and what is brought in beside
-   it, each with `ONLY` and its other names. That serves modules,
-   procedures inside procedures, and `BLOCK` after them.
-2. **A procedure is known by its module and its name**, in the
-   catalogue of procedures, and not by its name alone.
-3. **What a module shows is in the summary of its project**, beside
-   what its procedures take: so `USE` reaches across projects, and so a
-   caller knows that a procedure takes an array with its shape, which
-   is what the second step of the arrays needs.
-4. **Modules are read first**, before the units that use them.
-5. **The nested class**, with the context and the region of its
-   library, so that a procedure of a module is written as any other.
+A procedure is known to the translator by its name alone, and every
+method it writes is of the one class of its library. Both stop holding
+with modules, and what replaces them is one thing: **a procedure
+belongs to a container.** A library is one, and each module of it
+another.
+
+- **The language nests little, and to a fixed depth.** A module holds
+  procedures, a procedure holds procedures of its own after `CONTAINS`,
+  and such a one holds none: so a library, a module, a procedure and a
+  procedure inside it, four at most. A module is not in a module and a
+  type is not defined in a type. A submodule of a submodule is more of
+  one module, as a class has parts. What nests without end, `IF`,
+  `DO`, `BLOCK`, `ASSOCIATE`, holds names and never a procedure.
+
+Three things are built on it, each for what is wanted now and shaped
+for what comes after:
+
+1. **A procedure is known by its container and its name**, in the
+   catalogue, in the summary of its project and where it is called,
+   with all a caller is told of it: the types of its arguments, their
+   shapes, what is read and written, what may be left out. It serves
+   procedures of modules now; then one name for several procedures and
+   operators that are defined, which choose by the arguments;
+   procedures inside procedures; procedures of a type and pointers to
+   procedures, of the standard of 2003; and submodules, of 2008. That a
+   caller knows a procedure takes an array with its shape is what the
+   second step of the arrays needs.
+2. **The names of a unit are a chain of scopes**: its own, then those
+   of what it is in, then what it brings in, each with `ONLY` and its
+   other names. A `USE` copies constants into the unit now, which
+   serves constants and nothing else. The chain serves the variables
+   and the types of a module seen from its procedures; a procedure
+   inside another seeing that one's variables; and `ASSOCIATE` and
+   `BLOCK`, which are scopes inside a unit.
+3. **What is written goes into a container, and each pass works over
+   all the containers of a library.** One rule says how code of one
+   container reaches a procedure of another: in its own, by its name;
+   from a library into a module, through the field that holds the
+   module; from a module into its library, through the library it was
+   made with. It serves the types of a module nested in its class; the
+   variables of a module, a block of what is kept for each container
+   as each unit has one; types that extend one another and their
+   procedures; and a name for C, as another public name of a
+   container.
+
+Besides, as before: **what a module shows is in the summary of its
+project**, and **modules are read first**, which is built.
+
+- **Not of this path**: the descriptor of an array as it is laid out,
+  the lexer of free form, the preprocessor. The standards of 2018 and
+  2023 add nothing to it.
 
 ### The order it is built in
 
@@ -1810,9 +1851,21 @@ each whether others may see it.
      is to be defined is left to the settings: a library asks for it
      to get round what that compiler does wrong.
 6. **Modules with procedures**, one name for several, and procedures
-   inside procedures. One file of the largest library wants them, and
-   it is to be seen first whether what calls into it is served by the
-   routines of the same names in fixed form.
+   inside procedures. One file of the largest library wants them, for
+   four of its routines; the routines of the same names in fixed form
+   do not serve those, which name the module. In four changes:
+   1. **Containers, with nothing written otherwise.** A library is the
+      only one. It is right when what is written for the largest
+      library and for the tests is the same to the byte before and
+      after.
+   2. **A module as a container**: its class with one made for the
+      context, `CONTAINS`, its procedures, and calls both ways. What a
+      call through the field costs is measured here.
+   3. **One name for several procedures**, chosen by the types of the
+      arguments.
+   4. **A procedure inside another** that names none of that one's
+      variables; one that does is refused until the chain of scopes
+      has variables.
 
 - **The variables of a module are not of this round.** No file counted
   has one. They come with the rest of modules, with storage and first
