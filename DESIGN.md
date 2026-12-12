@@ -2137,8 +2137,50 @@ and is taken in fixed form as well.
   `PENDING.md` has it among what the translator could write more
   simply.
 
-What the next language has beyond its form, its kinds and its cases is
-in `PENDING.md`, *Free form and modules: the design to build from*.
+**A module of constants is a class of them, nested in its library's, and
+a `USE` is the declaration of what it brings in.** A module is a program
+unit that is never called: a place with a name that holds what other
+units bring in by `USE`. Of what a module may hold, named constants are
+taken, which is what a library says the limits of its numbers by;
+`PENDING.md`, *Free form and modules: the design to build from*, has the
+whole of the design and what is left of it.
+
+- **The class.** A library has a static class `Modules`, and each module
+  of it a static class there of the module's name, in a file of its
+  own. A host reads a constant with no context:
+  `Library.Modules.LIMITS.DHALF`. A number or a logical is a constant
+  of the target language. What that language has no constant for is a
+  value that is read and not written: a complex number a static field,
+  and text a property that gives its bytes where they lie in the
+  assembly, with the blanks of its declared length.
+- **A `USE` is written as declarations, on the unit as it was parsed.**
+  Each name it brings in becomes a named constant of the unit, under
+  the name the `USE` gives it, with the value the module has for it,
+  before kinds are written as types: a kind is often a constant of a
+  module. With `ONLY` the names listed are brought in, and without it
+  every name, those listed under their other names. Nothing after that
+  knows of `USE`.
+- **The constant of the unit is given by the module's own**, `const
+  double half = Modules.LIMITS.DHALF;`, where the target language has a
+  constant for its type. So the two stay one to whoever reads the code
+  or asks an editor where a constant is used, and it costs nothing: the
+  target language's compiler puts the value in. A complex value and
+  text are written where they are used, as any constant of those types
+  is.
+- **Modules are looked into before the units that use them**, wherever
+  the two stand among the files, and a module after those it uses. So
+  every file is parsed first, and only then are names gathered. Two
+  modules that use each other are refused.
+- **A module shows what it brought in from another as its own**, as the
+  language has it where nothing is said to be private.
+- **The language's own module of kinds**, `ISO_FORTRAN_ENV`, is known
+  to the translator and written nowhere: its kinds are the bytes of one
+  number, as everywhere here.
+- **Not taken yet**, and refused by name: a variable, a procedure or a
+  type of a module, and what says that a name is private.
+
+What the next language has beyond these is in `PENDING.md`, *Free form
+and modules: the design to build from*.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as

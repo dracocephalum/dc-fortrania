@@ -14,15 +14,26 @@ namespace Dracocephalum.Fortrania.Tests.Translation;
 internal sealed class LoggedTranslation : IDisposable
 {
     private readonly string _root = Path.Combine(AppContext.BaseDirectory, "logged-" + Guid.NewGuid().ToString("N"));
+    private readonly List<string> _files = [];
 
     public LoggedTranslation() => Directory.CreateDirectory(Path.Combine(_root, "core"));
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    /// <summary>Translates a file of the name given, in the form given or the form its name says.</summary>
-    public TranslationResult Translate(string file, string source, SourceForm? form = null)
+    /// <summary>Gets the folder what is translated is written under.</summary>
+    public string Output => Path.Combine(_root, "out");
+
+    /// <summary>Adds a file to those translated with the one <see cref="Translate"/> is given.</summary>
+    public void Add(string file, string source)
     {
         File.WriteAllText(Path.Combine(_root, "core", file), source);
+        _files.Add(file);
+    }
+
+    /// <summary>Translates a file of the name given, in the form given or the form its name says, with those added before.</summary>
+    public TranslationResult Translate(string file, string source, SourceForm? form = null)
+    {
+        Add(file, source);
         return Translator.Run(
             [
                 new TranslationProject
@@ -34,7 +45,7 @@ internal sealed class LoggedTranslation : IDisposable
                         {
                             Folder = _root,
                             Output = "out/Example.Toolkit",
-                            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = ["core/" + file], Form = form }] }],
+                            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = [.. _files.Select(name => "core/" + name)], Form = form }] }],
                         },
                     ],
                     Summary = Path.Combine(_root, "out", "Example.Toolkit", ProjectSummary.GetFileName("Example.Toolkit")),

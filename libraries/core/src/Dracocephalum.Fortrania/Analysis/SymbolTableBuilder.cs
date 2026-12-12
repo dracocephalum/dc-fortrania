@@ -25,15 +25,29 @@ internal static partial class SymbolTableBuilder
     /// name is used against what it is or has no type where it needs one, an
     /// include file is not found, or a construct is not supported yet.
     /// </exception>
-    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude)
+    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude) => Build(unit, resolveInclude, _ => null);
+
+    /// <summary>Builds the symbol table of <paramref name="unit"/>, which may use modules.</summary>
+    /// <param name="unit">A program unit.</param>
+    /// <param name="resolveInclude">
+    /// Finds an include file by the name written in the <c>INCLUDE</c>
+    /// statement, and returns <see langword="null"/> when there is none.
+    /// </param>
+    /// <param name="resolveModule">Finds a module by its name, in upper case, and returns <see langword="null"/> when no source has one.</param>
+    /// <returns>The unit's names.</returns>
+    /// <exception cref="FortranAnalysisException">As for the other, or a module the unit uses is not known or has not what is asked of it.</exception>
+    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude, Func<string, ModuleExports?> resolveModule)
     {
         ArgumentNullException.ThrowIfNull(unit);
+        ArgumentNullException.ThrowIfNull(resolveModule);
         ArgumentNullException.ThrowIfNull(resolveInclude);
 
         // Kinds are written as the types they name before the names of
         // the unit are gathered, since what type a name has is among what
         // is gathered.
-        var table = new Builder(resolveInclude).Build(KindLowering.Lower(unit));
+        // What a USE brings in is declared first of all: a kind is often a
+        // constant of a module.
+        var table = new Builder(resolveInclude).Build(KindLowering.Lower(UseLowering.Lower(unit, resolveModule)));
 
         // A unit with a SELECT CASE is read again with its cases as the
         // conditions they stand for, and one with statements over arrays
@@ -60,6 +74,8 @@ internal static partial class SymbolTableBuilder
         public IReadOnlyList<DimensionBound> Dimensions { get; set; } = [];
 
         public Expression? ConstantValue { get; set; }
+
+        public ModuleOrigin? Origin { get; set; }
 
         public bool IsDummyArgument { get; set; }
 
@@ -101,6 +117,7 @@ internal static partial class SymbolTableBuilder
             FirstSeenAt.Line)
         {
             CommonBlock = CommonBlock,
+            Origin = Origin,
         };
     }
 
@@ -563,6 +580,7 @@ internal static partial class SymbolTableBuilder
             }
 
             entry.ConstantValue = constant.Value;
+            entry.Origin = constant.Origin;
             Use(constant.Value, location);
             Check(entry, location);
         }

@@ -941,8 +941,9 @@ refuses is counted with what the first does.
   temporary arrays, and none now. What it has besides, which a
   translation of it that runs wants:
   - **26 files in free form**, 18 of its own and 8 of the library of
-    vector and matrix routines under it; the 8 translate since kinds
-    are taken. They are few and at the root:
+    vector and matrix routines under it; 22 of them translate, and the
+    4 that sum squares with a scale wait for a module with procedures.
+    They are few and at the root:
     the routines that make a plane rotation and that sum squares with a
     scale are called from some 25 others in each precision, and the
     norm of a vector from 34. They take their constants from a module.
@@ -1757,7 +1758,22 @@ each whether others may see it.
 4. **A module of constants, and `USE`**: the first of the design above.
    It needs the scopes, the summary and the order of reading at their
    least, and nothing of storage or procedures. The language's own
-   module of kinds is such a module, made by the translator.
+   module of kinds is such a module, made by the translator. Built:
+   `DESIGN.md`, *A module of constants is a class of them, nested in
+   its library's, and a `USE` is the declaration of what it brings in*.
+   Of the 26 files in free form 22 translate with it. Left of it:
+   - **What a module shows, in the summary of its project.** A module
+     is found among the sources translated together. A project that is
+     not translated again and is read from its summary shows none yet.
+   - **A setting for the constants the target language has no constant
+     for.** A complex value brought in from a module is written where
+     it is used. A setting, as the one for the block of text is, is to
+     have the unit read the module's field instead, for whoever wants
+     the two to stay one and takes the read for it; and where the value
+     is written, a note beside it is to name the constant.
+   - **What happens where a program stores through text that is a
+     constant** is to be looked at before translated code is given the
+     bytes of the assembly, which the system keeps from being written.
 5. **Lines for the C preprocessor that keep or drop others**, `#if` to
    `#endif`, with names a translation's settings may define.
 6. **Modules with procedures**, one name for several, and procedures

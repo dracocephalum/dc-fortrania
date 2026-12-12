@@ -138,6 +138,21 @@ internal abstract record Statement
     /// <summary><c>END DO</c>.</summary>
     public sealed record EndDo : Statement;
 
+    /// <summary><c>MODULE LA_CONSTANTS</c>, of Fortran 90: the opening of a module.</summary>
+    /// <param name="Name">The module's name, in upper case.</param>
+    public sealed record Module(string Name) : Statement;
+
+    /// <summary>
+    /// <c>USE LA_CONSTANTS, ONLY: WP =&gt; DP, ZERO =&gt; DZERO</c>, of
+    /// Fortran 90: names of a module brought into the unit. It stands
+    /// only until what it brings in is declared in its place.
+    /// </summary>
+    /// <param name="ModuleName">The module's name, in upper case.</param>
+    /// <param name="IsIntrinsic">Whether the statement says the module is the language's own, <c>USE, INTRINSIC ::</c>.</param>
+    /// <param name="HasOnly">Whether only the names listed are brought in; otherwise every name of the module is, those listed under their other names.</param>
+    /// <param name="Names">The names listed.</param>
+    public sealed record Use(string ModuleName, bool IsIntrinsic, bool HasOnly, IReadOnlyList<UseName> Names) : Statement;
+
     /// <summary>
     /// <c>SELECT CASE ( WHTSVD )</c>, of Fortran 90: the opening of cases
     /// among which a value chooses one.

@@ -14,6 +14,9 @@ internal sealed class CSharpEmitter
     /// <summary>The name a block data subprogram is written under when it has none of its own, of which a program has one at most.</summary>
     public const string BlockDataName = "BLOCKDATA";
 
+    /// <summary>The name of the class, nested in a library's, that holds a class for each module of the library.</summary>
+    public const string ModulesClass = "Modules";
+
     private readonly EmitOptions _options;
     private readonly Func<string, ProcedureInterface?> _findProcedure;
 
