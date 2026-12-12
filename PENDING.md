@@ -945,8 +945,8 @@ refuses is counted with what the first does.
     the routines that make a plane rotation and that sum squares with a
     scale are called from some 25 others in each precision, and the
     norm of a vector from 34. They take their constants from a module.
-    So free form and a module of constants come next for it, *Arrays of
-    the next language: the design to build from* has the order.
+    So free form and a module of constants come next for it: *Free
+    form and modules: the design to build from*.
   - **5 files for the C preprocessor**, which keep or drop lines by
     whether the build has threads of a standard for them. Lines kept
     where no name is defined are fixed form with one thread, which is
@@ -1612,10 +1612,145 @@ speed that follows.
   rounding step; and the rest wants a library of arbitrary precision,
   which the tool may refer to and the runtime may not.
 
-The order from here: arrays, in the two steps above; then free form,
-which opens the test programs of others; then modules. `RECURSIVE`,
-`::` and a local array sized by an argument were taken as extensions
-before.
+The order from here: free form and what the largest library wants of
+modules, *Free form and modules: the design to build from*; then the
+second step above. `RECURSIVE`, `::` and a local array sized by an
+argument were taken as extensions before.
+
+## Free form and modules: the design to build from
+
+Not built yet. It is what the largest library counted wants next:
+26 of its files are in free form, and the routines in them are called
+from the rest. What follows is where a discussion of 2026-12-12 came
+out.
+
+### What those files use
+
+| What | As written | Where |
+|---|---|---|
+| Free form | `&` to go on, `!` for a comment, a statement from the first column | all |
+| Kinds | `real(wp)`, `REAL(KIND=WP)`, `integer, parameter :: wp = kind(1.d0)`, `0.5_wp` | all |
+| A module of named constants | `module LA_CONSTANTS`, some hundred of them | one file |
+| `USE` with `ONLY` and other names | `use LA_CONSTANTS, only: wp=>dp, zero=>dzero` | 16 routines |
+| The language's own module of kinds | `USE, INTRINSIC :: iso_fortran_env, only: real64` | 8 routines |
+| Functions that ask about a type, in constants | `real(radix(0._wp), wp)**ceiling(...)`, `epsilon`, `huge` | the constants, 4 routines |
+| `SELECT CASE` | `SELECT CASE ( WHTSVD )` | 8 routines |
+| A module with procedures, one name for several, and procedures inside procedures | `module LA_XISNAN`, `interface LA_ISNAN`, `contains` | one file |
+
+None has an allocatable array, a pointer, an argument of assumed
+shape, a derived type or an expression of arrays: their arrays are
+those of FORTRAN 77.
+
+### Free form
+
+- **A second reader of source, beside the one of fixed form**, that
+  gives the same statements, so nothing after it changes. Which reads a
+  file is told by the file's name, with a setting that says otherwise.
+- **All of the form from the start**: `&` at a line's end and, where it
+  is there, at the start of the next, inside a character constant too;
+  `!` to the end of the line; a semicolon between statements of one
+  line; blanks that count, and keywords that are one word or two.
+- **A line may be as long as the standard of 2023 has it**, ten
+  thousand characters, and a statement a million. In free form how long
+  a line is changes nothing of what it means, where in fixed form what
+  is past column 72 is no part of the statement. The reference compiler
+  refuses a line past 132 unless asked: a variance, to be listed.
+
+### What a module is
+
+A module is a program unit that is never called. It is a place with a
+name that holds constants, variables, types and procedures, and says of
+each whether others may see it.
+
+| | A subroutine or a function of FORTRAN 77 | A module |
+|---|---|---|
+| Holds | its own variables | constants, variables, types, interfaces, and procedures after `CONTAINS` |
+| Reached | by its name, which is the program's, in a call | by `USE`, which brings its names in, all or those named, under other names where asked |
+| The name of a procedure | one in the whole program | one in its module: two modules may each have a `SOLVE`, and a module one where the program has another |
+| What is shared | arguments and common blocks | its variables: one of each in a program, for as long as it runs |
+| What a caller knows of a procedure | its name, and takes the rest on trust | all of it, which is what an argument of assumed shape, one left out and one given by name rest on |
+
+- **A procedure in a module sees the module's names**, and one inside
+  another procedure sees that one's.
+- **A module that uses another passes its names on** to whoever uses
+  it, unless it says they are its own.
+
+### A module is a class inside its library's
+
+- **One class for each module, nested in the class of its library**, in
+  a class that holds them all, as the program units have one. A
+  property of the library, of the module's name, has the one made for
+  the context. A property and a type of one name cannot be in one
+  class, which is why the modules have a class to themselves.
+
+  | In the module | Written as |
+  |---|---|
+  | A named constant | a constant of the class |
+  | A variable | storage the context holds, as a common block of the module's name would be |
+  | A procedure | a method of the class |
+  | A derived type | a type nested in it |
+  | One name for several procedures | methods of one name |
+  | `PUBLIC` and `PRIVATE` | public and private |
+  | `ONLY`, and another name | nothing as the program runs: the translator has resolved the names |
+  | A submodule | another part of the class |
+
+- **It is made when its library is**, with its storage taken and given
+  its first values in the step that does so for what units keep. A
+  module of constants alone has nothing to make and is a static class.
+- **A module is its project's and not its users'**: several libraries
+  may use it, and all have the one of their context, as they have one
+  of each library.
+- **Calls**: from the library into the module through the property's
+  field, from the module into the library through the library it was
+  made with, and inside the module as any call is. That a call through
+  the field costs nothing that shows is to be measured when procedures
+  of modules are built.
+- **Procedures flattened into the library's class under longer names
+  were weighed and left**: no character is free to join two names of
+  the language, and types and what is private would have nowhere to
+  be.
+
+### What it stands on
+
+1. **Scopes.** The names of a unit are one flat table. There is to be
+   a table above, of what the unit is in, and what is brought in beside
+   it, each with `ONLY` and its other names. That serves modules,
+   procedures inside procedures, and `BLOCK` after them.
+2. **A procedure is known by its module and its name**, in the
+   catalogue of procedures, and not by its name alone.
+3. **What a module shows is in the summary of its project**, beside
+   what its procedures take: so `USE` reaches across projects, and so a
+   caller knows that a procedure takes an array with its shape, which
+   is what the second step of the arrays needs.
+4. **Modules are read first**, before the units that use them.
+5. **The nested class**, with the context and the region of its
+   library, so that a procedure of a module is written as any other.
+
+### The order it is built in
+
+1. **The reader of free form.**
+2. **Kinds**: `KIND=` in a declaration, `kind`, `selected_real_kind`,
+   and a kind after a constant. Each is a type there is: reals of four
+   and of eight bytes, and the whole number. A kind there is no type
+   for is refused.
+3. **`SELECT CASE`**, which the target language has a statement for.
+4. **A module of constants, and `USE`**: the first of the design above.
+   It needs the scopes, the summary and the order of reading at their
+   least, and nothing of storage or procedures. The language's own
+   module of kinds is such a module, made by the translator.
+5. **Lines for the C preprocessor that keep or drop others**, `#if` to
+   `#endif`, with names a translation's settings may define.
+6. **Modules with procedures**, one name for several, and procedures
+   inside procedures. One file of the largest library wants them, and
+   it is to be seen first whether what calls into it is served by the
+   routines of the same names in fixed form.
+
+- **The variables of a module are not of this round.** No file counted
+  has one. They come with the rest of modules, with storage and first
+  values as a common block has them.
+- **Each of the six is a change by itself**, tested by programs of our
+  own set against the reference compiler, and by the files of the
+  largest library it opens.
 
 ## The translator's own speed and shape, looked at as a round
 
