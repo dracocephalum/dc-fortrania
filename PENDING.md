@@ -1528,6 +1528,34 @@ speed that follows.
   signs. Nothing outside it uses the platform's hardware intrinsics.
   What compares text and what copies and fills short lengths belong in
   it by that, and are gathered there when it is made.
+- **It has tiers, all of them ours, and one is chosen as the process
+  starts.** The standard one is the plain counterparts, which say what
+  every result is and are what the others are tested against, each
+  called by the tests whatever the process chose. The optimized one is
+  what the rules above describe. A native one, which calls built
+  libraries of the platform, may come after: it leaves what Fortrania
+  is for, code that is managed throughout, so it is an extra of our
+  own making, kept out of what is published unless asked for, with its
+  binaries for each platform and their terms, and its results are not
+  those set against the reference compiler. Nothing is taken from
+  outside: no one else's kernel is loaded, and there is nothing to
+  register.
+  - **The choice is a value that is read-only and static**, set once
+    from the application's configuration before any translated code
+    runs. The platform's compiler takes such a
+    value for a constant, drops the branch on it and the tiers not
+    taken, and writes the one taken in place. Declared as a switch of
+    the platform's for features, the tiers not chosen are left out of
+    an application that is trimmed or compiled ahead of time.
+  - **So the choice is the process's and not a context's**: two
+    contexts of one process have one kernel.
+  - **What native code is good for is whole routines**, a product of
+    matrices, and not one sum. So the kernel has those among what it
+    does, which `MATMUL` and `DOT_PRODUCT` come to directly, and a
+    translation of our own may say that a routine of the library it
+    translates is one of them, the product of matrices of the linear
+    algebra routines among them. That is said in our packages and by
+    no one else.
 - **It is our own, in the runtime, and nothing is referred to for it.**
   The platform's routines over spans are permissively licensed and may
   be drawn on, attributed. Ours take addresses and lengths of 64 bits,
