@@ -2248,6 +2248,15 @@ of one procedure, and nothing is chosen as the program runs.
   parsed unit like those for `SELECT CASE` and for statements over
   arrays, and from the arguments outwards, since a reference may stand
   among the arguments of another.
+- **The name is in what is written too, for a host.** The module's class
+  has a method of the name for each of its own procedures the name stands
+  for, which passes on to that procedure; C# tells them apart by the
+  types of the parameters. Translated code never calls them. Two
+  procedures the language tells apart may be written with parameters of
+  the same types, since an array and one value are both an address and a
+  logical is kept as an integer: neither is then given the name, a
+  comment says so, and each is called by its own. A name a module took
+  from another has its methods in that module's class only.
 - **Refused by name for now**: a block without a name, a block outside a
   module, anything in a block but `MODULE PROCEDURE`, an argument given
   under a name, and the name used without arguments.

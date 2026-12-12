@@ -149,6 +149,32 @@ public sealed class TranslatorGenericInterfaceTests : IDisposable
         users.ShouldContain("_SIZES.PUT_T(&p, ");
     }
 
+    [Fact]
+    public void Run_WhenANameStandsForSeveralProcedures_ShouldWriteAMethodOfThatNameForEachThatCSharpCanTellApart()
+    {
+        // Arrange
+        _translation.Add("a_gens.f90", Users);
+
+        // Act
+        _translation.Run("sizes.f90", Sizes, "GENS");
+        var module = File.ReadAllText(Path.Combine(_translation.Output, "Example.Toolkit", "Generated", "Core", "Modules.SIZES.g.cs"));
+
+        // Assert: a host that knows the name the module gives them all
+        // finds it, for each procedure.
+        module.ShouldContain("public float SIZE_OF(float* x) => SIZE_R(x);");
+        module.ShouldContain("public double SIZE_OF(double* x) => SIZE_D(x);");
+        module.ShouldContain("public double SIZE_OF(double* v, int* n) => SIZE_V(v, n);");
+        module.ShouldContain("public void PUT(int* p, byte* t, int t_len) => PUT_T(p, t, t_len);");
+
+        // An integer and a logical are both kept as an integer, so the
+        // two procedures that differ by that alone cannot both have the
+        // name, and neither is given it.
+        module.ShouldNotContain("=> PUT_I(");
+        module.ShouldNotContain("=> PUT_L(");
+        module.ShouldContain("// PUT stands for PUT_I as well, which has no method of that name");
+        module.ShouldContain("// PUT stands for PUT_L as well, which has no method of that name");
+    }
+
     [Theory]
     [InlineData(
         "subroutine try|use pair|call both ( 1.0d0 )|end subroutine try",

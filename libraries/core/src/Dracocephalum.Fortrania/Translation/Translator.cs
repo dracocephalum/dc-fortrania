@@ -1510,7 +1510,7 @@ public static partial class Translator
                 }
 
                 source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values), GetModulesMade(source));
-                WriteModuleClasses(source, hasRegion: false);
+                WriteModuleClasses(source, options.Convention, hasRegion: false);
             }
 
             // The language has a named block the same size in every unit,
@@ -1684,7 +1684,7 @@ public static partial class Translator
                     GetChoices(source),
                     CSharpEmitter.GatherCommonBlocks(source.Emitted.Values),
                     GetModulesMade(source));
-                WriteModuleClasses(source, hasRegion: true);
+                WriteModuleClasses(source, options.Convention, hasRegion: true);
 
                 // The constants in a file of their own beside the class's,
                 // named as no unit can be, a FORTRAN name having no dot.
@@ -1704,14 +1704,64 @@ public static partial class Translator
             [.. source.Units.Select(unit => unit.Module).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         // Each module is a file of its own, as each unit is.
-        private static void WriteModuleClasses(Source source, bool hasRegion)
+        private static void WriteModuleClasses(Source source, EmitConvention convention, bool hasRegion)
         {
             var made = GetModulesMade(source);
             foreach (var module in source.Modules)
             {
-                source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] =
-                    ModuleClassWriter.Write(source.Namespace, source.ClassName, module, made.Contains(module.Name), hasRegion);
+                source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] = ModuleClassWriter.Write(
+                    source.Namespace,
+                    source.ClassName,
+                    module,
+                    made.Contains(module.Name),
+                    hasRegion,
+                    made.Contains(module.Name) ? GetForwards(source, module, convention) : []);
             }
+        }
+
+        // A method for each procedure a name of the module stands for,
+        // where the procedure is the module's own: one it took from another
+        // module is a method of that module's class, under the name there.
+        // A procedure of the same name as the one that stands for it has
+        // its method already.
+        private static List<GenericForward> GetForwards(Source source, ModuleExports module, EmitConvention convention)
+        {
+            var written = new Dictionary<string, TreeMethod>(StringComparer.Ordinal);
+            foreach (var emitted in source.Emitted.Values)
+            {
+                if (emitted.File is not { EnclosingClasses.Count: > 0 } file || file.ClassName != module.Name)
+                {
+                    continue;
+                }
+
+                foreach (var method in file.Members.OfType<TreeMethod>())
+                {
+                    if (method is { IsPublic: true, Procedure: { } procedure })
+                    {
+                        written.TryAdd(procedure, method);
+                    }
+                }
+            }
+
+            var forwards = new List<GenericForward>();
+            foreach (var generic in module.Generics.Where(generic => generic.Specifics.All(specific => specific.Origin.Module == module.Name)))
+            {
+                var name = convention.ProcedureName(generic.Name);
+                foreach (var specific in generic.Specifics)
+                {
+                    if (written.TryGetValue(specific.Origin.Name, out var method) && method.Name != name)
+                    {
+                        forwards.Add(new GenericForward(
+                            name,
+                            method.Name,
+                            method.ReturnType,
+                            method.Parameters,
+                            [.. method.MakeCallOf(method.Name).Arguments.OfType<TreeExpression.Local>().Select(argument => argument.Name)]));
+                    }
+                }
+            }
+
+            return forwards;
         }
 
         private static string FileName(string name)
