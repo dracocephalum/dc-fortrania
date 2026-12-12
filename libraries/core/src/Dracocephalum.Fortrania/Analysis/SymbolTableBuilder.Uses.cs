@@ -137,6 +137,9 @@ internal static partial class SymbolTableBuilder
                     Use(complex.Real, location);
                     Use(complex.Imaginary, location);
                     break;
+                case Expression.NamedArgument named:
+                    Use(named.Value, location);
+                    break;
                 case Expression.Range range:
                     Use(range.First, location);
                     Use(range.Last, location);

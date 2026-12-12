@@ -109,9 +109,14 @@ internal static class StatementParser
                 ? reader.TryParseLengthInParentheses() ?? reader.TryParseLength()
                 : reader.TryParseLength();
 
+            // A parenthesis directly after a type that is not CHARACTER
+            // holds its kind, REAL(WP), which is Fortran 90's: in FORTRAN
+            // 77 a name stands between the two.
+            var kind = type != DataType.Character && first.Length == keyword.Length ? reader.TryParseKind() : null;
+
             if (StatementClassifier.HasDoubleColon(statement))
             {
-                return ParseAttributedDeclaration(reader, new TypeSpecification(type, length));
+                return ParseAttributedDeclaration(reader, new TypeSpecification(type, length) { Kind = kind });
             }
 
             // "CHARACTER*80, A" is allowed a comma after the length.
@@ -120,7 +125,7 @@ internal static class StatementParser
                 reader.TryRead(TokenKind.Comma);
             }
 
-            return new Statement.TypeDeclaration(new TypeSpecification(type, length), ParseEntityList(reader));
+            return new Statement.TypeDeclaration(new TypeSpecification(type, length) { Kind = kind }, ParseEntityList(reader));
         }
 
         throw new FortranSyntaxException(statement.Source.Line, $"'{first}' does not start with a supported type.");
@@ -765,7 +770,7 @@ internal static class StatementParser
             {
                 if (reader.TryReadKeyword(keyword))
                 {
-                    returnType = new TypeSpecification(type, reader.TryParseLength());
+                    returnType = new TypeSpecification(type, reader.TryParseLength()) { Kind = reader.TryParseKind() };
                     break;
                 }
             }
@@ -1189,6 +1194,27 @@ internal static class StatementParser
                 default:
                     throw Fail("A length is expected after the asterisk.");
             }
+        }
+
+        // Reads "(WP)" or "(KIND=WP)" when a parenthesis is next.
+        public Expression? TryParseKind()
+        {
+            if (!TryRead(TokenKind.LeftParenthesis))
+            {
+                return null;
+            }
+
+            if (Current == TokenKind.Name
+                && statement.GetText(statement.Tokens[position]) is "KIND"
+                && position + 1 < statement.Tokens.Count
+                && statement.Tokens[position + 1].Kind == TokenKind.Assign)
+            {
+                position += 2;
+            }
+
+            var kind = ParseExpression();
+            Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after a kind.");
+            return kind;
         }
 
         // Reads "(80)", "(LEN=80)" or "(*)" when a parenthesis is next.

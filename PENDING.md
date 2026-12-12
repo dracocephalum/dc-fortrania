@@ -941,7 +941,8 @@ refuses is counted with what the first does.
   temporary arrays, and none now. What it has besides, which a
   translation of it that runs wants:
   - **26 files in free form**, 18 of its own and 8 of the library of
-    vector and matrix routines under it. They are few and at the root:
+    vector and matrix routines under it; the 8 translate since kinds
+    are taken. They are few and at the root:
     the routines that make a plane rotation and that sum squares with a
     scale are called from some 25 others in each precision, and the
     norm of a vector from 34. They take their constants from a module.
@@ -1734,7 +1735,10 @@ each whether others may see it.
 2. **Kinds**: `KIND=` in a declaration, `kind`, `selected_real_kind`,
    and a kind after a constant. Each is a type there is: reals of four
    and of eight bytes, and the whole number. A kind there is no type
-   for is refused.
+   for is refused. Built: `DESIGN.md`, *A kind is written as the type
+   it names, before the names of the unit are gathered*. The library of
+   vector and matrix routines translates whole with it, its 8 files in
+   free form among its 155 units.
 3. **`SELECT CASE`**, which the target language has a statement for.
 4. **A module of constants, and `USE`**: the first of the design above.
    It needs the scopes, the summary and the order of reading at their

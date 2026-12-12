@@ -329,9 +329,89 @@ internal sealed class ConstantEvaluator
                 _typer.ResolveType(reference, at);
                 return NumericInquiry.Evaluate(reference.Identifier, _typer.ResolveType(reference.Arguments[0], at));
 
+            // A function of the language over constants is a constant,
+            // as Fortran 90 has it, for the functions whose value here is
+            // the one a compiler works out: conversions, rounding to a
+            // whole number, the square root, and the largest and smallest.
+            case Expression.Reference reference when _table.Find(reference.Identifier) is { Kind: SymbolKind.IntrinsicFunction }:
+                var arguments = new List<Constant>();
+                foreach (var argument in reference.Arguments)
+                {
+                    if (Evaluate(argument, at) is not { } value || !IsNumeric(value))
+                    {
+                        return null;
+                    }
+
+                    arguments.Add(value);
+                }
+
+                return Fold(reference.Identifier, arguments, at);
+
             default:
                 // An array element, a substring or any other function
                 // reference.
+                return null;
+        }
+    }
+
+    // What a function of the language gives for constants, or nothing for
+    // a function that is not worked out here.
+    private static Constant? Fold(string name, List<Constant> arguments, SourceLocation at)
+    {
+        if (arguments.Count == 0)
+        {
+            return null;
+        }
+
+        var first = arguments[0];
+        switch (name, arguments.Count)
+        {
+            case ("REAL" or "FLOAT" or "SNGL", 1):
+                return new Constant.Real((float)ToDouble(first));
+            case ("DBLE", 1):
+                return new Constant.DoublePrecision(ToDouble(first));
+            case ("INT" or "IFIX" or "IDINT", 1):
+                return new Constant.Integer(ToInteger((long)Math.Truncate(ToDouble(first)), at));
+            case ("FLOOR", 1):
+                return new Constant.Integer(ToInteger((long)Math.Floor(ToDouble(first)), at));
+            case ("CEILING", 1):
+                return new Constant.Integer(ToInteger((long)Math.Ceiling(ToDouble(first)), at));
+            case ("SQRT" or "DSQRT", 1):
+                return first switch
+                {
+                    Constant.Real real => new Constant.Real(MathF.Sqrt(real.Value)),
+                    Constant.DoublePrecision wide => new Constant.DoublePrecision(Math.Sqrt(wide.Value)),
+                    _ => null,
+                };
+            case ("ABS", 1):
+                return first switch
+                {
+                    Constant.Integer integer => new Constant.Integer(ToInteger(Math.Abs((long)integer.Value), at)),
+                    Constant.Real real => new Constant.Real(MathF.Abs(real.Value)),
+                    Constant.DoublePrecision wide => new Constant.DoublePrecision(Math.Abs(wide.Value)),
+                    _ => null,
+                };
+            case ("MAX" or "MIN", >= 2):
+                // The arguments of one type, as the function requires.
+                if (arguments.Exists(argument => argument.Type != first.Type))
+                {
+                    return null;
+                }
+
+                var isMax = name == "MAX";
+                return first switch
+                {
+                    Constant.Integer => new Constant.Integer(isMax
+                        ? arguments.Max(argument => ((Constant.Integer)argument).Value)
+                        : arguments.Min(argument => ((Constant.Integer)argument).Value)),
+                    Constant.Real => new Constant.Real(isMax
+                        ? arguments.Max(argument => ((Constant.Real)argument).Value)
+                        : arguments.Min(argument => ((Constant.Real)argument).Value)),
+                    _ => new Constant.DoublePrecision(isMax
+                        ? arguments.Max(argument => ((Constant.DoublePrecision)argument).Value)
+                        : arguments.Min(argument => ((Constant.DoublePrecision)argument).Value)),
+                };
+            default:
                 return null;
         }
     }

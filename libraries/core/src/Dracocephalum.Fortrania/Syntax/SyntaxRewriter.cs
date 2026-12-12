@@ -25,8 +25,28 @@ internal static class SyntaxRewriter
             }),
         ];
 
+        LengthSpecification? Length(LengthSpecification? length) => length is { Value: { } value } ? length with { Value = rewrite(value) } : length;
+        IReadOnlyList<DeclaredEntity> Entities(IReadOnlyList<DeclaredEntity> entities) =>
+        [
+            .. entities.Select(entity => entity with
+            {
+                Dimensions = [.. entity.Dimensions.Select(bound => new DimensionBound(Optional(bound.Lower), Optional(bound.Upper)))],
+                Length = Length(entity.Length),
+            }),
+        ];
+        IReadOnlyList<NamedConstant> Constants(IReadOnlyList<NamedConstant> constants) =>
+            [.. constants.Select(constant => constant with { Value = rewrite(constant.Value) })];
+
         return statement switch
         {
+            Statement.TypeDeclaration declaration => declaration with
+            {
+                Type = declaration.Type with { Length = Length(declaration.Type.Length) },
+                Entities = Entities(declaration.Entities),
+                Constants = Constants(declaration.Constants),
+            },
+            Statement.Dimension dimension => dimension with { Entities = Entities(dimension.Entities) },
+            Statement.Parameter parameter => parameter with { Constants = Constants(parameter.Constants) },
             Statement.Assignment assignment => assignment with { Target = rewrite(assignment.Target), Value = rewrite(assignment.Value) },
             Statement.Call call => call with { Arguments = All(call.Arguments) },
             Statement.BlockIf block => block with { Condition = rewrite(block.Condition) },
@@ -80,6 +100,7 @@ internal static class SyntaxRewriter
             Expression.Range range => range with { First = Optional(range.First), Last = Optional(range.Last), Step = Optional(range.Step) },
             Expression.ArrayConstructor constructor => constructor with { Items = [.. constructor.Items.Select(item => Rewrite(item, replace))] },
             Expression.ComplexLiteral complex => complex with { Real = Rewrite(complex.Real, replace), Imaginary = Rewrite(complex.Imaginary, replace) },
+            Expression.NamedArgument named => named with { Value = Rewrite(named.Value, replace) },
             Expression.Unary unary => unary with { Operand = Rewrite(unary.Operand, replace) },
             Expression.Binary binary => binary with { Left = Rewrite(binary.Left, replace), Right = Rewrite(binary.Right, replace) },
             Expression.Parenthesized parenthesized => parenthesized with { Inner = Rewrite(parenthesized.Inner, replace) },

@@ -2081,8 +2081,38 @@ parser and everything after them are the same for both.
   names a variable as a keyword and leans on the blank to tell the two.
 - **A line for the C preprocessor is refused**, as before.
 
-What the next language has beyond its form is in `PENDING.md`, *Free form
-and modules: the design to build from*.
+**A kind is written as the type it names, before the names of the unit
+are gathered.** Fortran 90 says how wide a number is by a kind, a whole
+number known when translating, where FORTRAN 77 has a type for each
+width. So `REAL(WP)` is `DOUBLE PRECISION` where `WP` is eight, `0.5_WP`
+is `0.5D0`, `REAL ( X, WP )` is `DBLE ( X )`, and `KIND ( 1.D0 )` is the
+number eight: written so on the unit as it was parsed, and nothing after
+that knows of kinds. They are of the language and not of the form, and
+are taken in fixed form as well.
+
+- **A kind is the bytes of one number**, as the reference compiler has
+  it: four and eight for a real and for each part of a complex value,
+  four for a whole number and a logical. A kind there is no type for,
+  `REAL(16)` or `INTEGER(8)`, is refused.
+- **What gives a kind**: a number; a named constant of the unit that
+  was given one, by arithmetic too; `KIND` of a number as it is written
+  or of a name declared before; `SELECTED_REAL_KIND`, which is four up
+  to six digits and eight up to fifteen; and `SELECTED_INT_KIND`.
+- **Where a kind may stand**: in parentheses after a type, with `KIND=`
+  or without, in a declaration and before `FUNCTION`; after a number
+  and an underscore; and as the last argument of `REAL`, `INT` and
+  `CMPLX`, by its place or by `KIND=`, which is the one argument given
+  by name that is taken.
+- **A function of the language over constants is a constant**, as
+  Fortran 90 has it, for those whose value here is the one a compiler
+  works out: the conversions, rounding to a whole number, the square
+  root, the absolute value and the largest and the smallest. With the
+  functions that ask about a type, they are what the constants of a
+  library say the limits of its numbers by, and those come out to the
+  last bit as the reference compiler's do.
+
+What the next language has beyond its form and its kinds is in
+`PENDING.md`, *Free form and modules: the design to build from*.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as

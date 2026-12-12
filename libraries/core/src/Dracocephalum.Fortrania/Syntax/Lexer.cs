@@ -202,6 +202,17 @@ internal static class Lexer
             }
         }
 
+        // A kind after the number, 0.5_WP, is a part of it, as Fortran 90
+        // has it: no name of FORTRAN 77 begins with an underscore.
+        if (end + 1 < text.Length && text[end] == '_' && char.IsAsciiLetterOrDigit(text[end + 1]))
+        {
+            end++;
+            while (end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] == '_'))
+            {
+                end++;
+            }
+        }
+
         return new Token(kind, start, end - start);
     }
 
