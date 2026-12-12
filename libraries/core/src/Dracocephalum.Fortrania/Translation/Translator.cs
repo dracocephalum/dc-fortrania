@@ -176,6 +176,10 @@ public static partial class Translator
 
         public ProcedureCatalogue Catalogue { get; } = new();
 
+        // The modules the source has, each with what it shows, in the
+        // order they were read.
+        public List<ModuleExports> Modules { get; } = [];
+
         // The text of each file to write, by its name.
         public Dictionary<string, string> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -210,6 +214,14 @@ public static partial class Translator
         // The form each file is in where its entry of the settings says
         // one; a file not here is in the form its name says.
         private readonly Dictionary<string, SourceForm> _forms = new(StringComparer.OrdinalIgnoreCase);
+
+        // The units parsed and not yet looked into: the modules among
+        // them are, before any unit that may use one.
+        private readonly List<(Source Source, string File, PlatformVariant? Variant, ProgramUnit Unit)> _parsed = [];
+
+        // The modules of the translation by their names, each with the
+        // file it is in.
+        private readonly Dictionary<string, (string File, ModuleExports Exports)> _modules = new(StringComparer.Ordinal);
         private readonly List<string> _ignored = [];
         private readonly List<string> _files = [];
         private readonly List<string> _removed = [];
@@ -695,6 +707,7 @@ public static partial class Translator
 
         private void Read()
         {
+            var read = new List<Source>();
             foreach (var project in _given)
             {
                 // Told never to fetch, a project whose sources are not here
@@ -739,10 +752,87 @@ public static partial class Translator
                         }
                     }
 
-                    GatherVariants(source);
+                    read.Add(source);
                 }
             }
+
+            Analyze(read);
         }
+
+        // The units parsed, looked into: the modules first, each after
+        // those it uses, so that a unit finds the module it uses wherever
+        // the two stand among the files; then the rest in the order they
+        // were read.
+        private void Analyze(List<Source> read)
+        {
+            static string GetName(ProgramUnit unit) => ((Statement.Module)unit.Header!.Statement).Name;
+            static IEnumerable<string> GetUsed(ProgramUnit unit) => unit.Body
+                .Select(construct => construct is Construct.Simple { Statement.Statement: Statement.Use use } ? use.ModuleName : null)
+                .OfType<string>();
+
+            var modules = _parsed.Where(parsed => parsed.Unit.Header?.Statement is Statement.Module).ToList();
+            while (modules.Count > 0)
+            {
+                var waiting = modules.Select(module => GetName(module.Unit)).ToHashSet(StringComparer.Ordinal);
+                var ready = modules.Where(module => !GetUsed(module.Unit).Any(used => used != GetName(module.Unit) && waiting.Contains(used))).ToList();
+                if (ready.Count == 0)
+                {
+                    foreach (var module in modules)
+                    {
+                        Error($"The module {GetName(module.Unit)} uses a module that uses it in turn, straight or through others.", module.File);
+                    }
+
+                    break;
+                }
+
+                foreach (var module in ready)
+                {
+                    AnalyzeModule(module.Source, module.File, module.Variant, module.Unit);
+                    modules.Remove(module);
+                }
+            }
+
+            foreach (var (source, file, variant, unit) in _parsed.Where(parsed => parsed.Unit.Header?.Statement is not Statement.Module))
+            {
+                AnalyzeUnit(source, file, variant, unit);
+            }
+
+            foreach (var source in read)
+            {
+                GatherVariants(source);
+            }
+        }
+
+        private void AnalyzeModule(Source source, string file, PlatformVariant? variant, ProgramUnit unit)
+        {
+            var name = ((Statement.Module)unit.Header!.Statement).Name;
+            try
+            {
+                if (variant is not null)
+                {
+                    Error($"The module {name} is among the files of one platform; a module is the same on every platform.", file, unit.Header.Source.Line);
+                    return;
+                }
+
+                if (_modules.TryGetValue(name, out var before))
+                {
+                    Error($"The module {name} is defined here and in {before.File}; a translation has one module of a name.", file, unit.Header.Source.Line);
+                    return;
+                }
+
+                var table = SymbolTableBuilder.Build(unit, included => Include(source, file, included), FindModule);
+                TypeChecker.Check(table);
+                var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source));
+                _modules[name] = (file, exports);
+                source.Modules.Add(exports);
+            }
+            catch (FortranDiagnosticException exception)
+            {
+                Error(exception.Message, file);
+            }
+        }
+
+        private ModuleExports? FindModule(string name) => _modules.TryGetValue(name, out var found) ? found.Exports : null;
 
         // Each unit read from a variant's files stands in for the unit of its
         // name among the source's own on its platform, and has to be callable
@@ -854,27 +944,39 @@ public static partial class Translator
                 using var reader = new StreamReader(file);
                 foreach (var unit in SourceParser.Parse(ReadLines(reader, file, GetForm(file))).Units)
                 {
-                    var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name));
-                    TypeChecker.Check(table);
-                    var summary = UnitSummarizer.Summarize(table);
-                    if (variant is null)
-                    {
-                        // A name two files define is said with both
-                        // files, and the rest of this one is still read.
-                        if (FindDefinedBefore(source, summary) is { } twice)
-                        {
-                            Error(
-                                $"{twice.Entry.Name} is defined here and in {twice.Unit.File}, line {twice.Other.Line}; a library has one procedure of a name.",
-                                file,
-                                twice.Entry.Line);
-                            continue;
-                        }
+                    _parsed.Add((source, file, variant, unit));
+                }
+            }
+            catch (FortranDiagnosticException exception)
+            {
+                Error(exception.Message, file);
+            }
+        }
 
-                        source.Catalogue.Add(summary);
+        private void AnalyzeUnit(Source source, string file, PlatformVariant? variant, ProgramUnit unit)
+        {
+            try
+            {
+                var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name), FindModule);
+                TypeChecker.Check(table);
+                var summary = UnitSummarizer.Summarize(table);
+                if (variant is null)
+                {
+                    // A name two files define is said with both files,
+                    // and the rest of the file is still looked into.
+                    if (FindDefinedBefore(source, summary) is { } twice)
+                    {
+                        Error(
+                            $"{twice.Entry.Name} is defined here and in {twice.Unit.File}, line {twice.Other.Line}; a library has one procedure of a name.",
+                            file,
+                            twice.Entry.Line);
+                        return;
                     }
 
-                    source.Units.Add(new Unit(file, table, summary) { Variant = variant });
+                    source.Catalogue.Add(summary);
                 }
+
+                source.Units.Add(new Unit(file, table, summary) { Variant = variant });
             }
             catch (FortranDiagnosticException exception)
             {
@@ -1280,6 +1382,12 @@ public static partial class Translator
                 }
 
                 source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values));
+
+                // Each module is a file of its own, as each unit is.
+                foreach (var module in source.Modules)
+                {
+                    source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] = ModuleClassWriter.Write(source.Namespace, source.ClassName, module);
+                }
             }
 
             // The language has a named block the same size in every unit,

@@ -89,7 +89,7 @@ internal static class SourceParser
 
             switch (parsed.Statement)
             {
-                case Statement.Program or Statement.Subroutine or Statement.Function or Statement.BlockData:
+                case Statement.Program or Statement.Subroutine or Statement.Function or Statement.BlockData or Statement.Module:
                     OpenUnit(parsed);
                     return;
                 case Statement.End:

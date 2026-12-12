@@ -27,6 +27,8 @@ internal static class StatementClassifier
     private static readonly (string Keyword, StatementKind Kind)[] PrefixKeywords =
     [
         ("BLOCKDATA", StatementKind.BlockData),
+        ("MODULE", StatementKind.Module),
+        ("USE", StatementKind.Use),
         ("IMPLICIT", StatementKind.Implicit),
         ("PARAMETER", StatementKind.Parameter),
         ("DIMENSION", StatementKind.Dimension),
@@ -177,7 +179,8 @@ internal static class StatementClassifier
             case var _ when tokens.Count == 1
                 && (first.StartsWith("ENDSUBROUTINE", StringComparison.Ordinal)
                     || first.StartsWith("ENDFUNCTION", StringComparison.Ordinal)
-                    || first.StartsWith("ENDPROGRAM", StringComparison.Ordinal)):
+                    || first.StartsWith("ENDPROGRAM", StringComparison.Ordinal)
+                    || first.StartsWith("ENDMODULE", StringComparison.Ordinal)):
                 return StatementKind.End;
             case "EXIT" when tokens.Count == 1:
                 return StatementKind.Exit;

@@ -24,6 +24,12 @@ internal enum StatementKind
     /// <summary><c>BLOCK DATA</c>.</summary>
     BlockData,
 
+    /// <summary><c>MODULE</c>, which opens a module. Not FORTRAN 77's.</summary>
+    Module,
+
+    /// <summary><c>USE</c>, which brings in names of a module. Not FORTRAN 77's.</summary>
+    Use,
+
     /// <summary>A type statement: <c>INTEGER</c>, <c>REAL</c>, <c>DOUBLE PRECISION</c>, <c>COMPLEX</c>, <c>LOGICAL</c> or <c>CHARACTER</c>.</summary>
     TypeDeclaration,
 

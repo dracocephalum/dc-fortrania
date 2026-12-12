@@ -154,6 +154,7 @@ internal static class Lexer
             '/' when next == '=' => new Token(TokenKind.NotEqual, start, 2),
             '/' => new Token(TokenKind.Slash, start, 1),
             '=' when next == '=' => new Token(TokenKind.Equal, start, 2),
+            '=' when next == '>' => new Token(TokenKind.Arrow, start, 2),
             '=' => new Token(TokenKind.Assign, start, 1),
             '<' when next == '=' => new Token(TokenKind.LessOrEqual, start, 2),
             '<' => new Token(TokenKind.LessThan, start, 1),

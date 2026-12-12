@@ -75,6 +75,8 @@ internal static class StatementParser
             StatementKind.Function => ParseFunction(statement),
             StatementKind.Entry => ParseEntry(statement),
             StatementKind.BlockData => ParseBlockData(statement),
+            StatementKind.Module => ParseModule(statement),
+            StatementKind.Use => ParseUse(statement),
             StatementKind.Read => ParseRead(statement),
             StatementKind.Write => ParseWrite(statement),
             StatementKind.Print => ParsePrint(statement),
@@ -798,6 +800,74 @@ internal static class StatementParser
         return new Statement.Program(name);
     }
 
+    private static Statement.Module ParseModule(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "MODULE");
+        var name = reader.ReadName("The name of the module is expected.");
+        reader.ExpectEnd();
+        return new Statement.Module(name);
+    }
+
+    // USE name, USE name, ONLY: names, USE name, names under others, and
+    // each with ", INTRINSIC ::" or "::" before the name.
+    private static Statement.Use ParseUse(TokenizedStatement statement)
+    {
+        var reader = SplitKeyword(statement, "USE");
+        var isIntrinsic = false;
+        if (reader.TryRead(TokenKind.Comma))
+        {
+            if (reader.ReadName("INTRINSIC is expected after the comma of a USE.") is not "INTRINSIC")
+            {
+                throw reader.Fail("Only INTRINSIC may stand between USE and the two colons; a module that is not the language's own is used without it.");
+            }
+
+            isIntrinsic = true;
+            reader.Expect(TokenKind.Colon, "Two colons are expected after INTRINSIC.");
+            reader.Expect(TokenKind.Colon, "Two colons are expected after INTRINSIC.");
+        }
+        else if (reader.TryRead(TokenKind.Colon))
+        {
+            reader.Expect(TokenKind.Colon, "Two colons are expected before the name of a module.");
+        }
+
+        var module = reader.ReadName("The name of a module is expected.");
+        var names = new List<UseName>();
+        var hasOnly = false;
+        if (reader.TryRead(TokenKind.Comma))
+        {
+            if (reader.IsOnlyNext)
+            {
+                reader.ReadName("ONLY is expected.");
+                reader.Expect(TokenKind.Colon, "A colon is expected after ONLY.");
+                hasOnly = true;
+            }
+
+            if (!reader.IsAtEnd)
+            {
+                do
+                {
+                    var local = reader.ReadName("A name of the module is expected.");
+                    if (reader.TryRead(TokenKind.Arrow))
+                    {
+                        names.Add(new UseName(local, reader.ReadName("The name in the module is expected after the arrow.")));
+                    }
+                    else if (hasOnly)
+                    {
+                        names.Add(new UseName(local, local));
+                    }
+                    else
+                    {
+                        throw reader.Fail($"{local} is given no other name; without ONLY, a USE lists only names that are given another.");
+                    }
+                }
+                while (reader.TryRead(TokenKind.Comma));
+            }
+        }
+
+        reader.ExpectEnd();
+        return new Statement.Use(module, isIntrinsic, hasOnly, names);
+    }
+
     private static Statement.BlockData ParseBlockData(TokenizedStatement statement)
     {
         var reader = SplitKeyword(statement, "BLOCKDATA");
@@ -1045,6 +1115,12 @@ internal static class StatementParser
         public bool IsAtEnd => position >= statement.Tokens.Count;
 
         public bool IsAt(TokenKind kind) => Current == kind;
+
+        // Whether the word ONLY and a colon are next, as in a USE.
+        public bool IsOnlyNext => Current == TokenKind.Name
+            && statement.GetText(statement.Tokens[position]) is "ONLY"
+            && position + 1 < statement.Tokens.Count
+            && statement.Tokens[position + 1].Kind == TokenKind.Colon;
 
         private TokenKind? Current => IsAtEnd ? null : statement.Tokens[position].Kind;
 

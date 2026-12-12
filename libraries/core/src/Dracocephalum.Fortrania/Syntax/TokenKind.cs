@@ -57,6 +57,9 @@ internal enum TokenKind
     /// <summary><c>=</c>.</summary>
     Assign,
 
+    /// <summary><c>=&gt;</c>, which gives a name of a module another in a <c>USE</c>. Not FORTRAN 77's.</summary>
+    Arrow,
+
     /// <summary><c>:</c>.</summary>
     Colon,
 
