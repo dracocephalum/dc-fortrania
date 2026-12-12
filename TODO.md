@@ -272,3 +272,14 @@ undecided adds it here rather than mentioning it once in a conversation.
     than the kind of a conversion.
   - **`SELECT CASE`**: text that a function gives as the value.
   - **Modules**: what the design has beyond a module of constants.
+- [ ] **What a context keeps for its units, looked at again: its name and
+      how it grows.** What units keep between calls is carved, one piece
+      after another, from blocks of 64 KB that are given back with the
+      context: an arena as the word is used elsewhere, where here the
+      word is kept for the place of local buffers. To weigh in one
+      sitting, with nothing to mend meanwhile: whether the documents
+      say so, or the thing gets a name that does; and whether 64 KB is
+      the size to take at a time, or more is taken at once, the
+      translator knowing what every unit of a library keeps. Close by:
+      a measurement of what a program of the reference sources holds
+      and how many blocks it took, and the choice made from it.
