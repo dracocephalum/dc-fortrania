@@ -2052,6 +2052,38 @@ language: the design to build from*, has the whole and what is left.
   of a function, or of a call with labels to return to; `TRANSFER` with
   no size, or of a single value; and text in a temporary array.
 
+**Free form has a reader of its own, which gives what the reader of fixed
+form gives.** A statement as a reader hands it on is its text, its label,
+its line and its comments, and nothing of the columns it stood in: so the
+form of Fortran 90 is one more way to make statements, and the lexer, the
+parser and everything after them are the same for both.
+
+- **Which reader reads a file is told by the file's name**, free for one
+  that ends in `.f90`, `.f95`, `.f03`, `.f08`, `.f18` or `.f23` and fixed
+  for any other, unless the entry of the settings that names the file
+  says `"form": "free"` or `"fixed"`. A file that is included is read in
+  the form of the file that includes it.
+- **All of the form is read**: an ampersand at the end of a line that
+  goes on, and at the start of the next where the statement is to go on
+  from that character, which a name or a character constant cut in two
+  needs; an exclamation mark before a comment; a semicolon between the
+  statements of a line; a label before a statement.
+- **Comments stay with their statement**, as in fixed form: those on
+  lines of their own before it, those beside it, and those between its
+  lines.
+- **A line is read to its end, however long.** In this form the length
+  of a line changes nothing of what it means, and the standard of 2023
+  has lines of ten thousand characters; the reference compiler refuses
+  one past 132 unless asked, which `VARIANCES.md` lists.
+- **A blank does not yet count.** The lexer is that of fixed form, to
+  which a blank outside a character constant is nothing. A program in
+  free form reads the same with its blanks taken out, but for one that
+  names a variable as a keyword and leans on the blank to tell the two.
+- **A line for the C preprocessor is refused**, as before.
+
+What the next language has beyond its form is in `PENDING.md`, *Free form
+and modules: the design to build from*.
+
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as
 `WRITE (6, '( F10.5 )') X` would be: the runtime is handed the format as

@@ -200,7 +200,7 @@ public class LexerTests
     }
 
     private static TokenizedStatement Tokenize(string text) =>
-        Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], []));
+        Lexer.Tokenize(new SourceStatement(null, text, 7, [], []));
 
     private static string[] Describe(TokenizedStatement statement) =>
         [.. statement.Tokens.Select(token => $"{token.Kind}:{statement.GetText(token)}")];

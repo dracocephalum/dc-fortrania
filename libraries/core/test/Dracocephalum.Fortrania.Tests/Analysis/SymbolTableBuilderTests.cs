@@ -355,7 +355,7 @@ public class SymbolTableBuilderTests
             name => includes.TryGetValue(name, out var include) ? SourceParser.ParseInclude(Read(include)) : null);
     }
 
-    private static FixedFormSource Read(string[] lines)
+    private static SourceStatements Read(string[] lines)
     {
         using var reader = new StringReader(string.Join('\n', lines));
         return FixedFormReader.Read(reader);

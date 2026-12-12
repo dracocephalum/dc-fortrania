@@ -25,7 +25,7 @@ internal static class Lexer
     /// <param name="statement">A whole statement from the reader.</param>
     /// <returns>The tokens, over the statement's normalized text.</returns>
     /// <exception cref="FortranSyntaxException">The statement holds something that is not a token.</exception>
-    public static TokenizedStatement Tokenize(FixedFormStatement statement)
+    public static TokenizedStatement Tokenize(SourceStatement statement)
     {
         ArgumentNullException.ThrowIfNull(statement);
 
@@ -54,7 +54,7 @@ internal static class Lexer
     // Removes blanks and upper-cases letters, leaving character constants
     // as written. A Hollerith constant is written as a character constant
     // of its characters, and where each begins is noted.
-    private static string Normalize(FixedFormStatement statement, List<int> hollerith)
+    private static string Normalize(SourceStatement statement, List<int> hollerith)
     {
         var source = statement.Text;
         var text = new StringBuilder(source.Length);

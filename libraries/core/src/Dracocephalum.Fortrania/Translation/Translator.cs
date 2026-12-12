@@ -206,6 +206,10 @@ public static partial class Translator
         private readonly List<string> _read = [];
         private readonly HashSet<string> _readOnce = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _patterns = [];
+
+        // The form each file is in where its entry of the settings says
+        // one; a file not here is in the form its name says.
+        private readonly Dictionary<string, SourceForm> _forms = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _ignored = [];
         private readonly List<string> _files = [];
         private readonly List<string> _removed = [];
@@ -829,6 +833,10 @@ public static partial class Translator
                     else if (!files.Contains(file, StringComparer.OrdinalIgnoreCase))
                     {
                         files.Add(file);
+                        if (entry.Form is { } form)
+                        {
+                            _forms[file] = form;
+                        }
                     }
                 }
             }
@@ -844,7 +852,7 @@ public static partial class Translator
             try
             {
                 using var reader = new StreamReader(file);
-                foreach (var unit in SourceParser.Parse(ReadLines(reader, file)).Units)
+                foreach (var unit in SourceParser.Parse(ReadLines(reader, file, GetForm(file))).Units)
                 {
                     var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name));
                     TypeChecker.Check(table);
@@ -878,9 +886,9 @@ public static partial class Translator
         // was taken out of it, which is right for one left in a line by
         // accident and wrong for a part of the file whose lines end with
         // them where the rest's do not, so it is said.
-        private FixedFormSource ReadLines(TextReader reader, string file)
+        private SourceStatements ReadLines(TextReader reader, string file, SourceForm form)
         {
-            var lines = FixedFormReader.Read(reader);
+            var lines = form == SourceForm.Free ? FreeFormReader.Read(reader) : FixedFormReader.Read(reader);
             if (lines.StrayCarriageReturns > 0)
             {
                 Warning(
@@ -923,6 +931,14 @@ public static partial class Translator
 
         // An include file is looked for beside the file that includes it,
         // and then in the folders the source names.
+        // The form a file is in: what its entry of the settings says, or
+        // what its name does.
+        private SourceForm GetForm(string file) => _forms.TryGetValue(file, out var given)
+            ? given
+            : Path.GetExtension(file).ToUpperInvariant() is ".F90" or ".F95" or ".F03" or ".F08" or ".F18" or ".F23"
+                ? SourceForm.Free
+                : SourceForm.Fixed;
+
         private IncludeFile? Include(Source source, string file, string name)
         {
             var folders = source.Settings.Includes
@@ -941,7 +957,7 @@ public static partial class Translator
                 {
                     NoteRead(path);
                     using var reader = new StreamReader(path);
-                    return _includes[path] = SourceParser.ParseInclude(ReadLines(reader, path));
+                    return _includes[path] = SourceParser.ParseInclude(ReadLines(reader, path, GetForm(file)));
                 }
             }
 

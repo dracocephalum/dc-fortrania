@@ -170,5 +170,5 @@ public class StatementClassifierTests
     }
 
     private static StatementKind Classify(string text, bool startsProgramUnit = false) =>
-        StatementClassifier.Classify(Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], [])), startsProgramUnit);
+        StatementClassifier.Classify(Lexer.Tokenize(new SourceStatement(null, text, 7, [], [])), startsProgramUnit);
 }

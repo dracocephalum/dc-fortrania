@@ -111,7 +111,7 @@ public class ExpressionParserTests
     public void Parse_WhenExpressionEndsBeforeTheStatement_ShouldReportWhereItStopped()
     {
         // Arrange
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, "X = A + 1, N", 7, [], []));
+        var statement = Lexer.Tokenize(new SourceStatement(null, "X = A + 1, N", 7, [], []));
 
         // Act
         var expression = ExpressionParser.Parse(statement, 2, out var next);
@@ -141,7 +141,7 @@ public class ExpressionParserTests
 
     private static Expression Parse(string text)
     {
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], []));
+        var statement = Lexer.Tokenize(new SourceStatement(null, text, 7, [], []));
         var expression = ExpressionParser.Parse(statement, 0, out var next);
         next.ShouldBe(statement.Tokens.Count);
         return expression;
