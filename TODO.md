@@ -28,7 +28,8 @@ undecided adds it here rather than mentioning it once in a conversation.
       runs, used only in the methods written under a generic name, since
       anywhere else a host would have to cast at every call. A wrapper
       over managed memory needs neither: it takes a span, a truth value
-      or a reference, which C# tells apart already. Close by: choosing in
+      or a reference, which C# tells apart already; `PENDING.md`, *A
+      managed layer made from a description*, has that layer. Close by: choosing in
       the round that finishes what is built in part, the logical with a
       timing beside it since it changes every routine that has one.
 - [ ] **Whether a chain of calls that returns to a unit is reported when

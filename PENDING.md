@@ -2353,10 +2353,53 @@ them.
   sized and by what, which arguments belong together, the names a caller
   is to see, which routines are left out, and how an error of the library
   is found and what it becomes.
-- **Where it would be made:** as files beside the translation, by the
-  same run, so that a library and its layer cannot come apart; a routine
-  the description does not cover is written by hand in the same partial
-  class.
+**The shape it has been thought through to**, to be confirmed when it is
+built:
+
+- **Extension methods over the library's class**, and over a module's
+  class for the procedures of a module, each under the routine's own
+  name. C# takes the method of the class where addresses are given and
+  the extension where spans and values are, so the two stand side by
+  side. Nothing of the library changes, and the layer is an assembly of
+  its own.
+- **Three layers, each depending only on the one before.** The
+  translator and the runtime: addresses, and no type but those
+  translated code itself uses, as the descriptor of an array is to be.
+  A package of views over managed memory: a matrix and its like, the
+  pinning, and the way from a view to a descriptor; it refers to the
+  runtime, and the runtime never to it. And the layer made for each
+  library, which refers to the library and to the views. No type of a
+  matrix is among the translator's or the runtime's.
+- **What is written with no description at all:** a value that is read
+  is passed by value, one that is written by `ref` or `out`, an array as
+  a span, a logical as a truth value, text as a span of characters or of
+  bytes, and what a function gives as its value. C# tells all of those
+  apart, so a name that stands for several procedures is a set of
+  methods here with no types made to mark an address.
+- **Arrays of more dimensions than one are views of the second layer**,
+  over a span and its dimensions: stored column by column as the
+  language has them, which an array of two dimensions of C# is not, and
+  with the rows declared kept apart from the rows in use, which the
+  layer then gives for the caller. They are designed with the
+  descriptor, *Arrays of the next language: the design to build from*,
+  since the two hold nearly the same.
+- **A procedure that is passed in is a delegate of the managed
+  signature.** Translated code takes a procedure as the address of a
+  static method and an object that is handed back to it. The layer
+  gives the delegate as that object, and a method written for the shape
+  of the call that turns the addresses into what the delegate takes. An
+  array has no length there, so the delegate is given a reference to its
+  first element unless the description says where its length is.
+- **Beside it, a signature that takes a routine of the library as it
+  is**, with no way round through managed code, and a reference to each
+  routine written ready for it; and signatures between the two, that
+  take the address of a managed method, where a host wants them.
+- **Speed is not first here.** The form that serves at the cost of a
+  call more is the right one. The methods that take addresses are always
+  there for a caller that counts.
+- **What makes it needs what the translator knows of each argument**,
+  which the summary of a project holds, so it can stand apart from the
+  translator. The summary owes it the procedures of modules.
 
 It is to be looked at when the first such layer is wanted, which is the
 translated toolkit's, before that one is written by hand. Open:
@@ -2364,8 +2407,8 @@ translated toolkit's, before that one is written by hand. Open:
 - **Whether a description is less work than the layer.** A library whose
   routines follow a few shapes gains; one where each is its own case does
   not, and the hand-written file is then the honest form.
-- **Whether it is the translator's or a plugin's**, given the tree a
-  plugin can reach.
+- **Whether what makes it is a command of the translator's, a plugin or
+  a tool of its own.** It reads the summary in each case.
 - **Under whose terms what is made stands.** It is made from a
   description that is its owner's and from the translator's knowledge of
   the sources' arguments, and not from the sources' text.
