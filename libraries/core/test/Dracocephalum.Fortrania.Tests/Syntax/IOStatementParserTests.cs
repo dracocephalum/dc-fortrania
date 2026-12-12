@@ -87,7 +87,7 @@ public class IOStatementParserTests
 
     private static Statement Parse(string text)
     {
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], []));
+        var statement = Lexer.Tokenize(new SourceStatement(null, text, 7, [], []));
         return StatementParser.Parse(statement, StatementClassifier.Classify(statement, startsProgramUnit: false));
     }
 }

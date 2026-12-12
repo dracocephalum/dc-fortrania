@@ -69,7 +69,7 @@ internal sealed class ArrayStatementLowering
         return lowering._hasLowered ? table.Unit with { Body = lowering.DeclareMade(body) } : null;
     }
 
-    private static FixedFormStatement ToPlain(FixedFormStatement source) =>
+    private static SourceStatement ToPlain(SourceStatement source) =>
         source with { Label = null, LeadingComments = [], InteriorComments = [] };
 
     private static Expression.Binary Add(Expression left, Expression right) => new(BinaryOperator.Add, left, right);
@@ -160,7 +160,7 @@ internal sealed class ArrayStatementLowering
     // TRANSFER gives or an array written out, given as a temporary
     // array that holds it. The procedure has a copy, as the language
     // has it: what it stores there is gone when it returns.
-    private List<Construct> LowerCall(Statement.Call call, FixedFormStatement first, FixedFormStatement source)
+    private List<Construct> LowerCall(Statement.Call call, SourceStatement first, SourceStatement source)
     {
         var at = new SourceLocation(source.Line, null);
         if (call.ReturnLabels.Count > 0)
@@ -182,7 +182,7 @@ internal sealed class ArrayStatementLowering
 
     // Statements one after another, the first with the label and the
     // comments of the statement they were written for.
-    private static List<Construct> ToConstructs(IEnumerable<Statement> statements, FixedFormStatement first, FixedFormStatement plain) =>
+    private static List<Construct> ToConstructs(IEnumerable<Statement> statements, SourceStatement first, SourceStatement plain) =>
         [.. statements.Select(Construct (statement, index) => new Construct.Simple(new ParsedStatement(statement, index == 0 ? first : plain)))];
 
     private bool IsTransfer(Expression expression) => expression is Expression.Reference { Identifier: "TRANSFER" } && IsIntrinsic("TRANSFER");
@@ -407,7 +407,7 @@ internal sealed class ArrayStatementLowering
     // The loops of one assignment, with what is read before them. The
     // first statement written carries the label and the comments of the
     // assignment.
-    private List<Construct> LowerAssignment(Statement.Assignment assignment, FixedFormStatement first, FixedFormStatement source)
+    private List<Construct> LowerAssignment(Statement.Assignment assignment, SourceStatement first, SourceStatement source)
     {
         _hasLowered = true;
         var plain = ToPlain(source);

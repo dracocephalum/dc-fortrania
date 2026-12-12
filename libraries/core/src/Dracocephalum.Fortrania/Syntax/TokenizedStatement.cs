@@ -12,7 +12,7 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// </param>
 /// <param name="Tokens">The tokens, in order.</param>
 internal sealed record TokenizedStatement(
-    FixedFormStatement Source,
+    SourceStatement Source,
     string Text,
     IReadOnlyList<Token> Tokens)
 {

@@ -163,7 +163,7 @@ public class TypeCheckerTests
         return SymbolTableBuilder.Build(unit, resolveInclude);
     }
 
-    private static FixedFormSource Read(string[] lines)
+    private static SourceStatements Read(string[] lines)
     {
         using var reader = new StringReader(string.Join('\n', lines));
         return FixedFormReader.Read(reader);

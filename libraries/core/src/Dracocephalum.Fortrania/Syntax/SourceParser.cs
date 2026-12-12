@@ -14,7 +14,7 @@ internal static class SourceParser
     /// A statement is malformed or not supported yet, a block is not closed
     /// where it should be, or the last program unit has no <c>END</c>.
     /// </exception>
-    public static SourceFile Parse(FixedFormSource source)
+    public static SourceFile Parse(SourceStatements source)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -40,7 +40,7 @@ internal static class SourceParser
     /// A statement is malformed or not supported yet, a block is not closed
     /// within the file, or the file starts or ends a program unit.
     /// </exception>
-    public static IncludeFile ParseInclude(FixedFormSource source)
+    public static IncludeFile ParseInclude(SourceStatements source)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -66,7 +66,7 @@ internal static class SourceParser
         // unit's own body when none is open.
         private List<Construct> Target => _open.TryPeek(out var block) ? block.Body : _body;
 
-        public void Add(FixedFormStatement source)
+        public void Add(SourceStatement source)
         {
             _lastLine = source.Line;
 

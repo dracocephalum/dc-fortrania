@@ -168,7 +168,7 @@ public class StatementParserTests
     {
         // Arrange: a FORMAT statement is told from its text before the
         // lexer reads it, and is the one kind that never comes here.
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, "FORMAT", 7, [], []));
+        var statement = Lexer.Tokenize(new SourceStatement(null, "FORMAT", 7, [], []));
 
         // Act & Assert
         Should.Throw<FortranSyntaxException>(() => StatementParser.Parse(statement, StatementKind.Format));
@@ -176,7 +176,7 @@ public class StatementParserTests
 
     private static Statement Parse(string text)
     {
-        var statement = Lexer.Tokenize(new FixedFormStatement(null, text, 7, [], []));
+        var statement = Lexer.Tokenize(new SourceStatement(null, text, 7, [], []));
         return StatementParser.Parse(statement, StatementClassifier.Classify(statement, startsProgramUnit: false));
     }
 }

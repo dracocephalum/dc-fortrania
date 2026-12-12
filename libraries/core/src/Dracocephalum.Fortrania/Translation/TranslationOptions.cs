@@ -191,6 +191,16 @@ public sealed class TranslationOptions
         /// </summary>
         public Architecture? ProcessArchitecture { get; set; }
 
+        /// <summary>
+        /// Gets or sets the form the files are in, fixed as FORTRAN 77 has
+        /// it or free as Fortran 90 does. Left <see langword="null"/>, a
+        /// file's name says: free for one that ends in <c>.f90</c>,
+        /// <c>.f95</c>, <c>.f03</c>, <c>.f08</c>, <c>.f18</c> or
+        /// <c>.f23</c>, whatever the case, and fixed for any other. A file
+        /// one of them includes is read in the form of that file.
+        /// </summary>
+        public SourceForm? Form { get; set; }
+
         /// <summary>Gets a value indicating whether the files are the source's own, for no platform in particular.</summary>
         internal bool IsBase => OSPlatform is null && ProcessArchitecture is null;
     }

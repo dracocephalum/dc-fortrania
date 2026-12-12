@@ -246,7 +246,7 @@ public class FixedFormReaderTests
         source.TrailingComments.ShouldBeEmpty();
     }
 
-    private static FixedFormSource Read(params string[] lines)
+    private static SourceStatements Read(params string[] lines)
     {
         using var reader = new StringReader(string.Join('\n', lines));
         return FixedFormReader.Read(reader);

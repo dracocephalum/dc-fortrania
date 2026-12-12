@@ -29,6 +29,7 @@ program is met that needs it.
 
 | Where | The reference compiler | Here | Why |
 |---|---|---|---|
+| A line of free form past 132 characters | is refused, unless asked to take lines of any length | is read to its end | in free form the length of a line changes nothing of what it means, and the standard of 2023 has lines of ten thousand characters |
 | A carriage return on its own in a line of source | takes it out wherever it stands, so that a file whose lines end with them alone is one line and is refused | takes it out where the file has more line feeds than such carriage returns, with a warning, and ends a line at each otherwise | files of the systems that ended lines so are still met; `DESIGN.md`, *How a file ends its lines is told from the file* |
 | A statement that goes on past column 72 | says nothing unless asked, and reads nothing past the column | reads nothing past it either, and warns, unless most lines of the file have something in columns 73 to 80, as a deck of numbered cards has | a statement cut there means something else, and nothing else tells of it |
 | A Hollerith constant with more characters than the number that takes it holds | drops the rest and says nothing | drops the rest and warns | characters lost without a word are a name that is no longer the name written |

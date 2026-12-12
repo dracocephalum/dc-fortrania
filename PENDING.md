@@ -1728,7 +1728,9 @@ each whether others may see it.
 
 ### The order it is built in
 
-1. **The reader of free form.**
+1. **The reader of free form.** Built: `DESIGN.md`, *Free form has a
+   reader of its own, which gives what the reader of fixed form gives*.
+   The 26 files are read, and are refused for what follows here.
 2. **Kinds**: `KIND=` in a declaration, `kind`, `selected_real_kind`,
    and a kind after a constant. Each is a type there is: reals of four
    and of eight bytes, and the whole number. A kind there is no type

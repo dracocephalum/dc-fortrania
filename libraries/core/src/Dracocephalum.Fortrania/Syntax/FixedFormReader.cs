@@ -28,11 +28,11 @@ internal static class FixedFormReader
     /// <param name="reader">The source text.</param>
     /// <returns>The statements and comments of the source.</returns>
     /// <exception cref="FortranFixedFormSyntaxException">The source breaks a rule of the fixed source form.</exception>
-    public static FixedFormSource Read(TextReader reader)
+    public static SourceStatements Read(TextReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
 
-        var statements = new List<FixedFormStatement>();
+        var statements = new List<SourceStatement>();
         var pendingComments = new List<string>();
         Builder? current = null;
         var lineNumber = 0;
@@ -103,7 +103,7 @@ internal static class FixedFormReader
             ? firstPastLastColumn
             : firstPastLastColumn == 0 ? firstNumbered : Math.Min(firstNumbered, firstPastLastColumn);
 
-        return new FixedFormSource(statements, pendingComments)
+        return new SourceStatements(statements, pendingComments)
         {
             CutLines = cutLines,
             FirstCutLine = firstCutLine,
@@ -298,11 +298,11 @@ internal static class FixedFormReader
             return endsInComment ? PastColumn72.Nothing : Classify(line);
         }
 
-        public FixedFormStatement Build()
+        public SourceStatement Build()
         {
             var text = _text.ToString();
             text = _inCharacterConstant ? text.TrimStart() : text.Trim();
-            return new FixedFormStatement(label, text, line, leadingComments, InteriorComments);
+            return new SourceStatement(label, text, line, leadingComments, InteriorComments);
         }
     }
 }
