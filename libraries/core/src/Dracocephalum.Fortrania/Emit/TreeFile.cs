@@ -26,4 +26,11 @@ internal sealed record TreeFile(
 {
     /// <summary>Gets the platform the unit is written for, in words, where it is one of its variants; nothing otherwise.</summary>
     public string? Variant { get; init; }
+
+    /// <summary>
+    /// Gets the classes the file's class stands inside, outermost first,
+    /// each as the line that opens it; none for a class that stands in its
+    /// namespace.
+    /// </summary>
+    public IReadOnlyList<string> EnclosingClasses { get; init; } = [];
 }
