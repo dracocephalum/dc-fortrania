@@ -32,7 +32,14 @@ internal static class FreeFormReader
     /// <param name="reader">The source text.</param>
     /// <returns>The statements and comments of the source.</returns>
     /// <exception cref="FortranSyntaxException">The source breaks a rule of the free source form.</exception>
-    public static SourceStatements Read(TextReader reader)
+    public static SourceStatements Read(TextReader reader) => Read(reader, new Dictionary<string, long>());
+
+    /// <summary>Reads every line from <paramref name="reader"/> that the conditions of the C preprocessor keep, and groups the lines into statements.</summary>
+    /// <param name="reader">The source text.</param>
+    /// <param name="definitions">The names those conditions are asked about, each with the number it is defined as.</param>
+    /// <returns>The statements and comments of the source.</returns>
+    /// <exception cref="FortranSyntaxException">The source breaks a rule of the free source form, or a condition of the preprocessor is malformed.</exception>
+    public static SourceStatements Read(TextReader reader, IReadOnlyDictionary<string, long> definitions)
     {
         ArgumentNullException.ThrowIfNull(reader);
 
@@ -50,9 +57,15 @@ internal static class FreeFormReader
         var isContinued = false;
 
         var lines = SourceLines.Split(reader.ReadToEnd());
+        var kept = PreprocessorConditions.Select(lines.Lines, definitions);
         foreach (var line in lines.Lines)
         {
             lineNumber++;
+            if (!kept[lineNumber - 1])
+            {
+                continue;
+            }
+
             var index = 0;
             while (index < line.Length && line[index] is ' ' or '\t')
             {
@@ -66,11 +79,6 @@ internal static class FreeFormReader
             {
                 (isContinued ? interiorComments : pendingComments).Add(line[index..].TrimEnd());
                 continue;
-            }
-
-            if (line[index] == '#')
-            {
-                throw new FortranSyntaxException(lineNumber, "A line for the C preprocessor is not handled yet.");
             }
 
             if (isContinued)

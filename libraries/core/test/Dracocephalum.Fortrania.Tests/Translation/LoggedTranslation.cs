@@ -20,6 +20,9 @@ internal sealed class LoggedTranslation : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
+    /// <summary>Gets the names the conditions of the C preprocessor are asked about, each with its number; none unless added.</summary>
+    public Dictionary<string, long> Definitions { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Gets the folder what is translated is written under.</summary>
     public string Output => Path.Combine(_root, "out");
 
@@ -45,7 +48,15 @@ internal sealed class LoggedTranslation : IDisposable
                         {
                             Folder = _root,
                             Output = "out/Example.Toolkit",
-                            Sources = [new TranslationOptions.SourceOptions { Name = "Core", Files = [new TranslationOptions.FileOptions { Paths = [.. _files.Select(name => "core/" + name)], Form = form }] }],
+                            Sources =
+                            [
+                                new TranslationOptions.SourceOptions
+                                {
+                                    Name = "Core",
+                                    Files = [new TranslationOptions.FileOptions { Paths = [.. _files.Select(name => "core/" + name)], Form = form }],
+                                    Definitions = Definitions,
+                                },
+                            ],
                         },
                     ],
                     Summary = Path.Combine(_root, "out", "Example.Toolkit", ProjectSummary.GetFileName("Example.Toolkit")),

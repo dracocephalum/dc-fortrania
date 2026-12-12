@@ -949,7 +949,8 @@ refuses is counted with what the first does.
     norm of a vector from 34. They take their constants from a module.
     So free form and a module of constants come next for it: *Free
     form and modules: the design to build from*.
-  - **5 files for the C preprocessor**, which keep or drop lines by
+  - **5 files for the C preprocessor**, which translate since its
+    conditions are taken, and keep or drop lines by
     whether the build has threads of a standard for them. Lines kept
     where no name is defined are fixed form with one thread, which is
     what a context is. What is wanted is the conditions alone, `#if`
@@ -1775,7 +1776,18 @@ each whether others may see it.
      constant** is to be looked at before translated code is given the
      bytes of the assembly, which the system keeps from being written.
 5. **Lines for the C preprocessor that keep or drop others**, `#if` to
-   `#endif`, with names a translation's settings may define.
+   `#endif`, with names a translation's settings may define. Built:
+   `DESIGN.md`, *The conditions of the C preprocessor say which lines
+   of a file are read*. The 5 files of the largest library that have
+   them translate. Left of it, and to be decided before it is built:
+   - **The rest of the preprocessor.** Compilers of the language run
+     all of it: names defined in the file and replaced in its lines,
+     with arguments too, and files included. A name defined as a
+     number, and a file included, are small. A name with arguments is
+     not: how it is replaced differs between the two ways compilers run
+     the preprocessor, and between compilers. Until it is decided how
+     much of it is ours, a file that needs it is given to the
+     translator as its own compiler's preprocessor leaves it.
 6. **Modules with procedures**, one name for several, and procedures
    inside procedures. One file of the largest library wants them, and
    it is to be seen first whether what calls into it is served by the
@@ -2290,8 +2302,8 @@ each of these is reported as unsupported and never translated by guess:
   left to the stage of that language: a
   `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
-  :: N = 0`, which keeps the variable between calls; and lines for the
-  C preprocessor.
+  :: N = 0`, which keeps the variable between calls; and what the C
+  preprocessor does beyond its conditions.
 - **`INTENT` is read and not used.** What a procedure reads and writes
   through each argument is worked out and is in the summary a library
   carries, `uses`, for every procedure, with the word or without; that

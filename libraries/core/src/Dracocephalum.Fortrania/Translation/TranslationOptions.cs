@@ -139,6 +139,15 @@ public sealed class TranslationOptions
         /// after the folder of the file that includes it.
         /// </summary>
         public IList<string> Includes { get; set; } = [];
+
+        /// <summary>
+        /// Gets or sets the names the conditions of the C preprocessor in
+        /// the source's files are asked about, <c>#if</c> to
+        /// <c>#endif</c>, each with the whole number it is defined as; one
+        /// where only that it is defined matters. None unless set, which
+        /// keeps what a file has for a build that defines nothing.
+        /// </summary>
+        public IDictionary<string, long> Definitions { get; set; } = new Dictionary<string, long>(StringComparer.Ordinal);
     }
 
     /// <summary>
