@@ -44,8 +44,11 @@ internal sealed class KindLowering
     public static ProgramUnit Lower(ProgramUnit unit)
     {
         var lowering = new KindLowering();
-        var header = unit.Header is null ? null : lowering.Lower(unit.Header);
+
+        // The statements first: the kind in the heading of a function is
+        // often a constant the function brings in or declares below it.
         var body = lowering.Lower(unit.Body);
+        var header = unit.Header is null ? null : lowering.Lower(unit.Header);
         return lowering._hasLowered ? unit with { Header = header, Body = body } : unit;
     }
 

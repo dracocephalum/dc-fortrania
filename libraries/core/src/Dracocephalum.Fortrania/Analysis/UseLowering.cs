@@ -40,6 +40,10 @@ internal static class UseLowering
             return unit;
         }
 
+        // A name may come in more than once, by the unit's own USE and by
+        // one of the unit it stands in, or through two modules that show
+        // the same: it is declared the first time.
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         var body = new List<Construct>();
         if (host is not null)
         {
@@ -48,7 +52,7 @@ internal static class UseLowering
             var source = (unit.Header ?? unit.End).Source with { Label = null, LeadingComments = [], InteriorComments = [] };
             var own = GetOwnNames(unit);
             var at = new SourceLocation(source.Line, null);
-            body.AddRange(Declare(new Statement.Use(host, false, false, []), resolveModule, at, own)
+            body.AddRange(Declare(new Statement.Use(host, false, false, []), resolveModule, at, own, seen)
                 .Select(Construct (declaration) => new Construct.Simple(new ParsedStatement(declaration, source))));
         }
 
@@ -62,7 +66,7 @@ internal static class UseLowering
 
             // The first declaration has the comments of the USE.
             var source = parsed.Source;
-            foreach (var declaration in Declare(use, resolveModule, new SourceLocation(source.Line, null), []))
+            foreach (var declaration in Declare(use, resolveModule, new SourceLocation(source.Line, null), [], seen))
             {
                 body.Add(new Construct.Simple(new ParsedStatement(declaration, source)));
                 source = source with { Label = null, LeadingComments = [], InteriorComments = [] };
@@ -75,7 +79,7 @@ internal static class UseLowering
     // The names a unit gives a meaning itself: its own, its arguments,
     // what it declares, and what its USE statements bring in under a
     // name. A name of the module it stands in gives way to each.
-    private static HashSet<string> GetOwnNames(ProgramUnit unit)
+    internal static HashSet<string> GetOwnNames(ProgramUnit unit)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
         switch (unit.Header?.Statement)
@@ -115,7 +119,12 @@ internal static class UseLowering
         return names;
     }
 
-    private static IEnumerable<Statement> Declare(Statement.Use use, Func<string, ModuleExports?> resolveModule, SourceLocation at, HashSet<string> except)
+    private static IEnumerable<Statement> Declare(
+        Statement.Use use,
+        Func<string, ModuleExports?> resolveModule,
+        SourceLocation at,
+        HashSet<string> except,
+        HashSet<string> seen)
     {
         // A module of the program's stands before one of the language's
         // own of the same name, unless the statement says INTRINSIC.
@@ -139,7 +148,7 @@ internal static class UseLowering
         var brought = use.HasOnly
             ? use.Names.Select(name => (Local: name.Local, Constant: module.Constants.FirstOrDefault(constant => constant.Name == name.Remote)))
             : module.Constants.Select(constant => (Local: use.Names.FirstOrDefault(name => name.Remote == constant.Name)?.Local ?? constant.Name, Constant: (ModuleConstant?)constant));
-        foreach (var (local, constant) in brought.Where(pair => pair.Constant is not null && !except.Contains(pair.Local)))
+        foreach (var (local, constant) in brought.Where(pair => pair.Constant is not null && !except.Contains(pair.Local) && seen.Add(pair.Local)))
         {
             var length = constant!.Length is { } characters
                 ? new LengthSpecification(new Expression.Literal(DataType.Integer, characters.ToString(CultureInfo.InvariantCulture)))
@@ -156,7 +165,7 @@ internal static class UseLowering
         var procedures = use.HasOnly
             ? use.Names.Select(name => (Local: name.Local, Procedure: module.Procedures.FirstOrDefault(procedure => procedure.Name == name.Remote)))
             : module.Procedures.Select(procedure => (Local: use.Names.FirstOrDefault(name => name.Remote == procedure.Name)?.Local ?? procedure.Name, Procedure: (ModuleProcedure?)procedure));
-        foreach (var (local, procedure) in procedures.Where(pair => pair.Procedure is not null && !except.Contains(pair.Local)))
+        foreach (var (local, procedure) in procedures.Where(pair => pair.Procedure is not null && !except.Contains(pair.Local) && seen.Add(pair.Local)))
         {
             foreach (var declaration in DeclareProcedure(local, procedure!, at))
             {
@@ -171,7 +180,7 @@ internal static class UseLowering
         var generics = use.HasOnly
             ? use.Names.Select(name => (Local: name.Local, Generic: module.Generics.FirstOrDefault(generic => generic.Name == name.Remote)))
             : module.Generics.Select(generic => (Local: use.Names.FirstOrDefault(name => name.Remote == generic.Name)?.Local ?? generic.Name, Generic: (ModuleGeneric?)generic));
-        foreach (var (local, generic) in generics.Where(pair => pair.Generic is not null && !except.Contains(pair.Local)))
+        foreach (var (local, generic) in generics.Where(pair => pair.Generic is not null && !except.Contains(pair.Local) && seen.Add(pair.Local)))
         {
             var hidden = new List<string>();
             foreach (var specific in generic!.Specifics)

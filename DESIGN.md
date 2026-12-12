@@ -2222,8 +2222,7 @@ library's, with the constants in it as before; it is static no longer.
   beside the module's.
 - **Refused by name for now**: a function of a module that gives text, a
   common block named in a procedure of a module, a procedure of a module
-  passed as an argument or one passed from within a module, and a
-  procedure of a module that has procedures of its own.
+  passed as an argument or one passed from within a module.
 
 **A name that stands for several procedures is written, at each
 reference, as the one the arguments suit.** A module gives the name in an
@@ -2260,6 +2259,39 @@ of one procedure, and nothing is chosen as the program runs.
 - **Refused by name for now**: a block without a name, a block outside a
   module, anything in a block but `MODULE PROCEDURE`, an argument given
   under a name, and the name used without arguments.
+
+**A procedure inside another that uses nothing of it is written as a
+procedure beside it.** A unit may hold procedures of its own after
+`CONTAINS`, which only it can call. One that names no variable and no
+constant of the unit needs nothing from it as the program runs, so it is
+taken out before the unit is looked into, and from there on is a program
+unit like any other, in the class the unit is in.
+
+- **Its name is the unit's, `_inner_`, and its own**, as
+  `SISNAN_inner_SLAISNAN`: no program can write that, since a name is
+  read in capitals, so it meets no procedure of the program, and two
+  units may each hold a procedure of one name. The unit, and the
+  procedures beside it, have their references to it written under that
+  name and are told of it as of a procedure of another unit.
+- **It keeps what it saw of the unit that costs nothing to keep**: what
+  the unit brings in by `USE`, and how the unit types a name that is not
+  declared, unless it says that itself. A function given no type keeps
+  the one its first letter gave it, in so many words, whatever its new
+  name begins with. In a module it sees the module as the unit does.
+- **A name may so come in more than once**, by the procedure's own `USE`
+  and by the unit's; it is declared the first time. The same holds for
+  one name shown by two modules a unit uses.
+- **One that names a variable, a constant or a statement function of the
+  unit is refused**, by the name it uses: that is a variable two
+  procedures share while both run, which nothing here has yet. So is a
+  name it does not declare that the unit has, which the language makes
+  the unit's.
+- **Refused besides**: one that gives text, and one in a main program
+  that has no name.
+- **The kind in the heading of a function may be a constant the function
+  brings in or declares**, as in `real(wp) function f ( x )` with the
+  `USE` below it: the statements of a unit are read for kinds before its
+  heading is.
 
 **The conditions of the C preprocessor say which lines of a file are
 read.** A library holds several builds in one file by them, with threads

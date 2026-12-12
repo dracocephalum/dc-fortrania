@@ -277,9 +277,7 @@ public sealed class TranslatorModuleProcedureTests : IDisposable
     [InlineData(
         "module m|contains|subroutine s|end subroutine s|end module m|subroutine u|use m|call other ( s )|end subroutine u|subroutine other ( f )|external f|call f|end subroutine other",
         "a procedure passed as an argument that is a module's")]
-    [InlineData(
-        "module m|contains|subroutine s|call t|contains|subroutine t|end subroutine t|end subroutine s|end module m",
-        "A procedure of the module M has procedures of its own after CONTAINS, which is not handled yet.")]
+
     [InlineData(
         "module m|contains|character*4 function f ( )|f = 'abcd'|end function f|end module m|subroutine u|use m|character*4 c|c = f ( )|end subroutine u",
         "F of the module M gives text, which is not handled yet for a function of a module.")]

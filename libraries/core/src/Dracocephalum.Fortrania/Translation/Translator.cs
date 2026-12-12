@@ -841,12 +841,6 @@ public static partial class Translator
                 TypeChecker.Check(table);
                 var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source), FindModule);
 
-                if (unit.Contained.FirstOrDefault(procedure => procedure.Contained.Count > 0) is { } nesting)
-                {
-                    Error($"A procedure of the module {name} has procedures of its own after CONTAINS, which is not handled yet.", file, (nesting.Header ?? nesting.End).Source.Line);
-                    return;
-                }
-
                 // How each procedure of the module is called is found
                 // first, from its heading and its declarations alone, so
                 // that each sees the others when it is looked into whole:
@@ -855,7 +849,7 @@ public static partial class Translator
                 var shown = exports.Procedures.ToList();
                 foreach (var procedure in unit.Contained)
                 {
-                    var declared = procedure with { Body = [.. procedure.Body.Where(IsDeclaration)] };
+                    var declared = InternalProcedureLifting.KeepDeclarations(procedure);
                     var heading = SymbolTableBuilder.Build(declared, included => Include(source, file, included), wanted => wanted == name ? early : FindModule(wanted), name);
                     shown.AddRange(UnitSummarizer.Summarize(heading).EntryPoints.Select(entry =>
                         new ModuleProcedure(entry.Name, new ModuleOrigin(name, entry.Name, exports.Owner), entry)));
@@ -908,14 +902,6 @@ public static partial class Translator
         }
 
         private ModuleExports? FindModule(string name) => _modules.TryGetValue(name, out var found) ? found.Exports : null;
-
-        // Whether a statement of a unit declares, and does nothing as the
-        // program runs.
-        private static bool IsDeclaration(Construct construct) => construct is Construct.Simple
-        {
-            Statement.Statement: Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit
-                or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Include or Statement.Use,
-        };
 
         // Each unit read from a variant's files stands in for the unit of its
         // name among the source's own on its platform, and has to be callable
@@ -1040,9 +1026,19 @@ public static partial class Translator
         {
             try
             {
+                // A unit that has procedures of its own is looked into as
+                // the unit without them and each of them beside it.
                 if (unit.Contained.Count > 0)
                 {
-                    Error("The program unit has procedures of its own after CONTAINS, which is not handled yet.", file, (unit.Header ?? unit.End).Source.Line);
+                    var lifted = InternalProcedureLifting.Lift(
+                        unit,
+                        built => SymbolTableBuilder.Build(built, name => Include(source, file, name), FindModule, module),
+                        made => module is null ? null : new ModuleOrigin(module, made, GetQualifiedName(source)));
+                    foreach (var one in lifted)
+                    {
+                        AnalyzeUnit(source, file, variant, one, module);
+                    }
+
                     return;
                 }
 

@@ -941,8 +941,15 @@ refuses is counted with what the first does.
   temporary arrays, and none now. What it has besides, which a
   translation of it that runs wants:
   - **26 files in free form**, 18 of its own and 8 of the library of
-    vector and matrix routines under it; 22 of them translate, and the
-    4 that sum squares with a scale wait for a module with procedures.
+    vector and matrix routines under it; all translate, the 4 that sum
+    squares with a scale since modules have procedures, and give what
+    the reference compiler's give for numbers plain, far apart in size
+    and no number at all. With them every file of the library
+    translates, and what is written for it as its own build puts it
+    together, with the routines of vectors and matrices and those that
+    tell the machine's numbers and without those that want the
+    routines of extended precision, compiles: 2,097 program units. It
+    has not run beyond those four.
     They are few and at the root:
     the routines that make a plane rotation and that sum squares with a
     scale are called from some 25 others in each precision, and the
@@ -1927,7 +1934,12 @@ project**, and **modules are read first**, which is built.
       under a name; and such a name passed on as an argument.
    4. **A procedure inside another** that names none of that one's
       variables; one that does is refused until the chain of scopes
-      has variables.
+      has variables. Built: it is written as a procedure beside the
+      one it stood in; `DESIGN.md` has how. Left: one that names a
+      variable or a constant of the unit it stands in, one that gives
+      text, and one inside a main program without a name; and such a
+      procedure is a public method under its made name, where a
+      private one would do.
 
 - **The variables of a module are not of this round.** No file counted
   has one. They come with the rest of modules, with storage and first
