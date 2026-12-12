@@ -1782,8 +1782,14 @@ each whether others may see it.
    them translate. How much of the preprocessor is ours was decided on
    2026-12-12: what it does to choose lines, and nothing it does to
    the lines chosen. Left to build of that:
-   - **Names given on the command line**, `--define NAME` and `--define
-     NAME=3`, beside those of the settings and before them.
+   - **The settings say it as the compilers do.** A section
+     `"preprocessor"` of a source, with `"define"`, names and their
+     numbers, and `"undefine"`, names taken away, in place of
+     `"definitions"`; and on the command line `--define NAME`,
+     `--define NAME=3` and `--undefine NAME`. What the translator
+     defines itself comes first, then the settings, then the command
+     line. The setting is not called for macros: nothing is replaced,
+     and the word would say something is.
    - **`#define` and `#undef` in a file**, for the conditions after
      them and for nothing else. A name defined as another name, or as
      an expression, is worked out when a condition asks, through as
@@ -1795,20 +1801,54 @@ each whether others may see it.
      is refused.** Nothing is replaced in a line that is kept, so such
      a name left alone would be a variable no one declared, and the
      translation wrong with nothing said.
-   - **Not ours**: a name replaced in the lines kept, a name with
-     arguments, and the operators that make text of an argument or
-     join two. How those work differs between the two ways compilers
-     run the preprocessor and between compilers. A file that needs
-     them is given to the translator as its own compiler's
-     preprocessor leaves it.
-   - **No name is defined unless said.** The reference compiler
-     defines few for a file of this language, measured: what it is and
-     how wide its numbers are, and none for the system or the
-     processor, which it defines for a file of C. A library that asks
-     for the system is told by whoever builds it, and so here.
-     Whether the name that says the compiler is the reference compiler
-     is to be defined is left to the settings: a library asks for it
-     to get round what that compiler does wrong.
+   - **Not ours for now**: a name replaced in the lines kept, a name
+     with arguments, and the operators that make text of an argument
+     or join two. How those work differs between the two ways
+     compilers run the preprocessor and between compilers. A file that
+     needs them is given to the translator as its own compiler's
+     preprocessor leaves it. To be looked at again, with two thoughts
+     of 2026-12-12:
+     - **A name whose value is the running machine's may be the
+       translator's to write**, where it stands in a statement: the
+       width of an address as the target language's own expression
+       for it, which each writer of a language would spell its way. It
+       would be an exception to refusing a defined name in a
+       statement, for the names known to be such.
+     - **Replacement is built whole or not at all.** If names are ever
+       replaced in the lines kept, names with arguments and the
+       operators come with it, as one preprocessor of the
+       translator's own and no half of one.
+   - **The translator defines the names whose values hold wherever
+     the translation runs, and no other.** A translation is made once
+     and runs on any machine, so a name it defines is the same for all
+     of them: `__FORTRANIA__`, and how wide the numbers are,
+     `__SIZEOF_INT__`, `__SIZEOF_FLOAT__`, `__SIZEOF_DOUBLE__` and
+     `__CHAR_BIT__`, which the types here fix. Not the order of bytes,
+     which is the machine's, and a machine with the other order is
+     among those to be run on; not the system or the processor; and
+     not the width of an address until it is said whether a process of
+     32 bits is one to run in. `"undefine"` takes any of them away,
+     for a library that is to be told it is the reference compiler's:
+     that one is undefined and that compiler's name defined.
+   - **What the compilers define, measured on one system**: the
+     reference compiler its own name, how wide its numbers and an
+     address are and the order of bytes, and nothing of the system or
+     the processor; the second compiler its own name and those of the
+     system and the processor, and neither width nor order. They
+     agree on little but the line, the file and the date.
+   - **Conditions that are about the system, in one file.** The
+     reference sources have a file for each system, and a unit read
+     from the files of one system stands in for the unit of its name
+     there, chosen as the program runs. A library that has every
+     system in one file by conditions is served by the same: an entry
+     of files for a system that names the same file again, with a
+     `"preprocessor"` of its own. The file is read once for each, and
+     a unit is written again only where the lines kept for it differ
+     from those kept without. What is written is one and runs
+     anywhere. A module is the same for every system, its constants
+     being constants of one class.
+   - **A choice that is not about the system**, speed or threads, is
+     made when translating: two builds are two translations.
 6. **Modules with procedures**, one name for several, and procedures
    inside procedures. One file of the largest library wants them, and
    it is to be seen first whether what calls into it is served by the
