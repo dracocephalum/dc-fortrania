@@ -35,8 +35,15 @@ internal static partial class SymbolTableBuilder
         // is gathered.
         var table = new Builder(resolveInclude).Build(KindLowering.Lower(unit));
 
-        // A unit with statements over arrays is read again as the loops
-        // they stand for, with the variables made for them declared.
+        // A unit with a SELECT CASE is read again with its cases as the
+        // conditions they stand for, and one with statements over arrays
+        // as the loops they stand for, each with the variables made for
+        // it declared.
+        if (SelectCaseLowering.TryLower(table) is { } chosen)
+        {
+            table = new Builder(resolveInclude).Build(chosen);
+        }
+
         return ArrayStatementLowering.TryLower(table) is { } lowered
             ? new Builder(resolveInclude).Build(lowered)
             : table;

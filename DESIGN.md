@@ -2111,8 +2111,34 @@ are taken in fixed form as well.
   library say the limits of its numbers by, and those come out to the
   last bit as the reference compiler's do.
 
-What the next language has beyond its form and its kinds is in
-`PENDING.md`, *Free form and modules: the design to build from*.
+**A `SELECT CASE` is written as the block `IF` it stands for.** Each
+`CASE` is a branch whose condition says that the value is one of the
+case's, equal to a single value or within a run, and `CASE DEFAULT` is
+the `ELSE`, wherever it stood: no value is of two cases, so the order of
+the others changes nothing. It is of the language and not of the form,
+and is taken in fixed form as well.
+
+- **The parser hands it on as a block `IF` already**, with `SELECT
+  CASE` and each `CASE` as the headers of the branches and an empty
+  branch first, so nothing between the parser and the step that writes
+  the conditions had to learn a new block. That step runs once the
+  names of the unit are known, since how a value is compared depends on
+  its type: a logical by `.EQV.`, the rest by `.EQ.`.
+- **The value is worked out once**, into a variable made for it, unless
+  it is a name or a number: a function that gives it is called once, as
+  it is written once. Text has a length such a variable would have to
+  be given, so it stays where it stands, and text that a function gives
+  is refused.
+- **Its label and its comments** are on the first statement of what it
+  became, and each `CASE` keeps its own.
+- **It is not the target language's own statement for choosing.** That
+  statement takes only values known when compiling and no run with an
+  end left out, and would be faster only where the cases are many;
+  `PENDING.md` has it among what the translator could write more
+  simply.
+
+What the next language has beyond its form, its kinds and its cases is
+in `PENDING.md`, *Free form and modules: the design to build from*.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as

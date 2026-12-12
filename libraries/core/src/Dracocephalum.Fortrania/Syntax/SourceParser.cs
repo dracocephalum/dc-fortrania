@@ -112,6 +112,27 @@ internal static class SourceParser
                     _open.Pop();
                     Target.Add(ifBlock.Close(parsed));
                     break;
+                case Statement.SelectCase:
+                    // A SELECT CASE is kept as the block IF it is written
+                    // as later, each CASE the header of a branch, until
+                    // the cases are written as conditions: its own first
+                    // branch is empty.
+                    _open.Push(new IfBlock(parsed));
+                    break;
+                case Statement.Case:
+                    var select = InnermostSelect(parsed, "has no SELECT CASE to belong to");
+                    if (select.Body.Count > 0 && select.IsAtFirstBranch)
+                    {
+                        throw Misplaced(parsed, "CASE follows statements that stand between SELECT CASE and its first CASE");
+                    }
+
+                    select.StartBranch(parsed);
+                    break;
+                case Statement.EndSelect:
+                    var selectBlock = InnermostSelect(parsed, "has no SELECT CASE to close");
+                    _open.Pop();
+                    Target.Add(selectBlock.Close(parsed));
+                    break;
                 case Statement.Do or Statement.DoWhile:
                     _open.Push(new LoopBlock(parsed));
                     break;
@@ -250,7 +271,7 @@ internal static class SourceParser
 
         private IfBlock InnermostIf(ParsedStatement statement, string problem)
         {
-            if (_open.TryPeek(out var block) && block is IfBlock ifBlock)
+            if (_open.TryPeek(out var block) && block is IfBlock { IsSelect: false } ifBlock)
             {
                 return ifBlock;
             }
@@ -264,10 +285,20 @@ internal static class SourceParser
             throw Misplaced(statement, $"{word} {problem}");
         }
 
+        private IfBlock InnermostSelect(ParsedStatement statement, string problem)
+        {
+            if (_open.TryPeek(out var block) && block is IfBlock { IsSelect: true } select)
+            {
+                return select;
+            }
+
+            throw Misplaced(statement, $"{(statement.Statement is Statement.Case ? "CASE" : "END SELECT")} {problem}");
+        }
+
         private FortranSyntaxException Misplaced(ParsedStatement statement, string problem)
         {
             var inside = _open.TryPeek(out var block)
-                ? $"; the innermost open block is the {(block is IfBlock ? "block IF" : "DO")} on line {block.Line}"
+                ? $"; the innermost open block is the {(block is IfBlock { IsSelect: true } ? "SELECT CASE" : block is IfBlock ? "block IF" : "DO")} on line {block.Line}"
                 : string.Empty;
             return new FortranSyntaxException(statement.Source.Line, $"{problem}{inside}.");
         }
@@ -302,6 +333,12 @@ internal static class SourceParser
         private List<Construct> _branchBody = [];
 
         public override List<Construct> Body => _branchBody;
+
+        /// <summary>Gets a value indicating whether the block was opened by <c>SELECT CASE</c> and not by a block <c>IF</c>.</summary>
+        public bool IsSelect => Header.Statement is Statement.SelectCase;
+
+        /// <summary>Gets a value indicating whether no branch has been started since the block opened.</summary>
+        public bool IsAtFirstBranch => _branches.Count == 0;
 
         public void StartBranch(ParsedStatement branchHeader)
         {
