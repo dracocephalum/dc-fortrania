@@ -2179,6 +2179,32 @@ whole of the design and what is left of it.
 - **Not taken yet**, and refused by name: a variable, a procedure or a
   type of a module, and what says that a name is private.
 
+**The conditions of the C preprocessor say which lines of a file are
+read.** A library holds several builds in one file by them, with threads
+and without, with one way of asking whether a number is one and with
+another. `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else` and `#endif` are
+taken, in both forms of source, before a reader makes statements of the
+lines: a line the conditions drop is not read at all, and a line of the
+preprocessor itself never is. Lines keep their numbers.
+
+- **The names are a translation's to define**, in `"definitions"` of a
+  source of its settings, each with the whole number it is. None is
+  defined unless said, which keeps what a file has for a build that
+  defines nothing: of the largest library, the lines for one thread.
+- **A condition is of whole numbers**, as the preprocessor has it: a
+  name is the number it is defined as and nothing where it is not,
+  `defined ( NAME )` is one or nothing, and the operators are those for
+  comparing and for joining.
+- **Only the conditions are taken.** A name is not replaced in the
+  lines kept, and a line that defines, includes or asks anything else
+  of the preprocessor is refused where it is kept, and not read where
+  it is dropped.
+- **Whatever the file is called.** The reference compiler runs the
+  preprocessor for a file whose name says so, a capital letter in what
+  follows the dot, or when asked. A line that begins with `#` is
+  nothing in the language, so reading it as the preprocessor does
+  changes no program.
+
 What the next language has beyond these is in `PENDING.md`, *Free form
 and modules: the design to build from*.
 

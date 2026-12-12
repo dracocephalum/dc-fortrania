@@ -28,7 +28,15 @@ internal static class FixedFormReader
     /// <param name="reader">The source text.</param>
     /// <returns>The statements and comments of the source.</returns>
     /// <exception cref="FortranFixedFormSyntaxException">The source breaks a rule of the fixed source form.</exception>
-    public static SourceStatements Read(TextReader reader)
+    public static SourceStatements Read(TextReader reader) => Read(reader, new Dictionary<string, long>());
+
+    /// <summary>Reads every line from <paramref name="reader"/> that the conditions of the C preprocessor keep, and groups the lines into statements.</summary>
+    /// <param name="reader">The source text.</param>
+    /// <param name="definitions">The names those conditions are asked about, each with the number it is defined as.</param>
+    /// <returns>The statements and comments of the source.</returns>
+    /// <exception cref="FortranFixedFormSyntaxException">The source breaks a rule of the fixed source form.</exception>
+    /// <exception cref="FortranSyntaxException">A condition of the preprocessor is malformed.</exception>
+    public static SourceStatements Read(TextReader reader, IReadOnlyDictionary<string, long> definitions)
     {
         ArgumentNullException.ThrowIfNull(reader);
 
@@ -45,9 +53,14 @@ internal static class FixedFormReader
         // The whole file is read before its first line is cut, since how
         // its lines end is told from all of it.
         var lines = SourceLines.Split(reader.ReadToEnd());
+        var kept = PreprocessorConditions.Select(lines.Lines, definitions);
         foreach (var line in lines.Lines)
         {
             lineNumber++;
+            if (!kept[lineNumber - 1])
+            {
+                continue;
+            }
 
             switch (FixedFormLine.Classify(line))
             {

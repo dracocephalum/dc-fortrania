@@ -949,7 +949,8 @@ refuses is counted with what the first does.
     norm of a vector from 34. They take their constants from a module.
     So free form and a module of constants come next for it: *Free
     form and modules: the design to build from*.
-  - **5 files for the C preprocessor**, which keep or drop lines by
+  - **5 files for the C preprocessor**, which translate since its
+    conditions are taken, and keep or drop lines by
     whether the build has threads of a standard for them. Lines kept
     where no name is defined are fixed form with one thread, which is
     what a context is. What is wanted is the conditions alone, `#if`
@@ -1775,7 +1776,39 @@ each whether others may see it.
      constant** is to be looked at before translated code is given the
      bytes of the assembly, which the system keeps from being written.
 5. **Lines for the C preprocessor that keep or drop others**, `#if` to
-   `#endif`, with names a translation's settings may define.
+   `#endif`, with names a translation's settings may define. Built:
+   `DESIGN.md`, *The conditions of the C preprocessor say which lines
+   of a file are read*. The 5 files of the largest library that have
+   them translate. How much of the preprocessor is ours was decided on
+   2026-12-12: what it does to choose lines, and nothing it does to
+   the lines chosen. Left to build of that:
+   - **Names given on the command line**, `--define NAME` and `--define
+     NAME=3`, beside those of the settings and before them.
+   - **`#define` and `#undef` in a file**, for the conditions after
+     them and for nothing else. A name defined as another name, or as
+     an expression, is worked out when a condition asks, through as
+     many names as it takes, and one that comes back to itself is
+     refused.
+   - **`#include`**, for a file of such definitions.
+   - **`#error` and `#warning`**, as messages of the translation.
+   - **A name defined for the preprocessor that stands in a statement
+     is refused.** Nothing is replaced in a line that is kept, so such
+     a name left alone would be a variable no one declared, and the
+     translation wrong with nothing said.
+   - **Not ours**: a name replaced in the lines kept, a name with
+     arguments, and the operators that make text of an argument or
+     join two. How those work differs between the two ways compilers
+     run the preprocessor and between compilers. A file that needs
+     them is given to the translator as its own compiler's
+     preprocessor leaves it.
+   - **No name is defined unless said.** The reference compiler
+     defines few for a file of this language, measured: what it is and
+     how wide its numbers are, and none for the system or the
+     processor, which it defines for a file of C. A library that asks
+     for the system is told by whoever builds it, and so here.
+     Whether the name that says the compiler is the reference compiler
+     is to be defined is left to the settings: a library asks for it
+     to get round what that compiler does wrong.
 6. **Modules with procedures**, one name for several, and procedures
    inside procedures. One file of the largest library wants them, and
    it is to be seen first whether what calls into it is served by the
@@ -2290,8 +2323,8 @@ each of these is reported as unsupported and never translated by guess:
   left to the stage of that language: a
   `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
-  :: N = 0`, which keeps the variable between calls; and lines for the
-  C preprocessor.
+  :: N = 0`, which keeps the variable between calls; and what the C
+  preprocessor does beyond its conditions.
 - **`INTENT` is read and not used.** What a procedure reads and writes
   through each argument is worked out and is in the summary a library
   carries, `uses`, for every procedure, with the word or without; that

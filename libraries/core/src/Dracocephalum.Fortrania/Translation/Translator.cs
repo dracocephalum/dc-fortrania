@@ -942,7 +942,7 @@ public static partial class Translator
             try
             {
                 using var reader = new StreamReader(file);
-                foreach (var unit in SourceParser.Parse(ReadLines(reader, file, GetForm(file))).Units)
+                foreach (var unit in SourceParser.Parse(ReadLines(reader, file, GetForm(file), source)).Units)
                 {
                     _parsed.Add((source, file, variant, unit));
                 }
@@ -988,9 +988,10 @@ public static partial class Translator
         // was taken out of it, which is right for one left in a line by
         // accident and wrong for a part of the file whose lines end with
         // them where the rest's do not, so it is said.
-        private SourceStatements ReadLines(TextReader reader, string file, SourceForm form)
+        private SourceStatements ReadLines(TextReader reader, string file, SourceForm form, Source source)
         {
-            var lines = form == SourceForm.Free ? FreeFormReader.Read(reader) : FixedFormReader.Read(reader);
+            var definitions = source.Settings.Definitions.AsReadOnly();
+            var lines = form == SourceForm.Free ? FreeFormReader.Read(reader, definitions) : FixedFormReader.Read(reader, definitions);
             if (lines.StrayCarriageReturns > 0)
             {
                 Warning(
@@ -1059,7 +1060,7 @@ public static partial class Translator
                 {
                     NoteRead(path);
                     using var reader = new StreamReader(path);
-                    return _includes[path] = SourceParser.ParseInclude(ReadLines(reader, path, GetForm(file)));
+                    return _includes[path] = SourceParser.ParseInclude(ReadLines(reader, path, GetForm(file), source));
                 }
             }
 

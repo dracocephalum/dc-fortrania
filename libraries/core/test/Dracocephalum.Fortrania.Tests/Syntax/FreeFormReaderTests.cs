@@ -96,7 +96,7 @@ public class FreeFormReaderTests
     [InlineData("s = 'open", "A character constant is not closed on its line, and the line does not end with an ampersand.")]
     [InlineData("s = 'open &|   two'", "A character constant that goes on from the line before begins with an ampersand on this line.")]
     [InlineData("123456 continue", "A label has at most five digits.")]
-    [InlineData("#ifdef X", "A line for the C preprocessor is not handled yet.")]
+    [InlineData("#ifdef X", "The #if on this line has no #endif.")]
     public void Read_WhenTheSourceBreaksARuleOfTheForm_ShouldSayWhich(string text, string expected)
     {
         // Act & Assert
