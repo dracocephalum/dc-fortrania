@@ -1917,6 +1917,10 @@ the stage of that language.
   the body takes. One that is kept between calls, given a value by
   `DATA`, in a common block or sharing storage is refused, as the
   language refuses it.
+- **A named constant as a part of a complex constant**, `(ZERO, ONE)`,
+  which Fortran 2003 allows. Two names in parentheses with a comma
+  between them are nothing in FORTRAN 77. That each is a named constant
+  that is a number is seen when the constant is typed.
 - **An exclamation mark begins a comment** wherever it is the first
   thing on a line, but in column 6, and after a statement to the end of
   its line. Not in a character constant, and not among the characters
@@ -2011,13 +2015,42 @@ language: the design to build from*, has the whole and what is left.
   which makes the place a single number.
 - **A section in a list that is read or written** is the implied `DO`
   over its elements that FORTRAN 77 writes.
+- **A temporary array is memory a statement takes and gives back.**
+  Where a statement over arrays needs somewhere to keep values, a local
+  array is made for it, declared with no upper bound as no local of a
+  program is, which is an address and nothing else until the statement
+  takes memory for it. The memory is a frame of the context's arena of
+  frames, taken where the statement is and let go of after it. It is
+  never the stack's, whatever the context chose: the stack gives
+  nothing back before the method returns, and the statement may be in
+  a loop. A statement that ends by a `STOP` leaves the frame to the
+  call that ends, which lets go of every frame taken under it. Three
+  statements no program writes say it to the rest of the translator:
+  memory taken for a temporary array, given back, and the storage of
+  one run of elements copied over another.
+- **The copy that two sides which overlap want** is the first use of
+  it: every value is worked out into a temporary array, and stored
+  from there, so `S(2:5) = S(1:4)` gives what the language says and
+  not what a loop from the first element would.
+- **An array written out**, `(/ 1, N, 2*N /)`, is a temporary array
+  given its values one after another. It may stand in an assignment
+  over arrays and as an argument of a `CALL`.
+- **What `TRANSFER` gives** is a temporary array with the storage of
+  its source copied over it as it lies, no more than either has. Its
+  mold says the type and nothing else. As an argument, the procedure
+  has a copy, and what it stores there is gone when it returns: the
+  reference compiler does the same, measured, where passing the source
+  itself would have been less work. It is taken with its size given,
+  of elements that lie together.
 - **Not taken yet**, and refused by name: a statement over arrays that
   a labelled `DO` ends at; a section given to a function of the
   program's; an array as a subscript; text read from the array stored
   to; a whole array whose last dimension has no upper bound, which no
   statement can mean; the functions above over more than one dimension,
-  of an expression of arrays, or with a mask; and an expression of
-  arrays in a list that is read or written.
+  of an expression of arrays, or with a mask; an expression of arrays
+  in a list that is read or written; an array worked out as an argument
+  of a function, or of a call with labels to return to; `TRANSFER` with
+  no size, or of a single value; and text in a temporary array.
 
 **A `FORMAT` statement is its text, given to the statement that names its
 label.** `WRITE (6, 100) X` with `100 FORMAT ( F10.5 )` is written as

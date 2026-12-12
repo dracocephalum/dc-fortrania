@@ -44,6 +44,11 @@ internal sealed partial class UnitEmitter
 
     private const string RuntimeClass = "Dracocephalum.Fortrania.Runtime.Fortran";
 
+    // Where a temporary array has its memory from, and what is added to
+    // its name for where that arena stood before.
+    private const string FrameArena = "_context.DynamicLayoutArena";
+    private const string TemporaryMark = "_mark";
+
     // What a faithful translation raises: a statement that cannot be
     // reached, a variable that is set and never read, and a variable
     // assigned to itself, which a conversion to its own type comes to.
@@ -486,6 +491,16 @@ internal sealed partial class UnitEmitter
             if (!symbol.IsArray && !isText)
             {
                 file.Add(new TreeStatement.Declare(type, name, ZeroOf(symbol.Type.Type)));
+                continue;
+            }
+
+            // A temporary array, which a statement over arrays was given
+            // to keep values in, is declared with no upper bound as no
+            // local of a program is. It is an address and nothing else
+            // until the statement takes memory for it.
+            if (symbol.Dimensions is [{ Upper: null }])
+            {
+                file.Add(new TreeStatement.Declare(type + "*", name, new TreeExpression.Null()));
                 continue;
             }
 

@@ -242,6 +242,15 @@ internal static class UnitSummarizer
                 case Statement.DoWhile loop:
                     Collect(loop.Condition, at);
                     break;
+                case Statement.TakeTemporary take:
+                    Collect(take.Count, at);
+                    break;
+                case Statement.TransferStorage transfer:
+                    CollectTarget(transfer.Target, at);
+                    Collect(transfer.TargetCount, at);
+                    Collect(transfer.Source, at);
+                    Collect(transfer.SourceCount, at);
+                    break;
                 case Statement.Read read:
                     Collect(read.Controls, statement, at);
                     Collect(read.Items, isInput: true, at);

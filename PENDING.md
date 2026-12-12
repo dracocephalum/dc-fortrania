@@ -921,7 +921,7 @@ refuses is counted with what the first does.
 | MINPACK | 23 | 0 | |
 | QUADPACK | 70 | 0 | |
 | ODEPACK | 3 and 3, of 96 units each | 0 | |
-| LAPACK | 2,038 | 10 | Fortran 90: `TRANSFER` with an array constructor |
+| LAPACK | 2,038 | 0 | |
 
 - **ODEPACK is two libraries in one folder**, of single and of double
   precision, three files each, and the helpers of the one are in the
@@ -934,16 +934,29 @@ refuses is counted with what the first does.
 - **A setting that says how a file's lines end**, a line feed only or a
   carriage return too, for a file the count reads wrongly. None was
   met; the warning says when one is.
-- **Of the next language**: everything LAPACK is refused for. The
-  largest library was kept in FORTRAN 77 for most of its life, and its
-  newer routines are not. It was refused 78 files before `RECURSIVE`,
-  declarations with two colons and local arrays sized by an argument
-  were taken, which 48 of them wanted and nothing else, and 30 before
-  assignments over arrays were, which 10 wanted, and 20 before `MAXLOC`
-  and `MAXVAL` were. What is left is the
-  rest of the arrays of the next language: *Arrays of the next
-  language: the design to build from*. *FORTRAN 77 that Fortrania does not handle
-  yet* has the forms, under the small forms of Fortran 90.
+- **The largest library is more than its files in fixed form.** Those
+  were refused 78 before `RECURSIVE`, declarations with two colons and
+  local arrays sized by an argument were taken, 30 before assignments
+  over arrays were, 20 before `MAXLOC` and `MAXVAL`, and 10 before
+  temporary arrays, and none now. What it has besides, which a
+  translation of it that runs wants:
+  - **26 files in free form**, 18 of its own and 8 of the library of
+    vector and matrix routines under it. They are few and at the root:
+    the routines that make a plane rotation and that sum squares with a
+    scale are called from some 25 others in each precision, and the
+    norm of a vector from 34. They take their constants from a module.
+    So free form and a module of constants come next for it, *Arrays of
+    the next language: the design to build from* has the order.
+  - **5 files for the C preprocessor**, which keep or drop lines by
+    whether the build has threads of a standard for them. Lines kept
+    where no name is defined are fixed form with one thread, which is
+    what a context is. What is wanted is the conditions alone, `#if`
+    to `#endif`, with names a translation's settings may define.
+  - **Its routines of support**, 29 files in fixed form that say what
+    the machine's numbers are, not yet given to the translator.
+  - **Its own tests**, some 1,140 files with 70 of input, not tried.
+    They are what says a translation of it is right, run beside the
+    reference compiler's build as the reference sources' tests were.
 - **Not counted yet**: SLATEC, a collection in the older styles, and
   the standards of fundamental astronomy of the IAU in FORTRAN 77,
   which come with a test program and the values expected, and whose
@@ -1488,19 +1501,20 @@ Few as they are, they have most of what the rest stands on:
 1. **Shapes, loops and the six kinds above**, for arrays of FORTRAN 77
    and sections of them. The largest library then translates whole, and
    is the test with programs of our own set against the reference
-   compiler. Built of it: assignments and one value from all of a
-   section, the first five kinds, `DESIGN.md`, *A statement over arrays
-   is written as the loops it stands for, before anything else looks at
-   the unit*; 10 of the 30 files are still refused. Left of it:
-   - **`TRANSFER` with an array constructor as an argument**, which
-     wants the first temporary.
-   - **A copy first where the two sides may overlap**, which wants the
-     same temporary, taken and let go of around the statement.
+   compiler. Built: all six kinds, `DESIGN.md`, *A statement over
+   arrays is written as the loops it stands for, before anything else
+   looks at the unit*, and every file of the largest library in fixed
+   form translates. Left of it:
    - **What is refused by name**: an assignment that a labelled `DO`
      ends at, a section given to a function of the program's, an array
-     as a subscript, text read from the array stored to, and `MAXVAL`
-     and its like over more than one dimension, of an expression of
-     arrays or with a mask.
+     as a subscript, text read from the array stored to or kept in a
+     temporary array, `MAXVAL` and its like over more than one
+     dimension, of an expression of arrays or with a mask, `TRANSFER`
+     with no size or of a single value, and an array worked out as an
+     argument of a function.
+   - **A section passed to a procedure**: its address where its
+     elements lie together, and copied in and out through a temporary
+     array where they do not.
    - **`SUM`, `PRODUCT`, `DOT_PRODUCT` and the rest** of the functions
      over arrays, which come as `MAXVAL` did.
 2. **Descriptors**, with the least of the language that needs them: an
@@ -2102,8 +2116,7 @@ each of these is reported as unsupported and never translated by guess:
 - **More of the small forms of Fortran 90**, taken as `DESIGN.md`,
   *Small forms of later Fortran are taken where they are simple and
   change nothing*, says. Not taken, because they are not simple, and
-  left to the stage of that language: `TRANSFER` and array
-  constructors, which are being built; a
+  left to the stage of that language: a
   `RECURSIVE` function, which
   wants `RESULT`; a value given where a variable is declared, `INTEGER
   :: N = 0`, which keeps the variable between calls; and lines for the

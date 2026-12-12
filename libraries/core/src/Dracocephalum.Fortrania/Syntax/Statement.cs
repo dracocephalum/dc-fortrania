@@ -138,6 +138,31 @@ internal abstract record Statement
     /// <summary><c>END DO</c>.</summary>
     public sealed record EndDo : Statement;
 
+    /// <summary>
+    /// Memory taken for a temporary array, for as long as the statement
+    /// it was made for takes. No program writes this: it is made where a
+    /// statement over arrays needs somewhere to keep values, and the
+    /// array is a local declared with no upper bound.
+    /// </summary>
+    /// <param name="Name">The name of the temporary array, in upper case.</param>
+    /// <param name="Count">How many elements it is to hold.</param>
+    public sealed record TakeTemporary(string Name, Expression Count) : Statement;
+
+    /// <summary>The memory of a temporary array given back, and that of every one taken after it.</summary>
+    /// <param name="Name">The name of the temporary array, in upper case.</param>
+    public sealed record ReleaseTemporary(string Name) : Statement;
+
+    /// <summary>
+    /// The storage of one run of elements copied over that of another as
+    /// it lies, whatever the types of the two: what <c>TRANSFER</c> does.
+    /// No program writes this as a statement.
+    /// </summary>
+    /// <param name="Target">The first element stored to.</param>
+    /// <param name="TargetCount">How many elements are stored to at most.</param>
+    /// <param name="Source">The first element read.</param>
+    /// <param name="SourceCount">How many elements are read at most.</param>
+    public sealed record TransferStorage(Expression Target, Expression TargetCount, Expression Source, Expression SourceCount) : Statement;
+
     /// <summary><c>FORMAT</c>: a format that statements of the unit name by this statement's label.</summary>
     /// <param name="Text">
     /// The format as it is written, from its opening parenthesis to its

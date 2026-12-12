@@ -203,16 +203,30 @@ public class CSharpEmitterComplexTests
     }
 
     [Theory]
-    [InlineData("( 1.0, X )")]
-    [InlineData("( 1.0, 2.0 + 3.0 )")]
-    [InlineData("( 'A', 2.0 )")]
-    public void Emit_WhenAPartOfAComplexConstantIsNotANumber_ShouldRefuseIt(string constant)
+    [InlineData("( 1.0, X )", "X is a part of a complex constant, and is not a named constant that is a number.")]
+    [InlineData("( 1.0, 2.0 + 3.0 )", "Each part of a complex constant is a number")]
+    [InlineData("( 'A', 2.0 )", "Each part of a complex constant is a number")]
+    public void Emit_WhenAPartOfAComplexConstantIsNotANumber_ShouldRefuseIt(string constant, string expected)
     {
         // Arrange
         var source = $"      SUBROUTINE S ( X )\n      COMPLEX Z\n      Z = {constant}\n      END\n";
 
         // Act & Assert
-        Should.Throw<Exception>(() => TranslatedProgram.Translate(source)).Message.ShouldContain("Each part of a complex constant is a number");
+        Should.Throw<Exception>(() => TranslatedProgram.Translate(source)).Message.ShouldContain(expected);
+    }
+
+    [Fact]
+    public void Emit_WhenAPartOfAComplexConstantIsANamedConstant_ShouldTakeItsValueAndItsPrecision()
+    {
+        // Arrange: a form of Fortran 2003, which libraries of FORTRAN 77
+        // touched since have.
+        const string Source = "      SUBROUTINE S\n      DOUBLE PRECISION ZERO, ONE\n      PARAMETER ( ZERO = 0.0D0, ONE = 1.0D0 )\n      COMPLEX*16 Z\n      Z = ( ONE, -ZERO )\n      END\n";
+
+        // Act
+        var translated = TranslatedProgram.Translate(Source)[0];
+
+        // Assert
+        translated.ShouldContain("z = new FortranDoubleComplex(1");
     }
 
     [Fact]

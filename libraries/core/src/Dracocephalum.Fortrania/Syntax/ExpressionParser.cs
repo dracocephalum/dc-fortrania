@@ -113,6 +113,13 @@ internal static class ExpressionParser
 
             while (Current is { } kind && GetBindingPowers(kind) is var (leftPower, rightPower) && leftPower >= minimumPower)
             {
+                // A slash before a closing parenthesis ends an array
+                // constructor, and divides nothing.
+                if (kind == TokenKind.Slash && Position + 1 < statement.Tokens.Count && statement.Tokens[Position + 1].Kind == TokenKind.RightParenthesis)
+                {
+                    break;
+                }
+
                 Position++;
                 var right = ParseExpression(rightPower);
                 left = new Expression.Binary(ToBinaryOperator(kind), left, right);
@@ -178,6 +185,31 @@ internal static class ExpressionParser
         private Expression ParseParenthesized()
         {
             Position++;
+
+            // A slash after the parenthesis opens an array constructor,
+            // which ends with a slash and a closing parenthesis.
+            if (Current == TokenKind.Slash)
+            {
+                Position++;
+                var items = new List<Expression>();
+                while (Current != TokenKind.Slash)
+                {
+                    items.Add(ParseExpression(0));
+                    if (Current == TokenKind.Comma)
+                    {
+                        Position++;
+                    }
+                    else if (Current != TokenKind.Slash)
+                    {
+                        throw Fail("A comma or the slash that closes an array constructor is expected.");
+                    }
+                }
+
+                Position++;
+                Expect(TokenKind.RightParenthesis, "A closing parenthesis is expected after the slash that closes an array constructor.");
+                return new Expression.ArrayConstructor(items);
+            }
+
             var inner = ParseExpression(0);
 
             // Two numbers in parentheses with a comma between them are a
@@ -200,7 +232,11 @@ internal static class ExpressionParser
         private static bool IsSignedNumber(Expression part) => part switch
         {
             Expression.Literal { Type: DataType.Integer or DataType.Real or DataType.DoublePrecision } => true,
-            Expression.Unary { Operator: UnaryOperator.Minus or UnaryOperator.Plus, Operand: Expression.Literal operand } => IsSignedNumber(operand),
+
+            // A named constant may be a part since Fortran 2003, and
+            // whether a name is one is seen when the constant is typed.
+            Expression.Name => true,
+            Expression.Unary { Operator: UnaryOperator.Minus or UnaryOperator.Plus, Operand: Expression.Literal or Expression.Name } signed => IsSignedNumber(signed.Operand),
             _ => false,
         };
 
