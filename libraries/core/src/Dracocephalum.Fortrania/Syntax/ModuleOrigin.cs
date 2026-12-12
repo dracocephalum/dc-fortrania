@@ -8,4 +8,10 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// in full; nothing for a module of the language's own, which is written
 /// nowhere.
 /// </param>
-internal sealed record ModuleOrigin(string Module, string Name, string? Owner);
+internal sealed record ModuleOrigin(string Module, string Name, string? Owner)
+{
+    /// <summary>Gives the name a procedure of a module is known by among all the procedures of a translation.</summary>
+    /// <param name="module">The module's name, in upper case.</param>
+    /// <param name="name">The procedure's name in the module, in upper case.</param>
+    public static string Qualify(string module, string name) => module + "." + name;
+}

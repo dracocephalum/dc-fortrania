@@ -1906,14 +1906,20 @@ project**, and **modules are read first**, which is built.
       to be one more such class, made by its library.
    2. **A module as a container**: its class with one made for the
       context, `CONTAINS`, its procedures, and calls both ways. What a
-      call through the field costs is measured here. Built of it:
-      `CONTAINS` and the procedures after it are parsed, those of a
-      module and those of a procedure, and refused by name where they
-      are looked into. Left: the module as a class of its own beside
-      its library's; its constants seen from its procedures; a call
-      that says which class its procedure is of, since a library and a
-      module of it may each have one of a name, and where each
-      procedure lies in the arena is worked out from the calls.
+      call through the field costs is measured here. Built, and
+      otherwise than first drawn: the procedures of a module stay
+      among those of its library's source, each known by the module's
+      name, a dot and its own, and only what is written goes into the
+      module's class. So the catalogue, the calls and the arena's
+      layout serve as they are, and a library and a module of it may
+      each have a procedure of one name. `DESIGN.md` has how it is
+      built. A loop of two hundred million calls of a small function
+      takes the same time, within what this machine's runs differ by,
+      through a module's field as inside the library. Left for the
+      rest of modules: a function of a module that gives text, a
+      common block named in a procedure of a module, a procedure of a
+      module passed as an argument, and the module's procedures in the
+      summary a project is referred to by.
    3. **One name for several procedures**, chosen by the types of the
       arguments.
    4. **A procedure inside another** that names none of that one's

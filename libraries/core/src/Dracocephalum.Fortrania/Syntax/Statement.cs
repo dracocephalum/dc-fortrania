@@ -63,7 +63,14 @@ internal abstract record Statement
 
     /// <summary><c>EXTERNAL</c>.</summary>
     /// <param name="Names">The procedures named.</param>
-    public sealed record External(IReadOnlyList<string> Names) : Statement;
+    public sealed record External(IReadOnlyList<string> Names) : Statement
+    {
+        /// <summary>
+        /// Gets where each name that a <c>USE</c> brought in comes from,
+        /// by the name; empty for a statement the program wrote.
+        /// </summary>
+        public IReadOnlyDictionary<string, ModuleOrigin> Origins { get; init; } = new Dictionary<string, ModuleOrigin>();
+    }
 
     /// <summary><c>INTRINSIC</c>.</summary>
     /// <param name="Names">The intrinsic functions named.</param>

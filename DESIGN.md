@@ -2176,8 +2176,54 @@ whole of the design and what is left of it.
 - **The language's own module of kinds**, `ISO_FORTRAN_ENV`, is known
   to the translator and written nowhere: its kinds are the bytes of one
   number, as everywhere here.
-- **Not taken yet**, and refused by name: a variable, a procedure or a
-  type of a module, and what says that a name is private.
+- **Not taken yet**, and refused by name: a variable or a type of a
+  module, and what says that a name is private.
+
+**A module that has procedures is a class one of which is made with its
+library, and its procedures are methods of that class.** The class stands
+where the class of a module of constants does, nested in `Modules` of its
+library's, with the constants in it as before; it is static no longer.
+
+- **The library makes it and holds it.** The library's constructor makes
+  one of each such module last, with itself, and has it in a field
+  `_NAME` and a public property `NAME`: a host calls
+  `library.NAME.PROCEDURE(...)`. The module's constructor is internal and
+  copies what a procedure takes from its library, the context, the
+  memory of what is kept, the input and output and the region of the
+  arena, under the names a procedure of the library has them by. So a
+  procedure of a module is written as any procedure is.
+- **A procedure of a module is known by the module's name, a dot and its
+  own**, everywhere the translator keeps procedures: the catalogue of its
+  source, the calls a method makes, where each lies in the arena. No name
+  of the language has a dot, so a library and a module of it may each
+  have a procedure of one name, and a unit may call both, one under
+  another name. Only what is written drops the module's name, since the
+  class says it.
+- **A call says how its procedure is reached**: one of the same class by
+  its name; one of a module from the library through the field,
+  `_NAME.`; one of the library from a module through the library it was
+  made with, `_library.`; one of another module through both. What does
+  the work of a procedure, past the entry that looks for the arena, is
+  reached the same way, so a chain of calls through modules opens the
+  arena once.
+- **The modules of a library share its region of the arena**, and its
+  state: where the buffers of each procedure lie is worked out over the
+  library and its modules as one, from who calls whom.
+- **A `USE` brings a procedure in as it does a constant**: it is declared
+  as a procedure of another unit, a function with its type, and with
+  where it is from. `ONLY`, another name by `=>`, and a module that shows
+  what it took from another all hold for it.
+- **A procedure sees its module**: the constants of the module and the
+  procedures beside it, without a `USE`, but for a name it declares
+  itself. How each procedure of a module is called is found first, from
+  its heading and its declarations, so that each sees the others whatever
+  their order.
+- **Each procedure is a file of its own**, `Modules.NAME.PROCEDURE.g.cs`,
+  beside the module's.
+- **Refused by name for now**: a function of a module that gives text, a
+  common block named in a procedure of a module, a procedure of a module
+  passed as an argument or one passed from within a module, and a
+  procedure of a module that has procedures of its own.
 
 **The conditions of the C preprocessor say which lines of a file are
 read.** A library holds several builds in one file by them, with threads
