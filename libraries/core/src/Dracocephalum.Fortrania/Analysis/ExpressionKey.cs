@@ -20,6 +20,7 @@ internal static class ExpressionKey
         Expression.Reference reference => $"{reference.Identifier}({Of(reference.Arguments)})",
         Expression.Substring substring => $"{Of(substring.Target)}({(substring.First is null ? string.Empty : Of(substring.First))}:{(substring.Last is null ? string.Empty : Of(substring.Last))})",
         Expression.Range range => $"{(range.First is null ? string.Empty : Of(range.First))}:{(range.Last is null ? string.Empty : Of(range.Last))}:{(range.Step is null ? string.Empty : Of(range.Step))}",
+        Expression.ArrayConstructor constructor => $"(/{Of(constructor.Items)}/)",
         Expression.Unary unary => $"{unary.Operator} {Of(unary.Operand)}",
         Expression.Binary binary => $"{Of(binary.Left)} {binary.Operator} {Of(binary.Right)}",
         Expression.Parenthesized inner => $"({Of(inner.Inner)})",

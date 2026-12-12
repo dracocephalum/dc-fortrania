@@ -42,7 +42,7 @@ internal sealed class ExpressionTyper
     internal DataType ResolveType(Expression expression, SourceLocation at) => expression switch
     {
         Expression.Literal literal => literal.Type,
-        Expression.ComplexLiteral complex => ResolveComplexLiteralType(complex),
+        Expression.ComplexLiteral complex => ResolveComplexLiteralType(complex, at),
         Expression.Name name => ResolveNameType(name, at),
         Expression.Reference reference => ResolveReferenceType(reference, at),
         Expression.Substring substring => ResolveSubstringType(substring, at),
@@ -50,6 +50,7 @@ internal sealed class ExpressionTyper
         Expression.Binary binary => ResolveBinaryType(binary, at),
         Expression.Parenthesized parenthesized => ResolveType(parenthesized.Inner, at),
         Expression.Range => throw at.Error("A section of an array stands where it is not handled yet."),
+        Expression.ArrayConstructor => throw at.Error("An array constructor stands where it is not handled yet; it is taken in an assignment over arrays and as an argument of a CALL."),
         _ => throw new ArgumentOutOfRangeException(nameof(expression)),
     };
 
@@ -149,6 +150,13 @@ internal sealed class ExpressionTyper
         if (count < intrinsic.MinimumArguments || count > intrinsic.MaximumArguments)
         {
             throw at.Error($"{intrinsic.Name} is given {count} arguments, which it cannot take.");
+        }
+
+        // What it gives is an array, which is taken only where a
+        // statement over arrays has room for one.
+        if (intrinsic.Name == "TRANSFER")
+        {
+            throw at.Error("TRANSFER stands where it is not handled yet; it is taken in an assignment over arrays and as an argument of a CALL.");
         }
 
         var first = ResolveType(reference.Arguments[0], at);
@@ -267,11 +275,15 @@ internal sealed class ExpressionTyper
 
     // A complex constant is of double precision where either of its parts
     // is written so, which the compilers that have that type agree on.
-    private static DataType ResolveComplexLiteralType(Expression.ComplexLiteral complex)
+    private DataType ResolveComplexLiteralType(Expression.ComplexLiteral complex, SourceLocation at)
     {
-        static bool IsDouble(Expression part) => part switch
+        // A part that is a name is a named constant that is a number.
+        bool IsDouble(Expression part) => part switch
         {
             Expression.Unary signed => IsDouble(signed.Operand),
+            Expression.Name name => Find(name.Identifier, at) is { Kind: SymbolKind.Constant, Type.Type: DataType.Integer or DataType.Real or DataType.DoublePrecision } constant
+                ? constant.Type.Type == DataType.DoublePrecision
+                : throw at.Error($"{name.Identifier} is a part of a complex constant, and is not a named constant that is a number."),
             _ => part is Expression.Literal { Type: DataType.DoublePrecision },
         };
 

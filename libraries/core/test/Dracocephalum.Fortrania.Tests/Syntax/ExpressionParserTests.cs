@@ -94,6 +94,10 @@ public class ExpressionParserTests
     [InlineData("V(1:N:2)", "V[1:N:2]")]
     [InlineData("V(::2)", "V[::2]")]
     [InlineData("V(N:1:-1)", "V[N:1:(Minus 1)]")]
+    [InlineData("(/ 1, 2, 3 /)", "(/1, 2, 3/)")]
+    [InlineData("(/ A / B, C /)", "(/(Divide A B), C/)")]
+    [InlineData("(/ (ZERO, ZERO) /)", "(/(complex ZERO ZERO)/)")]
+    [InlineData("F((/ 1.5 /), N)", "F[(/1.5/), N]")]
     public void Parse_WhenNameHasParentheses_ShouldReturnReferenceOrSubstring(string text, string expected)
     {
         // Act
@@ -125,7 +129,7 @@ public class ExpressionParserTests
     [InlineData("A(I")]
     [InlineData("A(I,)")]
     [InlineData("A(I)(J)")]
-    [InlineData("( 1.0, X )")]
+
     [InlineData("( 1.0, 2.0, 3.0 )")]
     [InlineData("F( *10 )")]
     public void Parse_WhenTextIsMalformedOrUnsupported_ShouldThrowWithTheStatementLine(string text)

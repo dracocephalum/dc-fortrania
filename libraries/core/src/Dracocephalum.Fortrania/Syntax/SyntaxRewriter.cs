@@ -37,6 +37,14 @@ internal static class SyntaxRewriter
             Statement.Return { Alternate: { } alternate } leave => leave with { Alternate = rewrite(alternate) },
             Statement.Do loop => loop with { First = rewrite(loop.First), Last = rewrite(loop.Last), Step = Optional(loop.Step) },
             Statement.DoWhile loop => loop with { Condition = rewrite(loop.Condition) },
+            Statement.TakeTemporary take => take with { Count = rewrite(take.Count) },
+            Statement.TransferStorage transfer => transfer with
+            {
+                Target = rewrite(transfer.Target),
+                TargetCount = rewrite(transfer.TargetCount),
+                Source = rewrite(transfer.Source),
+                SourceCount = rewrite(transfer.SourceCount),
+            },
             Statement.Read read => read with { Controls = Controls(read.Controls), Items = Items(read.Items) },
             Statement.Write write => write with { Controls = Controls(write.Controls), Items = Items(write.Items) },
             Statement.Print print => print with { Format = Optional(print.Format), Items = Items(print.Items) },
@@ -70,6 +78,8 @@ internal static class SyntaxRewriter
             Expression.Reference reference => reference with { Arguments = [.. reference.Arguments.Select(argument => Rewrite(argument, replace))] },
             Expression.Substring substring => substring with { Target = Rewrite(substring.Target, replace), First = Optional(substring.First), Last = Optional(substring.Last) },
             Expression.Range range => range with { First = Optional(range.First), Last = Optional(range.Last), Step = Optional(range.Step) },
+            Expression.ArrayConstructor constructor => constructor with { Items = [.. constructor.Items.Select(item => Rewrite(item, replace))] },
+            Expression.ComplexLiteral complex => complex with { Real = Rewrite(complex.Real, replace), Imaginary = Rewrite(complex.Imaginary, replace) },
             Expression.Unary unary => unary with { Operand = Rewrite(unary.Operand, replace) },
             Expression.Binary binary => binary with { Left = Rewrite(binary.Left, replace), Right = Rewrite(binary.Right, replace) },
             Expression.Parenthesized parenthesized => parenthesized with { Inner = Rewrite(parenthesized.Inner, replace) },

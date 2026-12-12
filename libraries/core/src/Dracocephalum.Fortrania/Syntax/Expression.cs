@@ -64,6 +64,14 @@ internal abstract record Expression
     /// <param name="Step">How far one subscript is from the next, or <see langword="null"/> when omitted: one.</param>
     public sealed record Range(Expression? First, Expression? Last, Expression? Step) : Expression;
 
+    /// <summary>
+    /// An array written out, <c>(/ 1, 2, 3 /)</c>: an array of one
+    /// dimension with these values. Like a <see cref="Range"/> it stands
+    /// only until the statements over arrays are written as loops.
+    /// </summary>
+    /// <param name="Items">The values, in order.</param>
+    public sealed record ArrayConstructor(IReadOnlyList<Expression> Items) : Expression;
+
     /// <summary>An operator applied to one operand.</summary>
     /// <param name="Operator">The operator.</param>
     /// <param name="Operand">Its operand.</param>

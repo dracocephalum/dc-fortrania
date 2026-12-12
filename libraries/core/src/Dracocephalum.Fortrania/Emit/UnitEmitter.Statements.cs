@@ -163,6 +163,43 @@ internal sealed partial class UnitEmitter
                 _body.Add(new TreeStatement.Evaluate(InvocationNode(call.Name, call.Arguments)));
                 break;
 
+            // Memory for a temporary array is a frame of the arena of
+            // frames, taken where the statement is and let go of after
+            // it: not the stack's, which gives nothing back before the
+            // method returns, and the statement may be in a loop.
+            case Statement.TakeTemporary take:
+                var temporary = _table.Find(take.Name)!;
+                var held = new TreeExpression.Local(temporary.Name.ToCSharpLocal());
+                var storage = temporary.Type!.Type.ToCSharpStorageType();
+                var bytes = new TreeExpression.Product(
+                    [new TreeExpression.Converted("long", Group(Value(take.Count).Node)), new TreeExpression.Integer(temporary.Type.Type.GetStorageSize())]);
+                _body.Add(new TreeStatement.Declare("var", held.Name + TemporaryMark, new TreeExpression.Call(FrameArena + ".GetMark", [])));
+                _body.Add(new TreeStatement.Assign(held, new TreeExpression.Converted(storage + "*", new TreeExpression.Call(FrameArena + ".Take", [bytes]))));
+                break;
+
+            case Statement.ReleaseTemporary release:
+                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call(
+                    FrameArena + ".Release",
+                    [new TreeExpression.Local(_table.Find(release.Name)!.Name.ToCSharpLocal() + TemporaryMark)])));
+                break;
+
+            // No more is copied than either side has.
+            case Statement.TransferStorage transfer:
+                var to = Target(transfer.Target);
+                var from = Value(transfer.Source);
+                TreeExpression Size(Expression count, DataType type) => new TreeExpression.Product(
+                    [new TreeExpression.Converted("long", Group(Value(count).Node)), new TreeExpression.Integer(type.GetStorageSize())]);
+                var room = Size(transfer.TargetCount, to.Type);
+                _body.Add(new TreeStatement.Evaluate(new TreeExpression.Call(
+                    "Buffer.MemoryCopy",
+                    [
+                        new TreeExpression.AddressOf(from.Node),
+                        new TreeExpression.AddressOf(to.Node),
+                        room,
+                        new TreeExpression.Call("Math.Min", [room, Size(transfer.SourceCount, from.Type)]),
+                    ])));
+                break;
+
             case Statement.LogicalIf logical:
                 var condition = Condition(logical.Condition);
                 _body.Begin();

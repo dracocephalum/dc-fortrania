@@ -53,6 +53,16 @@ internal static partial class SymbolTableBuilder
                 case Statement.DoWhile loop:
                     Use(loop.Condition, location);
                     break;
+                case Statement.TakeTemporary take:
+                    Get(take.Name, location).AssignedAt ??= location;
+                    Use(take.Count, location);
+                    break;
+                case Statement.TransferStorage transfer:
+                    UseAsTarget(transfer.Target, location);
+                    Use(transfer.TargetCount, location);
+                    Use(transfer.Source, location);
+                    Use(transfer.SourceCount, location);
+                    break;
                 case Statement.Stop stop:
                     Use(stop.Code, location);
                     break;
@@ -119,6 +129,13 @@ internal static partial class SymbolTableBuilder
                     Use(substring.Target, location);
                     Use(substring.First, location);
                     Use(substring.Last, location);
+                    break;
+                case Expression.ArrayConstructor constructor:
+                    Use(constructor.Items, location);
+                    break;
+                case Expression.ComplexLiteral complex:
+                    Use(complex.Real, location);
+                    Use(complex.Imaginary, location);
                     break;
                 case Expression.Range range:
                     Use(range.First, location);

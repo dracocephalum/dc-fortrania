@@ -17,6 +17,8 @@ internal static class SyntaxRenderer
         Expression.Reference reference => $"{reference.Identifier}[{RenderList(reference.Arguments)}]",
         Expression.Substring substring => $"{Render(substring.Target)}<{Render(substring.First)}:{Render(substring.Last)}>",
         Expression.Range range => $"{Render(range.First)}:{Render(range.Last)}" + (range.Step is null ? string.Empty : $":{Render(range.Step)}"),
+        Expression.ArrayConstructor constructor => $"(/{RenderList(constructor.Items)}/)",
+        Expression.ComplexLiteral complex => $"(complex {Render(complex.Real)} {Render(complex.Imaginary)})",
         Expression.Unary unary => $"({unary.Operator} {Render(unary.Operand)})",
         Expression.Binary binary => $"({binary.Operator} {Render(binary.Left)} {Render(binary.Right)})",
         Expression.Parenthesized parenthesized => $"(paren {Render(parenthesized.Inner)})",

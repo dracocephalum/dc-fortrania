@@ -134,6 +134,15 @@ internal static class TypeChecker
                 case Statement.ComputedGoTo jump:
                     ExpectInteger(jump.Selector, "The selector of a computed GO TO", at);
                     break;
+                case Statement.TakeTemporary take:
+                    ExpectInteger(take.Count, "The number of elements of a temporary array", at);
+                    break;
+                case Statement.TransferStorage transfer:
+                    _typer.ResolveType(transfer.Target, at);
+                    _typer.ResolveType(transfer.Source, at);
+                    ExpectInteger(transfer.TargetCount, "The number of elements stored to", at);
+                    ExpectInteger(transfer.SourceCount, "The number of elements read", at);
+                    break;
                 case Statement.ArithmeticIf test:
                     ExpectCounting(test.Value, "The expression of an arithmetic IF", at);
                     break;

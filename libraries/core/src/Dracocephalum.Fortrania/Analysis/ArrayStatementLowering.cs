@@ -45,7 +45,7 @@ internal sealed class ArrayStatementLowering
 
     // The variables made for the loops and for values read beforehand,
     // each with its type, in the order they were made.
-    private readonly List<(string Name, DataType Type)> _made = [];
+    private readonly List<(string Name, DataType Type, bool IsTemporary)> _made = [];
     private bool _hasLowered;
 
     private ArrayStatementLowering(SymbolTable table)
@@ -112,6 +112,15 @@ internal sealed class ArrayStatementLowering
                         [new IfBranch(new ParsedStatement(new Statement.BlockIf(test.Condition), parsed.Source), LowerAssignment(guarded, plain, plain))],
                         new ParsedStatement(new Statement.EndIf(), plain)));
                     break;
+                case Construct.Simple { Statement: { Statement: Statement.Call call } parsed } when call.Arguments.Any(IsMade):
+                    lowered.AddRange(LowerCall(call, parsed.Source, parsed.Source));
+                    break;
+                case Construct.Simple { Statement: { Statement: Statement.LogicalIf { Body: Statement.Call guarded } test } parsed } when guarded.Arguments.Any(IsMade):
+                    var bare = ToPlain(parsed.Source);
+                    lowered.Add(new Construct.If(
+                        [new IfBranch(new ParsedStatement(new Statement.BlockIf(test.Condition), parsed.Source), LowerCall(guarded, bare, bare))],
+                        new ParsedStatement(new Statement.EndIf(), bare)));
+                    break;
                 case Construct.Simple { Statement: { Statement: Statement.Read or Statement.Write or Statement.Print } transfer }:
                     lowered.Add(new Construct.Simple(LowerItems(transfer)));
                     break;
@@ -146,6 +155,120 @@ internal sealed class ArrayStatementLowering
         [.., Construct.Loop { EndsAtLabel: true } inner] => inner.End,
         _ => null,
     };
+
+    // A call with each argument that is an array worked out, what
+    // TRANSFER gives or an array written out, given as a temporary
+    // array that holds it. The procedure has a copy, as the language
+    // has it: what it stores there is gone when it returns.
+    private List<Construct> LowerCall(Statement.Call call, FixedFormStatement first, FixedFormStatement source)
+    {
+        var at = new SourceLocation(source.Line, null);
+        if (call.ReturnLabels.Count > 0)
+        {
+            throw at.Error($"The call of {call.Name} has an array worked out among its arguments and labels to return to, which is not handled yet.");
+        }
+
+        var before = new List<Statement>();
+        var temporaries = new List<string>();
+        var arguments = call.Arguments
+            .Select(argument => IsMade(argument) ? new Expression.Name(Materialize(argument, before, temporaries, at).Symbol.Name) : argument)
+            .ToList();
+        before.Add(call with { Arguments = arguments });
+        return ToConstructs(before.Concat(Release(temporaries)), first, ToPlain(source));
+    }
+
+    private static IEnumerable<Statement> Release(List<string> temporaries) =>
+        temporaries.AsEnumerable().Reverse().Select(Statement (temporary) => new Statement.ReleaseTemporary(temporary));
+
+    // Statements one after another, the first with the label and the
+    // comments of the statement they were written for.
+    private static List<Construct> ToConstructs(IEnumerable<Statement> statements, FixedFormStatement first, FixedFormStatement plain) =>
+        [.. statements.Select(Construct (statement, index) => new Construct.Simple(new ParsedStatement(statement, index == 0 ? first : plain)))];
+
+    private bool IsTransfer(Expression expression) => expression is Expression.Reference { Identifier: "TRANSFER" } && IsIntrinsic("TRANSFER");
+
+    // Whether an expression is an array that has to be worked out into
+    // memory of its own before it can be used.
+    private bool IsMade(Expression expression) => expression is Expression.ArrayConstructor || IsTransfer(expression);
+
+    // An array worked out into a temporary array, with the statements
+    // that take its memory and fill it.
+    private ArrayOperand Materialize(Expression expression, List<Statement> before, List<string> temporaries, SourceLocation at)
+    {
+        _hasLowered = true;
+        Expression.Literal ToNumber(long value) => new(DataType.Integer, value.ToString(CultureInfo.InvariantCulture));
+        ArrayOperand Take(DataType type, Expression count)
+        {
+            if (type == DataType.Character)
+            {
+                throw at.Error("An array of text worked out in a statement is not handled yet.");
+            }
+
+            var name = MakeName("T", type, isTemporary: true);
+            temporaries.Add(name);
+            before.Add(new Statement.TakeTemporary(name, count));
+            var symbol = new Symbol(name, SymbolKind.Variable, new TypeSpecification(type, null), false, [new DimensionBound(null, null)], null, false, false, false, false, false, false, null, at.Line);
+            return new ArrayOperand(symbol, [new Subscript(One, count, null, IsAxis: true)]);
+        }
+
+        if (expression is Expression.ArrayConstructor constructor)
+        {
+            if (constructor.Items.Count == 0)
+            {
+                throw at.Error("An array constructor with nothing in it has no type.");
+            }
+
+            if (constructor.Items.Any(HasArray))
+            {
+                throw at.Error("An array among the values of an array constructor is not handled yet; each is a single value.");
+            }
+
+            var items = constructor.Items.Select(item => LowerFunctions(item, at)).ToList();
+            var written = Take(_typer.ResolveType(items[0], at), ToNumber(items.Count));
+            before.AddRange(items.Select(Statement (item, index) =>
+                new Statement.Assignment(new Expression.Reference(written.Symbol.Name, [ToNumber(index + 1)]), item)));
+            return written;
+        }
+
+        var transfer = (Expression.Reference)expression;
+        if (transfer.Arguments.Count != 3)
+        {
+            throw at.Error("TRANSFER is taken with its size given, TRANSFER ( SOURCE, MOLD, SIZE ); what it gives without one is not handled yet.");
+        }
+
+        var source = GetOperand(transfer.Arguments[0], at)
+            ?? throw at.Error("TRANSFER is taken of an array or a section of one; of a single value or an expression it is not handled yet.");
+        if (source.Subscripts.Count(subscript => subscript.IsAxis) != 1 || source.Subscripts.Single(subscript => subscript.IsAxis).Step is not null)
+        {
+            throw at.Error("TRANSFER is taken of elements that lie together in one dimension; of any other section it is not handled yet.");
+        }
+
+        // The mold says the type and nothing else: none of its values is
+        // looked at.
+        var mold = transfer.Arguments[1];
+        var type = mold switch
+        {
+            Expression.ArrayConstructor { Items: [var item, ..] } => _typer.ResolveType(item, at),
+            _ when GetOperand(mold, at) is { } array => array.Symbol.Type!.Type,
+            _ => _typer.ResolveType(mold, at),
+        };
+        var running = source.Subscripts.Single(subscript => subscript.IsAxis);
+        var size = LowerFunctions(transfer.Arguments[2], at);
+        var given = Take(type, size);
+        before.Add(new Statement.TransferStorage(
+            new Expression.Reference(given.Symbol.Name, [One]),
+            size,
+            new Expression.Reference(source.Symbol.Name, [.. source.Subscripts.Select(subscript => LowerFunctions(subscript.First, at))]),
+            Fold(LowerFunctions(GetCount(running, at), at), at)));
+        return given;
+    }
+
+    // How many elements a dimension that runs has.
+    private Expression GetCount(Subscript running, SourceLocation at) => running.Step is not null
+        ? new Expression.Binary(BinaryOperator.Divide, Add(Subtract(running.Last, running.First), running.Step), running.Step)
+        : ToLinear(running.First, at) is { IsConstant: true, Constant: 1 }
+            ? running.Last
+            : Add(Subtract(running.Last, running.First), One);
 
     // A statement that reads or writes, with each section in its list
     // as the implied DO over its elements that FORTRAN 77 writes.
@@ -269,11 +392,7 @@ internal sealed class ArrayStatementLowering
             stride = new Expression.Binary(BinaryOperator.Multiply, stride, extent);
         }
 
-        var count = running.Step is not null
-            ? new Expression.Binary(BinaryOperator.Divide, Add(Subtract(running.Last, running.First), running.Step), running.Step)
-            : ToLinear(running.First, at) is { IsConstant: true, Constant: 1 }
-                ? running.Last
-                : Add(Subtract(running.Last, running.First), One);
+        var count = GetCount(running, at);
         var first = new Expression.Reference(operand.Symbol.Name, [.. operand.Subscripts.Select(subscript => LowerFunctions(subscript.First, at))]);
         return call with { Arguments = [first, Fold(LowerFunctions(count, at), at), Fold(LowerFunctions(stride, at), at)] };
     }
@@ -325,18 +444,56 @@ internal sealed class ArrayStatementLowering
 
         var context = new Context(target, loops, prelude, at);
         var value = ToElement(assignment.Value, context);
-        Construct statement = new Construct.Simple(new ParsedStatement(
-            new Statement.Assignment(new Expression.Reference(target.Symbol.Name, subscripts), value),
-            plain));
-        foreach (var loop in loops)
+        var element = new Expression.Reference(target.Symbol.Name, subscripts);
+        Construct ToSimple(Statement statement) => new Construct.Simple(new ParsedStatement(statement, plain));
+        Construct Nest(params Statement[] body)
         {
-            statement = new Construct.Loop(
-                new ParsedStatement(new Statement.Do(null, loop.Variable.Identifier, loop.From, loop.To, null), plain),
-                [statement],
-                new ParsedStatement(new Statement.EndDo(), plain));
+            Construct nested = null!;
+            IReadOnlyList<Construct> inner = [.. body.Select(ToSimple)];
+            foreach (var loop in loops)
+            {
+                nested = new Construct.Loop(
+                    new ParsedStatement(new Statement.Do(null, loop.Variable.Identifier, loop.From, loop.To, null), plain),
+                    inner,
+                    new ParsedStatement(new Statement.EndDo(), plain));
+                inner = [nested];
+            }
+
+            return nested;
         }
 
-        var lowered = prelude.Select(Construct (read) => new Construct.Simple(new ParsedStatement(read, plain))).Append(statement).ToList();
+        var lowered = prelude.Select(ToSimple).ToList();
+        if (!context.NeedsCopy)
+        {
+            lowered.Add(Nest(new Statement.Assignment(element, value)));
+        }
+        else
+        {
+            // What is read may be what an earlier turn stored. So every
+            // value is worked out into a temporary array first, and
+            // stored from there, as the language has it.
+            if (target.Symbol.Type!.Type == DataType.Character)
+            {
+                throw at.Error($"{target.Symbol.Name} is text, and is stored to from another section of itself, which wants a copy first; that is not handled yet for text.");
+            }
+
+            var copy = MakeName("T", target.Symbol.Type.Type, isTemporary: true);
+            var place = new Expression.Name(MakeName("I", DataType.Integer));
+            var kept = new Expression.Reference(copy, [place]);
+            var count = loops
+                .Select(Expression (loop) => Add(loop.IsCounted ? loop.To : Subtract(loop.To, loop.From), One))
+                .Aggregate((all, extent) => new Expression.Binary(BinaryOperator.Multiply, all, extent));
+            var step = new Statement.Assignment(place, Add(place, One));
+            lowered.Add(ToSimple(new Statement.TakeTemporary(copy, Fold(count, at))));
+            lowered.Add(ToSimple(new Statement.Assignment(place, Zero)));
+            lowered.Add(Nest(step, new Statement.Assignment(kept, value)));
+            lowered.Add(ToSimple(new Statement.Assignment(place, Zero)));
+            lowered.Add(Nest(step, new Statement.Assignment(element, kept)));
+            lowered.Add(ToSimple(new Statement.ReleaseTemporary(copy)));
+        }
+
+        lowered.AddRange(Release(context.Temporaries).Select(ToSimple));
+
         lowered[0] = lowered[0] switch
         {
             Construct.Simple simple => simple with { Statement = simple.Statement with { Source = first } },
@@ -349,6 +506,11 @@ internal sealed class ArrayStatementLowering
     // The single value an expression has at one turn of the loops.
     private Expression ToElement(Expression expression, Context context)
     {
+        if (IsMade(expression))
+        {
+            return ToElement(Materialize(expression, context.Prelude, context.Temporaries, context.At), context);
+        }
+
         if (GetOperand(expression, context.At) is { } operand)
         {
             return ToElement(Stabilize(operand, context.Prelude, context.Target, context.At), context);
@@ -386,7 +548,7 @@ internal sealed class ArrayStatementLowering
                 $"{operand.Symbol.Name} has {axes} dimension(s) here, and what is stored to has {context.Loops.Count}: the shapes do not agree.");
         }
 
-        RequireNoCopy(operand, context);
+        context.NeedsCopy |= IsCopyNeeded(operand, context);
         var subscripts = new List<Expression>();
         var axis = 0;
         foreach (var subscript in operand.Subscripts)
@@ -465,18 +627,14 @@ internal sealed class ArrayStatementLowering
     // same or keep the two apart; and where one dimension runs, by ones,
     // from no earlier than the stored one does, so that what is read
     // lies at or past what is being stored.
-    private void RequireNoCopy(ArrayOperand operand, Context context)
+    private bool IsCopyNeeded(ArrayOperand operand, Context context)
     {
         var target = context.Target;
         if (operand.Symbol.Name != target.Symbol.Name)
         {
-            if (_equivalenced.Contains(operand.Symbol.Name) && _equivalenced.Contains(target.Symbol.Name))
-            {
-                throw context.At.Error(
-                    $"{operand.Symbol.Name} and {target.Symbol.Name} are in EQUIVALENCE statements, and one is stored to from the other; that wants a copy first, which is not handled yet.");
-            }
-
-            return;
+            // Two arrays that share storage may lie over each other
+            // anyhow.
+            return _equivalenced.Contains(operand.Symbol.Name) && _equivalenced.Contains(target.Symbol.Name);
         }
 
         var pairs = operand.Subscripts.Zip(target.Subscripts).ToList();
@@ -488,11 +646,7 @@ internal sealed class ArrayStatementLowering
         var running = pairs.Where(pair => pair.First.IsAxis).ToList();
         var isAhead = isAlike && running is [{ First.Step: null, Second.Step: null } only]
             && ToLinear(only.First.First, context.At).Subtract(ToLinear(only.Second.First, context.At)) is { IsConstant: true, Constant: >= 0 };
-        if (!isApart && !isSame && !isAhead)
-        {
-            throw context.At.Error(
-                $"{target.Symbol.Name} is stored to from another section of itself, which wants a copy first; that is not handled yet.");
-        }
+        return !isApart && !isSame && !isAhead;
     }
 
     private static bool IsWrittenAlike(Expression? left, Expression? right) =>
@@ -547,14 +701,14 @@ internal sealed class ArrayStatementLowering
     }
 
     // A name no name of the unit is, for a variable of a type.
-    private string MakeName(string prefix, DataType type)
+    private string MakeName(string prefix, DataType type, bool isTemporary = false)
     {
         for (var number = _made.Count + 1; ; number++)
         {
             var name = string.Create(CultureInfo.InvariantCulture, $"{prefix}_{number}");
             if (_table.Find(name) is null && _made.TrueForAll(made => made.Name != name))
             {
-                _made.Add((name, type));
+                _made.Add((name, type, isTemporary));
                 return name;
             }
         }
@@ -575,7 +729,9 @@ internal sealed class ArrayStatementLowering
         var declarations = _made
             .GroupBy(made => made.Type)
             .Select(Construct (group) => new Construct.Simple(new ParsedStatement(
-                new Statement.TypeDeclaration(new TypeSpecification(group.Key, null), [.. group.Select(made => new DeclaredEntity(made.Name, [], null))]),
+                new Statement.TypeDeclaration(
+                    new TypeSpecification(group.Key, null),
+                    [.. group.Select(made => new DeclaredEntity(made.Name, made.IsTemporary ? [new DimensionBound(null, null)] : [], null))]),
                 source)));
         body.InsertRange(first, declarations);
         return body;
@@ -606,8 +762,8 @@ internal sealed class ArrayStatementLowering
     private bool HasArray(Expression? expression) => expression switch
     {
         null or Expression.Literal or Expression.ComplexLiteral => false,
-        Expression.Range => true,
-        _ when IsArray(expression) => true,
+        Expression.Range or Expression.ArrayConstructor => true,
+        _ when IsArray(expression) || IsTransfer(expression) => true,
         Expression.Name => false,
         Expression.Unary unary => HasArray(unary.Operand),
         Expression.Binary binary => HasArray(binary.Left) || HasArray(binary.Right),
@@ -685,5 +841,14 @@ internal sealed class ArrayStatementLowering
         public bool IsCounted { get; init; }
     }
 
-    private sealed record Context(ArrayOperand Target, IReadOnlyList<LoopAxis> Loops, List<Statement> Prelude, SourceLocation At);
+    private sealed record Context(ArrayOperand Target, IReadOnlyList<LoopAxis> Loops, List<Statement> Prelude, SourceLocation At)
+    {
+        // Whether a turn of the loops may read what an earlier turn
+        // stored, so that the values are to be worked out first.
+        public bool NeedsCopy { get; set; }
+
+        // The temporary arrays taken for the statement, in the order
+        // they were taken.
+        public List<string> Temporaries { get; } = [];
+    }
 }

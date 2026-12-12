@@ -37,7 +37,7 @@ internal static class Intrinsics
         "ZSIN", "CDSIN", "ZCOS", "CDCOS",
         "IOR", "IAND", "IEOR", "NOT", "ISHFT", "ISHFTC", "IBITS", "BTEST", "IBSET", "IBCLR",
         "LEN_TRIM", "CEILING", "FLOOR", "EXPONENT", "HUGE", "TINY", "EPSILON", "RADIX", "DIGITS", "MINEXPONENT", "MAXEXPONENT",
-        "MAXLOC", "MINLOC", "MAXVAL", "MINVAL",
+        "MAXLOC", "MINLOC", "MAXVAL", "MINVAL", "TRANSFER",
     }.ToFrozenSet(StringComparer.Ordinal);
 
     // The functions that give one value from all of an array.
@@ -60,6 +60,10 @@ internal static class Intrinsics
         new("MINLOC", 3, 3, IRD, DataType.Integer),
         new("MAXVAL", 3, 3, IRD, null),
         new("MINVAL", 3, 3, IRD, null),
+
+        // The storage of one value read as another. It is written out
+        // of every statement that has it before anything asks its type.
+        new("TRANSFER", 2, 3, Numeric, null),
         new("IFIX", 1, 1, R, DataType.Integer),
         new("IDINT", 1, 1, D, DataType.Integer),
         new("REAL", 1, 1, Numeric, DataType.Real),
