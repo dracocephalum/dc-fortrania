@@ -138,6 +138,9 @@ internal abstract record Statement
     /// <summary><c>END DO</c>.</summary>
     public sealed record EndDo : Statement;
 
+    /// <summary><c>CONTAINS</c>, of Fortran 90: what follows it in a unit are procedures of the unit's own.</summary>
+    public sealed record Contains : Statement;
+
     /// <summary><c>MODULE LA_CONSTANTS</c>, of Fortran 90: the opening of a module.</summary>
     /// <param name="Name">The module's name, in upper case.</param>
     public sealed record Module(string Name) : Statement;

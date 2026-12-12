@@ -21,4 +21,12 @@ internal sealed record ProgramUnit(ParsedStatement? Header, IReadOnlyList<Constr
     /// for any other unit, since what comes before a unit is that unit's.
     /// </summary>
     public IReadOnlyList<string> TrailingComments { get; init; } = [];
+
+    /// <summary>
+    /// Gets the procedures that stand inside the unit after its
+    /// <c>CONTAINS</c>, as Fortran 90 has them: those of a module, or
+    /// those of a procedure, which no other unit can call. None for a unit
+    /// of FORTRAN 77.
+    /// </summary>
+    public IReadOnlyList<ProgramUnit> Contained { get; init; } = [];
 }

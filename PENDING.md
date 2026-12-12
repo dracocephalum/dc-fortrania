@@ -1897,10 +1897,23 @@ project**, and **modules are read first**, which is built.
    1. **Containers, with nothing written otherwise.** A library is the
       only one. It is right when what is written for the largest
       library and for the tests is the same to the byte before and
-      after.
+      after. Built, and smaller than feared: a file's class may stand
+      inside others, and a reference to another class may say how it is
+      reached. The translator writes several classes for one project
+      already, one for each source, which share a region of the arena
+      and call one another through a field, and a procedure is known
+      there by its source and its name. So a module with procedures is
+      to be one more such class, made by its library.
    2. **A module as a container**: its class with one made for the
       context, `CONTAINS`, its procedures, and calls both ways. What a
-      call through the field costs is measured here.
+      call through the field costs is measured here. Built of it:
+      `CONTAINS` and the procedures after it are parsed, those of a
+      module and those of a procedure, and refused by name where they
+      are looked into. Left: the module as a class of its own beside
+      its library's; its constants seen from its procedures; a call
+      that says which class its procedure is of, since a library and a
+      module of it may each have one of a name, and where each
+      procedure lies in the arena is worked out from the calls.
    3. **One name for several procedures**, chosen by the types of the
       arguments.
    4. **A procedure inside another** that names none of that one's

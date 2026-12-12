@@ -162,6 +162,8 @@ internal static class StatementClassifier
                 return StatementKind.EndDo;
             case "ENDSELECT":
                 return StatementKind.EndSelect;
+            case "CONTAINS" when tokens.Count == 1:
+                return StatementKind.Contains;
             case "CASEDEFAULT":
                 return StatementKind.Case;
             case "SELECTCASE" when second == TokenKind.LeftParenthesis:
