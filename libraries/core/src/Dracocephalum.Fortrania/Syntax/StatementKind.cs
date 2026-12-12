@@ -30,6 +30,15 @@ internal enum StatementKind
     /// <summary><c>MODULE</c>, which opens a module. Not FORTRAN 77's.</summary>
     Module,
 
+    /// <summary><c>INTERFACE</c>, which opens the block that gives several procedures one name. Not FORTRAN 77's.</summary>
+    Interface,
+
+    /// <summary><c>MODULE PROCEDURE</c>, which names procedures in such a block. Not FORTRAN 77's.</summary>
+    ModuleProcedure,
+
+    /// <summary><c>END INTERFACE</c>. Not FORTRAN 77's.</summary>
+    EndInterface,
+
     /// <summary><c>USE</c>, which brings in names of a module. Not FORTRAN 77's.</summary>
     Use,
 

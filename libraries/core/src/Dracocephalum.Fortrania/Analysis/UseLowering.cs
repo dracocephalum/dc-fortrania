@@ -126,7 +126,9 @@ internal static class UseLowering
 
         foreach (var name in use.Names)
         {
-            if (!module.Constants.Any(constant => constant.Name == name.Remote) && !module.Procedures.Any(procedure => procedure.Name == name.Remote))
+            if (!module.Constants.Any(constant => constant.Name == name.Remote)
+                && !module.Procedures.Any(procedure => procedure.Name == name.Remote)
+                && !module.Generics.Any(generic => generic.Name == name.Remote))
             {
                 throw at.Error($"{name.Remote} is asked of the module {module.Name}, which has no such constant and no such procedure.");
             }
@@ -156,21 +158,51 @@ internal static class UseLowering
             : module.Procedures.Select(procedure => (Local: use.Names.FirstOrDefault(name => name.Remote == procedure.Name)?.Local ?? procedure.Name, Procedure: (ModuleProcedure?)procedure));
         foreach (var (local, procedure) in procedures.Where(pair => pair.Procedure is not null && !except.Contains(pair.Local)))
         {
-            if (procedure!.Interface.ResultType is DataType.Character)
+            foreach (var declaration in DeclareProcedure(local, procedure!, at))
             {
-                throw at.Error($"{procedure.Name} of the module {module.Name} gives text, which is not handled yet for a function of a module.");
+                yield return declaration;
             }
-
-            if (procedure.Interface.ResultType is { } result)
-            {
-                yield return new Statement.TypeDeclaration(new TypeSpecification(result, null), [new DeclaredEntity(local, [], null)]);
-            }
-
-            yield return new Statement.External([local])
-            {
-                Origins = new Dictionary<string, ModuleOrigin>(StringComparer.Ordinal) { [local] = procedure.Origin },
-            };
         }
+
+        // A name that stands for several procedures brings each of them
+        // in under a name no program can write, and is itself written as
+        // the statement that lists those: which of them a reference means
+        // is found when the types of its arguments are known.
+        var generics = use.HasOnly
+            ? use.Names.Select(name => (Local: name.Local, Generic: module.Generics.FirstOrDefault(generic => generic.Name == name.Remote)))
+            : module.Generics.Select(generic => (Local: use.Names.FirstOrDefault(name => name.Remote == generic.Name)?.Local ?? generic.Name, Generic: (ModuleGeneric?)generic));
+        foreach (var (local, generic) in generics.Where(pair => pair.Generic is not null && !except.Contains(pair.Local)))
+        {
+            var hidden = new List<string>();
+            foreach (var specific in generic!.Specifics)
+            {
+                hidden.Add($"{local}${specific.Origin.Module}${specific.Origin.Name}");
+                foreach (var declaration in DeclareProcedure(hidden[^1], specific, at))
+                {
+                    yield return declaration;
+                }
+            }
+
+            yield return new Statement.Generic(local, hidden);
+        }
+    }
+
+    private static IEnumerable<Statement> DeclareProcedure(string local, ModuleProcedure procedure, SourceLocation at)
+    {
+        if (procedure.Interface.ResultType is DataType.Character)
+        {
+            throw at.Error($"{procedure.Origin.Name} of the module {procedure.Origin.Module} gives text, which is not handled yet for a function of a module.");
+        }
+
+        if (procedure.Interface.ResultType is { } result)
+        {
+            yield return new Statement.TypeDeclaration(new TypeSpecification(result, null), [new DeclaredEntity(local, [], null)]);
+        }
+
+        yield return new Statement.External([local])
+        {
+            Origins = new Dictionary<string, ModuleOrigin>(StringComparer.Ordinal) { [local] = procedure.Origin },
+        };
     }
 
     // A value as the language writes it, so that it is read back as the

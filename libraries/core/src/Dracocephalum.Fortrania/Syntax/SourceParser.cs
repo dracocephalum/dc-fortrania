@@ -73,6 +73,10 @@ internal static class SourceParser
         private bool _hasContains;
         private int _lastLine;
 
+        // The interface block being read, with the procedures it has
+        // named so far; nothing between blocks.
+        private (ParsedStatement Header, List<string> Procedures)? _interface;
+
         // Where the next construct goes: the innermost open block, or the
         // unit's own body when none is open.
         private List<Construct> Target => _open.TryPeek(out var block) ? block.Body : _body;
@@ -123,6 +127,10 @@ internal static class SourceParser
             }
 
             _unitIsOpen = true;
+            if (TryAddToInterface(parsed))
+            {
+                return;
+            }
 
             switch (parsed.Statement)
             {
@@ -290,8 +298,54 @@ internal static class SourceParser
             _hasContains = false;
         }
 
+        // An interface block is gathered into the one statement that
+        // opens it, which the unit has when the block ends.
+        private bool TryAddToInterface(ParsedStatement parsed)
+        {
+            var line = parsed.Source.Line;
+            if (_interface is not { } open)
+            {
+                switch (parsed.Statement)
+                {
+                    case Statement.Interface { Name: null }:
+                        throw new FortranSyntaxException(line, "An INTERFACE without a name, which describes procedures of other units, is not handled yet.");
+                    case Statement.Interface when _header?.Statement is not Statement.Module:
+                        throw new FortranSyntaxException(line, "An INTERFACE that gives procedures one name stands in a module; elsewhere it is not handled yet.");
+                    case Statement.Interface:
+                        CheckNothingIsOpen(line, "An INTERFACE stands");
+                        _interface = (parsed, []);
+                        return true;
+                    case Statement.ModuleProcedure or Statement.EndInterface:
+                        throw new FortranSyntaxException(line, "The statement belongs to an INTERFACE block, and none is open.");
+                    default:
+                        return false;
+                }
+            }
+
+            var header = (Statement.Interface)open.Header.Statement;
+            switch (parsed.Statement)
+            {
+                case Statement.ModuleProcedure named:
+                    open.Procedures.AddRange(named.Names);
+                    return true;
+                case Statement.EndInterface end when end.Name is null || end.Name == header.Name:
+                    Target.Add(new Construct.Simple(open.Header with { Statement = header with { Procedures = open.Procedures } }));
+                    _interface = null;
+                    return true;
+                case Statement.EndInterface end:
+                    throw new FortranSyntaxException(line, $"END INTERFACE names {end.Name}, and the block that is open is {header.Name}.");
+                default:
+                    throw new FortranSyntaxException(line, $"Only MODULE PROCEDURE statements are handled in the INTERFACE {header.Name} yet.");
+            }
+        }
+
         private void CheckNothingIsOpen(int line, string what)
         {
+            if (_interface is { } unfinished)
+            {
+                throw new FortranSyntaxException(line, $"{what} with the INTERFACE on line {unfinished.Header.Source.Line} still open.");
+            }
+
             if (_open.TryPeek(out var block))
             {
                 var opener = block switch

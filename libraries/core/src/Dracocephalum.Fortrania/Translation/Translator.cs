@@ -840,12 +840,6 @@ public static partial class Translator
                 var table = SymbolTableBuilder.Build(unit, included => Include(source, file, included), FindModule);
                 TypeChecker.Check(table);
                 var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source), FindModule);
-                if (unit.Contained.Count == 0)
-                {
-                    _modules[name] = (file, exports);
-                    source.Modules.Add(exports);
-                    return;
-                }
 
                 if (unit.Contained.FirstOrDefault(procedure => procedure.Contained.Count > 0) is { } nesting)
                 {
@@ -867,7 +861,39 @@ public static partial class Translator
                         new ModuleProcedure(entry.Name, new ModuleOrigin(name, entry.Name, exports.Owner), entry)));
                 }
 
-                exports = exports with { Procedures = shown };
+                // A name the module gives several of its procedures, with
+                // those it took from other modules: each of the procedures
+                // is one the module has, and all are functions or none is.
+                var generics = exports.Generics.ToList();
+                foreach (var construct in unit.Body)
+                {
+                    if (construct is not Construct.Simple { Statement: { Statement: Statement.Interface { Name: { } generic } named } block })
+                    {
+                        continue;
+                    }
+
+                    var specifics = new List<ModuleProcedure>();
+                    foreach (var specific in named.Procedures)
+                    {
+                        if (shown.FirstOrDefault(procedure => procedure.Name == specific) is not { } found)
+                        {
+                            Error($"The INTERFACE {generic} names {specific}, and the module {name} has no procedure of that name.", file, block.Source.Line);
+                            return;
+                        }
+
+                        specifics.Add(found);
+                    }
+
+                    if (specifics.Select(specific => specific.Interface.IsFunction).Distinct().Count() > 1)
+                    {
+                        Error($"The INTERFACE {generic} names functions and subroutines; the procedures of one name are all of one kind.", file, block.Source.Line);
+                        return;
+                    }
+
+                    generics.Add(new ModuleGeneric(generic, specifics));
+                }
+
+                exports = exports with { Procedures = shown, Generics = generics };
                 _modules[name] = (file, exports);
                 source.Modules.Add(exports);
                 foreach (var procedure in unit.Contained)
@@ -1484,7 +1510,7 @@ public static partial class Translator
                 }
 
                 source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values), GetModulesMade(source));
-                WriteModuleClasses(source, hasRegion: false);
+                WriteModuleClasses(source, options.Convention, hasRegion: false);
             }
 
             // The language has a named block the same size in every unit,
@@ -1658,7 +1684,7 @@ public static partial class Translator
                     GetChoices(source),
                     CSharpEmitter.GatherCommonBlocks(source.Emitted.Values),
                     GetModulesMade(source));
-                WriteModuleClasses(source, hasRegion: true);
+                WriteModuleClasses(source, options.Convention, hasRegion: true);
 
                 // The constants in a file of their own beside the class's,
                 // named as no unit can be, a FORTRAN name having no dot.
@@ -1678,14 +1704,64 @@ public static partial class Translator
             [.. source.Units.Select(unit => unit.Module).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
         // Each module is a file of its own, as each unit is.
-        private static void WriteModuleClasses(Source source, bool hasRegion)
+        private static void WriteModuleClasses(Source source, EmitConvention convention, bool hasRegion)
         {
             var made = GetModulesMade(source);
             foreach (var module in source.Modules)
             {
-                source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] =
-                    ModuleClassWriter.Write(source.Namespace, source.ClassName, module, made.Contains(module.Name), hasRegion);
+                source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] = ModuleClassWriter.Write(
+                    source.Namespace,
+                    source.ClassName,
+                    module,
+                    made.Contains(module.Name),
+                    hasRegion,
+                    made.Contains(module.Name) ? GetForwards(source, module, convention) : []);
             }
+        }
+
+        // A method for each procedure a name of the module stands for,
+        // where the procedure is the module's own: one it took from another
+        // module is a method of that module's class, under the name there.
+        // A procedure of the same name as the one that stands for it has
+        // its method already.
+        private static List<GenericForward> GetForwards(Source source, ModuleExports module, EmitConvention convention)
+        {
+            var written = new Dictionary<string, TreeMethod>(StringComparer.Ordinal);
+            foreach (var emitted in source.Emitted.Values)
+            {
+                if (emitted.File is not { EnclosingClasses.Count: > 0 } file || file.ClassName != module.Name)
+                {
+                    continue;
+                }
+
+                foreach (var method in file.Members.OfType<TreeMethod>())
+                {
+                    if (method is { IsPublic: true, Procedure: { } procedure })
+                    {
+                        written.TryAdd(procedure, method);
+                    }
+                }
+            }
+
+            var forwards = new List<GenericForward>();
+            foreach (var generic in module.Generics.Where(generic => generic.Specifics.All(specific => specific.Origin.Module == module.Name)))
+            {
+                var name = convention.ProcedureName(generic.Name);
+                foreach (var specific in generic.Specifics)
+                {
+                    if (written.TryGetValue(specific.Origin.Name, out var method) && method.Name != name)
+                    {
+                        forwards.Add(new GenericForward(
+                            name,
+                            method.Name,
+                            method.ReturnType,
+                            method.Parameters,
+                            [.. method.MakeCallOf(method.Name).Arguments.OfType<TreeExpression.Local>().Select(argument => argument.Name)]));
+                    }
+                }
+            }
+
+            return forwards;
         }
 
         private static string FileName(string name)

@@ -62,6 +62,14 @@ internal static partial class SymbolTableBuilder
         // constant of a module.
         var table = new Builder(resolveInclude).Build(KindLowering.Lower(UseLowering.Lower(unit, resolveModule, host)));
 
+        // A name that stands for several procedures is written, at each
+        // reference, as the one its arguments suit, which their types
+        // say; so this comes before whatever else asks for types.
+        if (GenericLowering.TryLower(table, resolveModule) is { } specific)
+        {
+            table = new Builder(resolveInclude).Build(specific);
+        }
+
         // A unit with a SELECT CASE is read again with its cases as the
         // conditions they stand for, and one with statements over arrays
         // as the loops they stand for, each with the variables made for
@@ -417,6 +425,19 @@ internal static partial class SymbolTableBuilder
                     }
 
                     break;
+                case Statement.Generic generic:
+                    {
+                        // Until each reference is given the procedure it
+                        // means, the name stands as a procedure of another
+                        // unit, a function with the type of the first.
+                        var entry = Get(generic.Name, location);
+                        entry.IsExternal = true;
+                        entry.DeclaredType ??= generic.Specifics.Count > 0 ? Get(generic.Specifics[0], location).DeclaredType : null;
+                        Check(entry, location);
+                    }
+
+                    break;
+
                 case Statement.Intrinsic intrinsic:
                     foreach (var name in intrinsic.Names)
                     {
@@ -442,7 +463,8 @@ internal static partial class SymbolTableBuilder
 
         private static bool IsSpecification(Statement statement) => statement is
             Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit
-            or Statement.Common or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Equivalence or Statement.Include;
+            or Statement.Common or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Equivalence or Statement.Include
+            or Statement.Interface or Statement.Generic;
 
         private void VisitInclude(string fileName, SourceLocation location)
         {

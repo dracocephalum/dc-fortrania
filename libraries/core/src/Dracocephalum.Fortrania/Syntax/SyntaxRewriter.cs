@@ -7,6 +7,28 @@ namespace Dracocephalum.Fortrania.Syntax;
 /// </summary>
 internal static class SyntaxRewriter
 {
+    /// <summary>
+    /// Gives the statements of a unit, or of a block of it, with each
+    /// replaced by what a function makes of it: those that open and close
+    /// a block as well as those in it.
+    /// </summary>
+    /// <param name="body">The statements, with their blocks.</param>
+    /// <param name="rewrite">What is asked for each statement, which gives the statement to stand there.</param>
+    public static List<Construct> Rewrite(IReadOnlyList<Construct> body, Func<ParsedStatement, ParsedStatement> rewrite) =>
+    [
+        .. body.Select(Construct (construct) => construct switch
+        {
+            Construct.Simple simple => simple with { Statement = rewrite(simple.Statement) },
+            Construct.If block => block with
+            {
+                Branches = [.. block.Branches.Select(branch => new IfBranch(rewrite(branch.Header), Rewrite(branch.Body, rewrite)))],
+                End = rewrite(block.End),
+            },
+            Construct.Loop loop => RewriteLoop(loop, rewrite),
+            _ => construct,
+        }),
+    ];
+
     /// <summary>Gives a statement with each expression it holds replaced by what a function makes of it.</summary>
     /// <param name="statement">The statement.</param>
     /// <param name="rewrite">What is asked for each expression the statement holds directly, which gives the expression to stand there.</param>
@@ -77,6 +99,19 @@ internal static class SyntaxRewriter
             Statement.Backspace backspace => backspace with { Controls = Controls(backspace.Controls) },
             Statement.EndFile endFile => endFile with { Controls = Controls(endFile.Controls) },
             _ => statement,
+        };
+    }
+
+    // A loop that ends at a labelled statement has that statement as its
+    // last and as its end, and the two are to stay one.
+    private static Construct.Loop RewriteLoop(Construct.Loop loop, Func<ParsedStatement, ParsedStatement> rewrite)
+    {
+        var body = Rewrite(loop.Body, rewrite);
+        return loop with
+        {
+            Header = rewrite(loop.Header),
+            Body = body,
+            End = loop.EndsAtLabel && body is [.., Construct.Simple last] ? last.Statement : loop.End,
         };
     }
 

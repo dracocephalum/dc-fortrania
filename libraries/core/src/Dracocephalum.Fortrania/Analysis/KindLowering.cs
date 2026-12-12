@@ -61,33 +61,7 @@ internal sealed class KindLowering
             $"{written.ToString().ToUpperInvariant()} of kind {kind} is not supported: REAL and COMPLEX of kinds 4 and 8 are, and INTEGER and LOGICAL of kind 4."),
     };
 
-    private List<Construct> Lower(IReadOnlyList<Construct> body) =>
-    [
-        .. body.Select(Construct (construct) => construct switch
-        {
-            Construct.Simple simple => simple with { Statement = Lower(simple.Statement) },
-            Construct.If block => block with
-            {
-                Branches = [.. block.Branches.Select(branch => new IfBranch(Lower(branch.Header), Lower(branch.Body)))],
-                End = Lower(block.End),
-            },
-            Construct.Loop loop => LowerLoop(loop),
-            _ => construct,
-        }),
-    ];
-
-    // A loop that ends at a labelled statement has that statement as its
-    // last and as its end, and the two are to stay one.
-    private Construct.Loop LowerLoop(Construct.Loop loop)
-    {
-        var body = Lower(loop.Body);
-        return loop with
-        {
-            Header = Lower(loop.Header),
-            Body = body,
-            End = loop.EndsAtLabel && body is [.., Construct.Simple last] ? last.Statement : loop.End,
-        };
-    }
+    private List<Construct> Lower(IReadOnlyList<Construct> body) => SyntaxRewriter.Rewrite(body, Lower);
 
     private ParsedStatement Lower(ParsedStatement parsed)
     {

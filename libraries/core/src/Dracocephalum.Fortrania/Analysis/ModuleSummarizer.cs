@@ -32,7 +32,8 @@ internal static class ModuleSummarizer
             // the statement is written for it, and tells where it is from.
             if (construct is not Construct.Simple
                 {
-                    Statement.Statement: Statement.TypeDeclaration or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit or Statement.External { Origins.Count: > 0 },
+                    Statement.Statement: Statement.TypeDeclaration or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit or Statement.External { Origins.Count: > 0 }
+                        or Statement.Interface or Statement.Generic,
                 })
             {
                 var line = construct switch
@@ -48,13 +49,28 @@ internal static class ModuleSummarizer
         }
 
         var evaluator = new ConstantEvaluator(table);
+        ModuleProcedure Resolve(Symbol symbol) =>
+            symbol.Origin is { } from && resolveModule(from.Module)?.Procedures.FirstOrDefault(procedure => procedure.Origin == from) is { } found
+                ? found
+                : throw new SourceLocation(symbol.Line, null).Error($"The procedure {symbol.Name} was brought in from is not found again.");
+
+        // A name that stands for several procedures the module took from
+        // another, it shows in its turn; the procedures themselves it has
+        // under names of the translator's, which it does not show.
+        var taken = table.Unit.Body
+            .Select(construct => (construct as Construct.Simple)?.Statement.Statement)
+            .OfType<Statement.Generic>()
+            .ToList();
+        var generics = taken.ConvertAll(generic => new ModuleGeneric(generic.Name, [.. generic.Specifics.Select(specific => Resolve(table.Find(specific)!))]));
+        var unshown = taken.SelectMany(generic => generic.Specifics.Append(generic.Name)).ToHashSet(StringComparer.Ordinal);
+
         var constants = new List<ModuleConstant>();
         var procedures = new List<ModuleProcedure>();
         foreach (var symbol in table.Symbols)
         {
             // A function of the language that a constant is worked out
             // by is a name of the module's too, and none it shows.
-            if (symbol.Kind == SymbolKind.IntrinsicFunction)
+            if (symbol.Kind == SymbolKind.IntrinsicFunction || unshown.Contains(symbol.Name))
             {
                 continue;
             }
@@ -62,9 +78,7 @@ internal static class ModuleSummarizer
             var at = new SourceLocation(symbol.Line, null);
             if (symbol.Origin is { } origin && symbol.GlobalName != symbol.Name)
             {
-                var shown = resolveModule(origin.Module)?.Procedures.FirstOrDefault(procedure => procedure.Origin == origin)
-                    ?? throw at.Error($"{origin.Name} of the module {origin.Module} is not found again.");
-                procedures.Add(shown with { Name = symbol.Name });
+                procedures.Add(Resolve(symbol) with { Name = symbol.Name });
                 continue;
             }
 
@@ -80,6 +94,6 @@ internal static class ModuleSummarizer
             constants.Add(new ModuleConstant(symbol.Name, evaluator.GetValue(symbol), length));
         }
 
-        return new ModuleExports(name, owner, constants) { Procedures = procedures };
+        return new ModuleExports(name, owner, constants) { Procedures = procedures, Generics = generics };
     }
 }

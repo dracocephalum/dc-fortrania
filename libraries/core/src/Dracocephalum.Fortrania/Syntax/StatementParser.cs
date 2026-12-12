@@ -77,6 +77,9 @@ internal static class StatementParser
             StatementKind.BlockData => ParseBlockData(statement),
             StatementKind.Contains => ExpectAlone(statement, new Statement.Contains()),
             StatementKind.Module => ParseModule(statement),
+            StatementKind.Interface => new Statement.Interface(ReadOptionalName(SplitKeyword(statement, "INTERFACE"))),
+            StatementKind.EndInterface => new Statement.EndInterface(ReadOptionalName(SplitKeyword(statement, "ENDINTERFACE"))),
+            StatementKind.ModuleProcedure => new Statement.ModuleProcedure(ParseNameList(SkipDoubleColon(statement, SplitKeyword(statement, "MODULEPROCEDURE")))),
             StatementKind.Use => ParseUse(statement),
             StatementKind.Read => ParseRead(statement),
             StatementKind.Write => ParseWrite(statement),
@@ -799,6 +802,18 @@ internal static class StatementParser
         var name = reader.ReadName("The name of the program is expected.");
         reader.ExpectEnd();
         return new Statement.Program(name);
+    }
+
+    private static string? ReadOptionalName(Reader reader)
+    {
+        if (reader.IsAtEnd)
+        {
+            return null;
+        }
+
+        var name = reader.ReadName("A name is expected.");
+        reader.ExpectEnd();
+        return name;
     }
 
     private static Statement.Module ParseModule(TokenizedStatement statement)
