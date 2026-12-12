@@ -144,7 +144,10 @@ internal sealed partial class UnitEmitter
             _usesAlias ? _options.RuntimeAlias : null,
             [.. Suppressed()],
             members,
-            trailing.Statements);
+            trailing.Statements)
+        {
+            EnclosingClasses = _options.EnclosingClasses,
+        };
         return new EmittedUnit(CSharpFileWriter.Write(file), [], _unaligned, []) { File = file, CommonBlocks = _commonBlocks };
     }
 

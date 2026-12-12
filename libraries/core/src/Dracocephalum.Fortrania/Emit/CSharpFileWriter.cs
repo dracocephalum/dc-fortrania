@@ -31,6 +31,14 @@ internal static class CSharpFileWriter
         text.Blank();
         text.Line($"namespace {file.Namespace};");
         text.Blank();
+
+        // A class that stands inside others is written inside a part of
+        // each.
+        foreach (var enclosing in file.EnclosingClasses)
+        {
+            text.Open(enclosing);
+        }
+
         text.Open($"public unsafe partial class {file.ClassName}");
 
         // Members are a blank line apart.
@@ -51,6 +59,11 @@ internal static class CSharpFileWriter
         }
 
         text.Close();
+        foreach (var unused in file.EnclosingClasses)
+        {
+            text.Close();
+        }
+
         return text.ToString();
     }
 

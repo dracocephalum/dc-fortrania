@@ -47,4 +47,12 @@ internal sealed record EmitOptions(string Namespace, string ClassName)
     /// call of that library's instance in the same context.
     /// </summary>
     public IReadOnlyList<LibraryReference> References { get; init; } = [];
+
+    /// <summary>
+    /// Gets the classes the class written into stands inside, outermost
+    /// first, each as the line that opens it; none for the class of a
+    /// library, which stands in its namespace. A module's class stands in
+    /// the class of its library and in the class that holds the modules.
+    /// </summary>
+    public IReadOnlyList<string> EnclosingClasses { get; init; } = [];
 }

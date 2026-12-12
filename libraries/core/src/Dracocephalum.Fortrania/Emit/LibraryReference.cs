@@ -19,7 +19,15 @@ internal sealed record LibraryReference(string Namespace, string ClassName, Func
     public string QualifiedName => $"global::{Namespace}.{ClassName}";
 
     /// <summary>Gets the name of the member of an emitted class that gives the other library's instance.</summary>
-    public string Accessor => "_" + ClassName;
+    public string Accessor => AccessPath ?? "_" + ClassName;
+
+    /// <summary>
+    /// Gets how the other class's instance is reached where it is not a
+    /// field named for the class: from a module to the library it was
+    /// made with, and through that to another of its modules. Nothing for
+    /// a library given when this one is made.
+    /// </summary>
+    public string? AccessPath { get; init; }
 
     /// <summary>Gets the name of the parameter of an emitted class's constructor that takes the other library's instance.</summary>
     public string Parameter => GetParameter(ClassName);

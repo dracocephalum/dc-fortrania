@@ -184,6 +184,7 @@ internal sealed partial class UnitEmitter
             trailing.Statements)
         {
             Variant = _variant?.Description,
+            EnclosingClasses = _options.EnclosingClasses,
         };
 
         // Where control runs on from one entry point into the next, both
