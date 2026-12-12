@@ -43,8 +43,11 @@ internal sealed partial class UnitEmitter
 
         // A procedure of the compiler's library is the context's, and takes
         // each length straight after its address whatever the convention.
-        var system = through ? null : SystemMethod(name);
-        var procedure = through ? null : system is null ? FindAnywhere(name) : SystemProcedures[name].Interface;
+        // A procedure of a module is known among all procedures by the
+        // module's name and its own, whatever the unit calls it.
+        var global = called?.GlobalName ?? name;
+        var system = through || global != name ? null : SystemMethod(name);
+        var procedure = through ? null : system is null ? FindAnywhere(global) : SystemProcedures[name].Interface;
 
         var addresses = new List<TreeExpression>(leading ?? []);
         var lengths = new List<TreeExpression>();
@@ -60,6 +63,10 @@ internal sealed partial class UnitEmitter
                 if (passed.IsDummyArgument)
                 {
                     passesOnArgument = true;
+                }
+                else if (passed.GlobalName != passed.Name || _options.Module is not null)
+                {
+                    throw Unsupported("a procedure passed as an argument that is a module's, or passed from a procedure of a module");
                 }
                 else
                 {
@@ -107,12 +114,33 @@ internal sealed partial class UnitEmitter
             return new TreeExpression.Call($"_context.{system}", name == "EXIT" ? [.. FromHere(), .. addresses] : addresses);
         }
 
-        RecordCall(name, passes, passesOnArgument);
+        RecordCall(global, passes, passesOnArgument);
 
-        // A procedure of another library is called on that library's
-        // instance, which this one finds in the context they share.
-        var owner = FindOwner(name) is { } other ? other.Accessor + "." : string.Empty;
-        return new TreeExpression.Call($"{owner}{_options.Convention.ProcedureName(name)}", [.. addresses, .. lengths]) { Procedure = name };
+        // A procedure of another class is called on that class's
+        // instance: another library's, which this one finds in the
+        // context they share, or a module's, which its library holds.
+        var plain = called is { Origin: { } origin } && global != name ? origin.Name : name;
+        return new TreeExpression.Call($"{GetAccessPath(global)}{_options.Convention.ProcedureName(plain)}", [.. addresses, .. lengths]) { Procedure = global };
+    }
+
+    // How the instance that has a procedure is reached from the class
+    // being written, as what stands before the procedure's name in a
+    // call; nothing for a procedure of this class.
+    private string GetAccessPath(string global)
+    {
+        var dot = global.IndexOf('.', StringComparison.Ordinal);
+        var module = dot < 0 ? null : global[..dot];
+        var holder = module is null ? string.Empty : CSharpEmitter.GetModuleField(module) + ".";
+
+        // From a module, everything but its own is reached through the
+        // library it was made with.
+        var library = _options.Module is null ? string.Empty : CSharpEmitter.LibraryField + ".";
+        if (FindOwner(global) is { } other)
+        {
+            return $"{library}{other.Accessor}.{holder}";
+        }
+
+        return module == _options.Module ? string.Empty : library + holder;
     }
 
     // Adds a call to what the method being written calls, joined with the

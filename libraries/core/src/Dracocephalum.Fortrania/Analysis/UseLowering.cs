@@ -21,14 +21,37 @@ internal static class UseLowering
     /// <param name="unit">The unit as it was parsed.</param>
     /// <param name="resolveModule">What gives a module by its name, in upper case, or nothing where no source has one.</param>
     /// <exception cref="FortranAnalysisException">A module is not known, or does not have a name the unit asks of it.</exception>
-    public static ProgramUnit Lower(ProgramUnit unit, Func<string, ModuleExports?> resolveModule)
+    public static ProgramUnit Lower(ProgramUnit unit, Func<string, ModuleExports?> resolveModule) => Lower(unit, resolveModule, null);
+
+    /// <summary>
+    /// Gives a unit with each <c>USE</c> written as declarations, and, for
+    /// a procedure of a module, with what its module has declared for it
+    /// as well: a procedure sees the names of the module it stands in,
+    /// but for those it declares itself or brings in under the same name.
+    /// </summary>
+    /// <param name="unit">The unit as it was parsed.</param>
+    /// <param name="resolveModule">What gives a module by its name, in upper case, or nothing where no source has one.</param>
+    /// <param name="host">The module the unit is a procedure of, in upper case; nothing for a unit that stands in none.</param>
+    /// <exception cref="FortranAnalysisException">A module is not known, or does not have a name the unit asks of it.</exception>
+    public static ProgramUnit Lower(ProgramUnit unit, Func<string, ModuleExports?> resolveModule, string? host)
     {
-        if (!unit.Body.Any(construct => construct is Construct.Simple { Statement.Statement: Statement.Use }))
+        if (host is null && !unit.Body.Any(construct => construct is Construct.Simple { Statement.Statement: Statement.Use }))
         {
             return unit;
         }
 
         var body = new List<Construct>();
+        if (host is not null)
+        {
+            // What the module has, declared first, as a USE of the module
+            // with nothing listed would declare it.
+            var source = (unit.Header ?? unit.End).Source with { Label = null, LeadingComments = [], InteriorComments = [] };
+            var own = GetOwnNames(unit);
+            var at = new SourceLocation(source.Line, null);
+            body.AddRange(Declare(new Statement.Use(host, false, false, []), resolveModule, at, own)
+                .Select(Construct (declaration) => new Construct.Simple(new ParsedStatement(declaration, source))));
+        }
+
         foreach (var construct in unit.Body)
         {
             if (construct is not Construct.Simple { Statement: { Statement: Statement.Use use } parsed })
@@ -39,7 +62,7 @@ internal static class UseLowering
 
             // The first declaration has the comments of the USE.
             var source = parsed.Source;
-            foreach (var declaration in Declare(use, resolveModule, new SourceLocation(source.Line, null)))
+            foreach (var declaration in Declare(use, resolveModule, new SourceLocation(source.Line, null), []))
             {
                 body.Add(new Construct.Simple(new ParsedStatement(declaration, source)));
                 source = source with { Label = null, LeadingComments = [], InteriorComments = [] };
@@ -49,7 +72,50 @@ internal static class UseLowering
         return unit with { Body = body };
     }
 
-    private static IEnumerable<Statement> Declare(Statement.Use use, Func<string, ModuleExports?> resolveModule, SourceLocation at)
+    // The names a unit gives a meaning itself: its own, its arguments,
+    // what it declares, and what its USE statements bring in under a
+    // name. A name of the module it stands in gives way to each.
+    private static HashSet<string> GetOwnNames(ProgramUnit unit)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        switch (unit.Header?.Statement)
+        {
+            case Statement.Subroutine subroutine:
+                names.Add(subroutine.Name);
+                names.UnionWith(subroutine.Parameters);
+                break;
+            case Statement.Function function:
+                names.Add(function.Name);
+                names.UnionWith(function.Parameters);
+                break;
+        }
+
+        foreach (var construct in unit.Body)
+        {
+            switch (construct)
+            {
+                case Construct.Simple { Statement.Statement: Statement.TypeDeclaration declaration }:
+                    names.UnionWith(declaration.Entities.Select(entity => entity.Name));
+                    break;
+                case Construct.Simple { Statement.Statement: Statement.Dimension dimension }:
+                    names.UnionWith(dimension.Entities.Select(entity => entity.Name));
+                    break;
+                case Construct.Simple { Statement.Statement: Statement.Parameter parameter }:
+                    names.UnionWith(parameter.Constants.Select(constant => constant.Name));
+                    break;
+                case Construct.Simple { Statement.Statement: Statement.External external }:
+                    names.UnionWith(external.Names);
+                    break;
+                case Construct.Simple { Statement.Statement: Statement.Use use }:
+                    names.UnionWith(use.Names.Select(name => name.Local));
+                    break;
+            }
+        }
+
+        return names;
+    }
+
+    private static IEnumerable<Statement> Declare(Statement.Use use, Func<string, ModuleExports?> resolveModule, SourceLocation at, HashSet<string> except)
     {
         // A module of the program's stands before one of the language's
         // own of the same name, unless the statement says INTRINSIC.
@@ -60,25 +126,49 @@ internal static class UseLowering
 
         foreach (var name in use.Names)
         {
-            if (!module.Constants.Any(constant => constant.Name == name.Remote))
+            if (!module.Constants.Any(constant => constant.Name == name.Remote) && !module.Procedures.Any(procedure => procedure.Name == name.Remote))
             {
-                throw at.Error($"{name.Remote} is asked of the module {module.Name}, which has no such constant.");
+                throw at.Error($"{name.Remote} is asked of the module {module.Name}, which has no such constant and no such procedure.");
             }
         }
 
         // With ONLY the names listed, in the order listed; without it
         // every name, those listed under the names they are given.
         var brought = use.HasOnly
-            ? use.Names.Select(name => (name.Local, Constant: module.Constants.First(constant => constant.Name == name.Remote)))
-            : module.Constants.Select(constant => (use.Names.FirstOrDefault(name => name.Remote == constant.Name)?.Local ?? constant.Name, Constant: constant));
-        foreach (var (local, constant) in brought)
+            ? use.Names.Select(name => (Local: name.Local, Constant: module.Constants.FirstOrDefault(constant => constant.Name == name.Remote)))
+            : module.Constants.Select(constant => (Local: use.Names.FirstOrDefault(name => name.Remote == constant.Name)?.Local ?? constant.Name, Constant: (ModuleConstant?)constant));
+        foreach (var (local, constant) in brought.Where(pair => pair.Constant is not null && !except.Contains(pair.Local)))
         {
-            var length = constant.Length is { } characters
+            var length = constant!.Length is { } characters
                 ? new LengthSpecification(new Expression.Literal(DataType.Integer, characters.ToString(CultureInfo.InvariantCulture)))
                 : null;
             yield return new Statement.TypeDeclaration(new TypeSpecification(constant.Type, length), [new DeclaredEntity(local, [], null)])
             {
                 Constants = [new NamedConstant(local, ToExpression(constant.Value)) { Origin = new ModuleOrigin(module.Name, constant.Name, module.Owner) }],
+            };
+        }
+
+        // A procedure of the module is declared as a procedure of another
+        // unit is, with where it comes from, and a function with the type
+        // it gives: a unit that uses a module is told all of that.
+        var procedures = use.HasOnly
+            ? use.Names.Select(name => (Local: name.Local, Procedure: module.Procedures.FirstOrDefault(procedure => procedure.Name == name.Remote)))
+            : module.Procedures.Select(procedure => (Local: use.Names.FirstOrDefault(name => name.Remote == procedure.Name)?.Local ?? procedure.Name, Procedure: (ModuleProcedure?)procedure));
+        foreach (var (local, procedure) in procedures.Where(pair => pair.Procedure is not null && !except.Contains(pair.Local)))
+        {
+            if (procedure!.Interface.ResultType is DataType.Character)
+            {
+                throw at.Error($"{procedure.Name} of the module {module.Name} gives text, which is not handled yet for a function of a module.");
+            }
+
+            if (procedure.Interface.ResultType is { } result)
+            {
+                yield return new Statement.TypeDeclaration(new TypeSpecification(result, null), [new DeclaredEntity(local, [], null)]);
+            }
+
+            yield return new Statement.External([local])
+            {
+                Origins = new Dictionary<string, ModuleOrigin>(StringComparer.Ordinal) { [local] = procedure.Origin },
             };
         }
     }

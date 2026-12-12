@@ -52,6 +52,16 @@ internal sealed record Symbol(
     /// </summary>
     public ModuleOrigin? Origin { get; init; }
 
+    /// <summary>
+    /// Gets the name the translation knows the symbol by among all its
+    /// procedures: for a procedure of a module, the module's name, a dot,
+    /// and its name there, whatever the unit calls it; for any other, its
+    /// name. No name of the language has a dot, so the two never meet.
+    /// </summary>
+    public string GlobalName => Origin is { } origin && Kind is SymbolKind.ExternalFunction or SymbolKind.Subroutine or SymbolKind.ExternalProcedure
+        ? ModuleOrigin.Qualify(origin.Module, origin.Name)
+        : Name;
+
     /// <summary>Gets a value indicating whether the name is an array.</summary>
     public bool IsArray => Dimensions.Count > 0;
 

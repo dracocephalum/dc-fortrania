@@ -55,4 +55,13 @@ internal sealed record EmitOptions(string Namespace, string ClassName)
     /// the class of its library and in the class that holds the modules.
     /// </summary>
     public IReadOnlyList<string> EnclosingClasses { get; init; } = [];
+
+    /// <summary>
+    /// Gets the module whose class is written into, by its name in upper
+    /// case; nothing where the class is the library's own. It says how a
+    /// call is written: a procedure of the same class by its name, one of
+    /// the library through the library the module was made with, and one
+    /// of a module through the field that holds the module.
+    /// </summary>
+    public string? Module { get; init; }
 }

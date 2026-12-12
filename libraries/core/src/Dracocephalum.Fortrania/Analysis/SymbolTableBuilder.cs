@@ -36,7 +36,20 @@ internal static partial class SymbolTableBuilder
     /// <param name="resolveModule">Finds a module by its name, in upper case, and returns <see langword="null"/> when no source has one.</param>
     /// <returns>The unit's names.</returns>
     /// <exception cref="FortranAnalysisException">As for the other, or a module the unit uses is not known or has not what is asked of it.</exception>
-    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude, Func<string, ModuleExports?> resolveModule)
+    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude, Func<string, ModuleExports?> resolveModule) =>
+        Build(unit, resolveInclude, resolveModule, null);
+
+    /// <summary>Builds the symbol table of <paramref name="unit"/>, which may be a procedure of a module and sees what the module has.</summary>
+    /// <param name="unit">A program unit.</param>
+    /// <param name="resolveInclude">
+    /// Finds an include file by the name written in the <c>INCLUDE</c>
+    /// statement, and returns <see langword="null"/> when there is none.
+    /// </param>
+    /// <param name="resolveModule">Finds a module by its name, in upper case, and returns <see langword="null"/> when no source has one.</param>
+    /// <param name="host">The module the unit is a procedure of, in upper case; nothing for a unit that stands in none.</param>
+    /// <returns>The unit's names.</returns>
+    /// <exception cref="FortranAnalysisException">As for the others.</exception>
+    public static SymbolTable Build(ProgramUnit unit, Func<string, IncludeFile?> resolveInclude, Func<string, ModuleExports?> resolveModule, string? host)
     {
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(resolveModule);
@@ -47,7 +60,7 @@ internal static partial class SymbolTableBuilder
         // is gathered.
         // What a USE brings in is declared first of all: a kind is often a
         // constant of a module.
-        var table = new Builder(resolveInclude).Build(KindLowering.Lower(UseLowering.Lower(unit, resolveModule)));
+        var table = new Builder(resolveInclude).Build(KindLowering.Lower(UseLowering.Lower(unit, resolveModule, host)));
 
         // A unit with a SELECT CASE is read again with its cases as the
         // conditions they stand for, and one with statements over arrays
@@ -399,6 +412,7 @@ internal static partial class SymbolTableBuilder
                     {
                         var entry = Get(name, location);
                         entry.IsExternal = true;
+                        entry.Origin ??= external.Origins.GetValueOrDefault(name);
                         Check(entry, location);
                     }
 

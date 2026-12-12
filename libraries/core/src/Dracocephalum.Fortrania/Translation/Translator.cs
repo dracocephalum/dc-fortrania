@@ -96,6 +96,15 @@ public static partial class Translator
         // from a variant's files; nothing for one of the source's own.
         public PlatformVariant? Variant { get; init; }
 
+        // The module the unit is a procedure of, by its name; nothing for
+        // a unit that stands in none. Such a unit is known by the
+        // module's name and its own, and written into the module's class.
+        public string? Module { get; init; }
+
+        // The name of a procedure of the unit among all procedures of the
+        // translation, from the name its file has for it.
+        public string Qualify(string procedure) => Module is null ? procedure : ModuleOrigin.Qualify(Module, procedure);
+
         // The procedures the unit is called by: its entry points, or the
         // unit itself for a main program, which has none.
         public IReadOnlyList<string> Procedures => Summary.Kind == UnitKind.MainProgram ? [Name] : [.. Summary.EntryPoints.Select(entry => entry.Name)];
@@ -193,6 +202,14 @@ public static partial class Translator
         // The unit each file translates, by the file's name; a file of the
         // library's own translates none.
         public Dictionary<string, Unit> UnitOfFile { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        // The name of a procedure among all procedures of the translation,
+        // from the name a file written for the source has for it: a file
+        // of a module names its procedures as the module does. A file that
+        // was written for no one unit, as the one that chooses among
+        // variants is, is the library's own.
+        public string Qualify(string file, string procedure) =>
+            UnitOfFile.TryGetValue(file, out var unit) ? unit.Qualify(procedure) : procedure;
     }
 
     private sealed partial class Translation(IReadOnlyList<TranslationProject> given, TranslationRunOptions options)
@@ -814,12 +831,6 @@ public static partial class Translator
                     return;
                 }
 
-                if (unit.Contained.Count > 0)
-                {
-                    Error($"The module {name} has procedures of its own after CONTAINS, which is not handled yet: a module of constants is.", file, unit.Header.Source.Line);
-                    return;
-                }
-
                 if (_modules.TryGetValue(name, out var before))
                 {
                     Error($"The module {name} is defined here and in {before.File}; a translation has one module of a name.", file, unit.Header.Source.Line);
@@ -828,9 +839,41 @@ public static partial class Translator
 
                 var table = SymbolTableBuilder.Build(unit, included => Include(source, file, included), FindModule);
                 TypeChecker.Check(table);
-                var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source));
+                var exports = ModuleSummarizer.Summarize(table, GetQualifiedName(source), FindModule);
+                if (unit.Contained.Count == 0)
+                {
+                    _modules[name] = (file, exports);
+                    source.Modules.Add(exports);
+                    return;
+                }
+
+                if (unit.Contained.FirstOrDefault(procedure => procedure.Contained.Count > 0) is { } nesting)
+                {
+                    Error($"A procedure of the module {name} has procedures of its own after CONTAINS, which is not handled yet.", file, (nesting.Header ?? nesting.End).Source.Line);
+                    return;
+                }
+
+                // How each procedure of the module is called is found
+                // first, from its heading and its declarations alone, so
+                // that each sees the others when it is looked into whole:
+                // a statement that calls one of them is not read yet.
+                var early = exports;
+                var shown = exports.Procedures.ToList();
+                foreach (var procedure in unit.Contained)
+                {
+                    var declared = procedure with { Body = [.. procedure.Body.Where(IsDeclaration)] };
+                    var heading = SymbolTableBuilder.Build(declared, included => Include(source, file, included), wanted => wanted == name ? early : FindModule(wanted), name);
+                    shown.AddRange(UnitSummarizer.Summarize(heading).EntryPoints.Select(entry =>
+                        new ModuleProcedure(entry.Name, new ModuleOrigin(name, entry.Name, exports.Owner), entry)));
+                }
+
+                exports = exports with { Procedures = shown };
                 _modules[name] = (file, exports);
                 source.Modules.Add(exports);
+                foreach (var procedure in unit.Contained)
+                {
+                    AnalyzeUnit(source, file, null, procedure, name);
+                }
             }
             catch (FortranDiagnosticException exception)
             {
@@ -839,6 +882,14 @@ public static partial class Translator
         }
 
         private ModuleExports? FindModule(string name) => _modules.TryGetValue(name, out var found) ? found.Exports : null;
+
+        // Whether a statement of a unit declares, and does nothing as the
+        // program runs.
+        private static bool IsDeclaration(Construct construct) => construct is Construct.Simple
+        {
+            Statement.Statement: Statement.TypeDeclaration or Statement.Dimension or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit
+                or Statement.Save or Statement.External or Statement.Intrinsic or Statement.Include or Statement.Use,
+        };
 
         // Each unit read from a variant's files stands in for the unit of its
         // name among the source's own on its platform, and has to be callable
@@ -959,7 +1010,7 @@ public static partial class Translator
             }
         }
 
-        private void AnalyzeUnit(Source source, string file, PlatformVariant? variant, ProgramUnit unit)
+        private void AnalyzeUnit(Source source, string file, PlatformVariant? variant, ProgramUnit unit, string? module = null)
         {
             try
             {
@@ -969,9 +1020,21 @@ public static partial class Translator
                     return;
                 }
 
-                var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name), FindModule);
+                var table = SymbolTableBuilder.Build(unit, name => Include(source, file, name), FindModule, module);
                 TypeChecker.Check(table);
                 var summary = UnitSummarizer.Summarize(table);
+
+                // A procedure of a module is known by the module's name
+                // and its own, among the procedures of its source.
+                if (module is not null)
+                {
+                    summary = summary with
+                    {
+                        Name = summary.Name is null ? null : ModuleOrigin.Qualify(module, summary.Name),
+                        EntryPoints = [.. summary.EntryPoints.Select(entry => entry with { Name = ModuleOrigin.Qualify(module, entry.Name) })],
+                    };
+                }
+
                 if (variant is null)
                 {
                     // A name two files define is said with both files,
@@ -988,7 +1051,7 @@ public static partial class Translator
                     source.Catalogue.Add(summary);
                 }
 
-                source.Units.Add(new Unit(file, table, summary) { Variant = variant });
+                source.Units.Add(new Unit(file, table, summary) { Variant = variant, Module = module });
             }
             catch (FortranDiagnosticException exception)
             {
@@ -1344,6 +1407,24 @@ public static partial class Translator
                 };
 
                 var emitter = new CSharpEmitter(options, source.Catalogue.Find);
+
+                // A procedure of a module is written into the module's
+                // class, which stands in the library's.
+                var moduleEmitters = source.Units
+                    .Select(unit => unit.Module)
+                    .OfType<string>()
+                    .Distinct(StringComparer.Ordinal)
+                    .ToDictionary(
+                        module => module,
+                        module => new CSharpEmitter(
+                            options with
+                            {
+                                ClassName = module,
+                                Module = module,
+                                EnclosingClasses = [$"public unsafe partial class {source.ClassName}", $"public static partial class {CSharpEmitter.ModulesClass}"],
+                            },
+                            source.Catalogue.Find),
+                        StringComparer.Ordinal);
                 var emittedUnits = new Dictionary<Unit, EmittedUnit>();
                 foreach (var unit in source.Units)
                 {
@@ -1353,19 +1434,27 @@ public static partial class Translator
                         // each, named as no unit can be, a FORTRAN name having
                         // no dot, and the file of its name calls them.
                         var platform = source.FindPlatform(unit);
-                        var name = FileName(platform is null ? unit.Name : $"{unit.Name}.{platform.Key}");
+                        var name = FileName(unit.Module is not null
+                            ? $"{CSharpEmitter.ModulesClass}.{unit.Name}"
+                            : platform is null ? unit.Name : $"{unit.Name}.{platform.Key}");
                         for (var number = 2; source.Files.ContainsKey(name); number++)
                         {
                             name = FileName(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{unit.Name}_{number}"));
                         }
 
-                        var emitted = emitter.EmitUnit(unit.Table, unit.File, platform);
+                        var emitted = (unit.Module is null ? emitter : moduleEmitters[unit.Module]).EmitUnit(unit.Table, unit.File, platform);
+                        if (unit.Module is not null && emitted.CommonBlocks.Count > 0)
+                        {
+                            Error($"{unit.Name} is a procedure of a module and names a common block, which is not handled yet.", unit.File);
+                            continue;
+                        }
+
                         source.Files[name] = emitted.Text;
                         source.Emitted[name] = emitted;
                         source.UnitOfFile[name] = unit;
                         foreach (var method in emitted.Methods)
                         {
-                            source.Methods[method.Name] = (unit, method);
+                            source.Methods[unit.Qualify(method.Name)] = (unit, method);
                         }
 
                         emittedUnits[unit] = emitted;
@@ -1394,13 +1483,8 @@ public static partial class Translator
                     }
                 }
 
-                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values));
-
-                // Each module is a file of its own, as each unit is.
-                foreach (var module in source.Modules)
-                {
-                    source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] = ModuleClassWriter.Write(source.Namespace, source.ClassName, module);
-                }
+                source.Files[FileName(source.ClassName)] = emitter.EmitClass(null, GetChoices(source), CSharpEmitter.GatherCommonBlocks(emittedUnits.Values), GetModulesMade(source));
+                WriteModuleClasses(source, hasRegion: false);
             }
 
             // The language has a named block the same size in every unit,
@@ -1488,8 +1572,10 @@ public static partial class Translator
                 .Where(source => !source.IsSummarized)
                 .ToDictionary(
                     source => source,
-                    source => source.Emitted.Values
-                        .SelectMany(emitted => CSharpEmitter.FindCores(emitted, procedure => _places.TryGetValue((source, procedure), out var place) ? place : null))
+                    source => source.Emitted
+                        .SelectMany(emitted => CSharpEmitter
+                            .FindCores(emitted.Value, procedure => _places.TryGetValue((source, source.Qualify(emitted.Key, procedure)), out var place) ? place : null)
+                            .Select(procedure => source.Qualify(emitted.Key, procedure)))
                         .ToHashSet(StringComparer.Ordinal));
 
             foreach (var source in _sources.Where(source => !source.IsSummarized))
@@ -1498,18 +1584,37 @@ public static partial class Translator
                 // another of the project by the member that gives its library;
                 // a library of another project is another assembly, and its
                 // core not to be reached.
-                bool HasCore(string called)
+                bool HasCore(string file, string called)
                 {
                     var dot = called.LastIndexOf('.');
                     if (dot < 0)
                     {
-                        return cores[source].Contains(called);
+                        return cores[source].Contains(source.Qualify(file, called));
                     }
 
+                    // From a module, what is not its own is reached
+                    // through the library it was made with; and a module
+                    // through the field of its library that holds it.
                     var accessor = called[..dot];
+                    var name = called[(dot + 1)..];
+                    if (accessor == CSharpEmitter.LibraryField)
+                    {
+                        return cores[source].Contains(name);
+                    }
+
+                    if (accessor.StartsWith(CSharpEmitter.LibraryField + ".", StringComparison.Ordinal))
+                    {
+                        accessor = accessor[(CSharpEmitter.LibraryField.Length + 1)..];
+                    }
+
+                    if (GetModulesMade(source).FirstOrDefault(module => CSharpEmitter.GetModuleField(module) == accessor) is { } held)
+                    {
+                        return cores[source].Contains(ModuleOrigin.Qualify(held, name));
+                    }
+
                     return cores.Any(pair => pair.Key.Project == source.Project
                         && "_" + pair.Key.ClassName == accessor
-                        && pair.Value.Contains(called[(dot + 1)..]));
+                        && pair.Value.Contains(name));
                 }
 
                 // In the order of the files' names, so that a constant has
@@ -1517,15 +1622,19 @@ public static partial class Translator
                 var text = source.Part.Settings.Emit.TextConstantPooling == TranslationOptions.TextConstantPooling.Disabled ? null : new TextBlock();
                 foreach (var (name, emitted) in source.Emitted.OrderBy(unit => unit.Key, StringComparer.Ordinal))
                 {
+                    // A file of a module names its procedures as the
+                    // module does, and they are known by the module's
+                    // name and theirs.
+
                     source.Files[name] = CSharpEmitter.WriteWithPlaces(
                         emitted,
-                        procedure => _places.TryGetValue((source, procedure), out var place) ? place : null,
+                        procedure => _places.TryGetValue((source, source.Qualify(name, procedure)), out var place) ? place : null,
                         text,
                         source.Part.Settings.Emit.ArrayLoopOptimization == TranslationOptions.ArrayLoopOptimization.Disabled,
-                        procedure => _whyOnStack.TryGetValue((source, procedure), out var why) && why.Count > 0 ? why : null,
-                        HasCore,
-                        source.Part.Settings.Emit.ArgumentAliasing == TranslationOptions.ArgumentAliasing.Allowed ? null : (entry, position) => IsAliased(source, entry, position),
-                        (caller, callee) => MayReenter(source, caller, callee));
+                        procedure => _whyOnStack.TryGetValue((source, source.Qualify(name, procedure)), out var why) && why.Count > 0 ? why : null,
+                        called => HasCore(name, called),
+                        source.Part.Settings.Emit.ArgumentAliasing == TranslationOptions.ArgumentAliasing.Allowed ? null : (entry, position) => IsAliased(source, source.Qualify(name, entry), position),
+                        (caller, callee) => MayReenter(source, source.Qualify(name, caller), callee));
                 }
 
                 var region = _localBufferRegions.Single(region => region.Project == source.Project.Name);
@@ -1547,7 +1656,9 @@ public static partial class Translator
                         Frames = GetFrames(source),
                     },
                     GetChoices(source),
-                    CSharpEmitter.GatherCommonBlocks(source.Emitted.Values));
+                    CSharpEmitter.GatherCommonBlocks(source.Emitted.Values),
+                    GetModulesMade(source));
+                WriteModuleClasses(source, hasRegion: true);
 
                 // The constants in a file of their own beside the class's,
                 // named as no unit can be, a FORTRAN name having no dot.
@@ -1561,6 +1672,22 @@ public static partial class Translator
         // A file named for a routine, which on some systems may not have
         // the name of a device whatever follows the name, a dot and more
         // among it.
+        // The modules of a source that have procedures, and so are made
+        // with their library, in the order of their names.
+        private static List<string> GetModulesMade(Source source) =>
+            [.. source.Units.Select(unit => unit.Module).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+        // Each module is a file of its own, as each unit is.
+        private static void WriteModuleClasses(Source source, bool hasRegion)
+        {
+            var made = GetModulesMade(source);
+            foreach (var module in source.Modules)
+            {
+                source.Files[FileName($"{CSharpEmitter.ModulesClass}.{module.Name}")] =
+                    ModuleClassWriter.Write(source.Namespace, source.ClassName, module, made.Contains(module.Name), hasRegion);
+            }
+        }
+
         private static string FileName(string name)
         {
             string[] devices = ["CON", "PRN", "AUX", "NUL"];

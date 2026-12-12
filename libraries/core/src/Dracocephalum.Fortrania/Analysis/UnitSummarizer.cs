@@ -360,7 +360,7 @@ internal static class UnitSummarizer
             // itself is called, so such a call is no call site.
             if (!procedure.IsDummyArgument && _listsCalls)
             {
-                Calls.Add(new CallSite(procedure.Name, resultType, [.. arguments.Select(argument => Describe(argument, at))], at.Line) { ReturnLabels = returnLabels });
+                Calls.Add(new CallSite(procedure.GlobalName, resultType, [.. arguments.Select(argument => Describe(argument, at))], at.Line) { ReturnLabels = returnLabels });
             }
 
             if (procedure.IsDummyArgument && _listsCalls)
@@ -434,7 +434,7 @@ internal static class UnitSummarizer
                 return;
             }
 
-            var pass = new ArgumentPass(procedure.Name, index);
+            var pass = new ArgumentPass(procedure.GlobalName, index);
             foreach (var reach in _open)
             {
                 if (!reach.Passes.TryGetValue(name, out var passes))
@@ -524,7 +524,7 @@ internal static class UnitSummarizer
                             symbol.IsArray && whole == argument ? ActualArgumentKind.Array : ActualArgumentKind.Variable,
                             type,
                             symbol.Name),
-                        _ => new ActualArgument(ActualArgumentKind.Procedure, symbol.Type?.Type, symbol.Name),
+                        _ => new ActualArgument(ActualArgumentKind.Procedure, symbol.Type?.Type, symbol.GlobalName),
                     };
 
                 case Expression.Reference reference when table.Find(reference.Identifier) is { Kind: SymbolKind.Variable } array:

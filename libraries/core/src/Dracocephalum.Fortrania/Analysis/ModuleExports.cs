@@ -35,6 +35,12 @@ internal sealed record ModuleExports(string Name, string? Owner, IReadOnlyList<M
             ]),
     }.ToFrozenDictionary(module => module.Name, StringComparer.Ordinal);
 
+    /// <summary>
+    /// Gets the procedures the module shows: its own, and those it uses
+    /// of other modules; none for a module of constants.
+    /// </summary>
+    public IReadOnlyList<ModuleProcedure> Procedures { get; init; } = [];
+
     /// <summary>Gives a module of the language's own by its name, or nothing where the language has none of that name that is known here.</summary>
     /// <param name="name">The module's name, in upper case.</param>
     public static ModuleExports? FindIntrinsic(string name) => Intrinsic.GetValueOrDefault(name);

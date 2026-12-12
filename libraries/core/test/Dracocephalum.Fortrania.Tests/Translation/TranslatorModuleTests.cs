@@ -137,7 +137,7 @@ public sealed class TranslatorModuleTests : IDisposable
     [Theory]
     [InlineData("subroutine try|use nowhere|end subroutine try", "The module NOWHERE is used, and no source of the translation has it.")]
     [InlineData("subroutine try|use, intrinsic :: iso_nothing|end subroutine try", "ISO_NOTHING is used as a module of the language's own, and none of that name is known here.")]
-    [InlineData("subroutine try|use kinds_of, only: qp|end subroutine try", "QP is asked of the module KINDS_OF, which has no such constant.")]
+    [InlineData("subroutine try|use kinds_of, only: qp|end subroutine try", "QP is asked of the module KINDS_OF, which has no such constant and no such procedure.")]
     [InlineData("subroutine try|use kinds_of, sp|end subroutine try", "SP is given no other name; without ONLY, a USE lists only names that are given another.")]
     [InlineData("subroutine try|use, external :: kinds_of|end subroutine try", "Only INTRINSIC may stand between USE and the two colons")]
     [InlineData("module holds|integer :: count|end module holds", "COUNT of the module HOLDS is no named constant; a variable of a module is not handled yet.")]

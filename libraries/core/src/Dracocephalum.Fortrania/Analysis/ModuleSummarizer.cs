@@ -13,13 +13,27 @@ internal static class ModuleSummarizer
     /// <param name="table">The names of the module.</param>
     /// <param name="owner">The class the module is written into, as the target language names it in full.</param>
     /// <exception cref="FortranAnalysisException">The module has something other than named constants, or a constant whose value is not known when translating.</exception>
-    public static ModuleExports Summarize(SymbolTable table, string owner)
+    public static ModuleExports Summarize(SymbolTable table, string owner) => Summarize(table, owner, _ => null);
+
+    /// <summary>Gives what a module shows, which may use procedures of other modules and shows them in its turn.</summary>
+    /// <param name="table">The names of the module.</param>
+    /// <param name="owner">The class of the library the module is written into, with its namespace.</param>
+    /// <param name="resolveModule">What gives a module by its name, in upper case, or nothing where no source has one.</param>
+    /// <returns>The module's name and what it shows, but for the procedures of its own, which its translation adds.</returns>
+    /// <exception cref="FortranAnalysisException">The module has something that is not handled yet.</exception>
+    public static ModuleExports Summarize(SymbolTable table, string owner, Func<string, ModuleExports?> resolveModule)
     {
+        ArgumentNullException.ThrowIfNull(resolveModule);
         ArgumentNullException.ThrowIfNull(table);
         var name = ((Statement.Module)table.Unit.Header!.Statement).Name;
         foreach (var construct in table.Unit.Body)
         {
-            if (construct is not Construct.Simple { Statement.Statement: Statement.TypeDeclaration or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit })
+            // A procedure named as another unit's is one a USE brought in:
+            // the statement is written for it, and tells where it is from.
+            if (construct is not Construct.Simple
+                {
+                    Statement.Statement: Statement.TypeDeclaration or Statement.Parameter or Statement.ImplicitNone or Statement.Implicit or Statement.External { Origins.Count: > 0 },
+                })
             {
                 var line = construct switch
                 {
@@ -35,6 +49,7 @@ internal static class ModuleSummarizer
 
         var evaluator = new ConstantEvaluator(table);
         var constants = new List<ModuleConstant>();
+        var procedures = new List<ModuleProcedure>();
         foreach (var symbol in table.Symbols)
         {
             // A function of the language that a constant is worked out
@@ -45,6 +60,14 @@ internal static class ModuleSummarizer
             }
 
             var at = new SourceLocation(symbol.Line, null);
+            if (symbol.Origin is { } origin && symbol.GlobalName != symbol.Name)
+            {
+                var shown = resolveModule(origin.Module)?.Procedures.FirstOrDefault(procedure => procedure.Origin == origin)
+                    ?? throw at.Error($"{origin.Name} of the module {origin.Module} is not found again.");
+                procedures.Add(shown with { Name = symbol.Name });
+                continue;
+            }
+
             if (symbol.Kind != SymbolKind.Constant)
             {
                 throw at.Error($"{symbol.Name} of the module {name} is no named constant; a variable of a module is not handled yet.");
@@ -57,6 +80,6 @@ internal static class ModuleSummarizer
             constants.Add(new ModuleConstant(symbol.Name, evaluator.GetValue(symbol), length));
         }
 
-        return new ModuleExports(name, owner, constants);
+        return new ModuleExports(name, owner, constants) { Procedures = procedures };
     }
 }
